@@ -384,3 +384,26 @@ def test_the_eggs_are_purely_cosmetic():
         assert result.color == fsi.band_color(target)
         # 6.9 and 6.7 both sit in the "Fair" band and must stay there.
         assert result.label == fsi.band_scale("en")[2]["label"]
+
+
+# ------------------------------------------------- the part that cost the most
+
+
+def test_costliest_splits_a_mean_by_weight():
+    """No part below the mean on its own: the one losing the most weighted
+    points is named, and nothing is said when nothing was lost."""
+    parts = {"thermal_humidity": {"score": 10.0}, "precipitation": {"score": 10.0},
+             "wind": {"score": 4.0}, "stickiness": {"score": 10.0}}
+    worst = fsi.costliest(parts)
+    assert worst["key"] == "wind" and not worst["alone"]
+    perfect = {key: {"score": 10.0} for key in parts}
+    assert fsi.costliest(perfect) is None
+
+
+def test_costliest_names_heat_or_rain_deciding_alone():
+    """Rain under the weighted mean sets the hour by itself, as compute's
+    min() does, and takes all the lost points."""
+    parts = {"thermal_humidity": {"score": 10.0}, "precipitation": {"score": 5.0},
+             "wind": {"score": 10.0}, "stickiness": {"score": 10.0}}
+    worst = fsi.costliest(parts)
+    assert worst == {"key": "precipitation", "lost": 5.0, "alone": True}

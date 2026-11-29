@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" fill="none" stroke="#8a94a2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Neutral outline placeholder for the mascot. The drawings go into this
+       folder, one per band of the index, and config.json ("mascot.images")
+       says which is which; a band without one shows this. The EF31 drawings
+       are kept in mascot/ef31/. -->
+  <rect x="8" y="8" width="104" height="104" rx="22" stroke-dasharray="6 6" opacity=".55"/>
+  <path d="M40 46 L44 26 L57 40 M80 46 L76 26 L63 40"/>
+  <circle cx="60" cy="62" r="25"/>
+  <path d="M51 60h.01M69 60h.01" stroke-width="4"/>
+  <path d="M54 71c3.5 3 8.5 3 12 0"/>
+</svg>

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <!-- Stand-in for the real mascot drawings. One picture per band of the index
+       goes into this folder; config.json ("mascot.images") says which is which. -->
+  <defs>
+    <radialGradient id="body" cx="42%" cy="36%" r="70%">
+      <stop offset="0" stop-color="#fda8ea"/>
+      <stop offset="1" stop-color="#f13ca3"/>
+    </radialGradient>
+    <linearGradient id="wing" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b3ffff"/>
+      <stop offset="1" stop-color="#a06dfb"/>
+    </linearGradient>
+  </defs>
+
+  <!-- wings -->
+  <path d="M34 58 C14 40 4 46 6 60 C8 72 20 74 34 70 Z" fill="url(#wing)" opacity="0.95"/>
+  <path d="M86 58 C106 40 116 46 114 60 C112 72 100 74 86 70 Z" fill="url(#wing)" opacity="0.95"/>
+  <path d="M30 60 C20 54 13 56 12 62" fill="none" stroke="#fff" stroke-opacity="0.6" stroke-width="2" stroke-linecap="round"/>
+  <path d="M90 60 C100 54 107 56 108 62" fill="none" stroke="#fff" stroke-opacity="0.6" stroke-width="2" stroke-linecap="round"/>
+
+  <!-- ears -->
+  <path d="M38 40 L42 18 L56 34 Z" fill="#f13ca3"/>
+  <path d="M82 40 L78 18 L64 34 Z" fill="#f13ca3"/>
+  <path d="M42 36 L44 24 L51 33 Z" fill="#fda8ea"/>
+  <path d="M78 36 L76 24 L69 33 Z" fill="#fda8ea"/>
+
+  <!-- body -->
+  <circle cx="60" cy="62" r="30" fill="url(#body)"/>
+
+  <!-- face -->
+  <ellipse cx="50" cy="58" rx="6" ry="7.5" fill="#fff"/>
+  <ellipse cx="70" cy="58" rx="6" ry="7.5" fill="#fff"/>
+  <circle cx="51" cy="60" r="3.6" fill="#1a2039"/>
+  <circle cx="71" cy="60" r="3.6" fill="#1a2039"/>
+  <circle cx="52.4" cy="58.4" r="1.3" fill="#fff"/>
+  <circle cx="72.4" cy="58.4" r="1.3" fill="#fff"/>
+  <ellipse cx="42" cy="70" rx="4.5" ry="2.6" fill="#fff" opacity="0.35"/>
+  <ellipse cx="78" cy="70" rx="4.5" ry="2.6" fill="#fff" opacity="0.35"/>
+  <path d="M54 72 Q60 77 66 72" fill="none" stroke="#1a2039" stroke-width="2.4" stroke-linecap="round"/>
+
+  <!-- ribbon -->
+  <rect x="22" y="94" width="76" height="17" rx="8.5" fill="#1a2039" stroke="#ffd633" stroke-width="1.5"/>
+  <text x="60" y="106" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" letter-spacing="1" fill="#ffd633">PLACEHOLDER</text>
+</svg>

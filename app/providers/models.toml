@@ -1,0 +1,498 @@
+# The weather models Weatherfur can read -- as data, not code.
+#
+# A forecast chain (config.json "sources", or "sources" on an event in
+# events.json) names models by the id in [brackets]. How a model is fetched is
+# its `family`: one adapter in app/providers/ per family, so a model that is
+# reachable through an existing family is added here without touching code.
+#
+# When an upstream renames a model, changes a horizon or retires one, this file
+# is the only place that changes. A chain keeps working through a retirement:
+# the retired model is skipped, the next one in the chain takes over, and the
+# page says so.
+#
+# Keys
+#   name          what the page and the admin show
+#   family        dwd_mosmix | dwd_icon | dwd_icon_ensemble | openmeteo |
+#                 openmeteo_ensemble
+#   native        dwd_icon*: the model's folder in opendata.dwd.de/weather/nwp/v1/m
+#   fallback      openmeteo / openmeteo_ensemble: used, under the same id,
+#                 while the native data for a place is not fetched yet (or is
+#                 stale, or native fetching is switched off). Needs `upstream`.
+#   fallback_attribution  the credit while the fallback is in use
+#   upstream      the family's own id for the model (Open-Meteo `models=`)
+#   meta          Open-Meteo metadata id: /data/<meta>/static/meta.json gives
+#                 the run time, so every hour can say which run it came from.
+#                 For DWD models it is the "_native" dataset: Open-Meteo serves
+#                 ICON from DWD's native grid, and the older ids (dwd_icon_d2_eps
+#                 and the like) stopped updating on 2026-10-06
+#   kind          mos (statistically post-processed), nwp (direct model
+#                 output) or ensemble
+#   origin        who runs the model
+#   grid_km       rough grid spacing, for the page and the admin
+#   bbox          [south, west, north, east] of the model domain; absent means
+#                 global (or, for MOSMIX, "any station within 60 km")
+#   laea          [lat0, lon0, x_min, x_max, y_min, y_max] (km): a domain that
+#                 is a rectangle on a Lambert equal-area projection (UKV);
+#                 then bbox only encloses it
+#   edge_deg      points closer than this to the domain's edge are not
+#                 covered: the lateral boundary zone of a limited-area model
+#                 is relaxed towards its driving model and is not worth reading
+#   horizon_h     how far a run reaches
+#   update_h      how often a new run lands
+#   steps         [[from_h, to_h, step_h], ...] native output steps where they
+#                 are not hourly. Native reading stops where hourly output
+#                 stops (the next model in the chain takes over); Open-Meteo
+#                 interpolates these to hourly
+#   probability   true if the model carries its own rain probability (MOS)
+#   members       ensembles: members including the control run
+#   variables_missing  canonical variables the model does not deliver; a
+#                 chain's `fill` models supply them
+#   thunder       how thunderstorms reach the weather code: "explicit" (the
+#                 model or MOS forecasts them) or "derived" (Open-Meteo derives
+#                 them from instability)
+#   attribution / licence / url   shown on every page that uses the model
+#   retired       ISO date after which the model is skipped (with a notice)
+#   successor     id to suggest instead once retired
+#   maps          Open-Meteo spatial datasets (data_spatial/<name> on AWS open
+#                 data) the model maps are read from, cut to the area by range
+#                 reads (app/providers/spatial.py). Default: [meta] for a
+#                 deterministic model, none for ensembles and MOSMIX
+#   maps_note     said beside the maps when they are not the model's own grid
+
+# ---------------------------------------------------------------- DWD native
+
+[mosmix]
+name = "DWD MOSMIX-L"
+family = "dwd_mosmix"
+kind = "mos"
+origin = "DWD"
+horizon_h = 240
+update_h = 6
+probability = true
+thunder = "explicit"
+attribution = "Deutscher Wetterdienst (DWD)"
+licence = "GeoNutzV"
+url = "https://opendata.dwd.de"
+
+# ---------------------------------------------------------------- DWD ICON
+#
+# Two routes to the same numbers. By default Open-Meteo (`fallback`): one model
+# per request, nearest cell, elevation=nan -- which for ICON is the nearest
+# cell of DWD's own icosahedral grid, a few kB per answer. Optionally the
+# worker (app/worker.py, providers.dwd_icon.enabled) reads DWD's native output
+# itself (opendata.dwd.de/weather/nwp/v1): the same cell, but hundreds of MB
+# per run, because DWD publishes whole fields only.
+
+[icon_d2]
+name = "DWD ICON-D2"
+family = "dwd_icon"
+native = "icon-d2"
+fallback = "openmeteo"
+upstream = "icon_d2"
+meta = "dwd_icon_d2_native"
+kind = "nwp"
+origin = "DWD"
+grid_km = 2.2
+# Measured from the GRIB header (regular-lat-lon product). Warsaw, Lublin and
+# Białystok lie east of 20.34 °E and are outside.
+bbox = [43.18, -3.94, 58.08, 20.34]
+edge_deg = 0.5
+horizon_h = 48
+update_h = 3
+thunder = "explicit"
+# The *_native spatial data is on ICON's triangles; the maps read the
+# regular-grid copy of the same run.
+maps = ["dwd_icon_d2"]
+attribution = "DWD ICON-D2 (native grid)"
+fallback_attribution = "DWD ICON-D2 via Open-Meteo.com"
+licence = "GeoNutzV"
+url = "https://opendata.dwd.de"
+
+[icon_eu]
+name = "DWD ICON-EU"
+family = "dwd_icon"
+native = "icon-eu"
+fallback = "openmeteo"
+upstream = "icon_eu"
+meta = "dwd_icon_eu_native"
+kind = "nwp"
+origin = "DWD"
+grid_km = 6.5
+bbox = [29.5, -23.5, 70.5, 62.5]
+edge_deg = 1.0
+horizon_h = 120
+update_h = 3
+# Hourly to 78 h in the 00/06/12/18 UTC runs; the 03/09/15/21 runs stop at 51 h.
+steps = [[78, 120, 3]]
+thunder = "explicit"
+# The *_native spatial data is on ICON's triangles; the maps read the
+# regular-grid copy of the same run.
+maps = ["dwd_icon_eu"]
+attribution = "DWD ICON-EU (native grid)"
+fallback_attribution = "DWD ICON-EU via Open-Meteo.com"
+licence = "GeoNutzV"
+url = "https://opendata.dwd.de"
+
+# ---------------------------------------------------------------- DWD ICON global via Open-Meteo
+#
+# Not native yet: the global grid is 2.9 million cells, so each field is far
+# larger than the European ones for the same point.
+
+[icon_global]
+name = "DWD ICON (global)"
+family = "openmeteo"
+upstream = "icon_global"
+meta = "dwd_icon"
+kind = "nwp"
+origin = "DWD"
+grid_km = 13
+horizon_h = 180
+update_h = 6
+steps = [[78, 180, 3]]
+variables_missing = ["visibility"]
+thunder = "explicit"
+attribution = "DWD ICON via Open-Meteo.com"
+licence = "CC BY 4.0"
+url = "https://open-meteo.com"
+
+# ---------------------------------------------------------------- ECMWF via Open-Meteo
+
+[ecmwf_ifs]
+name = "ECMWF IFS HRES"
+family = "openmeteo"
+upstream = "ecmwf_ifs"
+meta = "ecmwf_ifs"
+kind = "nwp"
+origin = "ECMWF"
+grid_km = 9
+horizon_h = 360
+update_h = 6
+steps = [[90, 144, 3], [144, 360, 6]]
+thunder = "derived"
+# The 9 km output is on a reduced Gaussian grid; the maps use ECMWF's own
+# 0.25° regular-grid product of the same run.
+maps = ["ecmwf_ifs025"]
+maps_note = "Maps from ECMWF's 0.25° open data of the same run, not the 9 km grid."
+attribution = "ECMWF IFS (CC BY 4.0) via Open-Meteo.com"
+licence = "CC BY 4.0"
+url = "https://www.ecmwf.int"
+
+[ecmwf_aifs]
+name = "ECMWF AIFS"
+family = "openmeteo"
+upstream = "ecmwf_aifs025_single"
+meta = "ecmwf_aifs025_single"
+kind = "nwp"
+origin = "ECMWF"
+grid_km = 25
+horizon_h = 360
+update_h = 6
+steps = [[0, 360, 6]]
+variables_missing = ["wind_gust", "visibility"]
+thunder = "derived"
+attribution = "ECMWF AIFS (CC BY 4.0) via Open-Meteo.com"
+licence = "CC BY 4.0"
+url = "https://www.ecmwf.int"
+
+# ---------------------------------------------------------------- ensembles
+#
+# Used for the rain probability of models that have none of their own: the
+# share of members with at least `rain_threshold_mm` (0.1 mm) in the hour,
+# MOSMIX's R101 definition, member by member. Hours where a model's own output
+# is not hourly (steps) are used only when no later model in the chain has a
+# real one: Open-Meteo interpolates them, and an hourly rain probability from
+# disaggregated 3-hourly sums is not one.
+
+[icon_d2_eps]
+name = "DWD ICON-D2-EPS"
+family = "dwd_icon_ensemble"
+native = "icon-d2-eps"
+fallback = "openmeteo_ensemble"
+upstream = "icon_d2_eps"
+meta = "dwd_icon_d2_eps_native"
+kind = "ensemble"
+origin = "DWD"
+grid_km = 2.2
+bbox = [43.18, -3.94, 58.08, 20.34]
+edge_deg = 0.5
+horizon_h = 48
+update_h = 3
+members = 20
+attribution = "DWD ICON-D2-EPS (native grid)"
+fallback_attribution = "DWD ICON-D2-EPS via Open-Meteo.com"
+licence = "GeoNutzV"
+url = "https://opendata.dwd.de"
+
+[icon_eu_eps]
+name = "DWD ICON-EU-EPS"
+family = "dwd_icon_ensemble"
+native = "icon-eu-eps"
+fallback = "openmeteo_ensemble"
+upstream = "icon_eu_eps"
+meta = "dwd_icon_eu_eps_native"
+kind = "ensemble"
+origin = "DWD"
+grid_km = 13
+bbox = [29.5, -23.5, 70.5, 62.5]
+edge_deg = 1.0
+horizon_h = 120
+update_h = 6
+# Native (v1): hourly to 75 h, then 3-hourly to 120 h.
+steps = [[75, 120, 3]]
+members = 40
+attribution = "DWD ICON-EU-EPS (native grid)"
+fallback_attribution = "DWD ICON-EU-EPS via Open-Meteo.com"
+licence = "GeoNutzV"
+url = "https://opendata.dwd.de"
+
+[ecmwf_ens]
+name = "ECMWF ENS"
+family = "openmeteo_ensemble"
+upstream = "ecmwf_ifs025"
+meta = "ecmwf_ifs025_ensemble"
+kind = "ensemble"
+origin = "ECMWF"
+grid_km = 25
+horizon_h = 360
+update_h = 6
+steps = [[0, 144, 3], [144, 360, 6]]
+members = 51
+attribution = "ECMWF ENS (CC BY 4.0) via Open-Meteo.com"
+licence = "CC BY 4.0"
+url = "https://www.ecmwf.int"
+
+[ecmwf_aifs_ens]
+name = "ECMWF AIFS ENS"
+family = "openmeteo_ensemble"
+upstream = "ecmwf_aifs025"
+meta = "ecmwf_aifs025_ensemble"
+kind = "ensemble"
+origin = "ECMWF"
+grid_km = 25
+horizon_h = 360
+update_h = 6
+steps = [[0, 360, 6]]
+members = 51
+attribution = "ECMWF AIFS ENS (CC BY 4.0) via Open-Meteo.com"
+licence = "CC BY 4.0"
+url = "https://www.ecmwf.int"
+
+# ================================================================ more of Europe (2026-11-24)
+#
+# NOAA, Météo-France and the Met Office through Open-Meteo, so an instance
+# outside Germany can choose its own models. Measured on 2026-11-24 with
+# cell_selection=nearest and elevation=nan: every answer is 2.7-6.6 kB
+# gzipped, the same as ICON's. Domains and horizons come from Open-Meteo's
+# /data/<meta>/static/meta.json, members and reach from real answers.
+#
+# What we learned while adding them:
+# * Short and long runs. ICON-EU, AROME, ARPEGE and the UKV all have runs that
+#   stop early. Open-Meteo patches the hours beyond a short run with the
+#   previous long one, so the run named in the footer is exact only up to
+#   the short run's end. The UKV runs every hour, but most of those runs
+#   reach only about 13 h. An hourly answer goes out to +48 h, and everything
+#   past those 13 h comes from older runs.
+# * AROME HD (1.3 km) has no pressure, cloud cover, radiation, sunshine,
+#   visibility or weather code. It needs AROME 0.025° or another model as a
+#   `fill`, and the admin says so.
+# * MOGREPS-UK gives only the 3 members of the latest run here (it is a
+#   lagged ensemble), so a rain probability from it can be only 0, 33, 67 or
+#   100 %. It is in the catalogue, but the chain check warns against using
+#   it for the probability.
+# * GEFS is stored 3-hourly: an hourly rain probability from it is
+#   interpolated, and is used only where nothing hourly reaches.
+# * The native routes differ more than the models (app/providers/usage.py):
+#   NOAA's NOMADS filter cuts the area and the variables on their server
+#   (3.9 kB per step for 8 fields over 3°x3°). The Met Office (AWS) and the
+#   Météo-France packages are whole domain only, like DWD.
+
+# ---------------------------------------------------------------- NOAA
+
+[gfs]
+name = "NOAA GFS"
+family = "openmeteo"
+upstream = "gfs_global"
+meta = "ncep_gfs013"
+kind = "nwp"
+origin = "NOAA"
+grid_km = 13
+horizon_h = 384
+update_h = 6
+# Hourly to 120 h, then 3-hourly (NOAA's pgrb2 output).
+steps = [[120, 384, 3]]
+thunder = "derived"
+# The 0.13° surface grid has no pressure or gusts; the 0.25° one has.
+maps = ["ncep_gfs013", "ncep_gfs025"]
+attribution = "NOAA GFS via Open-Meteo.com"
+licence = "Public domain (US government)"
+url = "https://www.nco.ncep.noaa.gov/pmb/products/gfs/"
+
+[gefs]
+name = "NOAA GEFS"
+family = "openmeteo_ensemble"
+upstream = "gfs025"
+meta = "ncep_gefs025"
+kind = "ensemble"
+origin = "NOAA"
+grid_km = 25
+horizon_h = 240
+update_h = 6
+# Stored 3-hourly at Open-Meteo (temporal_resolution 10800 s).
+steps = [[0, 240, 3]]
+members = 31
+attribution = "NOAA GEFS via Open-Meteo.com"
+licence = "Public domain (US government)"
+url = "https://www.nco.ncep.noaa.gov/pmb/products/gens/"
+
+# ---------------------------------------------------------------- Météo-France
+
+[arpege_europe]
+name = "Météo-France ARPEGE Europe"
+family = "openmeteo"
+upstream = "meteofrance_arpege_europe"
+meta = "meteofrance_arpege_europe"
+kind = "nwp"
+origin = "Météo-France"
+grid_km = 11
+bbox = [20.0, -32.0, 72.0, 42.0]
+edge_deg = 0.5
+horizon_h = 102
+update_h = 6
+variables_missing = ["visibility"]
+thunder = "derived"
+attribution = "Météo-France ARPEGE via Open-Meteo.com"
+licence = "Licence Ouverte 2.0"
+url = "https://meteo.data.gouv.fr"
+
+[arpege_world]
+name = "Météo-France ARPEGE World"
+family = "openmeteo"
+upstream = "meteofrance_arpege_world"
+meta = "meteofrance_arpege_world025"
+kind = "nwp"
+origin = "Météo-France"
+grid_km = 25
+horizon_h = 102
+update_h = 6
+variables_missing = ["visibility"]
+thunder = "derived"
+attribution = "Météo-France ARPEGE via Open-Meteo.com"
+licence = "Licence Ouverte 2.0"
+url = "https://meteo.data.gouv.fr"
+
+[arome_france]
+name = "Météo-France AROME"
+family = "openmeteo"
+upstream = "meteofrance_arome_france"
+meta = "meteofrance_arome_france0025"
+kind = "nwp"
+origin = "Météo-France"
+grid_km = 2.5
+# EURW1S40: 37.5-55.4 N, 12 W-16 E. Reaches the Rhineland, Hamburg and Berlin.
+bbox = [37.5, -12.0, 55.4, 16.0]
+edge_deg = 0.5
+horizon_h = 51
+update_h = 3
+variables_missing = ["visibility"]
+thunder = "derived"
+attribution = "Météo-France AROME via Open-Meteo.com"
+licence = "Licence Ouverte 2.0"
+url = "https://meteo.data.gouv.fr"
+
+[arome_france_hd]
+name = "Météo-France AROME HD"
+family = "openmeteo"
+upstream = "meteofrance_arome_france_hd"
+meta = "meteofrance_arome_france_hd"
+kind = "nwp"
+origin = "Météo-France"
+grid_km = 1.3
+bbox = [37.5, -12.0, 55.4, 16.0]
+edge_deg = 0.5
+horizon_h = 51
+update_h = 3
+variables_missing = ["pressure", "cloud_cover", "solar_radiation", "sunshine_minutes", "visibility", "weather_code"]
+thunder = "derived"
+attribution = "Météo-France AROME HD via Open-Meteo.com"
+licence = "Licence Ouverte 2.0"
+url = "https://meteo.data.gouv.fr"
+
+# ---------------------------------------------------------------- Met Office
+
+[ukmo_global]
+name = "Met Office Global 10 km"
+family = "openmeteo"
+upstream = "ukmo_global_deterministic_10km"
+meta = "ukmo_global_deterministic_10km"
+kind = "nwp"
+origin = "Met Office"
+grid_km = 10
+horizon_h = 168
+update_h = 6
+# Not checked against the Met Office's own files yet: hourly to 54 h, then
+# 3-hourly, as their open data documentation describes it.
+steps = [[54, 168, 3]]
+thunder = "derived"
+attribution = "Met Office Global via Open-Meteo.com"
+licence = "CC BY-SA 4.0"
+url = "https://registry.opendata.aws/met-office-global-deterministic/"
+
+[ukmo_ukv]
+name = "Met Office UKV 2 km"
+family = "openmeteo"
+upstream = "ukmo_uk_deterministic_2km"
+meta = "ukmo_uk_deterministic_2km"
+kind = "nwp"
+origin = "Met Office"
+grid_km = 2
+# A rectangle on a Lambert azimuthal equal-area projection centred at
+# 54.9 N 2.5 W, x -1158..924 km, y -1036..902 km: found 2026-11-24 by
+# bisecting Open-Meteo's answers (its own meta.json BBOX is not the domain).
+# At 52.5 N the east edge is 11.2 E: Hamburg is inside, Berlin is not.
+# `bbox` is only the enclosing box.
+laea = [54.9, -2.5, -1158, 924, -1036, 902]
+bbox = [44.5, -24.6, 63.0, 15.4]
+edge_deg = 0.5
+horizon_h = 54
+update_h = 1
+thunder = "derived"
+attribution = "Met Office UKV via Open-Meteo.com"
+licence = "CC BY-SA 4.0"
+url = "https://registry.opendata.aws/met-office-uk-deterministic/"
+
+[mogreps_g]
+name = "Met Office MOGREPS-G"
+family = "openmeteo_ensemble"
+upstream = "ukmo_global_ensemble_20km"
+meta = "ukmo_global_ensemble_20km"
+kind = "ensemble"
+origin = "Met Office"
+grid_km = 20
+horizon_h = 240
+update_h = 6
+# Treated as 3-hourly until checked: Open-Meteo reports hourly storage.
+steps = [[0, 240, 3]]
+members = 18
+attribution = "Met Office MOGREPS-G via Open-Meteo.com"
+licence = "CC BY-SA 4.0"
+url = "https://www.metoffice.gov.uk"
+
+[mogreps_uk]
+name = "Met Office MOGREPS-UK"
+family = "openmeteo_ensemble"
+upstream = "ukmo_uk_ensemble_2km"
+meta = "ukmo_uk_ensemble_2km"
+kind = "ensemble"
+origin = "Met Office"
+grid_km = 2
+# The UKV's grid (assumed the same; not bisected separately).
+laea = [54.9, -2.5, -1158, 924, -1036, 902]
+bbox = [44.5, -24.6, 63.0, 15.4]
+edge_deg = 0.5
+horizon_h = 120
+update_h = 1
+# Only the latest run's 3 members: see the note at the top of this block.
+members = 3
+attribution = "Met Office MOGREPS-UK via Open-Meteo.com"
+licence = "CC BY-SA 4.0"
+url = "https://www.metoffice.gov.uk"

@@ -1,0 +1,248 @@
+/* ARCHIVED: the EF31 look, replaced by the neutral theme.css on 2026-11-11.
+   To bring it back, load /themes/ef31.css instead of /theme.css (and the
+   mascot drawings in /mascot/ef31/ via config.json "mascot.images").
+
+   The look of the site, in one place.
+
+   Everything brand-specific lives here: the palette, the two typefaces, the
+   backdrop and how see-through the cards are. The layout in style.css,
+   display.css and embed.css only ever reads the tokens below, so a fork for
+   another convention re-brands the site by editing this file and nothing else.
+
+   EF31 -- "Midnight at the Lab". Deep midnight violet as the night, glassware
+   cards, and the three things that glow in a lab after hours: acid lime, neon
+   mint and magenta. Faint graph paper behind it all, like a lab notebook.
+
+   The index colours (green to pink) are NOT here on purpose. They come from the
+   server (app/fsi.py, BANDS) so the page, the board, the widget and the API
+   agree on them -- and they stay exactly what they were.
+
+   Loaded before style.css / display.css / embed.css by every page. */
+
+/* ---------- Typefaces ----------
+
+   Self-hosted rather than pulled from Google: a German court has held that
+   loading Google Fonts hands the visitor's address to Google without consent,
+   and the files also have to work on a congested convention network and from
+   the offline copy. Both are variable fonts, so one file covers every weight.
+
+   Fredoka -- rounded and friendly, for headings, the title and the big score.
+   Nunito  -- rounded to match, very legible small, and its digits are all the
+              same width, so columns of numbers stay lined up.
+
+   To try another pairing, download the woff2 files (fontsource.org has them
+   all), drop them into /vendor/fonts and change the two families below. */
+
+@font-face {
+  font-family: "Fredoka";
+  src: url("/vendor/fonts/fredoka-latin-wght-normal.woff2") format("woff2");
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Nunito";
+  src: url("/vendor/fonts/nunito-latin-wght-normal.woff2") format("woff2");
+  font-weight: 200 1000;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* The palette is dark, so the site is dark by design rather than following
+     the system theme. Declared, so native controls (menus, checkboxes,
+     scrollbars) come up dark too. */
+  color-scheme: dark;
+
+  --font-display: "Fredoka", "Nunito", system-ui, sans-serif;
+  --font-body: "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Instrument readouts: small labels and timestamps, used sparingly. */
+  --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, Consolas, monospace;
+
+  /* ---------- EF31 palette: Midnight at the Lab ---------- */
+  --ef31-violet: #4011f4;      /* electric violet: the lab's own light */
+  --ef31-midnight: #0d0335;    /* the night outside */
+  --ef31-magenta: #ff05cd;     /* neon magenta */
+  --ef31-lavender: #d9d0fb;    /* text */
+  --ef31-lilac: #8f76f4;       /* quiet text and lines */
+  --ef31-indigo: #230698;      /* glassware */
+  --ef31-acid: #c5f411;        /* acid lime: the brightest thing in the room */
+  --ef31-acid-soft: #e8f9a4;
+  --ef31-mint: #07fdb3;        /* neon mint */
+  --ef31-mint-soft: #ccfff0;
+
+  /* ---------- The backdrop ----------
+     Soft blobs of colour drifting behind everything, over graph paper.
+     --backdrop-base is what shows between them, and stays dark so the text on
+     the cards keeps its contrast. */
+  --backdrop-base: var(--ef31-midnight);
+  --blob-1: var(--ef31-violet);
+  --blob-2: var(--ef31-magenta);
+  --blob-3: var(--ef31-mint);
+  --blob-4: var(--ef31-indigo);
+  --blob-5: var(--ef31-acid);
+  --blob-6: var(--ef31-lilac);
+  --blob-strength: 0.36;
+  --grid-line: color-mix(in srgb, var(--ef31-lilac) 9%, transparent);
+  --grid-size: 34px;
+
+  /* ---------- Roles ---------- */
+  --bg: var(--backdrop-base);
+  /* Cards are frosted glassware over the backdrop: the colour shows through,
+     blurred, and the card is dark enough that text on it stays readable. */
+  --card-solid: color-mix(in srgb, var(--ef31-indigo) 42%, var(--ef31-midnight));
+  --card: color-mix(in srgb, var(--card-solid) 86%, transparent);
+  --surface-2: color-mix(in srgb, var(--ef31-indigo) 55%, var(--ef31-midnight)); /* controls */
+  --glass-blur: 18px;
+  --glass-edge: color-mix(in srgb, var(--ef31-lavender) 14%, transparent);
+  /* The bright rim along the top of a piece of glassware. */
+  --glass-rim: inset 0 1px 0 color-mix(in srgb, #fff 10%, transparent);
+  --inset: color-mix(in srgb, #05011a 72%, transparent);
+  --text: var(--ef31-lavender);
+  --text-strong: color-mix(in srgb, var(--ef31-lavender) 45%, #fff);
+  --muted: color-mix(in srgb, var(--ef31-lavender) 58%, var(--ef31-lilac));
+  --border: var(--glass-edge);
+  --accent: var(--ef31-acid);
+  --accent-ink: var(--ef31-midnight);
+  --link: var(--ef31-mint);
+  --highlight: var(--ef31-magenta);
+  --eyebrow: var(--ef31-mint);
+  --notice: var(--ef31-acid);
+  /* "Avoid" written out in text, readable on the dark: the index's own pink
+     (bad band, #f13ca3) lifted towards white. */
+  --avoid-text: #ff8fd6;
+  --good-text: #6fe06b;
+  --title-gradient: linear-gradient(
+    96deg,
+    var(--ef31-mint-soft) 0%,
+    var(--ef31-lavender) 28%,
+    var(--ef31-magenta) 62%,
+    var(--ef31-acid) 100%
+  );
+  /* The "now" line on the charts. A plain red: magenta is too close to the
+     worst band, and DWD's severe red only ever appears as a wide hatched band. */
+  --now: #ff2f2f;
+  --radius: 20px;
+  --radius-small: 12px;
+  /* Lift, not glow: dark and close, so no card ever looks lit from behind. */
+  --shadow: 0 6px 18px rgb(3 0 18 / 38%);
+  /* A temperature on the colour of the lab: cool mint, mild lime, hot magenta. */
+  --temp-cold: #7fb2ff;
+  --temp-cool: var(--ef31-mint);
+  --temp-mild: var(--ef31-acid);
+  --temp-warm: #ffb02e;
+  --temp-hot: var(--ef31-magenta);
+  /* Rain chance, from nothing to "take it seriously" (≥ 80 %). */
+  --rain: #7cc8ff;
+
+  /* Layout colours tokenised when the neutral theme arrived. */
+  --hatch-dark: rgb(13 3 53 / 62%);
+  --hatch-light: rgb(13 3 53 / 28%);
+  --map-bg: #070120;
+  --map-credit-bg: rgb(9 2 38 / 72%);
+  --preview-bg: #1b1530;
+  --basemap-filter: invert(1) sepia(0.4) hue-rotate(185deg) saturate(1.8) brightness(0.9) contrast(0.95);
+  --tint: var(--ef31-violet);
+  --tint-2: var(--ef31-magenta);
+  --tint-line: var(--ef31-lilac);
+  --ink-dark: var(--ef31-midnight);
+  --info: var(--ef31-lilac);
+
+  /* The brand mark: an Erlenmeyer flask with something glowing in it. */
+  --brand-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%2307fdb3'/%3E%3Cstop offset='1' stop-color='%23c5f411'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M12 3h8M13 3v8.5L5.6 24.8A3 3 0 0 0 8.2 29h15.6a3 3 0 0 0 2.6-4.2L19 11.5V3' fill='none' stroke='%23d9d0fb' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M9.4 18h13.2l3 6.6A2 2 0 0 1 23.8 27H8.2a2 2 0 0 1-1.8-2.4Z' fill='url(%23g)'/%3E%3Ccircle cx='14' cy='22.5' r='1.5' fill='%230d0335' opacity='.45'/%3E%3Ccircle cx='18.6' cy='20.4' r='1' fill='%230d0335' opacity='.45'/%3E%3Ccircle cx='17' cy='14' r='1.2' fill='%23ff05cd'/%3E%3Ccircle cx='15' cy='8.6' r='.9' fill='%23ff05cd' opacity='.7'/%3E%3C/svg%3E");
+}
+
+html { background: var(--backdrop-base); }
+
+/* ---------- Backdrop ---------- */
+
+/* Behind the whole page and fixed to the window, so it does not scroll away.
+   The blobs are radial gradients that already fade to nothing, which is what
+   makes them read as blurred; a real blur filter over areas this size costs
+   frames on exactly the cheap phones the site has to work on. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--backdrop-base);
+}
+
+/* Graph paper, fading out towards the edges like a page under a desk lamp. */
+.backdrop::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: var(--grid-size) var(--grid-size);
+  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 35%, #000 20%, transparent 85%);
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 35%, #000 20%, transparent 85%);
+}
+
+.backdrop i {
+  position: absolute;
+  width: 62vmax;
+  height: 62vmax;
+  border-radius: 50%;
+  background: radial-gradient(circle at center, var(--c) 0%, transparent 66%);
+  opacity: var(--blob-strength);
+  animation: blob-drift 46s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.backdrop i:nth-child(1) { --c: var(--blob-1); top: -24vmax; left: -18vmax; }
+.backdrop i:nth-child(2) { --c: var(--blob-2); top: -14vmax; right: -28vmax; opacity: calc(var(--blob-strength) * 0.75); animation-duration: 54s; animation-delay: -12s; }
+.backdrop i:nth-child(3) { --c: var(--blob-3); top: 42vh; left: -30vmax; opacity: calc(var(--blob-strength) * 0.5); animation-duration: 61s; animation-delay: -30s; }
+.backdrop i:nth-child(4) { --c: var(--blob-4); bottom: -30vmax; right: -14vmax; opacity: calc(var(--blob-strength) * 1.6); animation-duration: 50s; animation-delay: -5s; }
+.backdrop i:nth-child(5) { --c: var(--blob-5); top: 34vh; right: -34vmax; opacity: calc(var(--blob-strength) * 0.3); animation-duration: 66s; animation-delay: -40s; }
+.backdrop i:nth-child(6) { --c: var(--blob-6); bottom: -26vmax; left: -6vmax; opacity: calc(var(--blob-strength) * 0.7); animation-duration: 58s; animation-delay: -22s; }
+
+/* A soft darkening over the middle, where the cards are, so the colour stays
+   at the edges and never sits right behind a line of text. */
+.backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: radial-gradient(ellipse 70% 80% at 50% 45%, rgb(9 2 38 / 58%), transparent 78%);
+}
+
+@keyframes blob-drift {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(6vmax, 4vmax, 0) scale(1.12); }
+  to { transform: translate3d(-4vmax, 8vmax, 0) scale(0.94); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop i { animation: none; }
+}
+
+/* ---------- Glass ---------- */
+
+/* Anything frosted. Without backdrop-filter (older browsers) the card would
+   show the colour behind it sharp and bright, so it goes nearly opaque. */
+.glass {
+  background: var(--card);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-rim), var(--shadow);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --card: color-mix(in srgb, var(--card-solid) 96%, transparent); }
+}
+
+/* The brand mark, wherever it appears. */
+.brand-mark {
+  display: inline-block;
+  flex: none;
+  width: 1.45rem;
+  height: 1.45rem;
+  background: var(--brand-mark) center / contain no-repeat;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--ef31-acid) 45%, transparent));
+}

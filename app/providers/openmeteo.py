@@ -1,0 +1,410 @@
+"""The Open-Meteo family: ICON, ECMWF and their ensembles through one API.
+
+What Open-Meteo serves is model output, not MOS, but it is processed on the way.
+By default it picks a grid cell "on land with similar elevation" (from a 90 m
+terrain model, possibly kilometres away), corrects for the difference in height,
+blends models (`best_match`) and interpolates coarser output steps to hourly.
+This adapter turns off what can be turned off:
+
+* one model per request (``models=<upstream>``), never ``best_match``;
+* ``cell_selection=nearest``: the nearest grid cell, whatever it is;
+* ``elevation=nan``: no downscaling, the cell's own model elevation.
+
+What remains Open-Meteo's is the hourly interpolation of 3- and 6-hourly steps
+and the stitching of elapsed hours from earlier runs. The interpolated hours
+are reported (``interpolated``: from the catalogue's ``steps`` and the run's
+start), so the chain can prefer a model with real output for them. Which run a
+forecast comes from is read from Open-Meteo's model metadata; for the DWD
+models that is the ``*_native`` dataset (the older ids stopped updating on
+2026-10-06). Metadata that cannot be right -- its data ends before now --
+reports the run as not confirmed.
+
+Free use is for non-commercial sites -- a volunteer site with a tip jar is named
+as one in their terms -- up to 10,000 calls a day. Self-hosting Open-Meteo or a
+paid key only changes the URLs and ``api_key`` in ``providers.openmeteo``.
+"""
+
+from __future__ import annotations
+
+import logging
+import math
+import threading
+import time
+from collections import deque
+from datetime import date, datetime, timedelta, timezone
+from typing import Any, Dict, List, Optional
+
+from app.config import settings
+from app.dwd.client import TTLCache, cache, get_session
+from app.meteo import relative_humidity
+from app.models import WeatherPoint
+from app.providers.catalogue import Model
+
+logger = logging.getLogger(__name__)
+
+#: Open-Meteo hourly variable -> (WeatherPoint field, converter).
+HOURLY = {
+    "temperature_2m": ("temperature", float),
+    "dew_point_2m": ("dewpoint", float),
+    "relative_humidity_2m": ("humidity", float),
+    "wind_speed_10m": ("wind_speed", float),  # m/s: wind_speed_unit=ms
+    "wind_gusts_10m": ("wind_gust", float),  # max of the preceding hour
+    "wind_direction_10m": ("wind_direction", float),
+    "pressure_msl": ("pressure", float),
+    "cloud_cover": ("cloud_cover", float),  # total, where MOSMIX gives effective
+    "precipitation": ("precipitation", float),  # sum of the preceding hour
+    "shortwave_radiation": ("solar_radiation", float),  # mean of the preceding hour
+    "sunshine_duration": ("sunshine_minutes", lambda v: v / 60.0),  # s -> min
+    "visibility": ("visibility", float),
+    "weather_code": ("weather_code", int),  # WMO 4677 subset, like MOSMIX ww
+}
+
+#: A metadata answer is trusted for this long; a new run lands every 1-6 h.
+META_TTL = 600
+#: A forecast whose run is confirmed is keyed by that run and kept until the
+#: next one; one whose run cannot be confirmed is refreshed on this clock.
+UNCONFIRMED_TTL = 1800
+CONFIRMED_TTL = 12 * 3600
+
+#: Each entry is one model at one point, a few hundred points of a few fields.
+forecast_cache = TTLCache(max_entries=96)
+
+
+class ProviderError(RuntimeError):
+    pass
+
+
+# ---------------------------------------------------------------- usage
+
+#: The free tier, from open-meteo.com/en/terms: calls a minute, an hour, a
+#: day and a month. A paid key or an own server lifts them.
+LIMITS = {"minute": 600, "hour": 5_000, "day": 10_000, "month": 300_000}
+
+_calls: Dict[date, int] = {}
+_minute: "deque[float]" = deque()
+_calls_lock = threading.Lock()
+
+
+def _count_call() -> None:
+    """One request sent: counted here (today, the last minute) and per hour
+    in the store, which keeps a month for the admin's health page."""
+    now = datetime.now(timezone.utc)
+    today = now.date()
+    with _calls_lock:
+        for old in [d for d in _calls if d != today]:
+            del _calls[old]
+        _calls[today] = _calls.get(today, 0) + 1
+        _minute.append(time.monotonic())
+        while _minute and _minute[0] < time.monotonic() - 60:
+            _minute.popleft()
+    try:
+        from app import store  # noqa: PLC0415 - the store imports config, not us
+
+        store.add_call("openmeteo", now)
+    except Exception as exc:  # noqa: BLE001 - counting must never cost a forecast
+        logger.debug("Could not count the Open-Meteo call: %s", exc)
+
+
+def calls_today() -> int:
+    """API calls made today (UTC), against the free tier's 10,000."""
+    return _calls.get(datetime.now(timezone.utc).date(), 0)
+
+
+def calls_last_minute() -> int:
+    with _calls_lock:
+        while _minute and _minute[0] < time.monotonic() - 60:
+            _minute.popleft()
+        return len(_minute)
+
+
+def usage(now: Optional[datetime] = None) -> Dict[str, Any]:
+    """Requests against the free tier's limits: this minute (since the start,
+    in memory), this hour, today, this month and each of the last 30 days
+    (from the store, so they survive a restart). Open-Meteo itself may count
+    a request with many variables as more than one call, so these are a
+    lower bound."""
+    from app import store  # noqa: PLC0415
+
+    now = now or datetime.now(timezone.utc)
+    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    since = min(month_start, now - timedelta(days=30))
+    rows = store.calls("openmeteo", since)
+    hour_key = now.strftime("%Y-%m-%dT%H")
+    day_key = now.strftime("%Y-%m-%d")
+    month_key = now.strftime("%Y-%m")
+    by_day: Dict[str, int] = {}
+    hours_today: Dict[str, int] = {}
+    for hour, n in rows:
+        by_day[hour[:10]] = by_day.get(hour[:10], 0) + n
+        if hour.startswith(day_key):
+            hours_today[hour[11:13]] = n
+    days = []
+    for back in range(29, -1, -1):
+        key = (now - timedelta(days=back)).strftime("%Y-%m-%d")
+        days.append({"day": key, "calls": by_day.get(key, 0)})
+    options = _options()
+    return {
+        "limits": LIMITS,
+        "own_server_or_key": bool(options.get("api_key") or options.get("forecast_url")),
+        "minute": calls_last_minute(),
+        "hour": sum(n for hour, n in rows if hour == hour_key),
+        "day": by_day.get(day_key, 0),
+        "month": sum(n for hour, n in rows if hour.startswith(month_key)),
+        "days": days,
+        "hours_today": [{"hour": f"{h:02d}", "calls": hours_today.get(f"{h:02d}", 0)} for h in range(24)],
+    }
+
+
+# ---------------------------------------------------------------- http
+
+
+def _options() -> Dict[str, Any]:
+    return settings.providers.get("openmeteo") or {}
+
+
+def _get(url: str, params: Dict[str, Any]) -> Dict[str, Any]:
+    key = _options().get("api_key")
+    if key:
+        params = {**params, "apikey": key}
+    _count_call()
+    response = get_session().get(url, params=params, timeout=settings.request_timeout)
+    try:
+        payload = response.json()
+    except ValueError:
+        payload = None
+    if response.status_code != 200 or not isinstance(payload, dict) or payload.get("error"):
+        reason = (payload or {}).get("reason") if isinstance(payload, dict) else None
+        raise ProviderError(f"Open-Meteo {response.status_code}: {reason or 'no usable answer'}")
+    return payload
+
+
+def _stamp(value: Any) -> Optional[datetime]:
+    if value is None:
+        return None
+    try:
+        return datetime.fromtimestamp(int(value), timezone.utc)
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def meta_of(model: Model) -> Optional[Dict[str, Any]]:
+    """Open-Meteo's metadata for ``model`` (cached ten minutes), or None."""
+    if not model.meta:
+        return None
+
+    def _fetch() -> Dict[str, Any]:
+        url = _options().get("meta_url", "https://api.open-meteo.com/data/{meta}/static/meta.json")
+        response = get_session().get(url.format(meta=model.meta), timeout=settings.request_timeout)
+        response.raise_for_status()
+        return response.json()
+
+    try:
+        return cache.get_or_fetch(f"om:meta:{model.meta}", META_TTL, _fetch)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Open-Meteo metadata for %s unavailable: %s", model.id, exc)
+        return None
+
+
+def model_health(model: Model) -> Dict[str, Any]:
+    from app.providers import health  # noqa: PLC0415
+
+    return health.model_health(model)
+
+
+def run_info(model: Model) -> Dict[str, Any]:
+    """Which run Open-Meteo is serving for ``model``, as far as it says.
+
+    ``confirmed`` is False when the metadata cannot be right: its data ends
+    before now, while the API is plainly serving current hours."""
+    if not model.meta:
+        return {"init": None, "available": None, "confirmed": False}
+
+    def _fetch() -> Dict[str, Any]:
+        url = _options().get("meta_url", "https://api.open-meteo.com/data/{meta}/static/meta.json")
+        response = get_session().get(url.format(meta=model.meta), timeout=settings.request_timeout)
+        response.raise_for_status()
+        return response.json()
+
+    try:
+        meta = cache.get_or_fetch(f"om:meta:{model.meta}", META_TTL, _fetch)
+    except Exception as exc:  # noqa: BLE001 - the forecast stands without it
+        logger.warning("Open-Meteo metadata for %s unavailable: %s", model.id, exc)
+        return {"init": None, "available": None, "confirmed": False}
+    init = _stamp(meta.get("last_run_initialisation_time"))
+    end = _stamp(meta.get("data_end_time"))
+    now = datetime.now(timezone.utc)
+    confirmed = init is not None and end is not None and end > now
+    return {
+        "init": init if confirmed else None,
+        "available": _stamp(meta.get("last_run_availability_time")) if confirmed else None,
+        "confirmed": confirmed,
+    }
+
+
+def _common(model: Model, latitude: float, longitude: float, hours: int) -> Dict[str, Any]:
+    return {
+        "latitude": round(latitude, 4),
+        "longitude": round(longitude, 4),
+        "models": model.upstream,
+        "cell_selection": _options().get("cell_selection", "nearest"),
+        "timeformat": "unixtime",
+        "timezone": "GMT",
+        "past_days": 1,
+        # Days counted from today, so a horizon reaching into the day after
+        # next needs one more than hours/24 suggests.
+        "forecast_days": max(1, min(16, math.ceil(hours / 24) + 1)),
+    }
+
+
+def _cache_key(kind: str, model: Model, latitude: float, longitude: float, hours: int, run: Dict[str, Any]) -> tuple:
+    if run["confirmed"]:
+        when, ttl = run["init"].isoformat(), CONFIRMED_TTL
+    else:
+        when, ttl = "unconfirmed", UNCONFIRMED_TTL
+    return f"om:{kind}:{model.id}:{latitude:.3f}:{longitude:.3f}:{hours}:{when}", ttl
+
+
+def interpolated(model: Model, times, run: Optional[datetime]) -> frozenset:
+    """The hours Open-Meteo filled in between the model's own steps: further
+    from the run's start than its output is hourly (``steps`` in the
+    catalogue). Without a confirmed run the start is assumed to be the newest
+    one that would normally be out by now.
+
+    For ICON-EU a short run (03/09/15/21 UTC, to 51 h) is stitched onto the
+    previous long run beyond its end, so the hourly reach can be off by those
+    three hours there."""
+    reach = model.hourly_until_h
+    if reach >= model.horizon_h:
+        return frozenset()
+    if run is None:
+        guess = datetime.now(timezone.utc) - timedelta(hours=model.update_h + 3)
+        run = guess.replace(minute=0, second=0, microsecond=0, hour=guess.hour - guess.hour % model.update_h)
+    limit = run + timedelta(hours=reach)
+    return frozenset(at for at in times if at > limit)
+
+
+def _window(hours: int) -> tuple:
+    now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    return now - timedelta(hours=36), now + timedelta(hours=hours)
+
+
+# ---------------------------------------------------------------- deterministic
+
+
+def parse_forecast(payload: Dict[str, Any], model: Model, hours: int) -> List[WeatherPoint]:
+    """The hourly answer as WeatherPoints. Public for the tests."""
+    hourly = payload.get("hourly") or {}
+    times = hourly.get("time") or []
+    lo, hi = _window(hours)
+    points: List[WeatherPoint] = []
+    for index, raw_time in enumerate(times):
+        at = _stamp(raw_time)
+        if at is None or not (lo <= at <= hi):
+            continue
+        point = WeatherPoint(time=at, source=model.id)
+        for name, (field, convert) in HOURLY.items():
+            values = hourly.get(name)
+            if not values or index >= len(values) or values[index] is None:
+                continue
+            setattr(point, field, round(convert(values[index]), 2) if field != "weather_code" else convert(values[index]))
+        if point.temperature is None:
+            continue  # beyond this model's reach: Open-Meteo pads with nulls
+        # The same humidity MOSMIX's points carry, from the same two numbers.
+        if point.dewpoint is not None:
+            point.humidity = relative_humidity(point.temperature, point.dewpoint)
+        points.append(point)
+    return points
+
+
+def fetch(model: Model, latitude: float, longitude: float, hours: int) -> Dict[str, Any]:
+    run = run_info(model)
+    key, ttl = _cache_key("fc", model, latitude, longitude, hours, run)
+
+    def _fetch() -> Dict[str, Any]:
+        params = _common(model, latitude, longitude, hours)
+        params.update(
+            {
+                "hourly": ",".join(HOURLY),
+                "wind_speed_unit": "ms",
+            }
+        )
+        if not _options().get("downscaling", False):
+            params["elevation"] = "nan"
+        url = _options().get("forecast_url", "https://api.open-meteo.com/v1/forecast")
+        payload = _get(url, params)
+        points = parse_forecast(payload, model, hours)
+        if not points:
+            raise ProviderError(f"Open-Meteo returned no {model.name} hours for this point")
+        logger.info(
+            "Open-Meteo %s at %.3f,%.3f: %d hours, run %s",
+            model.id, latitude, longitude, len(points),
+            run["init"].isoformat() if run["init"] else "not confirmed",
+        )
+        return {
+            "points": points,
+            "issued": run["init"],
+            "run_confirmed": run["confirmed"],
+            "interpolated": interpolated(model, [p.time for p in points], run["init"]),
+            "grid": {
+                "latitude": payload.get("latitude"),
+                "longitude": payload.get("longitude"),
+                "elevation": payload.get("elevation"),
+            },
+        }
+
+    return forecast_cache.get_or_fetch(key, ttl, _fetch)
+
+
+# ---------------------------------------------------------------- ensembles
+
+
+def parse_probability(
+    payload: Dict[str, Any], model: Model, hours: int, threshold: float
+) -> Dict[datetime, float]:
+    """Hour -> share of members (%) with at least ``threshold`` mm.
+
+    Open-Meteo lists the control run as ``precipitation`` and the others as
+    ``precipitation_memberNN``. An hour where fewer than half the members
+    answer is left out rather than computed from a remnant."""
+    hourly = payload.get("hourly") or {}
+    times = hourly.get("time") or []
+    series = [values for name, values in hourly.items() if name == "precipitation" or name.startswith("precipitation_member")]
+    expected = model.members or len(series)
+    lo, hi = _window(hours)
+    out: Dict[datetime, float] = {}
+    for index, raw_time in enumerate(times):
+        at = _stamp(raw_time)
+        if at is None or not (lo <= at <= hi):
+            continue
+        values = [s[index] for s in series if index < len(s) and s[index] is not None]
+        if not values or len(values) < expected / 2:
+            continue
+        # A hair under the threshold: the values arrive rounded to 0.1 mm.
+        wet = sum(1 for v in values if v >= threshold - 1e-6)
+        out[at] = round(100.0 * wet / len(values), 1)
+    return out
+
+
+def fetch_probability(
+    model: Model, latitude: float, longitude: float, hours: int, threshold: float
+) -> Dict[str, Any]:
+    run = run_info(model)
+    key, ttl = _cache_key(f"ens{threshold:g}", model, latitude, longitude, hours, run)
+
+    def _fetch() -> Dict[str, Any]:
+        params = _common(model, latitude, longitude, hours)
+        params["hourly"] = "precipitation"
+        url = _options().get("ensemble_url", "https://ensemble-api.open-meteo.com/v1/ensemble")
+        payload = _get(url, params)
+        probability = parse_probability(payload, model, hours, threshold)
+        if not probability:
+            raise ProviderError(f"Open-Meteo returned no {model.name} members for this point")
+        return {
+            "probability": probability,
+            "issued": run["init"],
+            "run_confirmed": run["confirmed"],
+            "interpolated": interpolated(model, list(probability), run["init"]),
+            "members": model.members,
+        }
+
+    return forecast_cache.get_or_fetch(key, ttl, _fetch)

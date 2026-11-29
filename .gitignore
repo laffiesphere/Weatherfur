@@ -3,3 +3,8 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .env
+# An instance's own files (see docker-compose.yml).
+data/*
+!data/README.md
+# Source of the cat video (8.5 MB, kept locally; the site uses cat_lick.mp4/.webm).
+media/cat_lick.gif

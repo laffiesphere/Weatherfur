@@ -58,6 +58,13 @@ TYPES = {
     66: "wind",
 }
 
+#: Kinds that are official weather warnings but no danger to someone in a suit.
+#: Fog is the one that matters: DWD warns for it because of traffic, and on foot
+#: in a fursuit it changes nothing -- it is cool, still and dry, if anything a
+#: good hour. It is still listed with the rest; it just never turns the mascot
+#: to "danger" or reads as an alarm.
+NON_HAZARD_KINDS = frozenset({"fog"})
+
 #: DWD level -> (severity, colour). 1-5 is the standard weather scale;
 #: 50/51 are the separate heat-health warnings.
 LEVELS = {
@@ -124,6 +131,7 @@ def _normalise(entry: Dict[str, Any], advance_notice: bool = False, lang: str = 
         start=_parse_time(entry.get("start")),
         end=_parse_time(entry.get("end")),
         color=color,
+        hazard=kind not in NON_HAZARD_KINDS,
     )
 
 
@@ -160,7 +168,15 @@ def _parse_feed(payload: bytes, warncells: List[str], lang: str = "en") -> List[
                 collected.append(warning)
 
     order = {"extreme": 0, "severe": 1, "moderate": 2, "minor": 3}
-    collected.sort(key=lambda w: (order.get(w.severity, 9), w.start or datetime.max.replace(tzinfo=timezone.utc)))
+    # Hazards first: the first warning is the one the page puts in its headline,
+    # and a fog notice must not take that spot from a thunderstorm.
+    collected.sort(
+        key=lambda w: (
+            not w.hazard,
+            order.get(w.severity, 9),
+            w.start or datetime.max.replace(tzinfo=timezone.utc),
+        )
+    )
 
     logger.info("Warnings for %s: %d active", ",".join(warncells), len(collected))
     return collected

@@ -1,0 +1,191 @@
+"""An instance's own area and models (2026-11-24): the catalogue's new
+models, the area's limits, the data estimate, the chain as the default, and
+the furcasters' switch."""
+
+from __future__ import annotations
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import auth, instance
+from app.main import app
+from app.providers import catalogue, chain, health, usage
+from app.providers import sources as provider_sources
+from tests.test_admin import W, admin_client
+
+BERLIN = (51.5, 12.0, 53.5, 15.0)
+CHAIN = {"forecast": [{"model": "arome_france", "until_h": 45}, "gfs"], "probability": ["gefs"]}
+
+
+def test_new_models_are_in_the_catalogue():
+    models = catalogue.models()
+    for model_id in ("gfs", "gefs", "arpege_europe", "arpege_world", "arome_france", "arome_france_hd",
+                     "ukmo_global", "ukmo_ukv", "mogreps_g", "mogreps_uk"):
+        assert model_id in models
+    assert models["gefs"].members == 31
+    assert models["arome_france"].covers(52.52, 13.40)[0]  # AROME reaches Berlin
+    assert not models["arome_france"].covers(52.23, 21.0)[0]  # but not Warsaw
+
+
+def test_the_chain_warns_about_thin_ensembles_and_missing_variables():
+    parsed = provider_sources.parse({"forecast": ["arome_france_hd"], "probability": ["mogreps_uk"]})
+    text = " ".join(parsed.warnings())
+    assert "only 3 members" in text
+    assert "cloud cover" in text
+    filled = provider_sources.parse({"forecast": ["arome_france_hd"], "fill": ["arome_france"], "probability": ["gefs"]})
+    assert not any("no fill model" in w for w in filled.warnings())
+
+
+def test_an_area_is_never_a_whole_domain():
+    with pytest.raises(instance.InstanceError):
+        instance.review((30, -20, 70, 40), ["gfs"], None)  # beyond the cap
+    review = instance.review((40, -10, 54, 10), ["icon_d2"], {"forecast": ["icon_d2"]})
+    assert any("ICON-D2 domain" in p for p in review["problems"])
+    assert not instance.review(BERLIN, ["icon_d2"], {"forecast": ["icon_d2"]})["problems"]
+
+
+def test_a_chain_may_only_use_allowed_models():
+    review = instance.review(BERLIN, ["gfs"], {"forecast": ["icon_d2"]})
+    assert any("not allowed" in p for p in review["problems"])
+
+
+def test_a_server_side_crop_grows_with_the_area_and_a_whole_domain_does_not():
+    gfs, d2 = catalogue.get("gfs"), catalogue.get("icon_d2")
+    small, large = (52, 13, 53, 14), (50, 10, 55, 17)
+    assert usage.native_cost(gfs, small)["mb_per_run"] < usage.native_cost(gfs, large)["mb_per_run"]
+    assert usage.native_cost(gfs, small)["mb_per_run"] < 1  # a few kB per step
+    assert usage.native_cost(d2, small)["mb_per_run"] == usage.native_cost(d2, large)["mb_per_run"] == 350
+    est = usage.estimate(BERLIN, ["gfs", "gefs"], 2)
+    assert est["openmeteo"]["calls_per_day"] == 16  # 4 runs a day, 2 models, 2 places
+
+
+def test_the_saved_chain_becomes_the_default(monkeypatch):
+    assert chain.default_sources().mosmix_only
+    instance.save(BERLIN, ["arome_france", "gfs", "gefs"], CHAIN, furcasters_may_switch=False)
+    assert chain.default_sources().models() == ["arome_france", "gfs", "gefs"]
+    assert instance.history()[0]["by"] == "admin"
+
+
+def test_furcasters_switch_only_when_allowed_and_the_admin_can_put_it_back():
+    instance.save(BERLIN, ["arome_france", "gfs", "gefs"], CHAIN, furcasters_may_switch=False)
+    with pytest.raises(instance.InstanceError):
+        instance.switch_chain({"forecast": ["gfs"]}, by="furcaster Laffie")
+    instance.save(BERLIN, ["arome_france", "gfs", "gefs"], CHAIN, furcasters_may_switch=True)
+    with pytest.raises(instance.InstanceError):
+        instance.switch_chain({"forecast": ["icon_d2"]}, by="furcaster Laffie")  # not allowed
+    instance.switch_chain({"forecast": ["gfs", "arome_france"], "probability": ["gefs"]}, by="furcaster Laffie", note="test")
+    assert chain.default_sources().forecast[0].model == "gfs"
+    instance.undo(0, by="admin")
+    assert chain.default_sources().forecast[0].model == "arome_france"
+
+
+def test_the_admin_and_the_desk_speak_it_over_http(monkeypatch):
+    from app.providers import openmeteo
+
+    monkeypatch.setattr(openmeteo, "meta_of", lambda model: None)  # no network in tests
+    client = admin_client()
+    got = client.get("/admin/api/instance").json()
+    assert got["set_up"] is False and len(got["suggested_area"]) == 4
+    body = {"area": list(BERLIN), "allowed": ["arome_france", "gfs", "gefs"], "sources": CHAIN, "furcasters_may_switch": True}
+    saved = client.put("/admin/api/instance", json=body, headers=W)
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["set_up"] is True
+    assert client.get("/admin/api/instance/health").json()["models"]
+
+    desk = TestClient(app)
+    auth.set_password("furcaster", "fluffy tail 2027")
+    assert desk.post("/furcaster/api/login", json={"password": "fluffy tail 2027"}, headers=W).status_code == 200
+    view = desk.get("/furcaster/api/models").json()
+    assert view["may_switch"] and [m["id"] for m in view["models"]] == ["arome_france", "gfs", "gefs"]
+    switched = desk.put("/furcaster/api/models", json={"sources": {"forecast": ["gfs"]}, "author": "Laffie"}, headers=W)
+    assert switched.status_code == 200, switched.text
+    assert switched.json()["history"][0]["by"] == "furcaster Laffie"
+
+
+def test_health_says_failing_after_a_failed_fetch():
+    model = catalogue.get("mosmix")
+    health.record("mosmix", False, "DWD 503")
+    assert health.model_health(model, meta=None)["status"] == "failing"
+    health.record("mosmix", True)
+    assert health.model_health(model, meta=None)["status"] != "failing"
+
+
+def test_the_ukv_domain_is_its_projected_rectangle_not_its_box():
+    ukv = catalogue.get("ukmo_ukv")
+    assert ukv.covers(53.55, 10.0)[0]  # Hamburg
+    assert not ukv.covers(52.52, 13.40)[0]  # Berlin: inside the box, outside the grid
+    assert not ukv.covers(48.14, 11.58)[0]  # Munich
+    assert ukv.covers(51.5, -0.12)[0]
+    assert usage.coverage(ukv, BERLIN)[0] == "none"
+    assert len(catalogue.outline(ukv)) == 96
+
+
+VENUE = {"name": "Estrel Berlin", "latitude": 52.473, "longitude": 13.459, "image": ""}
+
+
+def test_the_venue_must_lie_in_the_area():
+    # The hub is opt-out (2026-11-25): listed without a venue too.
+    plain = instance.save(BERLIN, ["gfs"], {"forecast": ["gfs"]}, furcasters_may_switch=False)
+    assert plain["hub"]["listed"] is True and plain["venue"] is None
+    with pytest.raises(instance.InstanceError):
+        instance.save((47, 5, 49, 8), ["gfs"], {"forecast": ["gfs"]}, furcasters_may_switch=False, venue=VENUE)
+    with pytest.raises(instance.InstanceError):
+        instance.save(BERLIN, ["gfs"], {"forecast": ["gfs"]}, furcasters_may_switch=False,
+                      venue={**VENUE, "image": "https://elsewhere.example/x.png"})
+    saved = instance.save(BERLIN, ["gfs"], {"forecast": ["gfs"]}, furcasters_may_switch=True, venue=VENUE, hub_listed=True)
+    assert saved["venue"]["name"] == "Estrel Berlin" and saved["hub"]["listed"]
+    # A furcaster's switch keeps the venue and the hub choice.
+    instance.switch_chain({"forecast": ["gfs"]}, by="furcaster Laffie")
+    assert instance.venue()["name"] == "Estrel Berlin" and instance.hub_listed()
+    assert instance.suggested_area() == instance.area_around(52.473, 13.459)
+
+
+def test_the_manifest_lists_the_instance_until_the_admin_opts_out():
+    client = TestClient(app)
+    first = client.get("/api/v1/manifest").json()
+    assert first["listed"] is True and first["venue"] is None
+    instance.save(BERLIN, ["gfs"], {"forecast": ["gfs"]}, furcasters_may_switch=False, venue=VENUE)
+    body = client.get("/api/v1/manifest").json()
+    assert body["listed"] is True and body["venue"]["name"] == "Estrel Berlin"
+    assert all("sample" not in e for e in body["events"])
+    instance.save(BERLIN, ["gfs"], {"forecast": ["gfs"]}, furcasters_may_switch=False, hub_listed=False)
+    assert client.get("/api/v1/manifest").json() == {"listed": False}
+    # Saving again without saying keeps the opt-out.
+    instance.save(BERLIN, ["gfs"], {"forecast": ["gfs"]}, furcasters_may_switch=False)
+    assert client.get("/api/v1/manifest").json() == {"listed": False}
+
+
+def test_the_nav_carries_the_discord_link():
+    assert TestClient(app).get("/api/nav").json()["discord_url"].startswith("https://discord.gg/")
+
+
+def test_the_venue_remembers_the_event_it_was_picked_from():
+    # 2026-11-28: the admin picks the venue from its events.
+    saved = instance.save(BERLIN, ["gfs"], {"forecast": ["gfs"]}, furcasters_may_switch=False,
+                          venue={**VENUE, "event": "ef31"})
+    assert saved["venue"]["event"] == "ef31"
+    typed = instance.save(BERLIN, ["gfs"], {"forecast": ["gfs"]}, furcasters_may_switch=False, venue=VENUE)
+    assert "event" not in typed["venue"]
+
+
+def test_the_hub_toggle_keeps_everything_else_and_reads_are_recorded(monkeypatch):
+    from app import hublink
+
+    saved = instance.save(BERLIN, ["gfs"], {"forecast": ["gfs"]}, furcasters_may_switch=False, venue=VENUE)
+    instance.set_hub_listed(False)
+    assert not instance.hub_listed() and instance.raw()["allowed"] == saved["allowed"]
+    assert instance.raw()["venue"]["name"] == "Estrel Berlin"
+    instance.set_hub_listed(True)
+    assert instance.hub_listed()
+
+    monkeypatch.setattr(hublink, "probe", lambda force=False: {"ok": True, "status": 200, "ms": 5})
+    hublink._last_write["at"] = 0.0
+    client = TestClient(app)
+    assert hublink.status()["status"] == "waiting"
+    client.get("/api/v1/manifest", headers={"User-Agent": "Mozilla/5.0"})
+    assert hublink.last_read() is None
+    client.get("/api/v1/manifest", headers={"User-Agent": "Weatherfur/3.0 hub"})
+    assert hublink.last_read()["listed"] is True
+    assert hublink.status()["status"] == "ok"
+    instance.set_hub_listed(False)
+    assert hublink.status()["status"] == "off"

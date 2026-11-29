@@ -1,0 +1,30 @@
+"""Shared test setup."""
+
+from __future__ import annotations
+
+import pytest
+
+from app import auth, content, furcasters, observing, store
+from app.config import settings
+
+
+@pytest.fixture(autouse=True)
+def _own_store(tmp_path, monkeypatch):
+    """Every test gets an empty store of its own, never the instance's data/;
+    the same for the passwords and the furcasters' warnings."""
+    store.use(tmp_path / "store.sqlite")
+    content.use(tmp_path / "admin.sqlite")
+    auth.use(tmp_path / "auth.json")
+    furcasters.use(tmp_path / "furcaster_warnings.json")
+    auth.login_limiter.reset()
+    monkeypatch.setenv("EFW_WORKER", "0")
+    # No test asks NOAA or DWD's directory listing: no METARs, and every
+    # DWD station is taken to publish reports (as before 2026-11-21).
+    monkeypatch.setattr(settings.observing, "noaa", False)
+    monkeypatch.setattr(observing, "poi_index", lambda: None)
+    observing._failed.clear()
+    yield
+    store.use(None)
+    content.use(None)
+    auth.use(None)
+    furcasters.use(None)

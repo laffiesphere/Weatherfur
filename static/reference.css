@@ -1,0 +1,156 @@
+/* The API reference (/docs): Swagger UI's own dark mode, tuned to the site.
+
+   swagger-ui.css (static/vendor/swagger-ui, 5.34.1) draws everything; its
+   html.dark-mode rules give a dark base. This file only moves that base onto
+   the tokens in theme.css and takes out what the page header already says.
+   Selectors are Swagger's, so a version bump may need a look here. */
+
+.docs-ref { --column: 1080px; }
+
+.ref-intro { margin: 0 0 0.9rem; color: var(--muted); font-size: 0.92rem; }
+.ref-intro b { color: var(--text-strong); }
+.ref-card { padding: 0.4rem 1.2rem 1.2rem; }
+.ref-loading { color: var(--muted); }
+
+/* The ground: our page, not Swagger's grey. */
+html.dark-mode { background: var(--bg); }
+html.dark-mode .swagger-ui { background: transparent; color: var(--text); font-family: var(--font-body); }
+.swagger-ui .wrapper { max-width: none; padding: 0; }
+
+/* Said by the page header and the Overview tab already. */
+.swagger-ui .information-container,
+.swagger-ui .scheme-container { display: none; }
+
+/* Type: the site's faces throughout. */
+.swagger-ui,
+.swagger-ui .opblock-tag,
+.swagger-ui .opblock .opblock-summary-description,
+.swagger-ui .opblock .opblock-section-header h4,
+.swagger-ui .parameter__name,
+.swagger-ui .response-col_status,
+.swagger-ui table thead tr th,
+.swagger-ui table thead tr td,
+.swagger-ui .btn,
+.swagger-ui .tab li,
+.swagger-ui .markdown p,
+.swagger-ui .renderedMarkdown p,
+.swagger-ui .model-title,
+.swagger-ui section.models h4 { font-family: var(--font-body); }
+.swagger-ui .opblock .opblock-summary-path,
+.swagger-ui .opblock .opblock-summary-method,
+.swagger-ui .parameter__type,
+.swagger-ui .prop-format,
+.swagger-ui .model,
+.swagger-ui code { font-family: var(--font-mono); }
+
+/* Group headings: like the cards' h2. */
+html.dark-mode .swagger-ui .opblock-tag {
+  border-bottom: 1px solid var(--glass-edge);
+  color: var(--text-strong);
+  font-size: 1.25rem;
+  font-weight: 700;
+  padding: 0.9rem 0 0.6rem;
+  margin: 0 0 0.4rem;
+}
+.swagger-ui .opblock-tag small {
+  color: var(--muted);
+  font-size: 0.86rem;
+  font-weight: 400;
+  padding: 0 0 0 0.9rem;
+}
+html.dark-mode .swagger-ui .opblock-tag svg { fill: var(--muted); }
+.swagger-ui .opblock-tag-section { margin-bottom: 0.6rem; }
+
+/* One operation: a quiet row with the method as a coloured pill. */
+html.dark-mode .swagger-ui .opblock {
+  margin: 0 0 0.45rem;
+  border-radius: var(--radius-small, 10px);
+  box-shadow: none;
+  background: color-mix(in srgb, var(--op, var(--accent)) 7%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--op, var(--accent)) 35%, var(--glass-edge));
+}
+.swagger-ui .opblock.opblock-get { --op: var(--blue, #6fa8ff); }
+.swagger-ui .opblock.opblock-post { --op: #49cc90; }
+.swagger-ui .opblock .opblock-summary { padding: 0.35rem 0.5rem; border-color: transparent; }
+.swagger-ui .opblock.is-open .opblock-summary { border-bottom: 1px solid var(--glass-edge); }
+html.dark-mode .swagger-ui .opblock .opblock-summary-method {
+  background: var(--op);
+  color: #0b1220;
+  border-radius: 999px;
+  min-width: 4.2rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 0.3rem 0;
+  text-shadow: none;
+}
+html.dark-mode .swagger-ui .opblock .opblock-summary-path,
+html.dark-mode .swagger-ui .opblock .opblock-summary-path a { color: var(--text-strong); font-size: 0.95rem; }
+html.dark-mode .swagger-ui .opblock .opblock-summary-description { color: var(--muted); font-size: 0.88rem; }
+html.dark-mode .swagger-ui .opblock .opblock-section-header {
+  background: color-mix(in srgb, #000 18%, transparent);
+  box-shadow: none;
+}
+html.dark-mode .swagger-ui .opblock .opblock-section-header h4 { color: var(--text-strong); }
+html.dark-mode .swagger-ui .opblock-description-wrapper p,
+html.dark-mode .swagger-ui .opblock-external-docs-wrapper p,
+html.dark-mode .swagger-ui .opblock-title_normal p { color: var(--text); }
+
+/* Code, tables and inputs: the docs' own inset look. */
+html.dark-mode .swagger-ui .markdown code,
+html.dark-mode .swagger-ui .renderedMarkdown code {
+  background: var(--inset);
+  color: var(--text-strong);
+  border: 1px solid var(--glass-edge);
+  border-radius: 4px;
+  padding: 0.05rem 0.3rem;
+}
+html.dark-mode .swagger-ui .opblock .highlight-code pre.microlight,
+html.dark-mode .swagger-ui .opblock pre.microlight {
+  background: var(--n-950, #0e1116) !important;
+  border: 1px solid var(--glass-edge);
+  border-radius: 8px;
+  font-family: var(--font-mono);
+  font-weight: 500;
+}
+html.dark-mode .swagger-ui table thead tr td,
+html.dark-mode .swagger-ui table thead tr th { border-bottom-color: var(--glass-edge); color: var(--muted); }
+html.dark-mode .swagger-ui .parameter__name,
+html.dark-mode .swagger-ui .response-col_status { color: var(--text-strong); }
+html.dark-mode .swagger-ui .parameter__type,
+html.dark-mode .swagger-ui .parameter__in,
+html.dark-mode .swagger-ui .prop-format { color: var(--muted); }
+html.dark-mode .swagger-ui input[type='text'],
+html.dark-mode .swagger-ui input[type='number'],
+html.dark-mode .swagger-ui textarea,
+html.dark-mode .swagger-ui select {
+  background: var(--inset);
+  border: 1px solid var(--glass-edge);
+  color: var(--text-strong);
+  border-radius: 8px;
+}
+html.dark-mode .swagger-ui .model-box,
+html.dark-mode .swagger-ui .models,
+html.dark-mode .swagger-ui section.models .model-container { background: var(--inset); }
+html.dark-mode .swagger-ui .responses-inner h4,
+html.dark-mode .swagger-ui .responses-inner h5 { color: var(--text-strong); }
+
+/* Buttons: pill-shaped like the rest of the site. */
+.swagger-ui .btn { border-radius: 999px; box-shadow: none; font-weight: 700; }
+html.dark-mode .swagger-ui .btn { border-color: var(--press-rim, var(--glass-edge)); color: var(--text-strong); }
+html.dark-mode .swagger-ui .btn.execute { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+html.dark-mode .swagger-ui .btn.cancel { border-color: #e5484d; color: #ff8a8d; }
+
+html.dark-mode .swagger-ui a.nostyle,
+html.dark-mode .swagger-ui a.nostyle:visited { color: inherit; }
+html.dark-mode .swagger-ui .opblock-summary-control:focus,
+.swagger-ui .opblock-summary-control:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Noise for this API: it has no response links, and one media type. */
+.swagger-ui .response-col_links,
+.swagger-ui .response-control-media-type__accept-message { display: none; }
+
+@media (max-width: 640px) {
+  .ref-card { padding: 0.2rem 0.6rem 0.8rem; }
+  .swagger-ui .opblock .opblock-summary-description { display: none; }
+  .swagger-ui .opblock-tag small { display: none; }
+}

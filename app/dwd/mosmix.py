@@ -19,7 +19,7 @@ from typing import Dict, List, Optional
 from zoneinfo import ZoneInfo
 
 from app.config import settings
-from app.dwd.client import cache, fetch_bytes
+from app.dwd.client import TTLCache, cache, fetch_bytes
 from app.models import WeatherPoint
 from app.meteo import relative_humidity
 
@@ -62,13 +62,13 @@ def _url(station_id: str) -> str:
     return f"{BASE_URL}/{station_id}/kml/MOSMIX_L_LATEST_{station_id}.kmz"
 
 
-def day_floor(moment: datetime) -> datetime:
+def day_floor(moment: datetime, timezone_name: Optional[str] = None) -> datetime:
     """Local midnight of the day ``moment`` falls in.
 
     Public because ``app.service`` repairs the same day window and the two have
     to agree on where it starts.
     """
-    return moment.astimezone(ZoneInfo(settings.location.timezone)).replace(
+    return moment.astimezone(ZoneInfo(timezone_name or settings.location.timezone)).replace(
         hour=0, minute=0, second=0, microsecond=0
     )
 
@@ -134,7 +134,7 @@ def _to_float(token: str) -> Optional[float]:
         return None
 
 
-def _parse_kml(content: bytes, hours: int) -> Dict:
+def _parse_kml(content: bytes, hours: int, station_id: Optional[str] = None) -> Dict:
     root = ET.fromstring(content)
 
     steps = [
@@ -154,6 +154,9 @@ def _parse_kml(content: bytes, hours: int) -> Dict:
     )
     description = next(
         (n.text for n in root.iter(f"{{{NS['kml']}}}description") if n.text), None
+    )
+    coordinates = next(
+        (n.text for n in root.iter(f"{{{NS['kml']}}}coordinates") if n.text), None
     )
 
     # Keep the hours of today that have already gone by: the charts draw them
@@ -199,7 +202,7 @@ def _parse_kml(content: bytes, hours: int) -> Dict:
     elapsed = sum(1 for p in points if p.time < now)
     logger.info(
         "MOSMIX %s: %d steps within +%dh, %d of them already elapsed (issued %s)",
-        settings.dwd.station_id,
+        station_id or settings.dwd.station_id,
         len(points),
         hours,
         elapsed,
@@ -209,8 +212,19 @@ def _parse_kml(content: bytes, hours: int) -> Dict:
         "points": points,
         "issued": issued,
         "station_name": (description or "").strip() or None,
+        # "lon,lat,elevation" in decimal degrees -- more precise than the
+        # catalogue, which rounds to whole minutes.
+        "coordinates": _coordinates(coordinates),
         "extremes": extremes,
     }
+
+
+def _coordinates(text: Optional[str]) -> Optional[Dict[str, float]]:
+    try:
+        lon, lat, *rest = (float(part) for part in (text or "").strip().split(","))
+    except ValueError:
+        return None
+    return {"latitude": lat, "longitude": lon, "elevation": rest[0] if rest else None}
 
 
 def fetch_forecast(station_id: Optional[str] = None, hours: Optional[int] = None) -> Dict:
@@ -225,8 +239,48 @@ def fetch_forecast(station_id: Optional[str] = None, hours: Optional[int] = None
             if not names:
                 raise ValueError("MOSMIX KMZ contains no KML file")
             content = archive.read(names[0])
-        parsed = _parse_kml(content, hours)
+        parsed = _parse_kml(content, hours, station_id)
         parsed["points"] = _merge_history(station_id, parsed["points"])
         return parsed
 
     return cache.get_or_fetch(f"mosmix:{station_id}:{hours}", settings.cache.forecast, _fetch)
+
+
+#: Forecasts for stations other than the venue's, asked for through the embed
+#: and ``/api/v1/point``. Bounded, unlike the main cache: anyone can name any of
+#: ~5,600 stations, and each parsed forecast is a few hundred objects.
+station_cache = TTLCache(max_entries=48)
+
+#: MOSMIX_L runs ~247 hourly steps; the whole of it, so a widget set up for an
+#: event next week has something to show as soon as DWD does.
+FULL_HORIZON_HOURS = 240
+
+
+def _download(station_id: str) -> bytes:
+    payload = fetch_bytes(_url(station_id), timeout=45)
+    with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+        names = [n for n in archive.namelist() if n.endswith(".kml")]
+        if not names:
+            raise ValueError("MOSMIX KMZ contains no KML file")
+        return archive.read(names[0])
+
+
+def fetch_station(station_id: str, hours: int = FULL_HORIZON_HOURS) -> Dict:
+    """Any station's forecast, without the venue's elapsed-hour memory.
+
+    ``_merge_history`` keeps today whole for the one station the site is about;
+    doing that for every station someone looks up would be state nobody reads.
+    """
+
+    def _fetch() -> Dict:
+        return _parse_kml(_download(station_id), hours, station_id)
+
+    return station_cache.get_or_fetch(
+        f"mosmix:{station_id}:{hours}", settings.cache.forecast, _fetch
+    )
+
+
+def is_cached(station_id: str, hours: int = FULL_HORIZON_HOURS) -> bool:
+    """Whether a lookup would be answered without going to DWD."""
+    age = station_cache.age(f"mosmix:{station_id}:{hours}")
+    return age is not None and age < settings.cache.forecast

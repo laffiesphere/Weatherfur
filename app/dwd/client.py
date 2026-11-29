@@ -14,6 +14,7 @@ from typing import Any, Callable, Dict, Optional, Tuple
 
 import requests
 
+from app import net
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -26,6 +27,9 @@ def get_session() -> requests.Session:
     global _session
     with _session_lock:
         if _session is None:
+            # The address-family pin has to be in place before the first
+            # connection is made; see app/net.py.
+            net.apply_ip_family(settings.network.ip_family)
             _session = requests.Session()
             _session.headers.update({"User-Agent": settings.user_agent})
         return _session

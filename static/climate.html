@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Climate – Weatherfur</title>
+  <meta name="description" content="The climate of every convention on Weatherfur: what its days were like, are like and are heading for, in the Fursuitability Index. Why a warming climate matters in a suit.">
+  <meta name="theme-color" content="#0e1116">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <script src="/ab.js"></script>
+  <script src="/theme.js"></script>
+  <script src="/nav.js" defer></script>
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/press.css">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/overview.css">
+  <link rel="stylesheet" href="/climate.css">
+</head>
+<body class="climate-page">
+<div class="backdrop" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">Weather<b>fur</b></span>
+    </a>
+    <nav class="site-nav" aria-label="Pages">
+      <a href="/" data-i18n="nav.events">All events</a>
+      <a href="/climate" class="active" aria-current="page">Climate</a>
+      <a href="/api-docs" data-i18n="nav.api">API</a>
+    </nav>
+    <div class="topbar-end">
+      <!-- Light or dark (static/theme.js): the device's own setting until clicked. -->
+      <button type="button" class="theme-btn" id="theme-toggle" aria-label="Switch to light mode">
+        <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M4.6 4.6l1.7 1.7M17.7 17.7l1.7 1.7M2.5 12h2.4M19.1 12h2.4M4.6 19.4l1.7-1.7M17.7 6.3l1.7-1.7"/></svg>
+        <svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
+      </button>
+      <div class="lang-switch" role="group" id="lang-switch" aria-label="Language">
+        <button type="button" data-lang="en" aria-label="English" title="English"><svg class="flag" viewBox="0 0 60 30" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><clipPath id="uj-a"><path d="M0 0v30h60V0z"/></clipPath><clipPath id="uj-b"><path d="M30 15h30v15zv15H0zH0V0zV0h30z"/></clipPath><g clip-path="url(#uj-a)"><path d="M0 0v30h60V0z" fill="#012169"/><path d="M0 0l60 30m0-30L0 30" stroke="#fff" stroke-width="6"/><path d="M0 0l60 30m0-30L0 30" clip-path="url(#uj-b)" stroke="#c8102e" stroke-width="4"/><path d="M30 0v30M0 15h60" stroke="#fff" stroke-width="10"/><path d="M30 0v30M0 15h60" stroke="#c8102e" stroke-width="6"/></g></svg></button>
+        <button type="button" data-lang="de" aria-label="Deutsch" title="Deutsch"><svg class="flag" viewBox="0 0 5 3" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M0 0h5v1H0z" fill="#000"/><path d="M0 1h5v1H0z" fill="#dd0000"/><path d="M0 2h5v1H0z" fill="#ffce00"/></svg></button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- The climate view (2026-11-28, the user): the orange side of the site.
+     The crystal ball (violet, static/longrange.js) stays for the far end of
+     forecasting; this is what can be said seriously that far ahead and
+     beyond: how each event's days are changing. Everything is drawn by
+     static/climate.js, in both languages; the numbers come from
+     /api/climate (app/climate). -->
+
+<main class="cl-main" id="cl-main">
+  <noscript><p class="card">This page needs JavaScript.</p></noscript>
+</main>
+
+<footer class="cl-foot">
+  <p id="cl-credits"></p>
+</footer>
+
+<script src="/i18n.js"></script>
+<script src="/suit.js"></script>
+<script src="/climate.js"></script>
+</body>
+</html>

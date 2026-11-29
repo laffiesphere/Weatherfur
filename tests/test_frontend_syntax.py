@@ -22,7 +22,10 @@ STATIC = Path(__file__).resolve().parent.parent / "static"
 
 #: Everything we ship ourselves. vendor/ is third-party and pinned; it is not
 #: ours to rewrite, and Leaflet 1.9 is ES5 anyway.
-OUR_SCRIPTS = sorted(p for p in STATIC.glob("*.js"))
+#: The admin's files are not in static/ (app/main.py serves them to the home
+#: network only), but they are ours all the same.
+ADMIN_UI = Path(__file__).resolve().parent.parent / "app" / "admin_ui"
+OUR_SCRIPTS = sorted(p for p in STATIC.glob("*.js")) + sorted(ADMIN_UI.glob("*.js"))
 
 
 def test_there_are_scripts_to_check():

@@ -3,39 +3,65 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Eurofurence Weather: ConOps Display</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦊</text></svg>">
+  <title>Info kiosk – Weatherfur</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/theme.css">
   <link rel="stylesheet" href="/display.css">
 </head>
 <body>
+<div class="backdrop" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+
 <!-- This board is always English: it is read by international staff on shift,
-     regardless of what language a visitor picked on the public site. -->
+     regardless of what language a visitor picked on the public site.
+
+     Built for a screen standing on its end (portrait): one column, read from
+     the top -- the time, anything urgent, the score, what it is like outside,
+     and how the next day goes. On a screen lying on its side the same tiles
+     fall into two columns instead. -->
 <div class="screen" id="screen" hidden>
 
-  <header class="bar">
-    <!-- The board lives inside the CCH, so the city would be noise. -->
-    <div class="place">
-      <span class="event" id="event-name">Eurofurence 30: Fantastic Furry Festival</span>
-      <span class="what">Weather</span>
+  <header class="top">
+    <!-- The board lives inside the venue, so the city would be noise. -->
+    <!-- The title, and under it the suits the index takes turns with (full
+         suit, partial, none), standing on a tilted ring that turns: the one
+         at the front is what the score, the bars and the days show. ?suit=
+         holds the board on one. -->
+    <div class="title-block">
+      <h1 class="title" id="title">Weatherfur</h1>
+      <div class="suits" id="suits" role="group" aria-label="Index by suit" hidden></div>
     </div>
-    <div class="clock" id="clock">--:--:--</div>
+    <!-- The public site, for anyone walking past with a phone. The address is
+         site.public_url in config.json. No words: a phone and an arrow
+         nudging towards the code say it. -->
+    <a class="qr" id="qr" hidden aria-label="Scan for the full forecast on your phone">
+      <span class="scan-cue" aria-hidden="true">
+        <svg class="scan-phone" viewBox="0 0 24 33"><rect x="2" y="2" width="20" height="29" rx="4.5"/><path d="M9.5 6h5"/><path d="M6.5 14v-3h3M14.5 11h3v3M17.5 22v3h-3M9.5 25h-3v-3"/></svg>
+        <svg class="scan-arrow" viewBox="0 0 24 24"><path d="M4 12h14M13 6.5l5.5 5.5-5.5 5.5"/></svg>
+      </span>
+      <span class="qr-code" id="qr-code" aria-hidden="true"></span>
+    </a>
+    <div class="clock-block">
+      <div class="clock" id="clock">--:--</div>
+      <div class="date" id="date"></div>
+    </div>
   </header>
 
-  <!-- Anything the shift needs to know before it reads a number. Empty and
-       invisible on an ordinary day; above the index when it is not, because a
-       heat warning outranks the score it explains.
-
-       DWD's own warnings and this site's pollen reading both land here, kept
-       visibly apart: one is an official warning, the other is our reading of a
-       research forecast, and a board that blurs the two is worse than a board
-       that shows only the first. -->
-  <section class="alerts" id="alerts" aria-label="Warnings" hidden></section>
-
   <main class="grid">
-    <!-- Headline index: the tile itself carries the score colour -->
+    <!-- The index: the tile itself carries the score colour, and the mascot
+         flies round its edge. Like the public page it shows one hour at a time
+         and says which: the measured now, or a picked forecast hour.
+
+         It takes turns between a full suit, a partial suit and no suit at all
+         (?suit= holds it on one). The three chips say all three numbers at
+         once; the one lit is the one the tile, the bars and the days show. -->
     <section class="tile score-tile" id="score-tile">
-      <h2>Fursuiting Index</h2>
-      <div class="score-row">
+      <div class="tile-head">
+        <!-- Both names in one cell, one of them invisible: the badge beside it
+             stays put when the suit without one comes round. -->
+        <h2 class="index-name" id="index-name"><span>Fursuiting Index</span><span>Outdoor Index</span></h2>
+        <span class="source" id="score-source"></span>
+      </div>
+      <div class="score-row" id="score-row">
         <div class="score"><span id="score">–</span><span class="of">/10</span></div>
         <div class="score-text">
           <div class="band" id="label"></div>
@@ -44,36 +70,69 @@
       </div>
     </section>
 
+    <!-- Conditions. Shows now, or the hour of whichever bar was tapped: the
+         weather and the temperature large on the left, the rest in a grid. -->
+    <section class="tile conditions-tile">
+      <div class="tile-head">
+        <h2 id="conditions-head">Right now</h2>
+        <span class="tile-note" id="conditions-note"></span>
+      </div>
+      <div class="conditions">
+        <div class="cond-lead">
+          <span class="cond-icon" id="cond-icon" aria-hidden="true"></span>
+          <span class="cond-temp" id="cond-temp"></span>
+          <span class="cond-text" id="cond-text"></span>
+        </div>
+        <dl class="cond-grid" id="conditions"></dl>
+      </div>
+    </section>
+
+    <!-- Warnings and advisories: DWD's official ones, the furcasters' own and
+         a high pollen reading, one row each. On a landscape board it holds the
+         bottom of the left column and stays there, empty, on a quiet day; a
+         portrait board has no height to spare and shows it only when there is
+         something in it. -->
+    <section class="tile alerts-tile is-empty" id="alerts-tile">
+      <div class="tile-head">
+        <h2>Warnings &amp; advisories</h2>
+        <span class="tile-note" id="alerts-more"></span>
+      </div>
+      <div class="alerts" id="alerts" role="list" aria-label="Warnings and advisories"></div>
+    </section>
+
     <!-- Hourly outlook, with the best and worst stretches marked on the bars
-         themselves rather than in panels of their own -->
-    <section class="tile wide chart-tile">
-      <!-- No "click a bar" here: the board is a monitor unless it was opened
-           with ?touch, so on nearly every screen it was an instruction the
-           reader had no way to follow. And no key to the drawing either: grey
-           for gone and a red line for now are read at a glance from across a
-           room, which is more than could be said for the sentence explaining
-           them. -->
-      <h2>Next 24 hours</h2>
+         themselves. No "tap a bar" here: the board is a monitor unless it was
+         opened with ?touch. -->
+    <section class="tile chart-tile">
+      <div class="tile-head">
+        <h2>Forecast, next 24 hours</h2>
+        <span class="tile-note suit-note" id="chart-suit"></span>
+      </div>
       <div class="timeline" id="timeline" role="group" aria-label="Hourly fursuiting index"></div>
       <p class="legend" id="legend"></p>
     </section>
 
-    <!-- Conditions strip. Shows now, or the hour of whichever bar was clicked. -->
-    <section class="tile wide conditions-tile">
-      <h2 id="conditions-head">Right now</h2>
-      <div class="conditions" id="conditions"></div>
+    <!-- Every day of the forecast, today first. Only on a screen standing on
+         its end, which has the height to spare. An event of one day gets one
+         card for its own hours instead, and the chart takes the height. -->
+    <section class="tile days-tile" id="days-tile" hidden>
+      <div class="tile-head">
+        <h2 id="days-head">Day by day</h2>
+        <span class="tile-note suit-note" id="days-suit"></span>
+      </div>
+      <div class="days" id="days"></div>
     </section>
 
     <!-- Shown only when the index lands on one very specific score -->
-    <section class="tile wide egg" id="egg" hidden>
+    <section class="tile egg" id="egg" hidden>
       <h2>6.7</h2>
       <video id="egg-video" src="/media/ravi_67.mp4" autoplay muted loop playsinline></video>
     </section>
   </main>
 
-  <footer class="bar foot">
-    <span id="foot-left">made by @laffiesphere</span>
-    <span id="foot-right">Data: Deutscher Wetterdienst (DWD)</span>
+  <footer class="foot">
+    <span class="foot-left" id="foot-left"></span>
+    <span class="foot-right" id="foot-right">Data: Deutscher Wetterdienst (DWD)</span>
   </footer>
 </div>
 
@@ -81,6 +140,9 @@
 
 <script src="/i18n.js"></script>
 <script src="/chart.js"></script>
+<script src="/mascot.js"></script>
+<script src="/vendor/qrcode.js"></script>
+<script src="/sun.js"></script>
 <script src="/display.js"></script>
 </body>
 </html>

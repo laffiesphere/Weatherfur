@@ -1,25 +1,38 @@
-"""Eurofurence Weather -- FastAPI application entry point.
+"""Weatherfur -- FastAPI application entry point.
 
-Author: laffiesphere (https://github.com/laffiesphere/EurofurenceWeather)
+Author: laffiesphere (https://github.com/laffiesphere/Weatherfur)
 
-The official weather site for the convention. Weather data comes from
-Deutscher Wetterdienst OpenData and is used under GeoNutzV; see /api-docs for
-the public API and the attribution it requires.
+Weather for furry conventions and events, in suit or out: an overview of the
+partner conventions and events at ``/``, a forecast page for each at
+``/e/<slug>``, scored for the visitor's suit profile. A volunteer project, not
+run for profit. Weather data comes from Deutscher Wetterdienst OpenData and is
+used under GeoNutzV; see /api-docs for the public API and the attribution it
+requires.
 """
 
 from __future__ import annotations
 
 import logging
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any, Dict, Optional
 
-from fastapi import FastAPI, HTTPException, Query, Response
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app import api_v1, presence, ratelimit, schemas, service
+from app import admin, api_v1, auth, config, content, events, federation, howdemo, maps, fsi, furcasters, measurements, point, presence, profiles, ratelimit, schemas, service
+from app.worker import worker
+from app.longrange import state as longrange_state
+from app import climate
+from app.climate import data as climate_data
 from app.config import settings
 from app.dwd import icon, pollen, radar
+from app import opera
 from app.dwd.client import cache
 
 logging.basicConfig(
@@ -30,24 +43,59 @@ logger = logging.getLogger(__name__)
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 MEDIA_DIR = Path(__file__).resolve().parent.parent / "media"
 
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """The native model worker (app/worker.py) and the long-range refresher
+    (app/longrange/state.py) run beside the server. Before them: the events
+    move into the admin's database the first time an instance with a data
+    directory starts (app/content.py), and the kept sensor readings come back."""
+    if settings.admin.enabled and config.data_dir() is not None:
+        try:
+            if events.adopt():
+                logger.info("The events now live in %s", content.path())
+        except Exception as exc:  # noqa: BLE001 - the site still serves events.json
+            logger.error("Could not move the events into the database: %s", exc)
+    loaded = measurements.load_kept()
+    if loaded:
+        logger.info("%d kept sensor readings back in memory", loaded)
+    worker.start()
+    longrange_state.refresher.start()
+    climate_data.refresher.start()
+    federation.reader.start()
+    yield
+    worker.stop()
+    longrange_state.refresher.stop()
+    climate_data.refresher.stop()
+    federation.reader.stop()
+
+
 app = FastAPI(
-    title=f"{settings.event.name} — Weather API",
-    version="2.1.0",
+    lifespan=lifespan,
+    title=f"{settings.site.name} API",
+    version="3.0.0",
     description=(
-        "Fursuiting index, weather overview and warnings for "
-        f"{settings.location.name}, built on DWD OpenData.\n\n"
-        "**Everything published here is JSON under `/api/v1`, and those shapes are "
-        "a stable contract.** The map imagery this site draws for itself is not part "
-        "of it: pictures are expensive to serve and trivial to abuse, so they are "
-        "not offered as an API. Radar and warning layers come from the DWD GeoServer "
-        "at `maps.dwd.de`, which serves them to anyone.\n\n"
-        "Open access, no key. Please respect the rate limit in the `X-RateLimit-*` "
-        "headers and cache responses — the upstream data only changes hourly.\n\n"
+        "The Fursuiting Index for a full suit, part of one or none, with the "
+        "forecast and warnings, built on DWD OpenData.\n\n"
+        "**The published API is the JSON under `/api/v1`, and its shapes are "
+        "stable.** Map images are not part of it: radar and warning layers come "
+        "from the DWD GeoServer at `maps.dwd.de`.\n\n"
+        "Open access, no key. Respect the `X-RateLimit-*` headers and cache "
+        "responses: most of the data changes hourly.\n\n"
         "Weather data © Deutscher Wetterdienst (DWD), used under GeoNutzV. "
-        "Attribute DWD if you republish it."
+        "Credit DWD if you republish it. Notes and examples: `/api-docs`."
     ),
-    contact={"name": "Project source", "url": "https://github.com/laffiesphere/EurofurenceWeather"},
+    contact={"name": "Project source", "url": "https://github.com/laffiesphere/Weatherfur"},
     license_info={"name": "MIT"},
+    openapi_tags=[
+        {"name": "Public API v1", "description": "Weather and the score. Build against these."},
+        {"name": "Your own measurements", "description": "Readings from sensors at the venue. Sending one needs a token."},
+        {"name": "Site status", "description": "Is the site up, and how busy is it."},
+    ],
+    # /docs is the site's own page (static/reference.html, below), drawing the
+    # same /openapi.json with a pinned, self-served Swagger UI.
+    docs_url=None,
+    # One reference is enough: /docs. ReDoc was a second look at the same spec.
+    redoc_url=None,
 )
 
 # Politeness ceiling for the open API; see app/ratelimit.py on worker scope.
@@ -68,10 +116,22 @@ if settings.capacity.enabled:
 if settings.api.public_api_enabled:
     app.include_router(api_v1.router)
 
+# Readings from your own sensors. Separate from the switch above: switching the
+# public API off should not stop the venue thermometer from reporting.
+if settings.measurements.enabled:
+    app.include_router(measurements.router)
+
+# The admin (home network only) and the furcasters' warnings (anywhere, with
+# their password). See app/auth.py.
+if settings.admin.enabled:
+    app.include_router(admin.router)
+    app.include_router(furcasters.router)
+
 # Convenient if someone embeds the widgets elsewhere (e.g. the EF app or info screens).
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
+    # GET only: a sensor posting readings is not a browser, and needs no CORS.
     allow_methods=["GET"],
     allow_headers=["*"],
     # Without this a cross-origin consumer cannot read any of it -- including
@@ -90,21 +150,251 @@ app.add_middleware(
 )
 
 
+def _suit(text: Optional[str]) -> profiles.SuitProfile:
+    try:
+        return profiles.parse(text)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+SuitParam = Query(None, max_length=60, description="Suit profile, see /api/v1 docs")
+SlugParam = Query(None, max_length=48, pattern="^[a-z0-9][a-z0-9-]*$")
+
+
 @app.get("/api/summary", include_in_schema=False)
 def get_summary(
     lang: str = Query("en", pattern="^(en|de)$", description="Language for generated text"),
+    event: Optional[str] = SlugParam,
+    suit: Optional[str] = SuitParam,
 ) -> JSONResponse:
     """This project's own aggregate. Deliberately absent from the schema.
 
     Its shape follows whatever the page needs and changes without notice, so
     publishing it only invites someone to build on it and be broken later.
     /api/v1 is the contract; this is plumbing that happens to be reachable.
+
+    With ``event`` it is that event's page (app/events.py); without, the venue
+    in config.json, which the ConOps board and the API read.
     """
-    payload = service.build_summary(lang)
+    profile = _suit(suit)
+    if event:
+        found = events.get(event)
+        if found is None:
+            raise HTTPException(status_code=404, detail="No such event")
+        payload = events.page_summary(found, lang, profile)
+        # The furcasters' warnings are added fresh, never cached with the rest.
+        payload = {**payload, "furcaster_warnings": furcasters.public(found.slug)}
+        # A page with nothing to forecast yet is an answer, not an outage.
+        if payload["event"]["status"] in ("locked", "past", "unavailable"):
+            return JSONResponse(payload, headers={"Cache-Control": "public, max-age=300"})
+    else:
+        payload = service.build_summary(lang, profile=profile)
     if payload["current"] is None and not payload["daily"]:
         raise HTTPException(status_code=503, detail="No DWD data available right now")
     # Let a CDN or reverse proxy hold this briefly; DWD data is not second-fresh.
     return JSONResponse(payload, headers={"Cache-Control": "public, max-age=120"})
+
+
+@app.get("/api/worker", include_in_schema=False)
+def get_worker() -> JSONResponse:
+    """What the native model worker is doing: the last cycle's plan, the runs
+    in the store, today's download against the budget. For the operator (and
+    the admin to come); nothing in it is secret, the events are public."""
+    return JSONResponse(worker.status(), headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/longrange", include_in_schema=False)
+def get_longrange() -> JSONResponse:
+    """What the long-range refresher is doing: its last cycle and how old each
+    stored piece is. For the operator, like /api/worker."""
+    return JSONResponse(longrange_state.refresher.status(), headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/climate/world", include_in_schema=False)
+def get_climate_world() -> JSONResponse:
+    """The climate page's world map: dangerous humid heat days and warming
+    per country and scenario (CCKP, app/climate/cckp.py)."""
+    from app.climate import cckp  # noqa: PLC0415
+
+    payload = cckp.world() if settings.climate.enabled else None
+    return JSONResponse({"available": payload is not None, **(payload or {})}, headers={"Cache-Control": "public, max-age=3600"})
+
+
+@app.get("/api/climate", include_in_schema=False)
+def get_climate(
+    lang: str = Query("en", pattern="^(en|de)$"),
+    suit: Optional[str] = SuitParam,
+    event: Optional[str] = SlugParam,
+    scenarios: bool = Query(False, description="with event: the SSPs to 2100 instead"),
+) -> JSONResponse:
+    """The climate view (app/climate): every event's place, then, now and
+    soon, scored with the visitor's suit. Without ``event`` only the list of
+    places (cheap); with it that event's periods, with ``scenarios`` its
+    four SSPs to 2100 (asked for when the page opens them). Page plumbing
+    like /api/summary."""
+    if event:
+        found = next((e for e in climate.places() if e.slug == event.lower()), None)
+        if found is None:
+            raise HTTPException(status_code=404, detail="No such event in the climate view")
+        if scenarios:
+            from app.climate import projection  # noqa: PLC0415
+
+            try:
+                result = projection.scenarios(found, _suit(suit), lang)
+            except Exception:  # noqa: BLE001 - an extra, never an outage
+                logger.exception("Climate scenarios for %s failed", found.slug)
+                result = None
+            payload = {"available": result is not None, **(result or {})}
+            return JSONResponse(payload, headers={"Cache-Control": "public, max-age=900"})
+        payload = climate.status(found, _suit(suit), lang)
+        return JSONResponse(payload, headers={"Cache-Control": "public, max-age=900"})
+    places = [
+        {
+            "slug": e.slug,
+            "name": e.name,
+            "short_name": e.short_name,
+            "tier": e.tier,
+            "city": e.city or e.location_name,
+            "country": e.country,
+            "start": e.start.astimezone(e.tz).isoformat(),
+            "end": e.end.astimezone(e.tz).isoformat(),
+            "sample": bool(e.sample),
+            "href": f"/e/{e.slug}",
+        }
+        for e in climate.places()
+    ]
+    return JSONResponse(
+        {
+            "enabled": settings.climate.enabled,
+            "places": places,
+            "periods": {
+                "then": list(settings.climate.then_years),
+                "now": [climate_data.clim.base_years()[0], climate_data.clim.base_years()[-1]],
+                "soon": list(settings.climate.future_years),
+            },
+            "worker": climate_data.refresher.status(),
+        },
+        headers={"Cache-Control": "public, max-age=300"},
+    )
+
+
+@app.get("/api/scale", include_in_schema=False)
+def get_scale_plain(
+    lang: str = Query("en", pattern="^(en|de)$"),
+    suit: Optional[str] = SuitParam,
+) -> JSONResponse:
+    """The bands with their advice, for the weather guide. No DWD data behind
+    it, so it answers instantly and never 503s; /api/v1/scale is the public one."""
+    return JSONResponse(
+        {"bands": fsi.band_scale(lang, _suit(suit))},
+        headers={"Cache-Control": "public, max-age=3600"},
+    )
+
+
+@app.get("/api/howdemo", include_in_schema=False)
+def get_how_demo(lang: str = Query("en", pattern="^(en|de)$")) -> JSONResponse:
+    """The example day for the front page's "How it works" (app/howdemo.py):
+    made-up weather, real scoring. No DWD data behind it, so it answers at
+    once while /api/events may still be scoring every event."""
+    return JSONResponse(howdemo.payload(lang), headers={"Cache-Control": "public, max-age=3600"})
+
+
+@app.get("/climate", include_in_schema=False)
+def climate_page() -> FileResponse:
+    """The climate view: why it matters for a suit, and every event's place
+    then, now and soon (static/climate.js)."""
+    return FileResponse(STATIC_DIR / "climate.html", headers={"Cache-Control": REVALIDATE})
+
+
+@app.get("/guide", include_in_schema=False)
+def guide() -> FileResponse:
+    """The weather guide: every number on the site, in plain words."""
+    return FileResponse(STATIC_DIR / "guide.html", headers={"Cache-Control": REVALIDATE})
+
+
+@app.get("/attributions", include_in_schema=False)
+def attributions_page() -> FileResponse:
+    """Everyone whose data, maps or code the site shows (app/attributions.py)."""
+    return FileResponse(STATIC_DIR / "attributions.html", headers={"Cache-Control": REVALIDATE})
+
+
+@app.get("/api/attributions", include_in_schema=False)
+def get_attributions() -> JSONResponse:
+    """The list behind /attributions: the catalogue's models and this
+    instance's own map tiles, so a self-hosted site credits what it uses."""
+    from app import attributions  # noqa: PLC0415
+
+    payload = attributions.build(service._site_settings()["basemap"])  # noqa: SLF001
+    return JSONResponse(payload, headers={"Cache-Control": "public, max-age=3600"})
+
+
+@app.get("/api/events", include_in_schema=False)
+def get_events(
+    lang: str = Query("en", pattern="^(en|de)$"),
+    suit: Optional[str] = SuitParam,
+) -> JSONResponse:
+    """The overview: every partner convention and event still to come, with the
+    index for each of its days once its forecast is open. Page plumbing like
+    /api/summary; its shape follows the overview."""
+    payload = events.overview(lang, _suit(suit))
+    # The overview is cached for minutes; a furcaster's warning shows at once.
+    featured = payload.get("featured")
+    if featured and featured.get("slug"):
+        payload = {**payload, "featured": {**featured, "furcaster_warnings": furcasters.public(featured["slug"])}}
+    return JSONResponse(payload, headers={"Cache-Control": "public, max-age=120"})
+
+
+@app.get("/api/nav", include_in_schema=False)
+def get_nav(request: Request) -> JSONResponse:
+    """What the shared top bar (static/nav.js) lists: every event still to
+    come, for the Events menu, and whether this visitor is on the home
+    network, where the bar also offers the admin and the furcaster desk."""
+    now = datetime.now(timezone.utc)
+    items = []
+    for event in events.listed(now):
+        items.append({
+            "slug": event.slug,
+            "name": event.name,
+            "short_name": event.short_name,
+            "tier": event.tier,
+            "start": event.start.isoformat(),
+            "end": event.end.isoformat(),
+            "live": event.start <= now < event.end,
+            "sample": bool(getattr(event, "sample", False)),
+            "href": f"/e/{event.slug}",
+        })
+    return JSONResponse(
+        {"events": items, "staff": auth.admin_reachable(request), "tip_url": settings.site.tip_url,
+         "discord_url": settings.site.discord_url},
+        headers={"Cache-Control": "private, max-age=60"},
+    )
+
+
+# ----------------------------------------------------------------- not found
+
+#: Addresses that are data, not pages: a 404 there stays JSON, for the
+#: scripts and the API's users that read it.
+NOT_PAGES = ("/api/", "/admin/api", "/furcaster/api", "/uploads/", "/media/", "/vendor/")
+
+
+def _wants_page(request: Request) -> bool:
+    """A browser asking for a page, not a script asking for data."""
+    if request.method not in ("GET", "HEAD"):
+        return False
+    path = request.url.path
+    if path == "/api" or path.startswith(NOT_PAGES):
+        return False
+    return "text/html" in request.headers.get("accept", "")
+
+
+@app.exception_handler(StarletteHTTPException)
+async def not_found_page(request: Request, exc: StarletteHTTPException) -> Response:
+    """Every 404 a browser asks for gets the site's own page (static/404.html,
+    2026-11-24): a FSI of 4.04, "Poor", and the events still to come. The
+    API, its scripts and missing assets keep FastAPI's JSON."""
+    if exc.status_code == 404 and _wants_page(request):
+        return FileResponse(STATIC_DIR / "404.html", status_code=404, headers={"Cache-Control": "no-store"})
+    return await http_exception_handler(request, exc)
 
 
 # ----------------------------------------------------------------- imagery
@@ -130,16 +420,27 @@ MODEL_ASPECT = 2.3
 MAX_IMAGE_WIDTH = 900
 
 
-def _model_bbox(span: float) -> tuple:
-    return radar.bbox_around(
-        settings.location.latitude, settings.location.longitude, span, aspect=MODEL_ASPECT
-    )
+def _model_bbox(span: float, event: Optional[str] = None) -> tuple:
+    """Around the venue, or around an event's place.
+
+    Only events in the catalogue can move it, never free coordinates: every
+    distinct box is a render of its own, and the catalogue is a short list.
+    """
+    latitude, longitude = settings.location.latitude, settings.location.longitude
+    if event:
+        found = events.get(event)
+        if found is None:
+            raise HTTPException(status_code=404, detail="No such event")
+        latitude, longitude = found.latitude, found.longitude
+    return radar.bbox_around(latitude, longitude, span, aspect=MODEL_ASPECT)
 
 
 @app.get("/api/model", include_in_schema=False)
-def get_model_info(span: float = Query(1.6, ge=0.2, le=4.0)) -> JSONResponse:
+def get_model_info(
+    span: float = Query(1.6, ge=0.2, le=4.0), event: Optional[str] = SlugParam
+) -> JSONResponse:
     """Which ICON fields exist and which run they are from. Feeds the map card."""
-    bbox = _model_bbox(span)
+    bbox = _model_bbox(span, event)
     payload = icon.describe_parameters(bbox)
 
     # Pollen rides alongside the ICON fields rather than among them: it is a
@@ -160,10 +461,12 @@ def get_model_image(
     step: int = Query(0, ge=0, le=icon.MAX_STEP, description="Forecast hour from the model run"),
     span: float = Query(1.6, ge=0.2, le=4.0),
     width: int = Query(720, ge=100, le=MAX_IMAGE_WIDTH),
+    event: Optional[str] = SlugParam,
 ) -> Response:
     """One ICON-D2 field as a map overlay, for this site's model card."""
+    bbox = _model_bbox(span, event)
     try:
-        result = icon.render(param, step, _model_bbox(span), width)
+        result = icon.render(param, step, bbox, width)
     except Exception as exc:  # noqa: BLE001
         logger.error("ICON render failed for %s +%dh: %s", param, step, exc)
         raise HTTPException(status_code=502, detail="ICON model data unavailable") from exc
@@ -180,12 +483,124 @@ def get_model_image(
     )
 
 
+# ---------------------------------------------------------------- the maps (2026-11-25)
+# Any model the instance offers, from Open-Meteo's spatial open data cut to
+# the box (app/maps.py). /api/model and /api/model.png stay for anything that
+# still asks for the ICON-D2 card's own fields.
+
+
+def _map_box(event: Optional[str]) -> tuple:
+    try:
+        return maps.bbox_for(event)
+    except LookupError:
+        raise HTTPException(status_code=404, detail="No such event") from None
+
+
+@app.get("/api/maps", include_in_schema=False)
+def get_maps(event: Optional[str] = SlugParam) -> JSONResponse:
+    """What the map card offers: models, their hours, the kinds and their keys."""
+    bbox = _map_box(event)
+    payload = maps.describe("public", bbox)
+    if payload["pollen_on"]:
+        try:
+            payload["pollen"] = pollen.describe(_model_bbox(1.6, event))
+        except Exception as exc:  # noqa: BLE001 - one absent layer, not a dead card
+            logger.error("Pollen metadata unavailable: %s", exc)
+    return JSONResponse(payload, headers={"Cache-Control": "public, max-age=300"})
+
+
+@app.get("/api/map.png", include_in_schema=False)
+def get_map_image(
+    model: str = Query(..., pattern="^[a-z0-9_]{1,40}$"),
+    kind: str = Query(..., pattern="^[a-z]{1,20}$"),
+    time: str = Query("", pattern=r"^[0-9T:\-]{0,20}$"),
+    width: int = Query(720, ge=100, le=MAX_IMAGE_WIDTH),
+    lines: int = Query(1, ge=0, le=1),
+    unit: str = Query("C", pattern="^[CF]$"),
+    event: Optional[str] = SlugParam,
+) -> Response:
+    """One public map: a model, a kind, a forecast hour."""
+    try:
+        result = maps.image(model, kind, time, _map_box(event), width=width, contours=bool(lines),
+                            unit_f=unit == "F", level="public")
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from None
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    except Exception as exc:  # noqa: BLE001
+        logger.error("map %s/%s %s failed: %s", model, kind, time, exc)
+        raise HTTPException(status_code=502, detail="Model data unavailable") from exc
+    # A time names one run's hour; the address changes with the next run.
+    return maps.response(result, 1800)
+
+
+@app.get("/api/map.field", include_in_schema=False)
+def get_map_field(
+    request: Request,
+    model: str = Query(..., pattern="^[a-z0-9_]{1,40}$"),
+    kind: str = Query(..., pattern="^[a-z]{1,20}$"),
+    time: str = Query("", pattern=r"^[0-9T:\-]{0,20}$"),
+    event: Optional[str] = SlugParam,
+) -> Response:
+    """One public map as numbers, for the page to paint (2026-11-28)."""
+    try:
+        result = maps.field(model, kind, time, _map_box(event), level="public")
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from None
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    except Exception as exc:  # noqa: BLE001
+        logger.error("map field %s/%s %s failed: %s", model, kind, time, exc)
+        raise HTTPException(status_code=502, detail="Model data unavailable") from exc
+    return maps.field_response(result, 1800, request.headers.get("accept-encoding", ""))
+
+
+@app.get("/api/radar/opera", include_in_schema=False)
+def get_opera_info() -> JSONResponse:
+    """The newest OPERA scan (Europe's radar): its time and its tile address.
+
+    Looked up at MeteoGate at most every two minutes, and only when a radar
+    map asks, so an instance nobody watches makes no calls at all."""
+    if not settings.radar.opera:
+        raise HTTPException(status_code=404, detail="OPERA radar is off")
+    try:
+        body = opera.info()
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("OPERA radar unavailable: %s", exc)
+        raise HTTPException(status_code=503, detail="European radar unavailable") from exc
+    return JSONResponse(body, headers={"Cache-Control": "public, max-age=60"})
+
+
+@app.get("/tiles/opera/{stamp}/{z}/{x}/{y}.png", include_in_schema=False)
+def get_opera_tile(stamp: str, z: int, x: int, y: int) -> Response:
+    """One map tile of an OPERA scan. Outside /api/ on purpose: one pan of the
+    map asks for dozens, which the API's per-minute ceiling is not sized for.
+    Only scans this server has looked up itself are drawn (an unknown stamp is a 404, never a fetch), so the set of
+    addresses is small and each is the same picture for good."""
+    if not settings.radar.opera:
+        raise HTTPException(status_code=404, detail="OPERA radar is off")
+    scan = opera.known(stamp)
+    if scan is None or not opera.in_domain(z, x, y):
+        raise HTTPException(status_code=404, detail="No such tile")
+    try:
+        png = opera.tile_png(scan, z, x, y)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("OPERA tile %s/%s/%s/%s failed: %s", stamp, z, x, y, exc)
+        raise HTTPException(status_code=502, detail="Radar data unavailable") from exc
+    return Response(
+        png,
+        media_type="image/png",
+        headers={"Cache-Control": "public, max-age=86400, immutable"},
+    )
+
+
 @app.get("/api/pollen.png", include_in_schema=False)
 def get_pollen_image(
     species: str = Query("grasses", pattern="^(hazel|alder|birch|grasses|ragweed)$"),
     step: int = Query(0, ge=0, le=pollen.MAX_STEP, description="Forecast day from the run"),
     span: float = Query(1.6, ge=0.2, le=4.0),
     width: int = Query(720, ge=100, le=MAX_IMAGE_WIDTH),
+    event: Optional[str] = SlugParam,
 ) -> Response:
     """One ICON-ART pollen field as a map overlay.
 
@@ -195,7 +610,7 @@ def get_pollen_image(
     if not settings.pollen.enabled:
         raise HTTPException(status_code=404, detail="Pollen layer is switched off")
     try:
-        result = pollen.render(species, step, _model_bbox(span), width)
+        result = pollen.render(species, step, _model_bbox(span, event), width)
     except LookupError as exc:
         # Out of season. Not an error anyone can fix, and not a 502: the
         # frontend turns this into "DWD publishes birch from 30 Jan".
@@ -221,10 +636,10 @@ def get_pollen_image(
     "/api/load",
     response_model=schemas.SiteLoad,
     summary="How busy the site is right now",
-    description="A load signal, not an audience metric: visitors are counted per client "
-    "address inside a short window, so one shared network counts once and a crawler "
-    "counts as a person. Nothing about a visitor is stored.",
-    tags=["Public API v1"],
+    description="A load signal, not an audience count: visitors are counted per address "
+    "over a few minutes, so a shared network counts once and a crawler counts as a "
+    "person. Nothing about a visitor is stored.",
+    tags=["Site status"],
 )
 def site_load() -> JSONResponse:
     # `enabled` matters: with counting switched off nothing calls touch(), so
@@ -234,7 +649,7 @@ def site_load() -> JSONResponse:
     return JSONResponse(payload, headers={"Cache-Control": "no-store"})
 
 
-@app.get("/api/health", response_model=schemas.Health, summary="Liveness and cache status", tags=["Public API v1"])
+@app.get("/api/health", response_model=schemas.Health, summary="Liveness and cache age", tags=["Site status"])
 def health() -> dict:
     return {
         "status": "ok",
@@ -279,14 +694,279 @@ class RevalidatingStatic(StaticFiles):
 
 
 @app.get("/", include_in_schema=False)
-def index() -> FileResponse:
+def overview() -> FileResponse:
+    """The front door: partner conventions and events, and the suit picker."""
+    return FileResponse(STATIC_DIR / "overview.html", headers={"Cache-Control": REVALIDATE})
+
+
+# An event's pages, each its own address so a link or a QR code can open
+# straight onto one. They are one document: the script shows the page the path
+# names, and switching between them needs no reload. Only the page on show
+# starts its maps, so the forecast never pays for the model imagery.
+@app.get("/e/{slug}", include_in_schema=False)
+@app.get("/e/{slug}/radar", include_in_schema=False)
+@app.get("/e/{slug}/maps", include_in_schema=False)
+@app.get("/e/{slug}/crystal", include_in_schema=False)
+def event_page(slug: str, request: Request) -> Response:
+    found = events.get(slug)
+    if found is None:
+        # Gone from the catalogue, or a typo: the 404 page says so by name and
+        # lists the events there are (it was a silent jump to the overview).
+        raise HTTPException(status_code=404, detail="No such event")
+    if found.remote:
+        # Listed from another instance: its page lives there. The address is
+        # the one the hub's admin entered, never one the manifest gave.
+        return _to_remote(found, request)
     return FileResponse(STATIC_DIR / "index.html", headers={"Cache-Control": REVALIDATE})
+
+
+# The old single-venue addresses are in links, bookmarks and printed QR codes.
+# They lead to the home event's page of the same kind, or to the overview.
+@app.get("/radar", include_in_schema=False)
+@app.get("/maps", include_in_schema=False)
+@app.get("/forecast", include_in_schema=False)
+def old_page(request: Request) -> RedirectResponse:
+    home = settings.site.home_event
+    if home and events.get(home):
+        tail = request.url.path if request.url.path in ("/radar", "/maps") else ""
+        return RedirectResponse(f"/e/{home}{tail}", status_code=307)
+    return RedirectResponse("/", status_code=307)
+
+
+def _to_remote(found: events.Event, request: Request) -> RedirectResponse:
+    """The same page on the event's own instance: /e/<slug>, /radar, ..."""
+    tail = request.url.path.split(f"/e/{found.slug}", 1)[-1]
+    if tail not in ("", "/radar", "/maps", "/crystal", "/display"):
+        tail = ""
+    return RedirectResponse(found.remote_url + tail, status_code=302, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/e/{slug}/display", include_in_schema=False)
+def event_display(slug: str, request: Request) -> Response:
+    """The info kiosk for one event: the board reads the slug off the path."""
+    found = events.get(slug)
+    if found is None:
+        return RedirectResponse("/display", status_code=307)
+    if found.remote:
+        return _to_remote(found, request)
+    return FileResponse(STATIC_DIR / "display.html", headers={"Cache-Control": REVALIDATE})
 
 
 @app.get("/display", include_in_schema=False)
 def display() -> FileResponse:
     """Full-screen board for the ConOps desk / info screens."""
     return FileResponse(STATIC_DIR / "display.html", headers={"Cache-Control": REVALIDATE})
+
+
+ADMIN_UI = Path(__file__).resolve().parent / "admin_ui"
+ADMIN_ASSETS = {"admin.js": "text/javascript", "admin.css": "text/css"}
+
+
+@app.get("/admin", include_in_schema=False)
+def admin_page(request: Request) -> Response:
+    """The admin: only from the home network (app/auth.py). Its files are
+    not in static/, so none of it is served through the public site."""
+    if not auth.admin_reachable(request):
+        raise HTTPException(status_code=404, detail="Not Found")
+    return FileResponse(ADMIN_UI / "admin.html", headers={"Cache-Control": "no-store", "X-Frame-Options": "DENY"})
+
+
+@app.get("/admin/{asset}", include_in_schema=False)
+def admin_asset(asset: str, request: Request) -> Response:
+    if asset not in ADMIN_ASSETS or not auth.admin_reachable(request):
+        raise HTTPException(status_code=404, detail="Not Found")
+    return FileResponse(ADMIN_UI / asset, media_type=ADMIN_ASSETS[asset], headers={"Cache-Control": REVALIDATE})
+
+
+@app.get("/uploads/{name}", include_in_schema=False)
+def upload(name: str) -> Response:
+    """A logo or cover photo from the admin (app/images.py). The name is the
+    picture's own hash, so it can be cached for good."""
+    image_id, _, ext = name.partition(".")
+    if ext != "webp" or not image_id.isalnum() or len(image_id) > 64:
+        raise HTTPException(status_code=404, detail="Not Found")
+    try:
+        found = content.get_image(image_id.lower())
+    except content.ContentError:
+        found = None
+    if found is None:
+        raise HTTPException(status_code=404, detail="Not Found")
+    return Response(
+        found[0],
+        media_type="image/webp",
+        headers={"Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff"},
+    )
+
+
+@app.get("/furcaster", include_in_schema=False)
+def furcaster_page() -> Response:
+    """Where furcasters post warnings, with the instance's furcaster password."""
+    if not settings.admin.enabled:
+        raise HTTPException(status_code=404, detail="Not Found")
+    return FileResponse(STATIC_DIR / "furcaster.html", headers={"Cache-Control": "no-store", "X-Frame-Options": "DENY"})
+
+
+@app.get("/embed", include_in_schema=False)
+def embed() -> FileResponse:
+    """The widget other sites put in an <iframe>. Documented on /widget.
+
+    Framing is explicitly allowed from anywhere: that is the whole point of the
+    page, and it holds nothing but public weather.
+    """
+    return FileResponse(
+        STATIC_DIR / "embed.html",
+        headers={"Cache-Control": REVALIDATE, "Content-Security-Policy": "frame-ancestors *"},
+    )
+
+
+@app.get("/api/embed", include_in_schema=False)
+def embed_data(
+    lat: Optional[float] = Query(None, ge=-90, le=90),
+    lon: Optional[float] = Query(None, ge=-180, le=180),
+    start: Optional[str] = Query(None, max_length=40),
+    end: Optional[str] = Query(None, max_length=40),
+    margin: int = Query(point.DEFAULT_MARGIN_HOURS, ge=0, le=point.MAX_MARGIN_HOURS),
+    lang: str = Query("en", pattern="^(en|de)$"),
+    event: Optional[str] = SlugParam,
+) -> JSONResponse:
+    """What the widget draws. Like /api/summary, the page's own plumbing: its
+    shape follows the widget. /api/v1/point is the published version.
+
+    ``event`` puts an event's forecast in the widget: its place and models,
+    and its own hours unless start/end ask for others."""
+    own_hours = start is None and end is None
+    found = None
+    place = None
+    if event:
+        found = events.get(event)
+        if found is None:
+            return JSONResponse({"detail": "No such event"}, status_code=404)
+        try:
+            place = found.place()
+        except LookupError as exc:
+            return JSONResponse({"detail": str(exc)}, status_code=503)
+        if start is None and end is None:
+            start, end = api_v1.event_window(found)
+    try:
+        payload = point.forecast(
+            latitude=lat, longitude=lon, start=start, end=end, margin=margin, lang=lang,
+            place=place,
+        )
+    except point.PointError as exc:
+        return JSONResponse({"detail": exc.detail}, status_code=exc.status)
+
+    payload["mood"] = _embed_mood(payload)
+    site = service._site_settings()
+    payload["site"] = {"public_url": site["public_url"], "mascot": site["mascot"]}
+    if found is not None:
+        payload["event"] = {"name": found.short_name or found.name, "short_name": found.short_name, "slug": found.slug}
+        payload["furcaster_warnings"] = furcasters.public(found.slug)
+    else:
+        payload["event"] = {"name": settings.event.name, "short_name": settings.event.short_name}
+    payload["bands"] = fsi.band_scale(lang)
+    payload["crystal"] = _embed_crystal(payload, found, lat, lon, lang, own_hours)
+    # While a new place's crystal ball is fetched the widget asks again soon.
+    preparing = bool((payload["crystal"] or {}).get("preparing"))
+    return JSONResponse(payload, headers={"Cache-Control": f"public, max-age={20 if preparing else 300}"})
+
+
+def _embed_crystal(
+    payload: dict, found: Any, lat: Optional[float], lon: Optional[float], lang: str, own_hours: bool = True
+) -> Optional[dict]:
+    """The crystal ball for a widget whose range the forecast does not reach
+    yet (2026-11-29): what the days are typically like at the place, and
+    whether ECMWF leans warmer or colder, wetter or drier. Europe only, and
+    only for a range (the next 24 hours always have a forecast)."""
+    from app import longrange  # noqa: PLC0415
+    from app.longrange import span as lr_span  # noqa: PLC0415
+
+    window = payload.get("window") or {}
+    if not window.get("ranged") or payload.get("status") != "pending":
+        return None
+    if found is not None:
+        latitude, longitude = found.latitude, found.longitude
+    elif lat is not None and lon is not None:
+        latitude, longitude = lat, lon
+    else:
+        latitude, longitude = settings.location.latitude, settings.location.longitude
+    if not lr_span.in_europe(latitude, longitude):
+        return {"available": False, "outside": True}
+    profile = profiles.default()
+    try:
+        if found is not None and own_hours:
+            subject = found.stand_in() or found
+            lr = longrange.status(subject, longrange.page_days(subject), profile, lang) or {}
+        else:
+            start = datetime.fromisoformat(window["start"])
+            end = datetime.fromisoformat(window["end"])
+            span = lr_span.Span(latitude, longitude, payload.get("timezone") or settings.location.timezone, start, end)
+            lr = lr_span.outlook(span, profile, lang)
+    except Exception:  # noqa: BLE001 - the widget stands without it
+        logging.getLogger(__name__).exception("Widget crystal ball failed")
+        return None
+    return _widget_weeks(lr)
+
+
+def _widget_weeks(lr: dict) -> dict:
+    """The long-range answer cut to what the widget draws, a row per week."""
+    out = {
+        "available": bool(lr.get("available")),
+        "preparing": bool(lr.get("preparing")),
+        "tier": lr.get("tier"),
+        "years": (lr.get("climate") or {}).get("years"),
+        "credits": lr.get("credits") or [],
+        "weeks": [],
+    }
+    for week in lr.get("weeks") or []:
+        typical, tilted = week.get("climate") or {}, week.get("outlook") or {}
+        anomaly, tendency = week.get("anomaly") or {}, week.get("tendency") or {}
+        out["weeks"].append({
+            "from": week.get("from"),
+            "to": week.get("to"),
+            "basis": week.get("basis"),
+            "confidence": week.get("confidence"),
+            "typical": {
+                "high_c": typical.get("temp_max"), "low_c": typical.get("temp_min"),
+                "score": typical.get("median"), "label": typical.get("label"), "color": typical.get("color"),
+                "wet_day_share": typical.get("p_wet_day"),
+            },
+            "outlook": {
+                "high_c": tilted.get("temp_max"), "low_c": tilted.get("temp_min"),
+                "score": tilted.get("median"), "label": tilted.get("label"), "color": tilted.get("color"),
+                "band_key": tilted.get("band_key"), "wet_day_share": tilted.get("p_wet_day"),
+            },
+            "temperature": tendency.get("temperature"),
+            "rain": tendency.get("rain"),
+            "anomaly_k": anomaly.get("temperature_k"),
+            "p_warmer": anomaly.get("p_warmer"),
+            "p_wetter": anomaly.get("p_wetter"),
+        })
+    return out
+
+
+def _embed_mood(payload: dict) -> Optional[str]:
+    """Which mascot picture: the band of the headline number, unless a warning
+    that is a real hazard (not fog) is in force over what the widget is about."""
+    window = payload["window"]
+    if window["ranged"]:
+        headline = payload.get("summary")
+        start, end = window["start"], window["end"]
+    else:
+        headline = payload.get("now")
+        now = service.hour_now()
+        start, end = now.isoformat(), (now + point.HOUR).isoformat()
+    if not headline:
+        return None
+
+    lo, hi = datetime.fromisoformat(start), datetime.fromisoformat(end)
+    for warning in payload.get("warnings") or []:
+        if not warning.get("hazard") or warning.get("advance") or not warning.get("start"):
+            continue
+        w_start = datetime.fromisoformat(warning["start"])
+        w_end = datetime.fromisoformat(warning["end"]) if warning.get("end") else None
+        if w_start < hi and (w_end is None or w_end > lo):
+            return "danger"
+    return headline.get("band_key")
 
 
 PRIVACY_URL = "https://help.eurofurence.org/legal/privacy"
@@ -305,12 +985,25 @@ def privacy() -> RedirectResponse:
 
 @app.get("/api-docs", include_in_schema=False)
 def api_docs() -> FileResponse:
-    """Human-readable API notes. /docs stays the generated, interactive reference.
+    """The API pages, three tabs: this overview, /widget and /docs.
 
-    Deliberately not under /api/, so the rate limit never turns the explanation
-    of the rate limit into a 429.
+    None of them under /api/, so the rate limit never turns the explanation of
+    the rate limit into a 429.
     """
     return FileResponse(STATIC_DIR / "api-docs.html", headers={"Cache-Control": REVALIDATE})
+
+
+@app.get("/widget", include_in_schema=False)
+def widget_builder() -> FileResponse:
+    """The widget builder and its parameters (it was /api-docs#embed)."""
+    return FileResponse(STATIC_DIR / "widget.html", headers={"Cache-Control": REVALIDATE})
+
+
+@app.get("/docs", include_in_schema=False)
+def api_reference() -> FileResponse:
+    """The generated reference, inside the site's own page: Swagger UI from
+    static/vendor reading /openapi.json. Replaces FastAPI's stock /docs."""
+    return FileResponse(STATIC_DIR / "reference.html", headers={"Cache-Control": REVALIDATE})
 
 
 # Media is content, not code: it can be cached hard and mounts before the

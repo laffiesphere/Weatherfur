@@ -139,6 +139,11 @@ DEFAULT_THRESHOLDS: Dict[str, Tuple[float, float, float]] = {
     # Far lower, and deliberately so: ragweed is the most potent of the five,
     # and its "high" sits below where grass is still only moderate.
     "ragweed": (3.0, 10.0, 25.0),
+    # CAMS Europe's two more (2026-11-29, app/providers/cams.py). Mugwort is
+    # potent and its counts stay low, like ragweed's; olive blooms in the
+    # hundreds in a Mediterranean May, like birch in the north.
+    "mugwort": (5.0, 15.0, 50.0),
+    "olive": (10.0, 50.0, 200.0),
 }
 
 #: The level at which pollen stops being a number on a map and becomes something

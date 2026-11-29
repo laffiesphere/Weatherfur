@@ -1,0 +1,17 @@
+{
+  "_readme": "The furcasters' cards on the front page (overview.js, renderHand). The hand holds five: the lead in the middle, the others beside it, empty places as '? ? ?' cards. Fields: name; lead (true for the middle card); image (and fallback, a JPEG for browsers without WebP), about 480 px wide; specialty; region; species (optional, beside the type); number (the card's No.); degree: 'hobby' (one star), 'bachelor' (two) or 'master' (three); link (optional: the name opens it).",
+  "furcasters": [
+    {
+      "name": "Laffie",
+      "lead": true,
+      "image": "/furcasters/laffie.webp",
+      "fallback": "/furcasters/laffie.jpg",
+      "specialty": "Lower troposphere, clouds, synoptic weather",
+      "region": "Germany",
+      "species": "",
+      "number": 1,
+      "degree": "master",
+      "link": "https://laffiesphere.com/"
+    }
+  ]
+}

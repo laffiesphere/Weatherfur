@@ -11,7 +11,7 @@ works out the box, and Leaflet does the rest.
 from __future__ import annotations
 
 import logging
-from typing import Dict, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from app.config import settings
 
@@ -42,17 +42,106 @@ def bbox_around(
     )
 
 
-def radar_info(span_deg: float = 1.6) -> Dict:
-    """What the frontend needs to put the radar on its map.
+#: Roughly where DWD's composite has radars behind it: Germany and a rim of
+#: its neighbours. Outside, the WMS answers with empty pictures.
+DWD_AREA = (46.5, 3.5, 55.8, 17.0)  # south, west, north, east
+
+#: NOAA's MRMS mosaics, one WMS layer per region (opengeo.ncep.noaa.gov).
+#: Base reflectivity, quality-controlled, 1 km, a new frame every ~2 minutes.
+MRMS_WMS = "https://opengeo.ncep.noaa.gov/geoserver/{region}/{region}_bref_qcd/ows"
+MRMS_REGIONS = (
+    ("conus", (20.0, -130.0, 55.0, -60.0)),
+    ("alaska", (50.0, -180.0, 72.0, -129.0)),
+    ("hawaii", (18.0, -161.0, 23.0, -154.0)),
+    ("carib", (17.0, -68.5, 19.5, -64.0)),
+)
+
+#: The ground under a US radar: basemap.de and the Natural Earth outline both
+#: stop at Europe's edge. The USGS National Map is public domain and needs no
+#: key; inverted and grey like basemap.de, it reads the same.
+US_BASEMAP = {
+    "url": "https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}",
+    "attribution": "Map: USGS The National Map",
+    "max_zoom": 16,
+    "invert": True,
+}
+
+
+def _inside(lat: float, lon: float, box: Tuple[float, float, float, float]) -> bool:
+    return box[0] <= lat <= box[2] and box[1] <= lon <= box[3]
+
+
+def sources_for(lat: float, lon: float) -> List[Dict]:
+    """The radars that cover a place, best first: DWD's own where it reaches
+    (1 km, every 5 minutes, warnings alongside), then OPERA for the rest of
+    Europe, NOAA's MRMS in the US. Each says how the map gets its pictures:
+    `wms` the browser asks the service itself, `tiles` from app/opera.py."""
+    from app import opera  # noqa: PLC0415 -- keeps this module light to import
+
+    radar = settings.radar
+    found: List[Dict] = []
+    if radar.dwd and _inside(lat, lon, DWD_AREA):
+        found.append({
+            "id": "dwd",
+            "kind": "wms",
+            "url": WMS_URL,
+            "layer": settings.dwd.radar_layer,
+            "label": "DWD",
+            "area": "Germany",
+            "attribution": "Radar © DWD",
+            "refresh_seconds": RADAR_TTL,
+            "warnings": True,
+        })
+    if radar.opera and opera.covers(lat, lon):
+        found.append({
+            "id": "opera",
+            "kind": "tiles",
+            "info": "/api/radar/opera",
+            "label": "OPERA",
+            "area": "Europe",
+            "attribution": opera.ATTRIBUTION,
+            "refresh_seconds": opera.LATEST_TTL,
+            "bounds": list(opera.BOUNDS),
+            "min_zoom": opera.MIN_ZOOM,
+            "max_zoom": opera.MAX_ZOOM,
+        })
+    if radar.mrms:
+        for region, box in MRMS_REGIONS:
+            if _inside(lat, lon, box):
+                found.append({
+                    "id": "mrms",
+                    "kind": "wms",
+                    "url": MRMS_WMS.format(region=region),
+                    "layer": f"{region}_bref_qcd",
+                    "label": "NOAA MRMS",
+                    "area": "US",
+                    "attribution": "Radar © NOAA/NWS MRMS",
+                    "refresh_seconds": 120,
+                    "basemap": US_BASEMAP,
+                })
+                break
+    return found
+
+
+def radar_info(
+    lat: Optional[float] = None, lon: Optional[float] = None, span_deg: float = 1.6
+) -> Dict:
+    """What the frontend needs to put the radar on its map, for a place (the
+    venue when none is given).
 
     No `age_seconds` any more: it read the age of our own cached copy of the
     image, and there is no copy to be old now that the browser fetches straight
     from DWD. A number that could only ever be null is worse than no number.
     """
-    bbox = bbox_around(settings.location.latitude, settings.location.longitude, span_deg)
+    if lat is None or lon is None:
+        lat, lon = settings.location.latitude, settings.location.longitude
+    bbox = bbox_around(lat, lon, span_deg)
+    sources = sources_for(lat, lon)
     return {
         "layer": settings.dwd.radar_layer,
         "bbox": {"min_lat": bbox[0], "min_lon": bbox[1], "max_lat": bbox[2], "max_lon": bbox[3]},
         "attribution": "Deutscher Wetterdienst (DWD)",
         "refresh_seconds": RADAR_TTL,
+        "sources": sources,
+        "default": sources[0]["id"] if sources else None,
     }
