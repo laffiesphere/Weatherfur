@@ -1,0 +1,31 @@
+name: Bug report
+description: Something on the site or in the code does not work as it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: And what did you expect instead?
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where?
+      description: The page's address, e.g. https://weatherfur.org/e/ef31
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen again
+      placeholder: "1. Open ...\n2. Click ...\n3. See ..."
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      placeholder: e.g. iPhone, Safari / Windows, Firefox
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Screenshots help a lot.
