@@ -1,0 +1,43 @@
+name: Score feedback
+description: The Fursuiting Index felt wrong for you at an event.
+labels: [score-feedback]
+body:
+  - type: markdown
+    attributes:
+      value: Reports like this are how the score gets tuned. Thank you!
+  - type: input
+    id: event
+    attributes:
+      label: Event and place
+    validations:
+      required: true
+  - type: input
+    id: when
+    attributes:
+      label: Date and time
+    validations:
+      required: true
+  - type: dropdown
+    id: suit
+    attributes:
+      label: What were you wearing?
+      options:
+        - Full suit
+        - "Full partial (no body suit)"
+        - "Partial (head, hand paws, tail)"
+        - Other parts
+        - No suit
+    validations:
+      required: true
+  - type: input
+    id: score
+    attributes:
+      label: What did Weatherfur say?
+      placeholder: e.g. 7.8 Good
+  - type: textarea
+    id: felt
+    attributes:
+      label: How did it actually feel?
+      description: Too hot, wet, cold, windy? How long were you out?
+    validations:
+      required: true
