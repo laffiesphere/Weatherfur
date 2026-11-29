@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<!-- dark-mode: Swagger UI's own dark styles; reference.css tunes them to the site.
+     theme.js takes it off by day (data-swagger). -->
+<html lang="en" class="dark-mode" data-swagger>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Weatherfur: API reference</title>
+  <meta name="description" content="Every Weatherfur API endpoint with its parameters and response fields. Try each call in the browser.">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <script src="/ab.js"></script>
+  <script src="/theme.js"></script>
+  <script src="/nav.js" defer></script>
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/press.css">
+  <link rel="stylesheet" href="/vendor/swagger-ui/swagger-ui.css">
+  <link rel="stylesheet" href="/reference.css">
+</head>
+<body class="docs docs-ref">
+<div class="backdrop" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">Weather<b>fur</b></span>
+    </a>
+    <nav class="site-nav" aria-label="Pages">
+      <a href="/">All events</a>
+      <a href="/guide">Description of the site</a>
+      <a href="/api-docs" class="active" aria-current="page">API</a>
+    </nav>
+    <div class="topbar-end">
+      <!-- Light or dark (static/theme.js): the device's own setting until clicked. -->
+      <button type="button" class="theme-btn" id="theme-toggle" aria-label="Switch to light mode">
+        <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M4.6 4.6l1.7 1.7M17.7 17.7l1.7 1.7M2.5 12h2.4M19.1 12h2.4M4.6 19.4l1.7-1.7M17.7 6.3l1.7-1.7"/></svg>
+        <svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<header class="site-header docs-head">
+  <h1 class="title">Weather API</h1>
+  <p class="subtitle">
+    Free JSON from the weather models of DWD, ECMWF, NOAA, Météo-France and
+    the Met Office, and a widget for your own page. No key needed.
+  </p>
+  <nav class="press-group docs-tabs" aria-label="API pages">
+    <a href="/api-docs">Overview</a>
+    <a href="/widget">Widget</a>
+    <a href="/docs" aria-current="page">Reference</a>
+  </nav>
+</header>
+
+<main class="docs-main">
+  <p class="ref-intro">
+    Every endpoint with its parameters and response fields. Open one and press
+    <b>Try it out</b> to call it live. Raw spec: <a href="/openapi.json">/openapi.json</a>
+  </p>
+  <div class="card ref-card">
+    <div id="swagger-ui"><p class="ref-loading">Loading the reference…</p></div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <ul class="footer-links">
+    <li><a href="/">All events</a></li>
+    <li><a href="/guide">Description of the site</a></li>
+    <li><a href="/api-docs">API overview</a></li>
+    <li><a href="/widget">Widget</a></li>
+    <li><a href="https://github.com/laffiesphere/Weatherfur" rel="noopener">Source code</a></li>
+    <li><a href="/attributions">Attributions</a></li>
+  </ul>
+  <p>
+    Weather data: DWD, ECMWF, NOAA, Météo-France, the Met Office and more, see <a href="/attributions">Attributions</a>.
+    Reference drawn with <a href="https://github.com/swagger-api/swagger-ui" rel="noopener">Swagger UI</a> (Apache 2.0).
+  </p>
+</footer>
+
+<script src="/vendor/swagger-ui/swagger-ui-bundle.js"></script>
+<script src="/reference.js"></script>
+</body>
+</html>

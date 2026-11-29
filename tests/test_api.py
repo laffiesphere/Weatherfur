@@ -165,8 +165,20 @@ def test_daily_cards_carry_fsi_and_weather(client):
     assert day["weather"]["text"]
 
 
-def test_index_page_is_served(client):
+def test_overview_is_the_front_page(client):
     response = client.get("/")
+    assert response.status_code == 200
+    assert "Weatherfur" in response.text
+    # The front page, in two parts: the featured convention on the first
+    # screen; the partners strip and the list of events below. The suit picker
+    # is on the event pages, not here.
+    assert 'id="featured"' in response.text and 'id="events-list"' in response.text
+    assert 'id="trust-track"' in response.text
+    assert 'id="suit-picker"' not in response.text
+
+
+def test_event_page_is_served(client):
+    response = client.get("/e/ef31")
     assert response.status_code == 200
     assert "Fursuiting Index" in response.text
 
@@ -239,6 +251,9 @@ def test_radar_block_still_names_the_layer(client):
     assert radar["layer"]
     assert {"min_lat", "min_lon", "max_lat", "max_lon"} <= set(radar["bbox"])
     assert "age_seconds" not in radar
+    # Which radars cover the place, the best first (Hamburg: DWD, then OPERA).
+    assert [source["id"] for source in radar["sources"]][:1] == ["dwd"]
+    assert radar["default"] == "dwd"
 
 
 def test_best_window_is_reported(client):
@@ -326,6 +341,79 @@ def test_days_report_best_and_worst_windows(client):
         assert day["fsi_worst_window"] != window
 
 
+def test_day_windows_that_share_hours_leave_no_worst():
+    """A flat evening grew both windows over the same hours, and the row read
+    "Best 20:00-23:00, Worst 20:00-23:00". The peak scores differ, so comparing
+    the windows as a whole never caught it."""
+    tz = service._local_tz()
+    scored = _scored([8.0, 7.8, 7.6])
+    best = service._peak_window(scored, True, tz)
+    worst = service._peak_window(scored, False, tz)
+    assert best != worst  # differ in peak score...
+    assert (best["start"], best["end"]) == (worst["start"], worst["end"])  # ...not in hours
+    assert service._windows_overlap(best, worst)
+
+
+def test_day_windows_apart_do_not_overlap():
+    tz = service._local_tz()
+    scored = _scored([9.5, 9.4, 6.0, 2.0, 2.2])
+    best = service._peak_window(scored, True, tz)
+    worst = service._peak_window(scored, False, tz)
+    assert not service._windows_overlap(best, worst)
+    assert not service._windows_overlap(best, None)
+
+
+def test_days_never_name_the_same_hours_best_and_worst(client):
+    for day in client.get("/api/summary").json()["daily"]:
+        best, worst = day["fsi_best_window"], day["fsi_worst_window"]
+        if worst:
+            assert not service._windows_overlap(best, worst), day["date"]
+
+
+def test_good_and_avoid_stretches_are_absolute():
+    """A day that never gets past Fair has no good stretch at all, rather than a
+    "best" one; Fair hours are neither good nor to avoid."""
+    tz = service._local_tz()
+    fair_day = _scored([6.0, 6.5, 5.5])
+    assert service._good_runs(fair_day, tz) == []
+    assert service._avoid_runs(fair_day, tz) == []
+
+    mixed = _scored([9.0, 8.0, 6.0, 7.5, 2.0, 4.0, 9.0])
+    assert [w["hours"] for w in service._good_runs(mixed, tz)] == [2, 1, 1]
+    assert [w["hours"] for w in service._avoid_runs(mixed, tz)] == [2]
+    assert service._avoid_runs(mixed, tz)[0]["peak_score"] == 2.0
+
+
+def test_good_stretch_does_not_bridge_a_gap():
+    tz = service._local_tz()
+    assert [w["hours"] for w in service._good_runs(_scored([9.0, 9.0], skip={1}), tz)] == [1, 1]
+
+
+def test_days_carry_good_and_avoid_stretches(client):
+    body = client.get("/api/summary").json()
+    for day in body["daily"]:
+        for window in day["fsi_good_windows"] + day["fsi_avoid_windows"]:
+            assert window["end"] > window["start"]
+        assert isinstance(day["fsi_good_all_day"], bool)
+    assert "good_windows" in body and "avoid_windows" in body
+    for day in client.get("/api/v1/daily").json()["days"]:
+        assert "good_windows" in day and "avoid_windows" in day
+
+
+def test_summary_carries_the_site_look(client):
+    """Mascot pictures for every band and a basemap that needs no key."""
+    site = client.get("/api/summary").json()["site"]
+    bands = {band["key"] for band in client.get("/api/summary").json()["bands"]}
+    assert set(site["mascot"]["images"]) == bands | {"danger"}
+    assert all(site["mascot"]["images"].values())
+    assert "{z}" in site["basemap"]["url"] and "cartocdn" not in site["basemap"]["url"]
+
+
+def test_bands_carry_their_advice(client):
+    for band in client.get("/api/summary").json()["bands"]:
+        assert band["advice"]
+
+
 def test_days_report_a_wind_direction(client):
     """The day rows name it beside the wind speed, as "12-30 km/h W"."""
     for day in client.get("/api/summary").json()["daily"]:
@@ -363,7 +451,7 @@ def test_day_series_colours_match_the_score_bands(client):
 def test_display_page_is_served(client):
     response = client.get("/display")
     assert response.status_code == 200
-    assert "ConOps" in response.text
+    assert "Info kiosk" in response.text
 
 
 def test_display_assets_are_served(client):

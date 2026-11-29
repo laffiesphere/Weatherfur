@@ -9,3 +9,5 @@ __pycache__/
 *.md
 !README.md
 .env
+# An instance's own files are mounted, never baked in.
+data/

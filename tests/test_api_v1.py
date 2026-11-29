@@ -308,6 +308,27 @@ def test_openapi_documents_the_public_surface(client):
     assert "api/v1" in schema["info"]["description"]
 
 
+def test_the_api_pages_are_served(client):
+    """Three tabs: the overview, the widget builder and the reference. /docs is
+    the site's own page with a self-served Swagger UI, not FastAPI's stock one
+    (which loads its script from a CDN)."""
+    overview = client.get("/api-docs")
+    assert overview.status_code == 200
+    assert 'href="/widget"' in overview.text and 'href="/docs"' in overview.text
+
+    widget = client.get("/widget").text
+    assert 'id="builder"' in widget and 'id="preview-box"' in widget and 'name="width"' in widget
+
+    reference = client.get("/docs")
+    assert reference.status_code == 200
+    assert "/vendor/swagger-ui/swagger-ui-bundle.js" in reference.text
+    assert "cdn.jsdelivr.net" not in reference.text
+    assert client.get("/vendor/swagger-ui/swagger-ui-bundle.js").status_code == 200
+    assert client.get("/vendor/swagger-ui/swagger-ui.css").status_code == 200
+    # One reference: ReDoc is off.
+    assert client.get("/redoc").status_code == 404
+
+
 def test_the_schema_publishes_nothing_but_the_contract(client):
     """What is documented is what someone may build on.
 

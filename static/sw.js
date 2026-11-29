@@ -14,29 +14,63 @@
    shortcut past a deploy. */
 
 /* Bumped when the stored format changes: v2 stamps each copy with the time it
-   was kept, and a v1 entry without that stamp would be read as live data. */
-const CACHE = 'efw-v2';
+   was kept, and a v1 entry without that stamp would be read as live data. v3 is
+   the redesign, whose shell has new files an old copy would be missing; v4 the
+   EF31 look, so nobody's offline copy is a mix of two themes; v5 Weatherfur,
+   with the overview and the event pages under /e/. */
+const CACHE = 'efw-v74';
 
 /* Enough to draw the page and say something true. Radar frames, model images
    and the video are left out on purpose: they are large, they change
    constantly, and a stale radar picture is worse than a missing one. */
 const SHELL = [
   '/',
+  '/theme.css',
   '/style.css',
+  '/overview.css',
+  '/longrange.css',
+  '/longrange.js',
+  '/home.css',
+  '/press.css',
+  '/ab.js',
+  '/nav.js',
+  '/tips.js',
+  '/stillmap.js',
+  '/world.js',
+  '/theme.js',
+  '/stars.js',
+  '/vendor/world.land.json',
+  '/overview.js',
+  '/suit.js',
+  '/bring.js',
+  '/suit/figure.svg',
+  '/icon.svg',
+  '/partners/placeholder.svg',
   '/app.js',
+  '/mappick.js',
+  '/fieldlayer.js',
+  '/mapcredit.js',
+  '/vendor/basemap/l0.json',
   '/chart.js',
   '/i18n.js',
   '/loading.js',
+  '/mascot.js',
+  '/mascot/placeholder.svg',
   '/vendor/leaflet.js',
   '/vendor/leaflet.css',
+  '/europe.js',
+  '/vendor/europe.geo.json',
 ];
+/* An event page is one document under many addresses (/e/<slug>, /radar,
+   /maps); whichever of them was visited is kept as it is fetched. */
 
 /* Paths never worth keeping a copy of.
 
    /api/load is the live "is the site busy" signal and is served no-store on
    purpose -- a stale "all quiet" is worse than no answer. The image endpoints
-   and the media directory are heavy and short-lived. */
-const SKIP = [/^\/api\/load$/, /^\/api\/(radar|model|pollen)\.png$/, /^\/media\//];
+   and the media directory are heavy and short-lived. The admin and the
+   furcasters' page are logged in and must never answer from a stale copy. */
+const SKIP = [/^\/api\/load$/, /^\/tiles\//, /^\/api\/radar\//, /^\/api\/(radar|model|pollen)\.png$/, /^\/media\//, /^\/admin(\/|$)/, /^\/furcaster(\/|$)/];
 
 /* How long to wait for the network before reaching for the cache. Long enough
    that a merely slow connection still wins and the reader gets fresh data,

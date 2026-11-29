@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Weatherfur widget</title>
+  <meta name="robots" content="noindex">
+  <!-- Design variants on the test site only; everyone else gets the first. -->
+  <script src="/ab.js"></script>
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/embed.css">
+</head>
+<body>
+<!-- The widget other sites put in an <iframe>. Everything it shows is set in
+     its address -- see /widget for the parameters and a builder. It
+     reads /api/embed, refreshes itself, and tells the page around it how tall
+     it is, so that page can size the frame to fit. -->
+<article class="widget" id="widget" aria-busy="true">
+
+  <header class="w-head">
+    <div class="w-title">
+      <p class="w-eyebrow" id="w-eyebrow"></p>
+      <h1 class="w-name" id="w-name">Weatherfur</h1>
+    </div>
+    <a class="w-brand" id="w-brand" href="/" target="_blank" rel="noopener" title="Weatherfur">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="w-brand-name">Weather<b>fur</b></span>
+    </a>
+  </header>
+
+  <!-- The answer: the index in a soft tile of its band's colour, the band
+       under it, and what it means beside it, after the mascot. -->
+  <section class="w-main">
+    <div class="w-mascot" id="w-mascot" aria-hidden="true"><img alt="" id="w-mascot-img" decoding="async"></div>
+    <div class="w-score" id="w-score">
+      <div class="w-dial" id="w-dial">
+        <span class="w-value" id="w-value">–</span><span class="w-of">/10</span>
+        <span class="w-dial-band" id="w-dial-band"></span>
+      </div>
+      <div class="w-says">
+        <span class="w-band" id="w-band"></span>
+        <p class="w-advice" id="w-advice"></p>
+        <p class="w-source" id="w-source"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Now, high, low, rain on one line. In the crystal ball: the usual
+       high and low, and what ECMWF leans to. -->
+  <ul class="w-stats" id="w-stats"></ul>
+
+  <!-- The crystal ball, a row per week (2026-11-29): the dates, the week's
+       index, low and high, and the leans as arrows. -->
+  <section class="w-weeks" id="w-weeks" hidden></section>
+
+  <!-- The window as two thick round bars: the index, hour by hour in its
+       colours, and the chance of rain as light blue that is clear at 0 % and
+       solid from 80 %. Point at either for that hour. -->
+  <section class="w-bars" id="w-bars">
+    <div class="w-bar-row">
+      <span class="w-bar-label" id="w-label-fsi">Index</span>
+      <span class="w-pill" id="w-pill-fsi"></span>
+    </div>
+    <div class="w-bar-row w-row-rain">
+      <span class="w-bar-label" id="w-label-rain">Rain</span>
+      <span class="w-pill w-pill-rain" id="w-pill-rain"></span>
+    </div>
+    <div class="w-bar-row w-axis-row">
+      <span class="w-bar-label"></span>
+      <span class="w-axis" id="w-axis"></span>
+    </div>
+    <p class="w-readout" id="w-readout" aria-live="polite"></p>
+  </section>
+
+  <div class="w-message" id="w-message" role="status" hidden></div>
+
+  <footer class="w-foot">
+    <span class="w-where" id="w-where"></span>
+    <a class="w-more" id="w-more" href="/" target="_blank" rel="noopener">Full forecast ↗</a>
+  </footer>
+</article>
+
+<script src="/chart.js"></script>
+<script src="/embed.js"></script>
+</body>
+</html>

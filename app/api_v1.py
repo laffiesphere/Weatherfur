@@ -19,10 +19,10 @@ import logging
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException, Query, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from app import fsi as fsi_engine
-from app import schemas, service
+from app import events, point, profiles, schemas, service
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +39,23 @@ LanguageQuery = Query("en", pattern="^(en|de)$", description="Language for gener
 #: it ask the server again each time a reader taps "mph" would be a round trip to
 #: multiply a number it was already looking at.
 WIND_FACTORS = {"mph": 0.621371, "kn": 0.539957}
+
+SuitQuery = Query(
+    None,
+    max_length=60,
+    description="Score for a suit profile: a preset (none, partial, fullpartial, "
+    "fullsuit) or the parts worn, comma-separated, from head, body, handpaws, "
+    "feetpaws, tail. Default: fullsuit, the index as it has always been.",
+    examples=["partial", "head,tail"],
+)
+
+
+def _profile(text: Optional[str]) -> profiles.SuitProfile:
+    try:
+        return profiles.parse(text)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
 
 WindUnitQuery = Query(
     "kmh",
@@ -72,12 +89,54 @@ def _wind(raw: Dict[str, Any], unit: str) -> Dict[str, float]:
     }
 
 
-def _summary(lang: str) -> Dict[str, Any]:
+EventQuery = Query(
+    None,
+    max_length=48,
+    pattern="^[a-z0-9][a-z0-9-]*$",
+    description="An event's slug, as in its page address `/e/{slug}`. Answers for its "
+    "place, forecast models and warning areas instead of the venue's. Leave it out "
+    "for the venue.",
+    examples=["ef31"],
+)
+
+
+def _event(slug: Optional[str]):
+    """The event a request names, or None for the venue. 404 for a slug that
+    is not in the catalogue."""
+    if not slug:
+        return None
+    found = events.get(slug)
+    if found is None:
+        raise HTTPException(status_code=404, detail="No such event")
+    return found
+
+
+def _event_place(found):
+    try:
+        return found.place()
+    except LookupError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+def _summary(lang: str, suit: Optional[str] = None, event: Optional[str] = None) -> Dict[str, Any]:
     """Fetch the internal payload, or fail loudly if every source is down."""
-    payload = service.build_summary(lang)
+    found = _event(event)
+    place = _event_place(found) if found is not None else None
+    payload = service.build_summary(lang, place, profile=_profile(suit))
+    if found is not None:
+        payload["event"] = {"name": found.short_name or found.name, "short_name": found.short_name}
     if payload["current"] is None and not payload["daily"]:
         raise HTTPException(status_code=503, detail="No DWD data available right now")
     return payload
+
+
+def event_window(found) -> tuple:
+    """An event's start and end as the point forecast reads them: local
+    date-times, the end exclusive. A sample in preview stands in the coming
+    days (events.Event.stand_in)."""
+    found = found.stand_in() or found
+    tz = found.tz
+    return found.start.astimezone(tz).isoformat(), found.end.astimezone(tz).isoformat()
 
 
 def _meta(payload: Dict[str, Any]) -> schemas.Meta:
@@ -93,6 +152,7 @@ def _meta(payload: Dict[str, Any]) -> schemas.Meta:
         language=payload["language"],
         attribution=payload["attribution"],
         degraded=payload["degraded"],
+        suit=(payload.get("profile") or {}).get("token", profiles.DEFAULT_PRESET),
     )
 
 
@@ -221,6 +281,8 @@ def _daily(payload: Dict[str, Any], wind_unit: str = "kmh") -> schemas.Daily:
             worst_hour=day.get("fsi_worst_hour"),
             best_window=_window(day.get("fsi_best_window")),
             worst_window=_window(day.get("fsi_worst_window")),
+            good_windows=_windows(day.get("fsi_good_windows")),
+            avoid_windows=_windows(day.get("fsi_avoid_windows")),
         )
         for day in payload["daily"]
     ]
@@ -236,6 +298,7 @@ def _warnings(payload: Dict[str, Any]) -> schemas.Warnings:
             severity=warning["severity"],
             advance=warning.get("advance", False),
             level=warning["level"],
+            hazard=warning.get("hazard", warning["kind"] != "fog"),
             color=warning["color"],
             region=warning["region"],
             start=warning.get("start"),
@@ -265,6 +328,10 @@ def _window(raw: Optional[Dict[str, Any]]) -> Optional[schemas.Window]:
     )
 
 
+def _windows(raw: Optional[List[Dict[str, Any]]]) -> List[schemas.Window]:
+    return [_window(item) for item in raw or []]
+
+
 def _cache(response: Response) -> None:
     response.headers["Cache-Control"] = f"public, max-age={CACHE_SECONDS}"
 
@@ -285,10 +352,15 @@ LEAN = {"response_model_exclude_unset": True}
     responses=RESPONSES,
     summary="Current Fursuiting Index",
     description="The headline score with its band, advice and sub-scores. "
-    "A few hundred bytes -- use this for bots, widgets and status pages.",
+    "A few hundred bytes: made for bots, widgets and status pages.",
 )
-def get_fsi(response: Response, lang: str = LanguageQuery) -> schemas.FsiNow:
-    payload = _summary(lang)
+def get_fsi(
+    response: Response,
+    lang: str = LanguageQuery,
+    suit: Optional[str] = SuitQuery,
+    event: Optional[str] = EventQuery,
+) -> schemas.FsiNow:
+    payload = _summary(lang, suit, event)
     result = _fsi(payload)
     if result is None:
         raise HTTPException(status_code=503, detail="No index available right now")
@@ -308,8 +380,9 @@ def get_current(
     response: Response,
     lang: str = LanguageQuery,
     wind_unit: str = WindUnitQuery,
+    event: Optional[str] = EventQuery,
 ) -> schemas.CurrentConditions:
-    payload = _summary(lang)
+    payload = _summary(lang, None, event)
     result = _current(payload, wind_unit)
     if result is None:
         raise HTTPException(status_code=503, detail="No observation available right now")
@@ -329,8 +402,10 @@ def get_forecast(
     hours: int = Query(24, ge=1, le=120, description="How many hours from now"),
     lang: str = LanguageQuery,
     wind_unit: str = WindUnitQuery,
+    suit: Optional[str] = SuitQuery,
+    event: Optional[str] = EventQuery,
 ) -> schemas.Forecast:
-    payload = _summary(lang)
+    payload = _summary(lang, suit, event)
     _cache(response)
     return _forecast(payload, hours, wind_unit)
 
@@ -346,8 +421,10 @@ def get_daily(
     response: Response,
     lang: str = LanguageQuery,
     wind_unit: str = WindUnitQuery,
+    suit: Optional[str] = SuitQuery,
+    event: Optional[str] = EventQuery,
 ) -> schemas.Daily:
-    payload = _summary(lang)
+    payload = _summary(lang, suit, event)
     _cache(response)
     return _daily(payload, wind_unit)
 
@@ -357,13 +434,14 @@ def get_daily(
     response_model=schemas.Warnings,
     responses=RESPONSES,
     summary="Active official DWD warnings",
-    description="Warning wording is published by DWD in German only and is passed "
-    "through verbatim; only the heading is translated. Warnings are reported "
-    "alongside the index and do not alter its score -- combine them yourself if "
-    "your use case needs that.",
+    description="DWD publishes the wording in German only, and it is passed through "
+    "as is; only `label` is translated. Warnings sit beside the score and do not "
+    "change it. Combine them yourself if you need to.",
 )
-def get_warnings(response: Response, lang: str = LanguageQuery) -> schemas.Warnings:
-    payload = _summary(lang)
+def get_warnings(
+    response: Response, lang: str = LanguageQuery, event: Optional[str] = EventQuery
+) -> schemas.Warnings:
+    payload = _summary(lang, None, event)
     _cache(response)
     return _warnings(payload)
 
@@ -373,8 +451,8 @@ def get_warnings(response: Response, lang: str = LanguageQuery) -> schemas.Warni
     response_model=schemas.Scale,
     responses=RESPONSES,
     summary="The index scale and its colours",
-    description="Colour your own charts to match. Defined once server-side, so "
-    "clients never hold a copy that drifts.",
+    description="Colour your own charts to match. Defined once on the server, so "
+    "no client holds a copy that drifts.",
 )
 def get_scale(response: Response, lang: str = LanguageQuery) -> schemas.Scale:
     payload = _summary(lang)
@@ -387,8 +465,8 @@ def get_scale(response: Response, lang: str = LanguageQuery) -> schemas.Scale:
     response_model=schemas.Overview,
     responses=RESPONSES,
     summary="Everything at once, in the v1 shapes",
-    description="One call for a full dashboard. Larger than the focused endpoints "
-    "-- prefer those if you only need one part.",
+    description="One call for a full dashboard. Larger than the focused endpoints, "
+    "so prefer those if you only need one part.",
     **LEAN,
 )
 def get_overview(
@@ -396,8 +474,10 @@ def get_overview(
     hours: int = Query(24, ge=1, le=120),
     lang: str = LanguageQuery,
     wind_unit: str = WindUnitQuery,
+    suit: Optional[str] = SuitQuery,
+    event: Optional[str] = EventQuery,
 ) -> schemas.Overview:
-    payload = _summary(lang)
+    payload = _summary(lang, suit, event)
     _cache(response)
     return schemas.Overview(
         fsi=_fsi(payload),
@@ -407,6 +487,153 @@ def get_overview(
         warnings=_warnings(payload),
         best_window=_window(payload.get("best_window")),
         worst_window=_window(payload.get("worst_window")),
+        good_windows=_windows(payload.get("good_windows")),
+        avoid_windows=_windows(payload.get("avoid_windows")),
         scale=_scale(payload),
         meta=_meta(payload),
     )
+
+
+@router.get(
+    "/point",
+    response_model=schemas.PointForecast,
+    response_model_by_alias=True,
+    responses={**RESPONSES, 404: {"model": schemas.Problem}, 422: {"model": schemas.Problem}},
+    summary="Index and weather for a place and a stretch of time",
+    description="The forecast behind the widget (`/widget`).\n\n"
+    "**Where:** `lat`/`lon` is forecast anywhere in the world by this instance's chain "
+    "of models (`models` lists them), in the place's own time zone; the nearest DWD "
+    "MOSMIX station within 60 km, if any, is named in `station`. Leave both out for the venue.\n\n"
+    "**When:** without `start`/`end`, the next 24 hours. With them, your range plus "
+    "`margin` hours either side (default 4); `hours[].in_range` marks your own hours "
+    "and `summary` covers only those. A bare date is the whole day; a time without an "
+    "offset is local time. The forecast reaches about ten days ahead. Further out, `status` "
+    "is `pending` and `available_from` says roughly when that changes.",
+)
+def get_point(
+    response: Response,
+    lat: Optional[float] = Query(None, ge=-90, le=90, description="Decimal degrees"),
+    lon: Optional[float] = Query(None, ge=-180, le=180, description="Decimal degrees"),
+    start: Optional[str] = Query(None, max_length=40, examples=["2027-08-20T14:00"]),
+    end: Optional[str] = Query(None, max_length=40, examples=["2027-08-20T18:00"]),
+    margin: int = Query(
+        point.DEFAULT_MARGIN_HOURS,
+        ge=0,
+        le=point.MAX_MARGIN_HOURS,
+        description="Hours added before start and after end",
+    ),
+    lang: str = LanguageQuery,
+    suit: Optional[str] = SuitQuery,
+    event: Optional[str] = EventQuery,
+) -> Dict[str, Any]:
+    profile = _profile(suit)
+    found = _event(event)
+    place = None
+    if found is not None:
+        place = _event_place(found)
+        if start is None and end is None:
+            # The event's own hours, unless a range is asked for.
+            start, end = event_window(found)
+    try:
+        payload = point.forecast(
+            latitude=lat, longitude=lon, start=start, end=end, margin=margin, lang=lang,
+            profile=profile, place=place,
+        )
+    except point.PointError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
+    response.headers["Cache-Control"] = "public, max-age=300"
+    return payload
+
+
+# ---------------------------------------------------------------- the hub's manifest (2026-11-24)
+
+
+@router.get(
+    "/manifest",
+    summary="This instance, for the Weatherfur hub",
+    description=(
+        "What the Weatherfur hub reads to list this instance: its name, venue, "
+        "picture, address and upcoming events. Every instance is listed unless "
+        "its admin opted out; then `listed` is false and nothing else is given. "
+        "The hub's operator still decides whom to list."
+    ),
+)
+def manifest(request: Request) -> Dict[str, Any]:
+    from datetime import timezone  # noqa: PLC0415
+
+    from app import hublink, instance  # noqa: PLC0415
+    from app.config import settings  # noqa: PLC0415
+
+    listed = instance.hub_listed()
+    hublink.record_read(
+        request.headers.get("user-agent", ""),
+        request.headers.get("cf-connecting-ip") or (request.client.host if request.client else ""),
+        listed,
+    )
+    if not listed:
+        return {"listed": False}
+    base = (settings.site.public_url or str(request.base_url)).rstrip("/")
+    place = instance.venue() or {}
+    now = datetime.now(timezone.utc)
+    upcoming = []
+    # Only this instance's own events: a hub lists what it read from others,
+    # and passing those on would let two hubs feed each other's lists.
+    for event in events.listed(now):
+        if event.sample or event.remote:
+            continue
+        upcoming.append(_manifest_event(event, base))
+    return {
+        "listed": True,
+        "manifest_version": MANIFEST_VERSION,
+        "software": settings.user_agent.split(" ", 1)[0],
+        "name": settings.site.name,
+        "url": base,
+        "venue": {
+            "name": place.get("name"),
+            "latitude": place.get("latitude"),
+            "longitude": place.get("longitude"),
+            "image": f"{base}{place['image']}" if place.get("image") else None,
+        } if place else None,
+        "events": upcoming,
+        "generated": now.isoformat(timespec="seconds"),
+    }
+
+
+#: Raised when a field changes meaning; a new field alone needs no new number.
+MANIFEST_VERSION = 1
+
+
+def _manifest_event(event: "events.Event", base: str) -> Dict[str, Any]:
+    """One event as the hub reads it (app/federation.py checks every field
+    again on its side). Times are local, with their offset; an event of whole
+    days says so and gives its first and last day."""
+    tz = event.tz
+    dates = event.local_dates()
+    logo = event.partner.logo
+    return {
+        "slug": event.slug,
+        "name": event.name,
+        "short_name": event.short_name,
+        "kind": event.kind,
+        "tier": event.tier,
+        "timezone": event.timezone,
+        "all_day": event.all_day,
+        "start": event.start.astimezone(tz).isoformat(),
+        "end": event.end.astimezone(tz).isoformat(),
+        "dates": [dates[0].isoformat(), dates[-1].isoformat()],
+        "tbc": event.tbc,
+        "attendance": event.attendance,
+        "travel_days": event.travel_days,
+        "latitude": event.latitude,
+        "longitude": event.longitude,
+        "location": {"name": event.location_name, "city": event.city, "country": event.country},
+        "website": event.website,
+        "partner": {
+            "name": event.partner.name,
+            "tagline": event.partner.tagline,
+            # Only a picture uploaded here: the hub copies it from this
+            # instance and nowhere else.
+            "logo": f"{base}{logo}" if logo.startswith("/uploads/") else None,
+        },
+        "url": f"{base}/e/{event.slug}",
+    }

@@ -1,0 +1,88 @@
+/* The 404 page (static/404.html, 2026-11-24): a cloud for the 0 of "404",
+   fog drifting under it, one line, one button. Day and night from theme.css. */
+
+.nf {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: clamp(2rem, 7vh, 5rem) var(--gutter, 1rem) 4rem;
+  display: grid;
+  gap: clamp(2rem, 5vh, 3.5rem);
+}
+
+.nf-hero {
+  display: grid;
+  justify-items: center;
+  gap: clamp(1.2rem, 3vh, 2rem);
+  min-height: calc(100vh - 14rem);
+  align-content: center;
+  text-align: center;
+}
+
+/* ---------- 4 (cloud) 4 ---------- */
+.nf-big {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.4rem, 2vw, 1.4rem);
+  padding-bottom: 1.2rem;
+  color: var(--text-strong);
+}
+.nf-digit {
+  font-family: var(--font-display);
+  font-size: clamp(7rem, 22vw, 15rem);
+  font-weight: 900;
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+}
+.nf-cloud {
+  width: clamp(8rem, 24vw, 16rem);
+  height: auto;
+  overflow: visible;
+  animation: nf-drift 7s ease-in-out infinite;
+}
+.nf-cloud path:first-child {
+  fill: color-mix(in srgb, var(--text-strong) 12%, var(--card));
+  stroke: var(--text-strong);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+.nf-cloud-eye { fill: var(--text-strong); stroke: var(--text-strong); stroke-width: 4; stroke-linecap: round; }
+.nf-cloud-mouth { fill: none; stroke: var(--text-strong); stroke-width: 3.5; stroke-linecap: round; }
+@keyframes nf-drift {
+  0%, 100% { transform: translate(0, 0) rotate(-2deg); }
+  50% { transform: translate(0.6rem, -0.5rem) rotate(2deg); }
+}
+
+/* Fog: three soft bands sliding past under the numbers. */
+.nf-fog { position: absolute; left: 8%; right: 8%; bottom: 0; height: 3.4rem; pointer-events: none; }
+.nf-fog i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0.9rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--text-strong) 22%, transparent) 30%, color-mix(in srgb, var(--text-strong) 22%, transparent) 70%, transparent);
+  filter: blur(4px);
+  animation: nf-fog 9s ease-in-out infinite;
+}
+.nf-fog i:nth-child(1) { top: 0; }
+.nf-fog i:nth-child(2) { top: 1.2rem; left: 12%; animation-duration: 11s; animation-direction: reverse; opacity: 0.8; }
+.nf-fog i:nth-child(3) { top: 2.4rem; right: 18%; animation-duration: 13s; opacity: 0.6; }
+@keyframes nf-fog {
+  0%, 100% { transform: translateX(-4%); }
+  50% { transform: translateX(4%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nf-cloud, .nf-fog i { animation: none; }
+}
+
+/* ---------- the line and the way back ---------- */
+.nf-hero h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 4vw, 2.6rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text-strong);
+}

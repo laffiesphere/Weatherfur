@@ -1,0 +1,35 @@
+"""The example day behind "How it works" (app/howdemo.py, 2026-11-29)."""
+
+from fastapi.testclient import TestClient
+
+from app import howdemo, profiles
+from app.main import app
+
+
+def test_day_is_24_hours_scored_by_the_real_maths():
+    body = howdemo.payload("en")
+    hours = body["featured"]["next_hours"]
+    assert body["demo"] is True
+    assert len(hours) == 24
+    assert all(isinstance(h["score"], (int, float)) for h in hours)
+    assert all(h["parts"] and h["costs_most"] for h in hours)
+    # The thunder shower costs the evening its rain part.
+    shower = hours[18 - howdemo.START_HOUR]
+    assert shower["costs_most"] == "precipitation"
+
+
+def test_every_outfit_is_scored_and_a_suit_costs_on_a_hot_day():
+    suits = howdemo.payload("en")["featured"]["by_suit"]["suits"]
+    assert len(suits) == 3 + (1 << len(profiles.PARTS))
+    assert suits["fullsuit"]["score"] < suits["partial"]["score"] < suits["none"]["score"]
+    assert suits["-"]["score"] == suits["none"]["score"]
+
+
+def test_endpoint_answers_without_weather_data_in_both_languages():
+    client = TestClient(app)
+    for lang in ("en", "de"):
+        response = client.get(f"/api/howdemo?lang={lang}")
+        assert response.status_code == 200
+        body = response.json()
+        assert body["bands"] and body["weights"]
+    assert client.get("/api/howdemo?lang=xx").status_code == 422

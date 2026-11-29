@@ -87,3 +87,18 @@ def wind_direction_name(degrees: Optional[float]) -> Optional[str]:
         return None
     names = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
     return names[int((degrees % 360) / 45.0 + 0.5) % 8]
+
+
+def wind_chill(temp_c: float, wind_speed_ms: Optional[float]) -> float:
+    """How cold it feels on bare skin (deg C), Environment Canada / JAG-TI 2001.
+
+    Only defined at or below 10 deg C and above walking pace (4.8 km/h); outside
+    that the air temperature is the answer.
+    """
+    if wind_speed_ms is None:
+        return temp_c
+    kmh = wind_speed_ms * 3.6
+    if temp_c > 10.0 or kmh < 4.8:
+        return temp_c
+    factor = kmh ** 0.16
+    return round(13.12 + 0.6215 * temp_c - 11.37 * factor + 0.3965 * temp_c * factor, 1)

@@ -1,26 +1,29 @@
 {
+  "config_version": 2,
   "event": {
-    "name": "EF30",
-    "short_name": "EF30"
+    "name": "EF31",
+    "short_name": "EF31"
   },
   "location": {
     "name": "Hamburg",
     "latitude": 53.561337,
-    "longitude": 9.986310,
+    "longitude": 9.98631,
     "timezone": "Europe/Berlin",
     "elevation": 16
   },
   "dwd": {
     "station_id": "10147",
     "station_name": "Hamburg-Fuhlsbüttel",
-    "warncells": ["102000000"],
+    "warncells": [
+      "102000000"
+    ],
     "radar_layer": "dwd:Niederschlagsradar",
     "warnings_layer": "dwd:Warnungen_Gemeinden"
   },
   "fsi": {
     "weights": {
-      "thermal_humidity": 0.50,
-      "precipitation": 0.30,
+      "thermal_humidity": 0.5,
+      "precipitation": 0.3,
       "wind": 0.12,
       "stickiness": 0.08
     },
@@ -36,6 +39,13 @@
       "good": 7.0,
       "fair": 5.0,
       "poor": 3.0
+    },
+    "suit": {
+      "heat_relief": 3.0,
+      "sun_floor": 0.35,
+      "dew_relief": 2.0,
+      "strong_gust_cap": 6.0,
+      "exposure": {}
     }
   },
   "api": {
@@ -51,12 +61,61 @@
   "pollen": {
     "enabled": true,
     "thresholds": {
-      "hazel": [10.0, 100.0, 250.0],
-      "alder": [10.0, 100.0, 250.0],
-      "birch": [10.0, 50.0, 200.0],
-      "grasses": [10.0, 30.0, 80.0],
-      "ragweed": [3.0, 10.0, 25.0]
+      "hazel": [
+        10.0,
+        100.0,
+        250.0
+      ],
+      "alder": [
+        10.0,
+        100.0,
+        250.0
+      ],
+      "birch": [
+        10.0,
+        50.0,
+        200.0
+      ],
+      "grasses": [
+        10.0,
+        30.0,
+        80.0
+      ],
+      "ragweed": [
+        3.0,
+        10.0,
+        25.0
+      ]
     }
+  },
+  "site": {
+    "name": "Weatherfur",
+    "public_url": "https://weatherfur.org",
+    "tip_url": "https://ko-fi.com/B0B6BCXY7",
+    "home_event": "ef31"
+  },
+  "events": {
+    "file": "events.json",
+    "access_days": 14,
+    "overview_cache_seconds": 300
+  },
+  "mascot": {
+    "enabled": true,
+    "name": "Mascot placeholder",
+    "placeholder": "/mascot/placeholder.svg",
+    "images": {}
+  },
+  "map": {
+    "basemap_url": "https://sgx.geodatenzentrum.de/wmts_basemapde/tile/1.0.0/de_basemapde_web_raster_grau/default/GLOBAL_WEBMERCATOR/{z}/{y}/{x}.png",
+    "basemap_attribution": "© <a href=\"https://basemap.de\">basemap.de</a> / BKG",
+    "basemap_max_zoom": 18,
+    "basemap_invert": true
+  },
+  "measurements": {
+    "enabled": true,
+    "token": "",
+    "max_age_seconds": 900,
+    "history_hours": 24
   },
   "cache": {
     "observations": 600,

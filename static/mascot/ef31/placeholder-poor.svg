@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <!-- Stand-in for the "poor" drawing. Replace it, or point config.json
+       ("mascot.images.poor") at your own file. -->
+  <defs>
+    <radialGradient id="body" cx="42%" cy="36%" r="70%"><stop offset="0" stop-color="#fda8ea"/><stop offset="1" stop-color="#f13ca3"/></radialGradient>
+    <linearGradient id="wing" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b3ffff"/><stop offset="1" stop-color="#a06dfb"/></linearGradient>
+  </defs>
+  <path d="M34 58 C14 40 4 46 6 60 C8 72 20 74 34 70 Z" fill="url(#wing)"/>
+  <path d="M86 58 C106 40 116 46 114 60 C112 72 100 74 86 70 Z" fill="url(#wing)"/>
+  <path d="M38 40 L42 18 L56 34 Z" fill="#f13ca3"/><path d="M82 40 L78 18 L64 34 Z" fill="#f13ca3"/>
+  <path d="M42 36 L44 24 L51 33 Z" fill="#fda8ea"/><path d="M78 36 L76 24 L69 33 Z" fill="#fda8ea"/>
+  <circle cx="60" cy="62" r="30" fill="url(#body)"/>
+  <ellipse cx="50" cy="60" rx="6" ry="5" fill="#fff"/><ellipse cx="70" cy="60" rx="6" ry="5" fill="#fff"/><circle cx="50" cy="62" r="3" fill="#1a2039"/><circle cx="70" cy="62" r="3" fill="#1a2039"/><path d="M43 55 L56 51" stroke="#1a2039" stroke-width="2.4" stroke-linecap="round"/><path d="M77 55 L64 51" stroke="#1a2039" stroke-width="2.4" stroke-linecap="round"/>
+  <ellipse cx="42" cy="70" rx="4.5" ry="2.6" fill="#fff" opacity="0.35"/><ellipse cx="78" cy="70" rx="4.5" ry="2.6" fill="#fff" opacity="0.35"/>
+  <path d="M53 75 Q60 69 67 75" fill="none" stroke="#1a2039" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M84 40 Q88 48 84 52 Q80 48 84 40 Z" fill="#b3ffff"/><path d="M36 44 Q39 50 36 53 Q33 50 36 44 Z" fill="#b3ffff"/>
+  <rect x="16" y="94" width="88" height="17" rx="8.5" fill="#1a2039" stroke="#ff8a3d" stroke-width="1.8"/>
+  <text x="60" y="106" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" font-weight="700" letter-spacing="0.8" fill="#ff8a3d">POOR</text>
+</svg>

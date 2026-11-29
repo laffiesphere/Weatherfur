@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Dict, List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field
 
 
 #: Wind is measured in km/h and ``wind_speed_kmh`` is always present and always
@@ -26,7 +26,7 @@ KNOTS = "Only present with ?wind_unit=kn"
 class Meta(BaseModel):
     """Who and where the numbers describe, plus provenance."""
 
-    event: str = Field(examples=["EF30"])
+    event: str = Field(examples=["EF31"])
     location: str = Field(examples=["Hamburg"])
     latitude: float
     longitude: float
@@ -38,6 +38,23 @@ class Meta(BaseModel):
     degraded: List[str] = Field(
         default_factory=list,
         description="Upstream sources that were unreachable for this response",
+    )
+    suit: str = Field(
+        default="fullsuit",
+        description="The suit profile the scores are for: a preset (none, partial, "
+        "fullpartial, fullsuit) or the parts worn, comma-separated",
+    )
+
+
+class Suit(BaseModel):
+    """A suit profile and what it is exposed to."""
+
+    key: str = Field(description="none, partial, fullpartial, fullsuit or custom")
+    token: str = Field(description="How to ask for this profile again in ?suit=")
+    parts: List[str] = Field(description="Parts worn: head, body, handpaws, feetpaws, tail")
+    suited: bool = Field(description="Wearing any part at all")
+    exposure: Dict[str, float] = Field(
+        description="0..1 per factor (heat, sun, rain, ground, gust); 1 everywhere is a full suit"
     )
 
 
@@ -65,7 +82,7 @@ class Weather(BaseModel):
 
 
 class FsiNow(BaseModel):
-    """The headline number. Small on purpose -- ideal for bots and widgets."""
+    """The headline number. Small on purpose: made for bots and widgets."""
 
     score: float = Field(ge=0, le=10, examples=[6.9])
     band: str = Field(description="Translated band name", examples=["Fair"])
@@ -171,6 +188,15 @@ class DailyEntry(BaseModel):
     worst_window: Optional[Window] = Field(
         default=None, description="The stretch of hours the day's worst hour sits in"
     )
+    good_windows: List[Window] = Field(
+        default_factory=list,
+        description="Stretches of daytime hours still ahead that score Good or better. "
+        "Absolute, unlike best_window: empty on a day with no good hours",
+    )
+    avoid_windows: List[Window] = Field(
+        default_factory=list,
+        description="Stretches of daytime hours still ahead that score Poor or worse",
+    )
 
 
 class Daily(BaseModel):
@@ -184,9 +210,14 @@ class WarningItem(BaseModel):
     kind: str = Field(examples=["heat", "thunderstorm", "wind", "rain"])
     severity: str = Field(examples=["minor", "moderate", "severe", "extreme"])
     advance: bool = Field(
-        description="True for a Vorabinformation -- possible severe weather, not yet certain"
+        description="True for a Vorabinformation: possible severe weather, not yet certain"
     )
     level: int = Field(description="Raw DWD level")
+    hazard: bool = Field(
+        default=True,
+        description="False for a warning that is official but no danger to someone in "
+        "a fursuit: fog. Show it, but do not raise an alarm for it",
+    )
     color: str
     region: str
     start: Optional[str] = None
@@ -211,7 +242,7 @@ class Scale(BaseModel):
 
 
 class Overview(BaseModel):
-    """Everything at once, in the v1 shapes -- one call for a full dashboard."""
+    """Everything at once, in the v1 shapes: one call for a full dashboard."""
 
     fsi: Optional[FsiNow] = None
     current: Optional[CurrentConditions] = None
@@ -220,8 +251,137 @@ class Overview(BaseModel):
     warnings: Warnings
     best_window: Optional[Window] = None
     worst_window: Optional[Window] = None
+    good_windows: List[Window] = Field(
+        default_factory=list, description="Next 24 hours: stretches scoring Good or better"
+    )
+    avoid_windows: List[Window] = Field(
+        default_factory=list, description="Next 24 hours: stretches scoring Poor or worse"
+    )
     scale: Scale
     meta: Meta
+
+
+# --------------------------------------------------------- forecast for a place
+
+
+class PointStation(BaseModel):
+    id: str = Field(examples=["10147"], description="DWD MOSMIX station id")
+    name: str = Field(examples=["HAMBURG-FU."])
+    latitude: float
+    longitude: float
+    elevation: Optional[float] = Field(default=None, description="Metres")
+    distance_km: Optional[float] = Field(
+        default=None, description="From the point you asked about; null for the venue"
+    )
+
+
+class PointWindow(BaseModel):
+    ranged: bool = Field(description="False: the next 24 hours from now. True: your start/end")
+    start: str = Field(description="Your range, ISO 8601 local, floored to the hour")
+    end: str = Field(description="Exclusive, ceiled to the hour")
+    from_: str = Field(alias="from", description="start minus the margin")
+    to: str = Field(description="end plus the margin")
+    margin_hours: int = Field(description="Hours either side of the range, for travelling")
+
+    model_config = {"populate_by_name": True}
+
+
+class PointHour(BaseModel):
+    time: str = Field(description="ISO 8601 with offset, local time")
+    in_range: bool = Field(description="Inside start/end rather than in the margin")
+    score: Optional[float] = Field(
+        default=None, ge=0, le=10, description="Null where the forecast does not reach"
+    )
+    band: Optional[str] = None
+    band_key: Optional[str] = None
+    color: Optional[str] = None
+    temperature_c: Optional[float] = None
+    precipitation_probability: Optional[float] = None
+    precipitation_mm: Optional[float] = None
+    wind_speed_kmh: Optional[float] = None
+    wind_gust_kmh: Optional[float] = None
+    weather: Optional[Weather] = None
+
+
+class PointNow(BaseModel):
+    time: Optional[str] = None
+    source: str = Field(description="observed (the venue's station) or forecast")
+    score: float = Field(ge=0, le=10)
+    band: str
+    band_key: str
+    color: str
+    advice: str
+    temperature_c: Optional[float] = None
+    weather: Optional[Weather] = None
+
+
+class PointSummary(BaseModel):
+    """The hours inside your range only; the margins are context."""
+
+    score_avg: float
+    band: str = Field(description="Band of the average")
+    band_key: str
+    color: str
+    advice: str
+    score_min: float
+    score_min_at: str
+    score_max: float
+    score_max_at: str
+    temperature_max_c: Optional[float] = None
+    temperature_min_c: Optional[float] = None
+    precipitation_probability_max: Optional[float] = None
+    good_windows: List[Window] = Field(default_factory=list)
+    hours_covered: int = Field(description="Hours of the range the forecast reaches")
+    hours_total: int
+
+
+class PointWarning(BaseModel):
+    label: Optional[str] = None
+    kind: Optional[str] = None
+    severity: Optional[str] = None
+    hazard: bool
+    advance: bool
+    color: Optional[str] = None
+    start: Optional[str] = None
+    end: Optional[str] = None
+
+
+class PointForecast(BaseModel):
+    """The forecast for a place and a stretch of time, as the embed shows it."""
+
+    mode: str = Field(description="venue (no coordinates given), event (an event's slug given) or point")
+    place: str
+    station: Optional[PointStation] = Field(
+        default=None,
+        description="The nearest DWD MOSMIX station, if one is within 60 km; null elsewhere",
+    )
+    models: List[str] = Field(
+        default_factory=list,
+        description="The forecast models the hours came from, in order (the instance's chain at this place)",
+    )
+    window: PointWindow
+    status: str = Field(
+        description="live (no range), complete, partial (the forecast reaches part of "
+        "the range), pending (not yet within reach) or past"
+    )
+    available_from: Optional[str] = Field(
+        default=None,
+        description="With status pending: roughly when the first hour comes into the forecast",
+    )
+    now: Optional[PointNow] = None
+    summary: Optional[PointSummary] = None
+    hours: List[PointHour]
+    warnings: List[PointWarning] = Field(
+        default_factory=list,
+        description="The venue's DWD warnings over the window, only for points near the venue",
+    )
+    issued_at: Optional[str] = Field(default=None, description="Run time of the first model in the chain")
+    generated_at: str
+    timezone: str
+    language: str
+    degraded: List[str] = Field(default_factory=list)
+    attribution: str
+    profile: Optional[Suit] = Field(default=None, description="The suit profile scored for")
 
 
 class Problem(BaseModel):
@@ -239,7 +399,7 @@ class SiteLoad(BaseModel):
     enabled: bool = Field(description="False means nothing is counted and the numbers are meaningless")
     visitors: int = Field(description="Distinct client addresses seen inside the window")
     level: str = Field(
-        description="normal, busy or crowded -- what the site shows a notice for",
+        description="normal, busy or crowded: what the site shows a notice for",
         examples=["normal"],
     )
     in_flight_requests: int = Field(description="Requests being served at this instant")
@@ -255,3 +415,47 @@ class Health(BaseModel):
     location: str
     station: str
     cache_age_seconds: Dict[str, Optional[int]]
+
+
+# ------------------------------------------------------- your own measurements
+
+SENSOR_ID_PATTERN = r"^[A-Za-z0-9_-]{1,40}$"
+
+
+class MeasurementIn(BaseModel):
+    """One reading from a sensor of your own. Only the temperature is required."""
+
+    sensor_id: str = Field(
+        "venue", pattern=SENSOR_ID_PATTERN, description="Your name for the sensor",
+        examples=["cch-entrance"],
+    )
+    label: Optional[str] = Field(
+        default=None, max_length=60, description="Where it is, as the page should say it",
+        examples=["CCH main entrance"],
+    )
+    temperature_c: float = Field(ge=-50, le=60)
+    humidity_percent: Optional[float] = Field(default=None, ge=0, le=100)
+    pressure_hpa: Optional[float] = Field(default=None, ge=800, le=1100)
+    wind_speed_kmh: Optional[float] = Field(default=None, ge=0, le=250)
+    time: Optional[AwareDatetime] = Field(
+        default=None,
+        description="When it was measured, ISO 8601 with an offset. Omit to use the time it arrives",
+    )
+
+
+class Measurement(BaseModel):
+    sensor_id: str
+    label: Optional[str] = None
+    temperature_c: float
+    humidity_percent: Optional[float] = None
+    pressure_hpa: Optional[float] = None
+    wind_speed_kmh: Optional[float] = None
+    time: str = Field(description="When it was measured, ISO 8601 in the venue's timezone")
+    received_at: str
+    age_seconds: int
+    fresh: bool = Field(description="Young enough to be shown as the current reading")
+
+
+class Measurements(BaseModel):
+    readings: List[Measurement]
+    count: int

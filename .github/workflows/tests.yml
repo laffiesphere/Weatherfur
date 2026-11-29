@@ -1,0 +1,23 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # libaec: CCSDS decoding of DWD's native ICON output.
+      - run: sudo apt-get update && sudo apt-get install -y libaec0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt esprima
+      - run: python -m pytest -q
+      # The bundled config.json and events.json, read the way the site reads them.
+      - run: python -m app.cli check

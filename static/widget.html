@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Weatherfur: widget for your site</title>
+  <meta name="description" content="Put the Weatherfur forecast on your own page: an iframe widget for your convention, meet or suitwalk. Free, no key.">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <script src="/ab.js"></script>
+  <script src="/theme.js"></script>
+  <script src="/nav.js" defer></script>
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/press.css">
+</head>
+<body class="docs docs-wide">
+<div class="backdrop" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">Weather<b>fur</b></span>
+    </a>
+    <nav class="site-nav" aria-label="Pages">
+      <a href="/">All events</a>
+      <a href="/guide">Description of the site</a>
+      <a href="/api-docs" class="active" aria-current="page">API</a>
+    </nav>
+    <div class="topbar-end">
+      <!-- Light or dark (static/theme.js): the device's own setting until clicked. -->
+      <button type="button" class="theme-btn" id="theme-toggle" aria-label="Switch to light mode">
+        <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M4.6 4.6l1.7 1.7M17.7 17.7l1.7 1.7M2.5 12h2.4M19.1 12h2.4M4.6 19.4l1.7-1.7M17.7 6.3l1.7-1.7"/></svg>
+        <svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<header class="site-header docs-head">
+  <h1 class="title">Weather API</h1>
+  <p class="subtitle">
+    Free JSON from the weather models of DWD, ECMWF, NOAA, Météo-France and
+    the Met Office, and a widget for your own page. No key needed.
+  </p>
+  <nav class="press-group docs-tabs" aria-label="API pages">
+    <a href="/api-docs">Overview</a>
+    <a href="/widget" aria-current="page">Widget</a>
+    <a href="/docs">Reference</a>
+  </nav>
+</header>
+
+<main class="docs-main">
+
+  <section class="card" id="embed">
+    <h2>Widget for your site</h2>
+    <p>
+      Put the forecast for your con, meet or suitwalk on your own page. The
+      widget shows the score, the temperature, the chance of rain and the hours
+      ahead, and refreshes itself every ten minutes.
+    </p>
+    <p>
+      Pick your event below, or a place and time. Copy the snippet, paste it
+      into your page, done.
+    </p>
+
+    <!-- The preview on the left, staying in view while the settings scroll
+         by; it is the real widget, loaded from this server. Its edge and
+         corner can be dragged: the width goes into the settings, and
+         squashing it flat makes it the banner strip. Script: widget.js. -->
+    <div class="builder-wrap">
+      <div class="builder-stage">
+        <div class="preview" id="preview">
+          <div class="preview-box" id="preview-box">
+            <iframe id="preview-frame" title="Widget preview" loading="lazy" style="color-scheme: normal"></iframe>
+            <span class="grip grip-e" data-grip="e" title="Drag to resize" aria-hidden="true"></span>
+            <span class="grip grip-se" data-grip="se" title="Drag to resize" aria-hidden="true"></span>
+          </div>
+        </div>
+        <p class="preview-hint"><span id="preview-size"></span> Drag the edge or corner to resize. Squash it flat for the banner strip.</p>
+      </div>
+      <div class="builder-side">
+        <form class="builder" id="builder" autocomplete="off">
+          <fieldset>
+            <legend>Where</legend>
+            <div class="row">
+              <label>Event or place
+                <select name="where" id="where">
+                  <option value="">The default location</option>
+                  <option value="place">A place (latitude and longitude)</option>
+                </select>
+              </label>
+            </div>
+            <div class="row" data-place hidden>
+              <label>Latitude <input type="number" name="lat" step="0.0001" min="-90" max="90" placeholder="53.5614"></label>
+              <label>Longitude <input type="number" name="lon" step="0.0001" min="-180" max="180" placeholder="9.9811"></label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>When</legend>
+            <label class="check"><input type="checkbox" name="ranged"> <span id="ranged-label">My own time range</span></label>
+            <p class="builder-note">
+              Months ahead, a place in Europe gets the <b>crystal ball</b>: what
+              those days are usually like there, and whether ECMWF leans warmer
+              or colder, wetter or drier. The hourly forecast takes over about
+              ten days before.
+              <button type="button" class="press is-small" id="try-crystal">Try it: two months ahead</button>
+            </p>
+            <div class="row" data-when>
+              <label>From <input type="datetime-local" name="start" step="3600" disabled></label>
+              <label>To <input type="datetime-local" name="end" step="3600" disabled></label>
+              <label>Travel either side
+                <select name="margin" disabled>
+                  <option value="0">none</option><option value="2">2 h</option><option value="4" selected>4 h</option><option value="6">6 h</option><option value="8">8 h</option>
+                </select>
+              </label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Look</legend>
+            <!-- Starting points (2026-11-29): each sets the fields below, which
+                 can then be changed one by one. -->
+            <div class="press-group builder-presets" id="presets" role="group" aria-label="Starting points">
+              <button type="button" class="press" data-preset="standard">Standard</button>
+              <button type="button" class="press" data-preset="clean">Clean</button>
+              <button type="button" class="press" data-preset="compact">Compact</button>
+              <button type="button" class="press" data-preset="bold">Big and round</button>
+              <button type="button" class="press" data-preset="badge">Badge</button>
+            </div>
+            <div class="row">
+              <label>Heading <input type="text" name="title" maxlength="80" placeholder="e.g. Suitwalk in the park"></label>
+              <label>Language <select name="lang"><option value="en">English</option><option value="de">Deutsch</option></select></label>
+              <label>Theme <select name="theme"><option value="dark">Dark</option><option value="light">Light</option><option value="auto">Reader's system</option></select></label>
+              <label>Shape <select name="layout"><option value="card">Card</option><option value="bar">Banner strip</option><option value="mini">Badge (the score alone)</option></select></label>
+              <label>Width, px <input type="number" name="width" min="160" max="960" step="10" placeholder="480"></label>
+              <label>Units <select name="units"><option value="C">°C</option><option value="F">°F</option></select></label>
+              <label>Clock <select name="clock"><option value="24">24 h</option><option value="12">12 h</option></select></label>
+              <label>Type <select name="font"><option value="site">The site's</option><option value="system">The reader's system</option><option value="rounded">Rounded</option><option value="serif">Serif</option><option value="mono">Monospace</option></select></label>
+              <label>Text size <select name="size"><option value="s">Small</option><option value="m" selected>Medium</option><option value="l">Large</option></select></label>
+              <label>Spacing <select name="density"><option value="compact">Compact</option><option value="cozy" selected>Cozy</option><option value="roomy">Roomy</option></select></label>
+              <label>Corners, px <input type="range" name="radius" min="0" max="32" step="1" value="20"> <output id="radius-out">20</output></label>
+            </div>
+            <label class="check"><input type="checkbox" name="mascot" checked> Show the mascot</label>
+            <label class="check"><input type="checkbox" name="border" checked> Edge and shadow</label>
+            <label class="check"><input type="checkbox" name="pattern" checked> Graph paper and corner glow</label>
+          </fieldset>
+          <fieldset>
+            <legend>Show</legend>
+            <p class="builder-note">Untick what your page does not need.</p>
+            <div class="row builder-parts" id="parts">
+              <label class="check"><input type="checkbox" name="part" value="brand" checked> Weatherfur button</label>
+              <label class="check"><input type="checkbox" name="part" value="eyebrow" checked> Small line on top</label>
+              <label class="check"><input type="checkbox" name="part" value="title" checked> Heading</label>
+              <label class="check"><input type="checkbox" name="part" value="advice" checked> Advice</label>
+              <label class="check"><input type="checkbox" name="part" value="source" checked> Where the number is from</label>
+              <label class="check"><input type="checkbox" name="part" value="stats" checked> Values (now, high, low, rain)</label>
+              <label class="check"><input type="checkbox" name="part" value="bars" checked> Hour bars and weeks</label>
+              <label class="check"><input type="checkbox" name="part" value="rain" checked> Rain bar</label>
+              <label class="check"><input type="checkbox" name="part" value="axis" checked> Hour marks</label>
+              <label class="check"><input type="checkbox" name="part" value="readout" checked> Line under the bars</label>
+              <label class="check"><input type="checkbox" name="part" value="notes" checked> Notes (warnings always show)</label>
+              <label class="check"><input type="checkbox" name="part" value="foot" checked> Footer</label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Your colours</legend>
+            <p class="builder-note">The score colours stay as they are: they mean the same everywhere.</p>
+            <div class="row">
+              <div class="colour-pick">
+                <label class="check"><input type="checkbox" name="accentOn"> Accent colour</label>
+                <div class="colour-row">
+                  <input type="color" name="accent" value="#e8590c" disabled aria-label="Accent colour">
+                  <input type="text" name="accentHex" value="#e8590c" maxlength="7" spellcheck="false" disabled aria-label="Accent colour as hex">
+                </div>
+                <small>Links, the name and the corner glow. Adjusted if it would be hard to read.</small>
+              </div>
+              <div class="colour-pick">
+                <label class="check"><input type="checkbox" name="nobg"> No card</label>
+                <small>Only the words and bars, on your page's own background.</small>
+              </div>
+              <div class="colour-pick">
+                <label class="check"><input type="checkbox" name="bgOn"> Card colour</label>
+                <div class="colour-row">
+                  <input type="color" name="bg" value="#fdf6e3" disabled aria-label="Card colour">
+                  <input type="text" name="bgHex" value="#fdf6e3" maxlength="7" spellcheck="false" disabled aria-label="Card colour as hex">
+                </div>
+                <small>The text turns dark or light to match.</small>
+              </div>
+            </div>
+          </fieldset>
+        </form>
+
+        <div class="snippets">
+          <h3>Paste this into your page</h3>
+          <pre><code id="snippet-frame"></code></pre>
+          <button type="button" class="copy" data-copy="snippet-frame">Copy</button>
+          <h3>Optional: fit the height</h3>
+          <p>The widget reports its height. These lines resize the frame to match:</p>
+          <pre><code id="snippet-height"></code></pre>
+          <button type="button" class="copy" data-copy="snippet-height">Copy</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="params">
+    <h2>Parameters</h2>
+    <p>The builder sets these in the widget's address. You can also write them by hand.</p>
+    <div class="table-scroll">
+      <table class="docs-table wrap">
+        <thead><tr><th>Parameter</th><th>Does</th><th>Default</th></tr></thead>
+        <tbody>
+          <tr><td><code>event</code></td><td>An event's slug, as in <code>/e/&lt;slug&gt;</code>: its place, forecast and hours. Not together with <code>lat</code>/<code>lon</code>.</td><td>none</td></tr>
+          <tr><td><code>lat</code>, <code>lon</code></td><td>A place in decimal degrees, anywhere: forecast by this site's chain of models there, in the place's own time zone.</td><td>the default location</td></tr>
+          <tr><td><code>start</code>, <code>end</code></td><td>Your time range in ISO 8601 (<code>2027-08-20T14:00</code>), or a date for the whole day. No offset means local time.</td><td>the event's hours, else the next 24 h</td></tr>
+          <tr><td><code>margin</code></td><td>Travel hours either side of the range, 0 to 12</td><td>4</td></tr>
+          <tr><td><code>title</code></td><td>Your heading, up to 80 characters</td><td>the place or the dates</td></tr>
+          <tr><td><code>lang</code></td><td><code>en</code> or <code>de</code></td><td>the reader's browser</td></tr>
+          <tr><td><code>theme</code></td><td><code>dark</code>, <code>light</code>, or <code>auto</code> for the reader's system</td><td><code>dark</code></td></tr>
+          <tr><td><code>accent</code></td><td>Your colour as hex, <code>#</code> optional (<code>e8590c</code>). Adjusted if it would be hard to read.</td><td>the site's blue</td></tr>
+          <tr><td><code>bg</code></td><td>The card's colour as hex. The text adapts, so this wins over <code>theme</code>.</td><td>the theme's</td></tr>
+          <tr><td><code>bg</code> = <code>none</code></td><td>No card at all: the words and bars on your page's background</td><td></td></tr>
+          <tr><td><code>layout</code></td><td><code>card</code>, <code>bar</code> for a one-line banner (about 64&nbsp;px), or <code>mini</code> for the score alone as a badge</td><td><code>card</code></td></tr>
+          <tr><td><code>font</code></td><td><code>site</code>, <code>system</code> (the reader's), <code>rounded</code>, <code>serif</code> or <code>mono</code></td><td><code>site</code></td></tr>
+          <tr><td><code>size</code></td><td>Text size: <code>s</code>, <code>m</code> or <code>l</code></td><td><code>m</code></td></tr>
+          <tr><td><code>density</code></td><td><code>compact</code>, <code>cozy</code> or <code>roomy</code></td><td><code>cozy</code></td></tr>
+          <tr><td><code>radius</code></td><td>The corners in px, 0 to 32</td><td>20</td></tr>
+          <tr><td><code>border</code></td><td><code>0</code>: no edge and no shadow</td><td>shown</td></tr>
+          <tr><td><code>pattern</code></td><td><code>0</code>: no graph paper and no corner glow</td><td>shown</td></tr>
+          <tr><td><code>hide</code></td><td>Parts to leave out, comma-separated: <code>brand</code>, <code>eyebrow</code>, <code>title</code>, <code>mascot</code>, <code>advice</code>, <code>source</code>, <code>stats</code>, <code>bars</code>, <code>rain</code>, <code>axis</code>, <code>readout</code>, <code>notes</code>, <code>foot</code>. Warnings always show.</td><td>none</td></tr>
+          <tr><td><code>units</code>, <code>clock</code></td><td><code>C</code>/<code>F</code> and <code>24</code>/<code>12</code></td><td>C, 24</td></tr>
+          <tr><td><code>mascot</code></td><td><code>0</code> hides it</td><td>shown</td></tr>
+          <tr><td><code>id</code></td><td>Sent back with the height, to tell several widgets on one page apart</td><td>none</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">
+      <strong>Crystal ball.</strong> A time range the hourly forecast does not
+      reach yet, at a place in Europe, shows what those days are usually like
+      there (ERA5, the past years at that spot) and whether ECMWF's extended range or
+      seasonal forecast leans warmer or colder, wetter or drier. It is not a
+      forecast, and the widget says so. A new place takes a few minutes the
+      first time. Outside Europe the widget says when the forecast opens.
+    </p>
+    <p class="note">
+      The widget's requests count against each reader's <a href="/api-docs#limits">rate limit</a>,
+      not yours. Its mascot only looks worried for warnings that matter in suit,
+      never for fog.
+    </p>
+  </section>
+
+</main>
+
+<footer class="site-footer">
+  <ul class="footer-links">
+    <li><a href="/">All events</a></li>
+    <li><a href="/guide">Description of the site</a></li>
+    <li><a href="/api-docs">API overview</a></li>
+    <li><a href="/embed" target="_blank" rel="noopener">The widget on its own</a></li>
+    <li><a href="https://github.com/laffiesphere/Weatherfur" rel="noopener">Source code</a></li>
+    <li><a href="/attributions">Attributions</a></li>
+  </ul>
+  <p>
+    Weather data: DWD, ECMWF, NOAA, Météo-France, the Met Office and more, see <a href="/attributions">Attributions</a>.
+    Built by <strong>laffiesphere</strong>.
+  </p>
+</footer>
+
+<script src="/widget.js"></script>
+</body>
+</html>

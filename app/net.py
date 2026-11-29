@@ -42,7 +42,15 @@ _SOCKET_FAMILY = {
 _LABEL = {"auto": "auto", "ipv4": "IPv4", "ipv6": "IPv6"}
 
 #: Every host this application talks to. Used by the preflight only.
-UPSTREAM_HOSTS = ("opendata.dwd.de", "maps.dwd.de", "www.dwd.de")
+UPSTREAM_HOSTS = (
+    "opendata.dwd.de",
+    "maps.dwd.de",
+    "www.dwd.de",
+    "api.open-meteo.com",
+    "ensemble-api.open-meteo.com",
+    "air-quality-api.open-meteo.com",
+    "api.meteogate.eu",
+)
 
 #: urllib3's own hook, kept so a pin can be lifted again (mainly for tests).
 _original_allowed_gai_family = urllib3_connection.allowed_gai_family

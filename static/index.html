@@ -3,63 +3,99 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Eurofurence Weather: Main page</title>
-  <meta name="description" content="Fursuiting index, weather overview and rain radar for the EF30: in Hamburg, from DWD OpenData.">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦊</text></svg>">
+  <title>Weatherfur</title>
+  <meta name="description" content="Weather for a furry convention or event, in suit or out: fursuiting index, forecast and rain radar from DWD OpenData.">
+  <meta name="theme-color" content="#0e1116">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <script src="/ab.js"></script>
+  <script src="/theme.js"></script>
+  <script src="/nav.js" defer></script>
   <link rel="stylesheet" href="/vendor/leaflet.css">
+  <link rel="stylesheet" href="/theme.css">
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/overview.css">
+  <link rel="stylesheet" href="/press.css">
+  <link rel="stylesheet" href="/longrange.css">
 </head>
-<body>
+<body class="event-page">
+<!-- The colour behind everything. Six blobs, coloured in theme.css. -->
+<div class="backdrop" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+
 <!-- Up whenever the page is waiting on data. -->
 <div class="progress" id="progress" role="progressbar" aria-label="Loading" hidden><span class="fill"></span></div>
 
-<header class="site-header">
-  <!-- Eyebrow and heading in a column on the left, the switches pinned to the
-       top right of the page beside them. The full festival name ran to three
-       lines of tracked caps on a phone before any weather was on screen, and
-       the place sat below the heading behind a separator that became a dangling
-       "·" the moment it wrapped. The long name is not on the page any more:
-       this is the weather companion to the convention rather than its front
-       door, and the meta description above still carries it for anything that
-       indexes us.
-
-       The heading is free to wrap inside its own column -- when the switches
-       take what they need, what is left is the heading's, over as many lines as
-       that takes, rather than the two fighting over one line. -->
-  <div class="head-titles">
-    <p class="event"><span id="event-name">EF30</span><span class="where" id="where"></span></p>
-    <h1 class="title" data-i18n="app.heading">Weather companion</h1>
-  </div>
-
-  <div class="head-controls">
-    <div class="lang-switch" role="group" id="lang-switch" aria-label="Language">
-      <button type="button" data-lang="en">EN</button>
-      <button type="button" data-lang="de">DE</button>
-    </div>
-    <!-- Which pollen the reader reacts to. Options are filled in from
-         /api/model, which knows the seasons: a species DWD is not publishing
-         today is still listed, but marked, rather than quietly missing.
-
-         The emoji stands in for the word "Allergy": the label cost more width
-         than the menu it named. It is decoration, so it is hidden from anything
-         that reads rather than looks, and the real word is carried alongside it
-         where only a screen reader will find it. -->
-    <label class="allergy-switch" id="allergy-switch" hidden>
-      <span class="icon" aria-hidden="true">🤧</span>
-      <span class="visually-hidden" data-i18n="pollen.label">Allergy</span>
-      <!-- The species on show is written by the sizer, not by the select, which
-           is stretched over the whole pill invisibly: a native menu is as wide as
-           its widest option, so left to itself the pill stayed sized for the
-           longest species even when the short one was chosen -- and a <select>
-           only opens from its own box, so anything the box did not cover (the
-           emoji, the arrow) was dead to a click in Chromium. -->
-      <span class="field">
-        <span class="sizer" id="allergy-sizer" aria-hidden="true"></span>
-        <select id="allergy-select"></select>
+<!-- An event's pages: /e/<slug> is its forecast, /e/<slug>/radar and
+     /e/<slug>/maps the maps around it. They are one document: the script shows
+     the one the address names, so each link still works on its own (and from a
+     QR code), but switching needs no reload -- and the model imagery is only
+     ever asked for once somebody opens that page. The overview of all events is
+     its own document (overview.html). -->
+<header class="topbar">
+  <div class="topbar-inner">
+    <!-- The tool's own name; it leads back to every event. Which event this
+         page is for is in the title below. -->
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">Weather<b>fur</b></span>
+    </a>
+    <nav class="site-nav" id="site-nav" aria-label="Pages">
+      <a href="/" data-i18n="nav.events">All events</a>
+      <a href="/" data-page-link="home" data-i18n="nav.home">Forecast</a>
+      <a href="/" data-page-link="crystal" data-i18n="nav.crystal">Crystal ball</a>
+      <a href="/" data-page-link="radar" data-i18n="nav.radar">Rain radar</a>
+      <a href="/" data-page-link="maps" data-i18n="nav.maps">Model maps</a>
+      <a href="/display" id="display-link" data-i18n="nav.display">Info kiosk</a>
+      <a href="/api-docs" data-i18n="nav.api">API</a>
+    </nav>
+    <!-- The way to support the project, then the language as flags. -->
+    <div class="topbar-end">
+      <!-- A tip towards hosting and the work, as a plain link styled like
+           Ko-fi's own button: no third-party script loads on anyone's visit.
+           Shown only when site.tip_url is set. -->
+      <span id="tips" hidden>
+        <a class="kofi" id="tips-link" href="#" target="_blank" rel="noopener noreferrer">
+          <svg class="kofi-cup" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.5h13v6.2a5.3 5.3 0 0 1-5.3 5.3H8.8a5.3 5.3 0 0 1-5.3-5.3Z" fill="#fff"/><path d="M16.5 8.2h1.4a2.9 2.9 0 0 1 0 5.8h-1.6" fill="none" stroke="#fff" stroke-width="2"/><path d="M10 15.2s-3-1.9-3-3.9a1.6 1.6 0 0 1 3-.8 1.6 1.6 0 0 1 3 .8c0 2-3 3.9-3 3.9Z" fill="#ff5e5b"/></svg>
+          <span class="kofi-long" data-i18n="support.button">Support the project!</span>
+          <span class="kofi-short" data-i18n="support.short">Support</span>
+        </a>
       </span>
-    </label>
+      <!-- Light or dark (static/theme.js): the device's own setting until clicked. -->
+      <button type="button" class="theme-btn" id="theme-toggle" aria-label="Switch to light mode">
+        <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M4.6 4.6l1.7 1.7M17.7 17.7l1.7 1.7M2.5 12h2.4M19.1 12h2.4M4.6 19.4l1.7-1.7M17.7 6.3l1.7-1.7"/></svg>
+        <svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
+      </button>
+      <div class="lang-switch" role="group" id="lang-switch" aria-label="Language">
+        <button type="button" data-lang="en" aria-label="English" title="English"><svg class="flag" viewBox="0 0 60 30" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><clipPath id="uj-a"><path d="M0 0v30h60V0z"/></clipPath><clipPath id="uj-b"><path d="M30 15h30v15zv15H0zH0V0zV0h30z"/></clipPath><g clip-path="url(#uj-a)"><path d="M0 0v30h60V0z" fill="#012169"/><path d="M0 0l60 30m0-30L0 30" stroke="#fff" stroke-width="6"/><path d="M0 0l60 30m0-30L0 30" clip-path="url(#uj-b)" stroke="#c8102e" stroke-width="4"/><path d="M30 0v30M0 15h60" stroke="#fff" stroke-width="10"/><path d="M30 0v30M0 15h60" stroke="#c8102e" stroke-width="6"/></g></svg></button>
+        <button type="button" data-lang="de" aria-label="Deutsch" title="Deutsch"><svg class="flag" viewBox="0 0 5 3" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M0 0h5v1H0z" fill="#000"/><path d="M0 1h5v1H0z" fill="#dd0000"/><path d="M0 2h5v1H0z" fill="#ffce00"/></svg></button>
+      </div>
+    </div>
   </div>
-  <p class="subtitle" id="subtitle">Loading…</p>
+</header>
+
+<header class="site-header ev-header">
+  <!-- Its cover photo, when the admin gave it one (app/images.py). -->
+  <figure class="ev-cover" id="ev-cover" hidden>
+    <img id="ev-cover-img" alt="" decoding="async">
+    <figcaption id="ev-cover-credit" hidden></figcaption>
+  </figure>
+  <!-- The event's logo and name, then one line: when, where, and its site. -->
+  <div class="ev-title-row">
+    <a class="ev-logo-link" id="ev-logo-link" href="#" tabindex="-1" aria-hidden="true" hidden><img class="ov-logo" id="ev-logo" alt="" src="/partners/placeholder.svg"></a>
+    <h1 class="title" id="title">Weatherfur</h1>
+  </div>
+  <p class="ev-meta">
+    <span class="ev-when" id="ev-when" hidden></span>
+    <span class="place" id="place" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/></svg>
+      <span id="where"></span>
+    </span>
+    <span class="ov-badges" id="ev-badges" hidden></span>
+    <a class="ev-site" id="ev-site" href="#" target="_blank" rel="noopener noreferrer" hidden></a>
+  </p>
+  <p class="subtitle" id="subtitle" hidden></p>
+  <!-- The tabs (moved here by static/nav.js) and, right of them, the outfit
+       (app.js, initSuit). -->
+  <div class="ev-tabrow" id="ev-tabrow"></div>
 </header>
 
 <!-- Raised when the machine behind the site is carrying more people than it
@@ -72,114 +108,243 @@
 <div class="skeleton" id="skeleton" aria-hidden="true">
   <div class="sk-card sk-index">
     <div class="sk-row"><span class="sk-score"></span><span class="sk-lines"><i></i><i class="short"></i></span></div>
-    <div class="sk-strip"></div>
   </div>
+  <div class="sk-card"><div class="sk-strip"></div></div>
   <div class="sk-card sk-now"><span></span><span></span><span></span><span></span></div>
-  <div class="sk-card sk-days"><div class="sk-day"></div><div class="sk-day"></div></div>
 </div>
 
 <main id="main" hidden>
+  <!-- On every page: a warning matters whichever page you are reading. -->
   <section id="warnings" class="warnings" aria-label="Weather warnings"></section>
+  <!-- The furcasters' own warnings (app.js, renderFurcasterWarnings): beside
+       DWD's, with their name, never mistaken for an official one. -->
+  <section id="furcaster-warnings" class="fc-warnings" aria-label="Warnings from the furcasters" hidden></section>
 
-  <!-- Fursuiting index: the panel itself is tinted with the current score -->
-  <section class="card fsi-card" id="fsi-card" aria-labelledby="fsi-heading">
-    <div class="fsi-top">
-      <div class="fsi-score" id="fsi-score"><span class="value">–</span><span class="max">/10</span></div>
-      <div class="fsi-text">
-        <h2 id="fsi-heading"><span data-i18n="fsi.heading">Fursuiting Index</span> <span class="at" id="fsi-time"></span></h2>
-        <p class="fsi-label" id="fsi-label"></p>
-        <p class="fsi-advice" id="fsi-advice"></p>
+  <!-- Who the scores are for, over the forecast and the crystal ball alike
+       (2026-11-24); "Customise" is a button of its own beside the presets. -->
+  <div class="suit-bar" id="suit-bar" hidden>
+    <span class="suit-bar-k" data-i18n="ev.scoredFor">Scored for</span>
+    <div id="ev-suit-picker"></div>
+  </div>
+
+  <!-- ================================================== page: forecast -->
+  <div class="page" data-page="home">
+    <!-- Two columns on a wide screen while the event is on, like the info
+         display lying on its side: the index and the conditions right now on
+         the left, the next hours and the event's days on the right. Before
+         the event there is only the days, in one column. On a phone the
+         columns dissolve (display: contents) and the cards fall into one
+         column in the order set in overview.css. -->
+    <div class="ev-cols">
+    <div class="ev-col ev-col-side">
+    <!-- The one "now" card. It always shows exactly one hour, and says which:
+         the measured "now" by default, or the hour picked on any chart below
+         -- and then its colour, words, mascot, what cost points and the
+         conditions all move to that hour together, with a way back. "Right
+         now" and the panel under each chart used to repeat the same hour in
+         three places (2026-11-20: one card). -->
+    <section class="card fsi-card" id="fsi-card" aria-labelledby="fsi-heading">
+      <div class="fsi-head">
+        <h2 id="fsi-heading">Fursuiting Index</h2>
+        <button type="button" class="back-to-now" id="fsi-back" hidden data-i18n="fsi.backToNow">Back to now</button>
       </div>
-    </div>
 
-    <div class="timeline" id="timeline" role="group" aria-label="Hourly fursuiting index for the next 24 hours"></div>
-    <p class="strip-caption" data-i18n="fsi.next24">Next 24 hours</p>
-    <!-- Filled in when a bar is clicked: the conditions behind that hour. -->
-    <div class="hour-detail" id="hour-detail" hidden></div>
-
-    <!-- The bars below break down the headline score, unless a bar on the strip
-         above has been picked -- then they break down that hour instead, and
-         this says which one. -->
-    <p class="subscores-head"><span class="at" id="subscores-at"></span><span data-i18n="fsi.scoreHeader">Score</span></p>
-    <ul class="subscores" id="subscores"></ul>
-    <details class="explain">
-      <summary data-i18n="fsi.explainSummary">How is this calculated?</summary>
-      <p data-i18n="fsi.explainBody"></p>
-      <!-- The words above say which parts count; this says how much. Drawn from
-           the weights the API publishes alongside the sub-scores, so the picture
-           cannot drift away from the arithmetic that produced the number. -->
-      <figure class="weights" id="weights" hidden>
-        <figcaption data-i18n="fsi.weightsHeading">How much each part counts</figcaption>
-        <div class="weights-body">
-          <div class="weights-pie" id="weights-pie"></div>
-          <ul class="weights-legend" id="weights-legend"></ul>
+      <div class="fsi-top">
+        <div class="fsi-score" id="fsi-score"><span class="value">–</span><span class="max">/10</span></div>
+        <div class="fsi-text">
+          <p class="fsi-label" id="fsi-label"></p>
+          <p class="fsi-advice" id="fsi-advice"></p>
         </div>
-        <p class="weights-note" data-i18n="fsi.weightsNote"></p>
-      </figure>
-    </details>
-  </section>
+      </div>
+      <!-- Which parts took points off this hour, and how many. -->
+      <p class="fsi-costs" id="fsi-costs" hidden></p>
 
-  <!-- Current conditions. The heading names the station these numbers were
-       measured at and when the reading was taken: they come from one weather
-       station a few kilometres out of town, not from the doorstep of the CCH,
-       and a reader comparing them with the sky outside deserves to know that. -->
-  <section class="card" aria-labelledby="now-heading">
-    <h2 id="now-heading"><span data-i18n="now.heading">Right now</span> <span class="at" id="now-source"></span></h2>
-    <div class="now" id="now"></div>
-  </section>
+      <!-- The weather of the hour on show: the sky and the temperature large,
+           six readings in a grid. On its own plain ground inside the tinted
+           card, so it reads the same whatever the score colour. -->
+      <div class="fsi-cond" id="fsi-cond">
+        <!-- Your own sensors at the venue, when one has reported recently.
+             See app/measurements.py for how a sensor sends its readings. -->
+        <div class="venue" id="venue" hidden></div>
+        <div class="conditions">
+          <div class="cond-lead">
+            <span class="cond-icon" id="cond-icon" aria-hidden="true"></span>
+            <span class="cond-temp" id="cond-temp"></span>
+            <span class="cond-text" id="cond-text"></span>
+            <!-- Measured at, or forecast for: with the readings it is about. -->
+            <span class="source" id="fsi-source"></span>
+          </div>
+          <dl class="cond-grid" id="now"></dl>
+        </div>
+      </div>
 
-  <!-- Daily overview -->
-  <section class="card" aria-labelledby="daily-heading">
-    <h2 id="daily-heading" data-i18n="days.heading">Daily forecast</h2>
-    <div class="days" id="days"></div>
-    <p class="legend" id="legend-days"></p>
-  </section>
+      <!-- The number, its band and the advice are the answer; what is behind
+           them is one tap away rather than in the way. -->
+      <details class="why" id="fsi-why">
+      <summary data-i18n="fsi.why">Why this score?</summary>
+      <p class="subscores-head"><span data-i18n="fsi.breakdown">What goes into it</span><span data-i18n="fsi.scoreHeader">Score</span></p>
+      <ul class="subscores" id="subscores"></ul>
 
-  <!-- Radar -->
-  <section class="card" aria-labelledby="radar-heading">
-    <h2 id="radar-heading" data-i18n="radar.heading">Rain radar</h2>
-    <div id="map" class="map"></div>
-    <p class="radar-controls">
-      <label><input type="checkbox" id="toggle-warnings"> <span data-i18n="radar.showWarnings">Show warning areas</span></label>
-      <span class="radar-status" id="radar-status"></span>
-    </p>
-  </section>
-
-  <!-- Shown only when the index lands on one very specific score -->
-  <section class="card egg-card" id="egg" hidden>
-    <h2>6.7</h2>
-    <video id="egg-video" src="/media/ravi_67.mp4" autoplay muted loop playsinline></video>
-  </section>
-
-  <!-- ICON model maps -->
-  <section class="card" aria-labelledby="model-heading">
-    <h2 id="model-heading" data-i18n="model.heading">Model maps (ICON)</h2>
-    <div class="model-tabs" id="model-tabs" role="tablist"></div>
-    <div class="model-figure">
-      <div id="model-map" class="map"></div>
-      <p class="model-status" id="model-status"></p>
+      <details class="explain">
+        <summary data-i18n="fsi.explainSummary">How is this calculated?</summary>
+        <p data-i18n="fsi.explainBody"></p>
+        <!-- The words above say which parts count; this says how much. Drawn from
+             the weights the API publishes alongside the sub-scores, so the picture
+             cannot drift away from the arithmetic that produced the number. -->
+        <figure class="weights" id="weights" hidden>
+          <figcaption data-i18n="fsi.weightsHeading">How much each part counts</figcaption>
+          <div class="weights-body">
+            <div class="weights-pie" id="weights-pie"></div>
+            <ul class="weights-legend" id="weights-legend"></ul>
+          </div>
+          <p class="weights-note" data-i18n="fsi.weightsNote"></p>
+        </figure>
+      </details>
+      </details>
+    </section>
+    <!-- What to bring, as a card of its own under the index while the "next
+         24 hours" is not open yet (2026-11-29). Then the days card carries it
+         as a row again (app.js, renderEventSummary). -->
+    <section class="card bring-card" id="bring-card" aria-labelledby="bring-heading" hidden>
+      <div class="card-head">
+        <h2 id="bring-heading" data-i18n="bring.cardHeading">What to bring</h2>
+      </div>
+      <p class="bring bring-list" id="bring-list"></p>
+    </section>
     </div>
-    <div class="model-step">
-      <button type="button" class="play" id="model-play" aria-pressed="false"></button>
-      <!-- One button per forecast hour, all of them on screen at once: a slider
-           gave no way to see, or land on, the hour you actually wanted. -->
-      <div class="hours" id="model-hours" role="group" aria-label="Forecast hour"></div>
+    <div class="ev-col ev-col-main">
+    <!-- Says why there is no forecast yet, or no more: too early (the forecast
+         opens two weeks ahead), only a long-range outlook, over, unreachable. -->
+    <section class="card ev-status" id="event-status" hidden>
+      <h2 id="ev-status-title"></h2>
+      <p id="ev-status-body"></p>
+      <p class="ev-status-dates" id="ev-status-dates"></p>
+    </section>
+    <!-- Forecast only, and its own card: the measured hour lives in the card
+         beside it, never on these bars. A picked bar shows in that card. The
+         line over the bars is the temperature. -->
+    <section class="card forecast-card" id="forecast-card" aria-labelledby="forecast-heading">
+      <div class="card-head">
+        <h2 id="forecast-heading" data-i18n="fsi.forecastHeading">Forecast, next 24 hours</h2>
+      </div>
+      <div class="timeline" id="timeline" role="group" aria-label="Hourly fursuiting index for the next 24 hours"></div>
+      <!-- What made each hour's score: a row per part, in the same columns
+           as the bars (app.js, renderParts). -->
+      <div class="parts-grid" id="parts-grid" hidden></div>
+      <p class="legend" id="legend-strip"></p>
+    </section>
+    <!-- Daily overview -->
+    <!-- One row per day, read across: the day, its sky, its index hour by hour
+         as one coloured bar, the chance of rain, and its temperatures on a scale
+         shared by every row. A row opens into that day's full hourly chart. -->
+    <section class="card days-card" id="days-card" aria-labelledby="daily-heading">
+      <div class="card-head">
+        <h2 id="daily-heading" data-i18n="ev.daysHeading">During the event</h2>
+      </div>
+      <!-- The forecast as a packing list (static/bring.js). -->
+      <p class="bring" id="ev-bring" hidden></p>
+      <div class="days" id="days"></div>
+      <p class="ev-longrange" id="ev-longrange" hidden></p>
+    </section>
+    <!-- Shown only when the index lands on one very specific score -->
+    <section class="card egg-card" id="egg" hidden>
+      <h2>6.7</h2>
+      <video id="egg-video" src="/media/ravi_67.mp4" autoplay muted loop playsinline></video>
+    </section>
     </div>
-    <p class="model-legend" id="model-legend"></p>
-  </section>
+    </div>
+  </div>
+
+  <!-- =============================================== page: crystal ball -->
+  <!-- Too far ahead for the hourly forecast (2026-11-24, its own tab): the
+       same slots as the front page (static/longrange.js, slots), then the
+       weeks, the sources and the big picture (render). -->
+  <div class="page" data-page="crystal" hidden>
+    <section class="card lr-slots" id="lr-slots" hidden></section>
+    <section class="card lr-card" id="lr-card" hidden></section>
+    <section class="card ev-status" id="crystal-none" hidden>
+      <h2 id="crystal-none-title"></h2>
+      <p id="crystal-none-body"></p>
+    </section>
+  </div>
+
+  <!-- ===================================================== page: radar -->
+  <div class="page" data-page="radar" hidden>
+    <section class="card map-card" aria-labelledby="radar-heading">
+      <div class="card-head">
+        <h2 id="radar-heading" data-i18n="radar.heading">Rain radar</h2>
+        <p class="card-note" id="radar-status"></p>
+      </div>
+      <div id="map" class="map"></div>
+      <p class="radar-controls">
+        <!-- Which radar, when more than one covers the event (app.js, buildRadarSources). -->
+        <span class="press-group" id="radar-sources" role="radiogroup" aria-label="Radar" hidden></span>
+        <label id="warnings-switch"><input type="checkbox" id="toggle-warnings"> <span data-i18n="radar.showWarnings">Show warning areas</span></label>
+        <span class="radar-legend" id="radar-legend" hidden>
+          <span data-i18n="radar.light">light</span>
+          <i class="radar-ramp" aria-hidden="true"></i>
+          <span data-i18n="radar.heavy">heavy</span>
+        </span>
+      </p>
+      <p class="card-note radar-none" id="radar-none" data-i18n="radar.none" hidden>No rain radar covers this place yet.</p>
+    </section>
+  </div>
+
+  <!-- ====================================================== page: maps -->
+  <div class="page" data-page="maps" hidden>
+    <section class="card map-card" aria-labelledby="model-heading">
+      <div class="card-head">
+        <h2 id="model-heading" data-i18n="model.heading">Model maps</h2>
+        <!-- Which pollen the reader reacts to. It only ever adds a tab to this
+             card, so it lives here rather than in the bar at the top. Options
+             are filled in from /api/model, which knows the seasons. -->
+        <label class="allergy-switch" id="allergy-switch" hidden>
+          <span class="icon" aria-hidden="true">🤧</span>
+          <span class="visually-hidden" data-i18n="pollen.label">Allergy</span>
+          <!-- The species on show is written by the sizer, not by the select,
+               which is stretched over the whole pill invisibly: a native menu is
+               as wide as its widest option, and only opens from its own box. -->
+          <span class="field">
+            <span class="sizer" id="allergy-sizer" aria-hidden="true"></span>
+            <select id="allergy-select"></select>
+          </span>
+        </label>
+      </div>
+      <div class="model-tabs" id="model-tabs" role="tablist"></div>
+      <!-- Which model, and the contour lines on or off (app.js, buildMapSwitches). -->
+      <p class="map-switches" id="map-switches" hidden></p>
+      <div class="model-figure">
+        <div id="model-map" class="map"></div>
+        <p class="model-status" id="model-status"></p>
+      </div>
+      <!-- No maps switched on by the admin (app.js showMapsEmpty, 2026-11-29). -->
+      <div class="maps-empty" id="maps-empty" hidden>
+        <h3 data-i18n="maps.empty.title">No maps available</h3>
+        <p data-i18n="maps.empty.text">The admin of this site has not switched on any maps. Ask them if you would like some.</p>
+        <p id="maps-empty-pollen" data-i18n="maps.empty.pollen" hidden></p>
+      </div>
+      <div class="model-step">
+        <button type="button" class="play" id="model-play" aria-pressed="false"></button>
+        <!-- One button per forecast hour, all of them on screen at once: a slider
+             gave no way to see, or land on, the hour you actually wanted. -->
+        <div class="hours" id="model-hours" role="group" aria-label="Forecast hour"></div>
+      </div>
+      <p class="model-legend" id="model-legend"></p>
+    </section>
+  </div>
 </main>
 
 <p id="error" class="error" hidden></p>
 
-<!-- Display settings, not small print: they change what the page shows, so they
-     sit with the page rather than buried among the credits. -->
-<section class="settings" aria-label="Display settings">
+
+<!-- Quiet small print: the display settings without a box, then who built it,
+     the links and where the data is from. The tip is the Ko-fi button in the
+     top bar. -->
+<footer class="site-footer">
+<div class="settings" aria-label="Display settings">
   <!-- Each label travels with the buttons it names, in a pair of its own: three
        settings do not fit one phone line, and a bare "Wind:" left at the end of
-       a line with its buttons on the next is a label for nothing.
-
-       The colons are drawn by CSS: as text nodes they became flex items of
-       their own and sat a whole gap away from the word they belong to. -->
+       a line with its buttons on the next is a label for nothing. -->
   <p class="unit-switch">
     <span class="pair">
       <span class="k" data-i18n="footer.units">Units</span>
@@ -196,8 +361,7 @@
       </span>
     </span>
     <!-- Three units, because the two obvious ones leave out everybody who reads
-         wind in knots. The names are not translated: they are the same in both
-         languages. -->
+         wind in knots. -->
     <span class="pair">
       <span class="k" data-i18n="footer.wind">Wind</span>
       <span role="group" id="wind-switch" aria-label="Wind speed unit">
@@ -207,73 +371,56 @@
       </span>
     </span>
   </p>
-</section>
-
-<footer class="site-footer">
-  <p id="footer-meta"></p>
-  <p>
-    <span data-i18n="footer.data">Weather data</span>:
-    <a href="https://opendata.dwd.de" rel="noopener">Deutscher Wetterdienst (DWD)</a>.
-    <span data-i18n="footer.mapData">Map data</span> ©
-    <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a>, © CARTO.
-    · <a href="/display" data-i18n="footer.display">ConOps display</a>
-    · <a href="/api-docs" data-i18n="footer.api">Weather API</a>
-    <!-- The site runs on Eurofurence e.V. infrastructure, so their notice is the
-         one that governs it: link it rather than keeping a second, drifting copy
-         of the same statement here. It is bilingual on their side, so there is
-         nothing for the language switch to do. -->
-    · <a href="https://help.eurofurence.org/legal/privacy" rel="noopener" data-i18n="footer.privacy">Privacy</a>
-    · <a href="https://forms.gle/LMTQHvd5frtd7QJH6" target="_blank" rel="noopener noreferrer" data-i18n="footer.feedback">Feedback</a>
-  </p>
-  <!-- The disclaimer carries a link, so it cannot be one data-i18n string:
-       apply() writes textContent and would eat the anchor. Text and link are
-       separate spans instead. -->
-  <p class="disclaimer">
-    <span data-i18n="footer.disclaimer"></span>
-    <a href="https://t.me/efnotifications" rel="noopener" data-i18n="footer.notifications">Eurofurence Notifications</a>
-  </p>
-  <p>
-    <span data-i18n="footer.builtBy">Built by</span> <strong>Laffie @laffiesphere</strong> ·
-    <a href="https://github.com/laffiesphere/EurofurenceWeather" rel="noopener" data-i18n="footer.source">source</a>
-  </p>
-  <!-- Filled in by the tip-jar block at the end of the body, on the author's own
-       host only. Empty and invisible everywhere else. A div rather than a p: the
-       widget hands back markup of its own choosing, and a block element landing
-       inside a paragraph is how you get a footer torn in half. -->
-  <div class="tipjar" id="tipjar"></div>
+</div>
+  <div class="footer-grid">
+    <div class="footer-brand">
+      <p class="footer-name"><span class="brand-mark" aria-hidden="true"></span><span>Weather<b>fur</b></span></p>
+      <p><span data-i18n="footer.builtBy">Built by</span> <strong>Laffie @laffiesphere</strong></p>
+      <p class="footer-discord" data-discord-wrap hidden><a data-discord href="#" target="_blank" rel="noopener noreferrer"><svg class="footer-discord-logo" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg><span data-i18n="footer.joinDiscord">Join our Discord</span></a></p>
+    </div>
+    <!-- A column of links rather than a row with "·" between them: the dots
+         were the first thing to dangle when the row wrapped. -->
+    <ul class="footer-links">
+      <li><a href="/" data-i18n="nav.events">All events</a></li>
+      <li><a href="/guide" data-i18n="nav.guide">Description of the site</a></li>
+      <li><a href="/api-docs" data-i18n="footer.api">Weather API</a></li>
+      <li><a href="/widget" data-i18n="footer.embed">Widget for your site</a></li>
+      <!-- /privacy redirects to the notice that governs the site; see
+           PRIVACY_URL in app/main.py. -->
+      <li><a href="/privacy" rel="noopener" data-i18n="footer.privacy">Privacy</a></li>
+      <li><a href="https://forms.gle/LMTQHvd5frtd7QJH6" target="_blank" rel="noopener noreferrer" data-i18n="footer.feedback">Feedback</a></li>
+      <li><a href="https://github.com/laffiesphere/Weatherfur" rel="noopener" data-i18n="footer.source">Source code</a></li>
+      <li><a href="/attributions" data-i18n="footer.attributions">Attributions</a></li>
+    </ul>
+    <!-- This forecast's own sources, folded (2026-11-29: the credit block read
+         as clutter). Maps credit themselves under the map; everyone, with
+         licences, is on /attributions. -->
+    <details class="footer-data footer-sources">
+      <summary data-i18n="footer.sources">Sources of this forecast</summary>
+      <!-- Filled in from the summary's credits: DWD, plus every model in the chain. -->
+      <p id="data-credit"><a href="https://opendata.dwd.de" rel="noopener">Deutscher Wetterdienst (DWD)</a></p>
+      <!-- Which station or models the forecast is made of. -->
+      <p id="ev-station"></p>
+      <p class="footer-meta" id="footer-meta"></p>
+    </details>
+  </div>
+  <p class="disclaimer"><span data-i18n="footer.disclaimer"></span></p>
 </footer>
 
-<script>
-  (function () {
-    if (location.hostname !== 'efweather.laffiesphere.com') return;
-    var slot = document.getElementById('tipjar');
-    if (!slot) return;
-
-    var script = document.createElement('script');
-    script.src = 'https://storage.ko-fi.com/cdn/widget/Widget_2.js';
-    script.onload = function () {
-      if (typeof kofiwidget2 === 'undefined') return;
-      var write = document.write;
-      try {
-        document.write = function (html) {
-          slot.innerHTML = html;
-        };
-        kofiwidget2.init('Support me on Ko-fi', '#6895e3', 'B0B6BCXY7');
-        kofiwidget2.draw();
-      } catch (error) {
-        console.warn('EFW: tip jar unavailable', error);
-      } finally {
-        document.write = write;
-      }
-    };
-    document.head.appendChild(script);
-  })();
-</script>
 
 <script src="/vendor/leaflet.js"></script>
 <script src="/i18n.js"></script>
 <script src="/loading.js"></script>
 <script src="/chart.js"></script>
+<script src="/mascot.js"></script>
+<script src="/suit.js"></script>
+<script src="/bring.js"></script>
+<script src="/europe.js"></script>
+<script src="/tips.js"></script>
+<script src="/longrange.js"></script>
+<script src="/mappick.js"></script>
+<script src="/fieldlayer.js"></script>
+<script src="/mapcredit.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

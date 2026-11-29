@@ -1,7 +1,16 @@
-/* Eurofurence Weather
+/* Weatherfur -- an event's forecast page (/e/<slug>, /radar, /maps).
    Author: laffiesphere. */
 
 const REFRESH_MS = 5 * 60 * 1000;
+
+/* Which event this page is for. The server only serves this document under
+   /e/<slug>, so the slug is always there; the old single-venue addresses
+   redirect (see app/main.py). */
+const EVENT_MATCH = location.pathname.match(/^\/e\/([a-z0-9][a-z0-9-]*)(?:\/(radar|maps|crystal))?\/?$/);
+const EVENT_SLUG = EVENT_MATCH ? EVENT_MATCH[1] : null;
+const EVENT_BASE = EVENT_SLUG ? `/e/${EVENT_SLUG}` : '';
+/* What the event page puts in front of every API call that is about it. */
+const eventQuery = () => (EVENT_SLUG ? `&event=${EVENT_SLUG}` : '');
 const DWD_WMS = 'https://maps.dwd.de/geoserver/dwd/wms';
 
 const $ = (id) => document.getElementById(id);
@@ -10,9 +19,24 @@ const T = (key, vars) => EFW_I18N.T(key, vars);
 const fmt = (value, digits = 0, unit = '') =>
   value === null || value === undefined ? '–' : `${Number(value).toFixed(digits)}${unit}`;
 
+/** obj.a.b without optional chaining (ES2018: see test_frontend_syntax.py).
+    A step may be a key or a function of the value so far. */
+function dig(value, ...path) {
+  for (const step of path) {
+    if (value === null || value === undefined) return undefined;
+    value = typeof step === 'function' ? step(value) : value[step];
+  }
+  return value;
+}
+
+/** value ?? fallback, for the same reason. */
+function orElse(value, fallback) {
+  return value === null || value === undefined ? fallback : value;
+}
+
 function text(el, value) {
   if (!el) {
-    console.warn('EF Weather: missing element for text update', value);
+    console.warn('Weatherfur: missing element for text update', value);
     return;
   }
   el.textContent = value;
@@ -29,6 +53,42 @@ let lastLoadAt = 0;
 
 /* ---------------------------------------------------------------- warnings */
 
+/* Warnings, redrawn: a severity badge -- the level's colour, an icon, the word
+   -- instead of the thick coloured edge down the left of every card. Fog keeps
+   its calm lilac and says it is no danger; an advance notice keeps its hatch. */
+
+const SVG_WARN =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 2.8 19.5h18.4Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M12 10v4.2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17" r="1.25" fill="currentColor"/></svg>';
+const SVG_FOG =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h12M6 13h14M4 17h11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+
+/** The badge: colour, icon and severity word, readable on its own colour. */
+function warningBadge(warning, compact) {
+  const hazard = EFW.isHazard(warning);
+  const color = warning.advance ? '#e53935' : hazard ? warning.color || '#fb8c00' : null;
+  const badge = document.createElement('span');
+  badge.className = `wbadge${hazard ? '' : ' is-info'}${warning.advance ? ' is-advance' : ''}`;
+  if (color) {
+    badge.style.setProperty('--level', color);
+    badge.style.setProperty('--level-ink', EFW.contrastText(color));
+  }
+  const icon = document.createElement('span');
+  icon.className = 'wbadge-icon';
+  icon.innerHTML = hazard ? SVG_WARN : SVG_FOG;
+  badge.append(icon);
+  if (!compact) {
+    const word = document.createElement('span');
+    word.className = 'wbadge-word';
+    word.textContent = warning.advance
+      ? T('warnings.advanceShort')
+      : hazard
+        ? T(`sev.${warning.severity || 'minor'}`)
+        : T('warnings.noDanger');
+    badge.append(word);
+  }
+  return badge;
+}
+
 function renderWarnings(warnings) {
   const host = $('warnings');
   host.innerHTML = '';
@@ -36,25 +96,33 @@ function renderWarnings(warnings) {
   const worst = warnings[0];
   const advance = warnings.filter((w) => w.advance).length;
 
+  // Fog and its like are official but harmless in a suit: when nothing else is
+  // in force, the strip says so with a calmer mark and colour (see isHazard).
+  const anyHazard = warnings.some(EFW.isHazard);
+
   const details = document.createElement('details');
-  details.className = 'warnings-summary';
-  details.style.setProperty('--level', worst.color);
+  details.className = anyHazard ? 'warnings-summary' : 'warnings-summary is-info';
+  if (anyHazard) details.style.setProperty('--level', worst.color);
 
   const summary = document.createElement('summary');
-  summary.append(document.createTextNode('⚠️ '));
+  summary.append(warningBadge(worst, false));
 
+  const words = document.createElement('span');
+  words.className = 'wsum-text';
   const headline = document.createElement('span');
+  headline.className = 'wsum-title';
   headline.textContent = worst.event_en || worst.event;
-  summary.append(headline);
+  words.append(headline);
 
   if (worst.start || worst.end) {
     const when = document.createElement('span');
     when.className = 'count';
     when.textContent = formatRange(worst.start, worst.end);
-    summary.append(when);
+    words.append(when);
   }
+  summary.append(words);
 
-  if (advance) {
+  if (advance && !worst.advance) {
     const tag = document.createElement('span');
     tag.className = 'advance-tag';
     tag.textContent = T('warnings.advance');
@@ -63,7 +131,7 @@ function renderWarnings(warnings) {
 
   if (warnings.length > 1) {
     const more = document.createElement('span');
-    more.className = 'count';
+    more.className = 'more';
     more.textContent = T('warnings.more', { n: warnings.length - 1 });
     summary.append(more);
   }
@@ -78,21 +146,100 @@ function renderWarnings(warnings) {
   host.append(details);
 }
 
+/**
+ * Warnings from the furcasters, the con's weather volunteers on site
+ * (app/furcasters.py): beside DWD's, never among them. Each is a card in its
+ * level's colour, dashed, with the furcaster's name, so it is never taken for
+ * an official warning.
+ */
+/* The traffic light: three lamps, the warning's level lit. Words, no
+   emojis: green "good to know", yellow "take care", red "act now". */
+function trafficLight(level) {
+  const box = document.createElement('span');
+  box.className = `tl tl-${level}`;
+  box.setAttribute('aria-hidden', 'true');
+  for (const lamp of ['red', 'yellow', 'green']) {
+    const bulb = document.createElement('i');
+    bulb.className = `is-${lamp}${lamp === level ? ' on' : ''}`;
+    box.append(bulb);
+  }
+  return box;
+}
+
+/* A word the server already says in English, in the reader's language once
+   i18n.js has it (fc.level.*, fc.kind.*). */
+function fcWord(key, fallback) {
+  const value = T(key);
+  return value === key ? fallback || '' : value;
+}
+
+function renderFurcasterWarnings(list) {
+  const host = $('furcaster-warnings');
+  if (!host) return;
+  host.innerHTML = '';
+  host.hidden = !list.length;
+  for (const item of list) {
+    const card = document.createElement('article');
+    card.className = `fc-warning is-${item.level}${item.active ? ' is-active' : ''}`;
+    card.style.setProperty('--c', item.color);
+    const head = document.createElement('div');
+    head.className = 'fc-head';
+    const level = document.createElement('span');
+    level.className = 'fc-level';
+    level.textContent = `${fcWord(`fc.level.${item.level}`, item.level_label)}: ${fcWord(`fc.kind.${item.kind}`, item.kind_label)}`;
+    const from = document.createElement('span');
+    from.className = 'fc-from';
+    from.textContent = T('fc.from', { name: item.author });
+    head.append(trafficLight(item.level), level, from);
+    card.append(head);
+    const title = document.createElement('p');
+    title.className = 'fc-title';
+    title.textContent = item.title;
+    card.append(title);
+    if (item.text) {
+      const text = document.createElement('p');
+      text.className = 'fc-text';
+      text.textContent = item.text;
+      card.append(text);
+    }
+    const when = document.createElement('p');
+    when.className = 'fc-when';
+    when.textContent = `${item.active ? T('fc.now') : T('fc.later')} ${formatRange(item.start, item.end)}`;
+    card.append(when);
+    host.append(card);
+  }
+}
+
 function warningCard(warning) {
   const article = document.createElement('article');
-  article.className = `warning${warning.advance ? ' is-advance' : ''}`;
-  article.style.setProperty('--level', warning.advance ? '#e53935' : warning.color);
+  article.className = `warning${warning.advance ? ' is-advance' : ''}${EFW.isHazard(warning) ? '' : ' is-info'}`;
 
+  const head = document.createElement('div');
+  head.className = 'warning-head';
+  head.append(warningBadge(warning, false));
   const title = document.createElement('h3');
   title.textContent = warning.event_en || warning.event;
-  article.append(title);
+  head.append(title);
+  article.append(head);
 
+  // When and where as two pieces laid out side by side, not one string with a
+  // separator: a wrapped line must never start with a stray dot.
   const when = document.createElement('p');
   when.className = 'when';
-  when.textContent = [formatRange(warning.start, warning.end), warning.region]
-    .filter(Boolean)
-    .join(' · ');
+  for (const part of [formatRange(warning.start, warning.end), warning.region]) {
+    if (!part) continue;
+    const span = document.createElement('span');
+    span.textContent = part;
+    when.append(span);
+  }
   article.append(when);
+
+  if (!EFW.isHazard(warning)) {
+    const calm = document.createElement('p');
+    calm.className = 'info-note';
+    calm.textContent = T('warnings.noHazard');
+    article.append(calm);
+  }
 
   if (warning.advance) {
     const note = document.createElement('p');
@@ -128,42 +275,255 @@ function formatRange(start, end) {
 
 function renderFSI(data) {
   const fsi = data.fsi;
-  nowFsi = fsi || null; // what the card falls back to when nothing is picked
-  const card = $('fsi-card');
+  nowFsi = fsi || null; // what the panel shows when no forecast hour is picked
+  nowMeta = {
+    time: data.current ? data.current.time_local : null,
+    // The headline is scored from the station report -- the same reading
+    // "Right now" shows. The report does go missing, and then this number comes
+    // from the forecast, so the badge follows the source rather than assuming.
+    measured: Boolean(data.current && ['poi', 'metar', 'own'].indexOf(data.current.source) !== -1),
+  };
   if (!fsi) {
     text($('fsi-label'), T('band.bad'));
     return;
   }
+  renderIndexPanel();
+  renderWeights(fsi.subscores);
+}
+
+/**
+ * The index panel, for exactly one hour.
+ *
+ * That hour is "now" -- the station's measurement -- unless a bar on the
+ * forecast strip has been picked, and then everything in the panel moves to
+ * that hour together: the number, the colour, the words, the mascot and the
+ * breakdown. The badge in its corner says which of the two it is, in a
+ * different shape for each, and "Back to now" returns it.
+ *
+ * It used to keep the measured score at the top while the breakdown underneath
+ * followed the picked forecast hour, so the panel gave two answers at once and
+ * nothing said which was which.
+ */
+function renderIndexPanel() {
+  const card = $('fsi-card');
+  if (!card) return;
+
+  const entry = cardShown() ? pickedHour() : null;
+  const hour = entry && typeof entry.score === 'number' ? entry : null;
+  const source = hour || nowFsi;
+  if (!source) return;
+
+  const band = EFW.band(source.score);
+  const color = source.color || band.color;
 
   /* The tint and the ink chosen to read against it are one decision, so they go
-     on together. Set the other way round, anything that went wrong between the
-     two lines left the panel wearing its colour with no ink to match -- which
-     falls back to the page's near-white text on a pale card. Ink first, and the
-     worst case is an untinted panel that is still perfectly readable. */
-  const ink = EFW.contrastText(fsi.color);
-  card.style.setProperty('--ink', ink);
-  card.style.setProperty('--fsi', fsi.color);
+     on together, ink first: the worst case is then an untinted panel that is
+     still perfectly readable, never a tinted one with the wrong ink. */
+  card.style.setProperty('--ink', EFW.contrastText(color));
+  card.style.setProperty('--fsi', color);
+  card.classList.toggle('is-forecast', Boolean(hour));
 
-  text($('fsi-score')?.querySelector('.value'), fsi.score.toFixed(1));
-  text($('fsi-label'), fsi.label);
-  text($('fsi-advice'), fsi.advice);
+  text(dig($('fsi-score'), (el) => el.querySelector('.value')), source.score.toFixed(1));
+  text($('fsi-label'), source.label || band.label);
+  // A forecast hour carries only its score; the advice for its band comes with
+  // the scale the API publishes.
+  text($('fsi-advice'), hour ? band.advice || '' : source.advice);
 
-  /* The headline is scored from the station report -- the same reading "Right
-     now" shows -- while the bars underneath are MOSMIX. The two disagree now
-     and then, and calling a measurement a "forecast hour" made that read as a
-     contradiction rather than as two different things. Say which this one is.
-     The station report does go missing, and then this number does come from the
-     forecast, so the wording follows the source rather than assuming. */
-  const observed = data.current ? data.current.time_local : null;
-  const measured = data.current && data.current.source === 'poi';
-  const when = T(measured ? 'fsi.measured' : 'fsi.hour');
-  text($('fsi-time'), observed ? `· ${when} ${EFW_I18N.time(observed)}` : '');
+  const badge = $('fsi-source');
+  if (badge) {
+    const measured = !hour && nowMeta.measured;
+    const at = hour ? hour.time : nowMeta.time;
+    badge.className = `source ${measured ? 'is-measured' : 'is-forecast'}`;
+    badge.textContent = at
+      ? T(measured ? 'fsi.measuredAt' : 'fsi.forecastFor', {
+          time: hour ? EFW_I18N.dateTime(at, { weekday: 'short' }) : EFW_I18N.time(at),
+        })
+      : '';
+  }
+  const back = $('fsi-back');
+  if (back) back.hidden = !hour;
 
-  // The headline hour, unless a bar on the strip has been picked -- then this
-  // shows that hour instead. Drawn from the same place either way.
-  syncCardBreakdown();
+  const subscores = hour && hour.subscores ? hour.subscores : nowFsi ? nowFsi.subscores : {};
+  const list = $('subscores');
+  if (list) renderSubscores(list, subscores);
+  renderCosts($('fsi-costs'), subscores, source.score);
 
-  renderWeights(fsi.subscores);
+  if (mascot) {
+    // A warning in force for the hour on show outranks the score: the mascot
+    // should not be grinning through a thunderstorm that scores Excellent.
+    const from = hour ? EFW.hourStart(hour.time) : Date.now();
+    const danger = EFW.hazardDuring(latest && latest.warnings, from, from + 3600 * 1000);
+    const mood = danger ? 'danger' : band.key;
+    mascot.show(mascotImage(mood), mood);
+  }
+}
+
+/**
+ * Which parts took points off the hour on show, and how many: the
+ * temperature, the rain, the wind, the humidity.
+ *
+ * The score is the weighted mean of the parts, unless heat or rain is lower
+ * on its own: either of those decides an hour by itself (app/fsi.py). So a
+ * mean splits its lost points by weight, while a part that decides takes all
+ * of them, and says so.
+ */
+function pointsLost(subscores, score) {
+  const keys = Object.keys(subscores || {});
+  if (!keys.length || !isNum(score)) return null;
+  const weights = (nowFsi && nowFsi.subscores) || {};
+  const valueOf = (key) => (subscores[key] && isNum(subscores[key].score) ? subscores[key].score : 10);
+  let mean = 0;
+  for (const key of keys) mean += ((weights[key] && weights[key].weight) || 0) * valueOf(key);
+
+  let costs;
+  const alone = ['thermal_humidity', 'precipitation'].filter((key) => keys.indexOf(key) !== -1 && valueOf(key) < mean - 0.05);
+  if (alone.length) {
+    const key = alone.sort((a, b) => valueOf(a) - valueOf(b))[0];
+    costs = [{ key, lost: 10 - valueOf(key), alone: true }];
+  } else {
+    costs = keys.map((key) => ({ key, lost: ((weights[key] && weights[key].weight) || 0) * (10 - valueOf(key)) }));
+  }
+  return costs.filter((cost) => cost.lost >= 0.05).sort((a, b) => b.lost - a.lost);
+}
+
+/** A part's name, from the labels the payload publishes once. */
+function partName(key) {
+  const weights = (nowFsi && nowFsi.subscores) || {};
+  return subLabels[key] || (weights[key] && weights[key].label) || key;
+}
+
+function renderCosts(host, subscores, score) {
+  if (!host) return;
+  host.innerHTML = '';
+  const costs = pointsLost(subscores, score);
+  host.hidden = !costs;
+  if (host.hidden) return;
+
+  // One number and an arrow, as the ring in "How it works" shows its change
+  // (2026-11-24): the points this hour is below 10. Which parts took them
+  // is in the hover text.
+  const head = document.createElement('span');
+  head.className = 'k';
+  head.textContent = T('fsi.costs');
+  host.append(head);
+  const lost = Math.max(0, Math.round((10 - score) * 10) / 10);
+  const total = document.createElement('span');
+  total.className = `cost-total${lost > 0 ? ' is-down' : ' is-flat'}`;
+  total.textContent = lost > 0 ? `▼ ${lost.toFixed(1)}` : '±0';
+  host.append(total);
+  host.title = costs.length
+    ? costs.map((cost) => `${partName(cost.key)} −${cost.lost.toFixed(1)}${cost.alone ? ` (${T('fsi.decidesAlone')})` : ''}`).join(', ')
+    : T('fsi.costsNone');
+}
+
+/**
+ * Under the hourly bars: what made each hour's score (2026-11-21). One row
+ * per part, heaviest first, its hours in the same columns as the bars above
+ * (same flex sizing, style.css .parts-cells), each cell in the colour of that
+ * part's own score. The part that cost an hour the most points is ringed,
+ * and each row counts the hours it did so.
+ */
+let partsOpen = false;
+
+function renderParts(host, series, strip) {
+  if (!host) return;
+  host.innerHTML = '';
+  const weights = (nowFsi && nowFsi.subscores) || {};
+  const keys = Object.keys(weights).sort((a, b) => (weights[b].weight || 0) - (weights[a].weight || 0));
+  host.hidden = !keys.length || !series || !series.length;
+  if (host.hidden) return;
+
+  const columns = strip ? strip.querySelectorAll('.hour') : [];
+  const worst = series.map((entry) => {
+    const costs = entry && isNum(entry.score) ? pointsLost(entry.subscores, entry.score) : null;
+    return costs && costs.length ? costs[0] : null;
+  });
+  // The count is of the hours still to come: the grey ones are context.
+  const ahead = (index) => !(columns[index] && columns[index].classList.contains('is-past'));
+
+  // Folded behind a button (2026-11-28, the user): the rows only on request.
+  // Open or shut is kept across the five-minute refresh.
+  const head = document.createElement('div');
+  head.className = 'parts-head';
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'press is-small parts-toggle';
+  toggle.setAttribute('aria-expanded', String(partsOpen));
+  toggle.setAttribute('aria-controls', 'parts-body');
+  toggle.append(document.createTextNode(T('parts.title')));
+  const chevron = document.createElement('span');
+  chevron.className = 'parts-chev';
+  chevron.setAttribute('aria-hidden', 'true');
+  toggle.append(chevron);
+  const key = document.createElement('span');
+  key.className = 'parts-key';
+  key.textContent = T('parts.ringed');
+  key.hidden = !partsOpen;
+  head.append(toggle, key);
+  host.append(head);
+  const body = document.createElement('div');
+  body.className = 'parts-body';
+  body.id = 'parts-body';
+  body.hidden = !partsOpen;
+  host.append(body);
+  toggle.addEventListener('click', () => {
+    partsOpen = !partsOpen;
+    toggle.setAttribute('aria-expanded', String(partsOpen));
+    body.hidden = !partsOpen;
+    key.hidden = !partsOpen;
+  });
+
+  for (const part of keys) {
+    const row = document.createElement('div');
+    row.className = 'parts-row';
+    const label = document.createElement('p');
+    label.className = 'parts-name';
+    const name = document.createElement('span');
+    name.textContent = partName(part);
+    const share = document.createElement('small');
+    share.textContent = ` ${Math.round((weights[part].weight || 0) * 100)} %`;
+    name.append(share);
+    const hours = worst.filter((cost, index) => cost && cost.key === part && ahead(index)).length;
+    const count = document.createElement('span');
+    count.className = 'parts-count';
+    count.textContent = hours ? T('parts.costsMost', { n: hours }) : '';
+    label.append(name, count);
+
+    const cells = document.createElement('div');
+    cells.className = 'parts-cells';
+    series.forEach((entry, index) => {
+      const cell = document.createElement('span');
+      cell.className = 'cell';
+      cell.dataset.time = entry.time;
+      const column = columns[index];
+      if (column && column.classList.contains('is-past')) cell.classList.add('is-past');
+      const sub = entry.subscores && entry.subscores[part];
+      if (!isNum(entry.score) || !sub || !isNum(sub.score)) {
+        cell.classList.add('is-empty');
+      } else {
+        cell.style.setProperty('--c', EFW.scoreColor(sub.score));
+        const cost = worst[index];
+        if (cost && cost.key === part) {
+          cell.classList.add('is-worst');
+          if (cost.alone) cell.classList.add('is-alone');
+        }
+        const clock = EFW_I18N.time(entry.time);
+        cell.title = `${clock}  ${partName(part)} ${sub.score.toFixed(1)}${sub.reason ? `: ${sub.reason}` : ''}` +
+          (cost && cost.key === part ? `  (−${cost.lost.toFixed(1)}${cost.alone ? `, ${T('fsi.decidesAlone')}` : ''})` : '');
+        cell.addEventListener('click', () => pickHour('timeline', entry.time));
+      }
+      cells.append(cell);
+    });
+    row.append(label, cells);
+    body.append(row);
+  }
+}
+
+/** The mascot's picture for a band (or "danger"), from config.json via the
+    payload. A payload from before "danger" existed falls back to the band. */
+function mascotImage(mood) {
+  const images = latest && latest.site && latest.site.mascot && latest.site.mascot.images;
+  return (images && images[mood]) || '/mascot/placeholder.svg';
 }
 
 /**
@@ -210,32 +570,6 @@ function labelsFor(data) {
   const labels = {};
   for (const key of Object.keys(subscores)) labels[key] = subscores[key].label;
   return labels;
-}
-
-/**
- * Point the card's breakdown at whichever hour is selected.
- *
- * Only for the strip in this card: a bar picked in a day card is several
- * screens further down, where nothing changing up here could be seen at all,
- * so those open their own bars in the panel beside them.
- */
-function syncCardBreakdown() {
-  const list = $('subscores');
-  if (!list) return;
-
-  const entry = pickedChart === 'timeline' ? conditionsByTime.get(picked) : null;
-  // An hour with no forecast behind it has no parts to show; rather than empty
-  // the panel, the card keeps saying what it says when nothing is picked.
-  const hour = entry && entry.subscores && Object.keys(entry.subscores).length ? entry : null;
-  const source = hour || nowFsi;
-  if (!source) return;
-
-  renderSubscores(list, source.subscores);
-
-  // Which hour these bars are about. Blank for "now": the heading above the
-  // card already carries the time that one was measured at.
-  const at = $('subscores-at');
-  if (at) at.textContent = hour ? EFW_I18N.dateTime(hour.time, { weekday: 'short' }) : '';
 }
 
 /* ------------------------------------------- how much each part of it counts */
@@ -337,14 +671,27 @@ function renderEasterEgg(egg) {
   if (!show) video.pause();
 }
 
-function renderLegend(host) {
+function renderLegend(host, withTemperature) {
   if (!host) return;
   host.innerHTML = '';
   for (const { color, label } of EFW.bands()) {
+    // Chip and word in one box, so a wrapped row never parts the two.
+    const item = document.createElement('span');
+    item.className = 'item';
     const chip = document.createElement('span');
     chip.className = 'chip';
     chip.style.setProperty('--c', color);
-    host.append(chip, document.createTextNode(` ${label} `));
+    item.append(chip, document.createTextNode(label));
+    host.append(item);
+  }
+  if (withTemperature) {
+    // The line drawn over the bars (chart.js, tempLine).
+    const item = document.createElement('span');
+    item.className = 'item is-temp';
+    const line = document.createElement('span');
+    line.className = 'line';
+    item.append(line, document.createTextNode(T('chart.temperature')));
+    host.append(item);
   }
 }
 
@@ -363,17 +710,35 @@ function statGrid(host, items) {
   note.hidden = true;
   let open = null; // the button whose explanation is showing, if any
 
-  for (const [key, value, infoKey] of items) {
+  for (const raw of items) {
+    // [label, value, infoKey], or an object that can also carry a small
+    // picture of the number: a meter (0..1), a wind arrow, a line beneath.
+    const entry = Array.isArray(raw) ? { key: raw[0], value: raw[1], info: raw[2] } : raw;
     const item = document.createElement('div');
-    item.className = 'item';
+    item.className = entry.className ? `item ${entry.className}` : 'item';
     const k = document.createElement('div');
     k.className = 'k';
-    k.textContent = key;
-    if (infoKey) k.append(document.createTextNode(' '), infoButton(key, infoKey));
+    k.textContent = entry.key;
+    if (entry.info) k.append(document.createTextNode(' '), infoButton(entry.key, entry.info));
     const v = document.createElement('div');
     v.className = 'v';
-    v.textContent = value;
+    v.textContent = entry.value;
+    if (entry.arrow !== undefined && entry.arrow !== null) v.prepend(windArrow(entry.arrow));
     item.append(k, v);
+    if (entry.meter !== undefined && entry.meter !== null) {
+      const meter = document.createElement('div');
+      meter.className = 'meter';
+      const fill = document.createElement('i');
+      fill.style.width = `${Math.max(0, Math.min(1, entry.meter)) * 100}%`;
+      meter.append(fill);
+      item.append(meter);
+    }
+    if (entry.sub) {
+      const sub = document.createElement('div');
+      sub.className = 'sub';
+      sub.textContent = entry.sub;
+      item.append(sub);
+    }
     host.append(item);
   }
 
@@ -399,49 +764,149 @@ function statGrid(host, items) {
   }
 }
 
-/* `place` rather than `location`: the name is taken, and shadowing it here would
-   be a trap for whoever next reaches for the query string in this function. */
-function renderNow(current, fsi, place) {
-  /* Where these numbers were measured and when. The station is a few kilometres
-     out of town, and the reading can be up to an hour old, so both belong in the
-     heading rather than in small print underneath it: "Right now" is only true
-     of somewhere, at some time.
-
-     The station name is the operator's, falling back to the one DWD publishes
-     with the forecast, which is abbreviated ("HAMBURG-FU."). The word "measured"
-     is dropped when the reading is not one: with the station report missing
-     these come from MOSMIX and the hour is a forecast. Same two words as the
-     index panel, which is making the same distinction about the same reading. */
-  const source = $('now-source');
-  if (source) {
-    const station = (place && place.station_name) || '';
-    const when =
-      current && current.time_local
-        ? `${T(current.source === 'poi' ? 'fsi.measured' : 'fsi.hour')} ${EFW_I18N.time(current.time_local)}`
-        : '';
-    text(source, [station, when].filter(Boolean).map((part) => `· ${part}`).join(' '));
+/** A value with its unit beside it in smaller type: "6.2" and "°C". The
+    formatters give one string; the number is split off its unit here. */
+function quantity(value) {
+  const out = document.createDocumentFragment();
+  const match = /^([−\-–]?[\d.,]+)\s*(.*)$/.exec(String(value || ''));
+  const num = document.createElement('span');
+  num.className = 'num';
+  num.textContent = match ? match[1] : String(value || '–');
+  out.append(num);
+  if (match && match[2]) {
+    const unit = document.createElement('span');
+    unit.className = 'unit';
+    unit.textContent = match[2];
+    out.append(unit);
   }
+  return out;
+}
+
+/* The weather of the hour the card is about, laid out like the info kiosk:
+   the sky and the temperature large, then six readings as a label over a
+   value. The same six for "now" and for a picked hour, so nothing moves when
+   you pick one. When and where they are from is on the card's badge. */
+function renderConditions() {
+  const data = latest || {};
+  const hour = cardShown() ? pickedHour() : null;
+  const current = data.current;
+  // Your own sensors speak for now only.
+  renderVenueReadings(hour ? null : data.measurements);
 
   const host = $('now');
+  if (!host) return;
   host.innerHTML = '';
-  if (!current) return;
+  text($('cond-icon'), '');
+  text($('cond-text'), '');
+  const temp = $('cond-temp');
+  if (temp) temp.innerHTML = '';
+  const source = hour || current;
+  if (!source) return;
 
+  const weather = source.weather || {};
+  text($('cond-icon'), weather.icon || source.icon || '');
+  text($('cond-text'), weather.text || '');
+  if (temp) temp.append(quantity(EFW_I18N.temp(source.temperature)));
+
+  // The chance of rain: the hour's own, or for "now" the forecast hour we are in.
+  let chance = hour ? hour.precipitation_prob : null;
+  if (!hour) {
+    const nowHour = EFW.hourStart(Date.now());
+    const next = (data.fsi_series || []).find((entry) => EFW.hourStart(entry.time) >= nowHour);
+    chance = next ? next.precipitation_prob : null;
+  }
+  const wetbulb = hour ? hour.wetbulb : nowFsi ? nowFsi.wetbulb : null;
+  const dewpoint = hour ? hour.dewpoint : nowFsi ? nowFsi.dewpoint : null;
   const items = [
-    [T('now.conditions'), `${current.weather.icon || ''} ${current.weather.text || '–'}`.trim()],
-    [T('now.temperature'), EFW_I18N.temp(current.temperature)],
-    [T('now.wetbulb'), EFW_I18N.temp(fsi?.wetbulb), 'info.wetbulb'],
-    [T('now.dewpoint'), EFW_I18N.temp(fsi?.dewpoint), 'info.dewpoint'],
-    [T('now.humidity'), fmt(current.humidity, 0, ' %')],
-    [
-      T('now.wind'),
-      `${EFW_I18N.wind(current.wind_speed_kmh)}${current.wind_direction_name ? ` ${current.wind_direction_name}` : ''}`,
-    ],
-    [T('now.gusts'), EFW_I18N.wind(current.wind_gust_kmh)],
-    [T('now.rain1h'), fmt(current.precipitation, 1, ' mm')],
-    [T('now.pressure'), fmt(current.pressure, 0, ' hPa')],
+    [T('now.humidity'), fmt(source.humidity, 0, ' %')],
+    // Named for what they are: both read below the air temperature.
+    [T('now.wetbulb'), EFW_I18N.temp(wetbulb)],
+    [T('now.dewpoint'), EFW_I18N.temp(dewpoint)],
+    [T('now.wind'), EFW_I18N.wind(source.wind_speed_kmh), source.wind_direction_name || ''],
+    [T('now.gusts'), EFW_I18N.wind(source.wind_gust_kmh)],
+    [T('now.rain1h'), fmt(source.precipitation, 1, ' mm'), '', isNum(chance) ? T('now.chance', { p: Math.round(chance) }) : ' '],
   ];
+  for (const [label, value, note, below] of items) {
+    const item = document.createElement('div');
+    item.className = 'item';
+    const term = document.createElement('dt');
+    term.textContent = label;
+    const detail = document.createElement('dd');
+    detail.append(quantity(value));
+    if (note) {
+      const small = document.createElement('small');
+      small.textContent = note;
+      detail.append(small);
+    }
+    if (below) {
+      const line = document.createElement('small');
+      line.className = 'below';
+      line.textContent = below;
+      detail.append(line);
+    }
+    item.append(term, detail);
+    host.append(item);
+  }
+}
 
-  statGrid(host, items);
+const isNum = (value) => typeof value === 'number' && Number.isFinite(value);
+
+/** An arrow the way the wind blows -- DWD gives where it comes from, so it is
+    turned round. Drawn, not a glyph: an arrow character rotates off its axis. */
+function windArrow(fromDegrees) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('class', 'wind-arrow');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.style.transform = `rotate(${(fromDegrees + 180) % 360}deg)`;
+  const path = document.createElementNS(SVG_NS, 'path');
+  path.setAttribute('d', 'M12 3 L18 15 L12 12 L6 15 Z');
+  svg.append(path);
+  return svg;
+}
+
+/**
+ * Readings from your own sensors at the venue, above the DWD station's.
+ *
+ * Only fresh ones arrive here (the server drops anything older than
+ * measurements.max_age_seconds), and with none the block is not shown at all.
+ * They sit beside the station's numbers rather than replacing them: the index
+ * is still scored from the station, and the two are allowed to disagree.
+ */
+function renderVenueReadings(readings) {
+  const host = $('venue');
+  if (!host) return;
+  host.innerHTML = '';
+  host.hidden = !(readings && readings.length);
+  if (host.hidden) return;
+
+  for (const reading of readings) {
+    const row = document.createElement('div');
+    row.className = 'venue-reading';
+
+    const where = document.createElement('p');
+    where.className = 'venue-where';
+    where.textContent = T('venue.measuredAt', {
+      place: reading.label || reading.sensor_id,
+      time: EFW_I18N.time(reading.time),
+    });
+
+    const grid = document.createElement('div');
+    grid.className = 'now';
+    const items = [[T('now.temperature'), EFW_I18N.temp(reading.temperature_c)]];
+    if (reading.humidity_percent !== null && reading.humidity_percent !== undefined) {
+      items.push([T('now.humidity'), fmt(reading.humidity_percent, 0, ' %')]);
+    }
+    if (reading.wind_speed_kmh !== null && reading.wind_speed_kmh !== undefined) {
+      items.push([T('now.wind'), EFW_I18N.wind(reading.wind_speed_kmh)]);
+    }
+    if (reading.pressure_hpa !== null && reading.pressure_hpa !== undefined) {
+      items.push([T('now.pressure'), fmt(reading.pressure_hpa, 0, ' hPa')]);
+    }
+    statGrid(grid, items);
+    row.append(where, grid);
+    host.append(row);
+  }
 }
 
 /* ---- conditions behind single bar */
@@ -452,22 +917,52 @@ let pickedChart = null; // which chart it was picked in
 let charts = []; // {key, strip, detail, series}, rebuilt on every render
 let conditionsByTime = new Map(); // ISO time -> the enriched entry from fsi_series
 let subLabels = {}; // sub-score key -> its name, published once per payload
-let nowFsi = null; // the current score, which the card shows with nothing picked
+let nowFsi = null; // the current score, which the panel shows with nothing picked
+let nowMeta = { time: null, measured: false }; // when that score is from, and how
+let mascot = null; // the one flying round the index panel, once attached
 
 const hourEntry = (entry) => ({ ...entry, ...(conditionsByTime.get(entry.time) || {}) });
 
-function ensureDetail(id, strip) {
-  const existing = $(id);
-  if (existing) return existing;
+/** Whether the one "now" card is on the page: while the event is on, or a
+    preview stands in for it. Without it (days ahead of an event), an open
+    day's chart shows a picked hour itself, under its bars. */
+function cardShown() {
+  const card = $('fsi-card');
+  return Boolean(card && !card.hidden);
+}
 
-  console.warn('EFW: markup has no #%s, building one (stale cached HTML?)', id);
-  const host = document.createElement('div');
-  host.id = id;
-  host.className = 'hour-detail';
-  host.hidden = true;
-  const caption = strip.parentNode?.querySelector('.strip-caption');
-  (caption || strip).insertAdjacentElement('afterend', host);
-  return host;
+/** The picked hour with everything known about it, from whichever chart. */
+function pickedHour() {
+  if (!picked) return null;
+  const chart = charts.find((item) => item.key === pickedChart);
+  const entry = chart && chart.series.find((item) => item.time === picked);
+  return entry ? hourEntry(entry) : null;
+}
+
+/** Two columns: the card's column stays in view while the days scroll by.
+    If it is taller than the window it sticks by its foot instead, so the
+    readings stay in view and only the top of the card slides under the bar.
+    Measured again whenever the card changes height. */
+function fitSideColumn() {
+  const side = document.querySelector('.ev-col-side');
+  if (!side) return;
+  const bar = document.querySelector('.topbar');
+  const below = (bar ? bar.offsetHeight : 0) + 16;
+  side.style.top = `${Math.min(below, window.innerHeight - side.offsetHeight - 16)}px`;
+}
+
+/** On one column the card can be far above the chart a bar was picked in:
+    bring it into view, unless a good part of it is there already. */
+function revealCard() {
+  const card = $('fsi-card');
+  if (!card || card.hidden) return;
+  const bar = document.querySelector('.topbar');
+  const top = bar ? bar.getBoundingClientRect().bottom : 0;
+  const rect = card.getBoundingClientRect();
+  const visible = Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, top);
+  if (visible > Math.min(220, rect.height * 0.5)) return;
+  const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  card.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' });
 }
 
 function registerChart(key, strip, detail, series) {
@@ -484,6 +979,7 @@ function pickHour(key, time) {
   picked = same ? null : time;
   pickedChart = same ? null : key;
   applySelection();
+  if (picked) revealCard();
 }
 
 function clearPick() {
@@ -498,25 +994,34 @@ function applySelection() {
   );
   if (!stillThere) clearPickState(); // the hour dropped off the chart under it
 
+  // One place for a picked hour: the card, whenever it is on the page. Only
+  // without it does an open day show the hour under its own bars.
+  const inCard = cardShown();
   for (const { key, strip, detail, series } of charts) {
-    if (!strip || !detail) continue; // degrade to one dead chart, never a dead page
+    if (!strip) continue; // degrade to one dead chart, never a dead page
     const time = key === pickedChart ? picked : null;
     for (const column of strip.querySelectorAll('.hour')) {
       column.classList.toggle('is-selected', Boolean(time) && column.dataset.time === time);
     }
+    if (key === 'timeline') {
+      for (const cell of document.querySelectorAll('#parts-grid .cell')) {
+        cell.classList.toggle('is-selected', Boolean(time) && cell.dataset.time === time);
+      }
+    }
+    if (!detail) continue;
 
-    const entry = time ? series.find((item) => item.time === time) : null;
+    const entry = time && !inCard ? series.find((item) => item.time === time) : null;
     if (entry) {
-      // The index card breaks the picked hour down in its own bars, right
-      // below this panel; anywhere else the panel has to carry them itself.
-      renderHourDetail(detail, hourEntry(entry), key !== 'timeline');
+      renderHourDetail(detail, hourEntry(entry), true);
     } else {
       detail.innerHTML = '';
       detail.hidden = true;
     }
   }
 
-  syncCardBreakdown();
+  renderIndexPanel();
+  renderConditions();
+  fitSideColumn();
 }
 
 function clearPickState() {
@@ -539,7 +1044,7 @@ function renderHourDetail(host, entry, breakdown) {
   when.textContent = EFW_I18N.dateTime(entry.time, { weekday: 'short' });
   head.append(when);
 
-  if (entry.weather?.icon) {
+  if (entry.weather && entry.weather.icon) {
     const icon = document.createElement('span');
     icon.className = 'icon';
     icon.textContent = entry.weather.icon;
@@ -548,12 +1053,15 @@ function renderHourDetail(host, entry, breakdown) {
 
   const conditions = document.createElement('span');
   conditions.className = 'cond';
-  conditions.textContent = entry.weather?.text || '';
+  conditions.textContent = (entry.weather && entry.weather.text) || '';
   head.append(conditions);
 
+  // Number and band as two pieces in one pill rather than "7.8 · Good".
   const score = document.createElement('span');
   score.className = 'score';
-  score.textContent = `${entry.score.toFixed(1)} · ${entry.label || EFW.scoreLabel(entry.score)}`;
+  const value = document.createElement('b');
+  value.textContent = entry.score.toFixed(1);
+  score.append(value, document.createTextNode(entry.label || EFW.scoreLabel(entry.score)));
   head.append(score);
 
   const close = document.createElement('button');
@@ -624,93 +1132,257 @@ function renderHourDetail(host, entry, breakdown) {
  */
 function fullDay(day) {
   const known = new Map(day.series.map((entry) => [EFW.hourStart(entry.time), entry]));
-  const midnight = new Date(`${day.date}T00:00:00`); // no offset: local time
+  // Midnight on the place's clock, not the reader's (EFW_I18N.setZone).
   const slots = [];
 
-  for (let at = new Date(midnight); at.getDate() === midnight.getDate(); ) {
-    const entry = known.get(at.getTime());
-    slots.push(entry || { time: at.toISOString(), score: null });
-    at = new Date(at.getTime() + 3600 * 1000);
+  for (let at = EFW_I18N.dayBegins(day.date); EFW_I18N.localDate(at) === day.date; at += 3600 * 1000) {
+    const entry = known.get(at);
+    slots.push(entry || { time: new Date(at).toISOString(), score: null });
   }
   return slots;
 }
 
-/** "Best 09:00–13:00", on the reader's chosen clock. Nothing at all if the day
-    has no such stretch -- an empty label would only raise the question. */
-function windowRow(className, label, window) {
-  if (!window) return '';
-  const span = `${EFW_I18N.time(window.start)}–${EFW_I18N.time(window.end)}`;
-  // The score stays, but as the tooltip: the row is about when, not how much.
-  return `<span class="${className}" title="${fmt(window.peak_score, 1)}">${label} <strong>${span}</strong></span>`;
+/** "07:00–13:00", on the reader's chosen clock. */
+const span = (window) => `${EFW_I18N.time(window.start)}–${EFW_I18N.time(window.end)}`;
+
+/** A list of stretches, "07:00–13:00, 17:00–19:00", each in bold. */
+const spans = (windows) => windows.map((window) => `<strong>${span(window)}</strong>`).join(', ');
+
+/**
+ * The line under a day's chart: when the day is good for suiting and when to
+ * avoid it, by the band the hours are in.
+ *
+ * It used to name the day's best and worst stretch, which were relative to the
+ * day: a day that never got past Fair still had a "best" stretch, and a perfect
+ * one still had a "worst". Fair hours are now neither, and a day without good
+ * hours says so.
+ */
+function dayHilo(day) {
+  if (day.hour_count < 3) return `<span>${T('days.partial', { n: day.hour_count })}</span>`;
+
+  const parts = [];
+  const good = day.fsi_good_windows;
+  const avoid = day.fsi_avoid_windows || [];
+  if (good) {
+    if (day.fsi_good_all_day) parts.push(`<span class="good"><strong>${T('days.goodAllDay')}</strong></span>`);
+    else if (good.length) parts.push(`<span class="good">${T('days.good')} ${spans(good)}</span>`);
+    else parts.push(`<span class="none">${T('days.noGood')}</span>`);
+  }
+  if (avoid.length) parts.push(`<span class="avoid">${T('days.avoid')} ${spans(avoid)}</span>`);
+
+  return parts.join('');
 }
 
-function renderDays(days) {
+/* Which days have their hourly chart open. Kept across the five-minute refresh
+   and a language switch, both of which redraw the list. */
+const openDays = new Set();
+/* The first day is opened for the reader once, before the event (renderEvent). */
+let firstDayOpened = false;
+
+/** The temperature span every row is drawn against, padded to whole degrees. */
+function tempScale(days) {
+  const values = [];
+  for (const day of days) {
+    if (isNum(day.temp_min)) values.push(day.temp_min);
+    if (isNum(day.temp_max)) values.push(day.temp_max);
+  }
+  if (!values.length) return null;
+  const lo = Math.floor(Math.min.apply(null, values));
+  const hi = Math.ceil(Math.max.apply(null, values));
+  return { lo, hi: hi > lo ? hi : lo + 1 };
+}
+
+/** Low and high as a bar on the shared scale, coloured by the temperatures. */
+function tempRange(day, scale) {
+  const wrap = document.createElement('span');
+  wrap.className = 'temp-range';
+  const low = document.createElement('span');
+  low.className = 'lo';
+  low.textContent = EFW_I18N.tempShort(day.temp_min);
+  const high = document.createElement('span');
+  high.className = 'hi';
+  high.textContent = EFW_I18N.tempShort(day.temp_max);
+  const track = document.createElement('span');
+  track.className = 'track';
+  if (scale && isNum(day.temp_min) && isNum(day.temp_max)) {
+    const at = (value) => ((value - scale.lo) / (scale.hi - scale.lo)) * 100;
+    const fill = document.createElement('i');
+    fill.style.left = `${at(day.temp_min)}%`;
+    fill.style.width = `${Math.max(4, at(day.temp_max) - at(day.temp_min))}%`;
+    fill.style.background = `linear-gradient(90deg, ${EFW.tempColor(day.temp_min)}, ${EFW.tempColor(day.temp_max)})`;
+    track.append(fill);
+  }
+  wrap.append(low, track, high);
+  return wrap;
+}
+
+/** The day's name, long and short: "Wednesday" on a wide row, "Wed" on a phone. */
+function dayName(day, locale) {
+  const today = EFW_I18N.localDate(new Date());
+  const tomorrow = EFW_I18N.localDate(new Date(Date.now() + 24 * 3600 * 1000));
+  if (day.date === today) return { long: T('days.today'), short: T('days.today') };
+  if (day.date === tomorrow) return { long: T('days.tomorrow'), short: T('days.tomorrow') };
+  const date = EFW_I18N.dayStart(day.date);
+  return {
+    long: date.toLocaleDateString(locale, { weekday: 'long' }),
+    short: date.toLocaleDateString(locale, { weekday: 'short' }),
+  };
+}
+
+function renderDays(days, roles) {
   const host = $('days');
   host.innerHTML = '';
   const locale = EFW_I18N.locale();
+  const scale = tempScale(days);
+  const known = new Set(days.map((day) => day.date));
+  for (const date of Array.from(openDays)) if (!known.has(date)) openDays.delete(date);
 
-  for (const day of days) {
+  days.forEach((day, index) => {
     const row = document.createElement('article');
     row.className = 'day';
-
-    const date = new Date(day.date);
-    const temps = day.partial
-      ? `<span class="lo">${EFW_I18N.tempShort(day.temp_min)}–${EFW_I18N.tempShort(day.temp_max)}</span>`
-      : `<strong>${EFW_I18N.tempShort(day.temp_max)}</strong> <span class="lo">${EFW_I18N.tempShort(day.temp_min)}</span>`;
-
-    const direction = day.wind_direction_name ? ` ${day.wind_direction_name}` : '';
-
-    const header = document.createElement('header');
-    header.innerHTML = `
-      <span class="when">
-        <span class="name">${date.toLocaleDateString(locale, { weekday: 'long' })}</span>
-        <span class="date">${date.toLocaleDateString(locale, { day: 'numeric', month: 'short' })}</span>
-      </span>
-      <span class="cond"><span class="icon">${day.weather.icon || ''}</span> ${day.weather.text || ''}</span>
-      <span class="temps">${temps}</span>
-      <span class="meta">💧 ${fmt(day.precipitation_prob, 0, '%')} · ☀️ ${fmt(
-        day.sunshine_hours,
-        0,
-        ' h'
-      )} · 💨 ${EFW_I18N.wind(day.wind_speed_kmh, { unit: false })}–${EFW_I18N.wind(
-        day.wind_gust_kmh
-      )}${direction}</span>
-    `;
-
-    const strip = document.createElement('div');
-    strip.className = 'timeline day-strip';
-    strip.setAttribute('role', 'group');
-    strip.setAttribute(
-      'aria-label',
-      `${T('days.heading')} — ${date.toLocaleDateString(locale, { weekday: 'long' })}`
-    );
-
-    // Each day answers for its own bars, so the panel opens where you clicked
-    // rather than somewhere off the top of the page.
-    const detail = document.createElement('div');
-    detail.className = 'hour-detail';
-    detail.hidden = true;
-
-    const hilo = document.createElement('div');
-    hilo.className = 'hilo';
-    hilo.innerHTML =
-      day.hour_count < 3
-        ? `<span>${T('days.partial', { n: day.hour_count })}</span>`
-        : `
-      ${windowRow('best', T('days.best'), day.fsi_best_window)}
-      ${windowRow('worst', T('days.worst'), day.fsi_worst_window)}
-      <span class="avg">${T('days.average')} ${fmt(day.fsi_avg, 1)} ${T('days.scoreUnit')}</span>
-    `;
-
-    row.append(header, strip, detail, hilo);
-    host.append(row);
+    const date = EFW_I18N.dayStart(day.date);
+    const panelId = `day-panel-${index}`;
+    const open = openDays.has(day.date);
+    row.classList.toggle('is-open', open);
     const slots = fullDay(day);
-    EFW.renderStrip(strip, slots, {
-      labelEvery: 3,
-      emptyLabel: T('days.noData'),
-      ...registerChart(day.date, strip, detail, slots),
+
+    // The whole row is the button that opens the day: a big target on a phone.
+    const head = document.createElement('button');
+    head.type = 'button';
+    head.className = 'day-row';
+    head.setAttribute('aria-expanded', String(open));
+    head.setAttribute('aria-controls', panelId);
+
+    const when = document.createElement('span');
+    when.className = 'when';
+    const names = dayName(day, locale);
+    const name = document.createElement('span');
+    name.className = 'name';
+    const longName = document.createElement('span');
+    longName.className = 'long';
+    longName.textContent = names.long;
+    const shortName = document.createElement('span');
+    shortName.className = 'short';
+    shortName.setAttribute('aria-hidden', 'true');
+    shortName.textContent = names.short;
+    name.append(longName, shortName);
+    const small = document.createElement('span');
+    small.className = 'date';
+    small.textContent = date.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
+    // On an event page: which day of the event this is.
+    const role = roles && roles.get(day.date);
+    if (role) {
+      const roleText = document.createElement('span');
+      roleText.className = 'role';
+      roleText.textContent = ` · ${roleLabel(role)}`;
+      small.append(roleText);
+      row.classList.add(`role-${role.role}`);
+    }
+    when.append(name, small);
+
+    const sky = document.createElement('span');
+    sky.className = 'sky';
+    sky.title = (day.weather && day.weather.text) || '';
+    sky.textContent = (day.weather && day.weather.icon) || '';
+
+    const pill = document.createElement('span');
+    pill.className = 'day-pill';
+    EFW.renderPill(pill, slots, {
+      markNow: true,
+      label: T('days.pillLabel', { day: names.long }),
     });
+
+    const rain = document.createElement('span');
+    rain.className = 'rain';
+    rain.textContent = `💧 ${fmt(day.precipitation_prob, 0, '%')}`;
+    const rainTint = EFW.rainColor(day.precipitation_prob);
+    if (rainTint) rain.style.setProperty('--r', rainTint);
+    // Past about half strength the blue is light enough to need dark ink.
+    if (isNum(day.precipitation_prob) && day.precipitation_prob >= 45) rain.classList.add('is-wet');
+
+    // No average chip (2026-11-20): the bar already says the day hour by hour.
+    const chevron = document.createElement('span');
+    chevron.className = 'chevron';
+    chevron.setAttribute('aria-hidden', 'true');
+
+    head.append(when, sky, pill, rain, tempRange(day, scale), chevron);
+
+    const panel = document.createElement('div');
+    panel.className = 'day-panel';
+    panel.id = panelId;
+    panel.hidden = !open;
+
+    head.addEventListener('click', () => {
+      if (openDays.has(day.date)) openDays.delete(day.date);
+      else openDays.add(day.date);
+      redrawDays();
+    });
+
+    row.append(head, panel);
+    host.append(row);
+    if (open) renderDayPanel(panel, day, slots, date, locale);
+  });
+}
+
+/** Only the day list, after one was opened or closed. Redrawn rather than
+    toggled: the hourly chart measures itself as it draws, and a hidden one
+    measures nothing. The rest of the page -- an open warning list, a picked
+    hour on the strip above -- stays exactly as it was. */
+function redrawDays() {
+  if (!latest) return;
+  charts = charts.filter((chart) => chart.key === 'timeline');
+  renderDays(latest.daily, eventDays(latest));
+  applySelection();
+}
+
+/** An open day: what the sky does, its hours as the full bar chart (each one
+    can be picked), and when it is good for suiting. */
+function renderDayPanel(panel, day, slots, date, locale) {
+  const direction = day.wind_direction_name ? ` ${day.wind_direction_name}` : '';
+  const meta = document.createElement('p');
+  meta.className = 'meta';
+  for (const part of [
+    `${(day.weather && day.weather.icon) || ''} ${(day.weather && day.weather.text) || ''}`.trim(),
+    // Native ICON output has no sunshine duration: no sun line rather than "–".
+    day.sunshine_hours == null ? '' : `☀️ ${fmt(day.sunshine_hours, 0, ' h')}`,
+    // Mean to strongest gust; the mean alone when no gust is forecast.
+    isNum(day.wind_gust_kmh)
+      ? `💨 ${EFW_I18N.wind(day.wind_speed_kmh, { unit: false })}–${EFW_I18N.wind(day.wind_gust_kmh)}${direction}`
+      : `💨 ${EFW_I18N.wind(day.wind_speed_kmh)}${direction}`,
+    `💧 ${fmt(day.precipitation, 1, ' mm')}`,
+  ]) {
+    if (!part) continue;
+    const span = document.createElement('span');
+    span.textContent = part;
+    meta.append(span);
   }
+
+  const strip = document.createElement('div');
+  strip.className = 'timeline day-strip';
+  strip.setAttribute('role', 'group');
+  strip.setAttribute(
+    'aria-label',
+    `${T('days.heading')} — ${date.toLocaleDateString(locale, { weekday: 'long' })}`
+  );
+
+  // Before the event there is no card above: then a day shows a picked hour
+  // itself, where it was clicked.
+  const detail = document.createElement('div');
+  detail.className = 'hour-detail';
+  detail.hidden = true;
+
+  const hilo = document.createElement('div');
+  hilo.className = 'hilo';
+  hilo.innerHTML = dayHilo(day);
+
+  panel.append(meta, strip, detail, hilo);
+  EFW.renderStrip(strip, slots, {
+    labelEvery: 3,
+    emptyLabel: T('days.noData'),
+    tempLine: true,
+    formatTemp: (t) => EFW_I18N.tempShort(t),
+    ...registerChart(day.date, strip, detail, slots),
+  });
 }
 
 /* ------------------------------------------------------------------ radar */
@@ -721,9 +1393,142 @@ let warningLayer = null;
 let baseLayer = null;
 let radarMeter = null;
 
-/* The festival palette is dark, so the maps always use the dark basemap. */
-const BASEMAP_URL = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
-const basemapUrl = () => BASEMAP_URL;
+/* The map under the radar and the model fields, from config.json ("map").
+   CARTO, which this used to be, now answers every request without a key with a
+   tile reading "API key required", so the maps came up as a wall of those.
+   The fallback is the server's own default, for a payload from before the
+   setting existed. */
+const DEFAULT_BASEMAP = {
+  url: 'https://sgx.geodatenzentrum.de/wmts_basemapde/tile/1.0.0/de_basemapde_web_raster_grau/default/GLOBAL_WEBMERCATOR/{z}/{y}/{x}.png',
+  attribution: '© <a href="https://basemap.de">basemap.de</a> / BKG',
+  max_zoom: 18,
+  invert: true,
+};
+
+function basemapSettings() {
+  return (latest && latest.site && latest.site.basemap) || DEFAULT_BASEMAP;
+}
+
+/* basemap.de draws Germany and nothing else, so away from Germany it is a
+   grey patch at the edge of the map with a German credit under it (a UK con
+   had it, 2026-11-29). Only an event in Germany gets it; elsewhere the land
+   underneath is our own (europe.js, fieldlayer.js). A site that set other
+   tiles in config.json keeps them everywhere. */
+const GERMANY_BOX = { south: 47.2, north: 55.1, west: 5.8, east: 15.1 };
+
+function inGermany(data) {
+  const event = (data && data.event) || {};
+  const country = String((event.location && event.location.country) || (data && data.location && data.location.country) || '').trim().toUpperCase();
+  if (country) return country === 'DE' || country === 'DEU' || country === 'GERMANY';
+  const where = (data && data.location) || {};
+  const lat = Number(where.latitude);
+  const lon = Number(where.longitude);
+  return lat >= GERMANY_BOX.south && lat <= GERMANY_BOX.north && lon >= GERMANY_BOX.west && lon <= GERMANY_BOX.east;
+}
+
+/* Everywhere else the map still has to gain detail as it zooms in: streets,
+   towns, rivers (MFF, CF27: 2026-11-29). OpenFreeMap's vector map of the
+   whole world (OpenStreetMap data, no key, no limits) drawn by MapLibre GL
+   inside Leaflet, so the radar, the model colours and the lines stay as they
+   are. Positron is light grey like basemap.de and is greyed and darkened by
+   the same filter. MapLibre is a megabyte: it loads only for a map that
+   needs it, and an old browser without WebGL gets OSM's raster tiles. */
+const VECTOR_BASEMAP = {
+  vector: true,
+  style: 'https://tiles.openfreemap.org/styles/positron',
+  attribution:
+    '<a href="https://openfreemap.org">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/">OpenMapTiles</a>, data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+  invert: true,
+};
+const RASTER_FALLBACK = {
+  url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+  max_zoom: 19,
+  invert: true,
+};
+
+/** The tiles under both maps for this place, and whether they are our own
+    config's (Germany, or a site that set other tiles) or the world map. */
+function groundFor(data) {
+  const settings = basemapSettings();
+  if (!/basemap\.?de/i.test(settings.url || '') || inGermany(data)) return { tiles: settings, own: true };
+  return { tiles: VECTOR_BASEMAP, own: false };
+}
+
+let maplibreLoading = null;
+
+/** MapLibre GL and its Leaflet bridge (static/vendor/maplibre), once. */
+function loadMapLibre() {
+  if (window.L && L.maplibreGL) return Promise.resolve();
+  if (maplibreLoading) return maplibreLoading;
+  const script = (src) =>
+    new Promise((resolve, reject) => {
+      const el = document.createElement('script');
+      el.src = src;
+      el.onload = resolve;
+      el.onerror = () => reject(new Error(`could not load ${src}`));
+      document.head.append(el);
+    });
+  const css = document.createElement('link');
+  css.rel = 'stylesheet';
+  css.href = '/vendor/maplibre/maplibre-gl.css';
+  document.head.append(css);
+  maplibreLoading = script('/vendor/maplibre/maplibre-gl.js').then(() => script('/vendor/maplibre/leaflet-maplibre-gl.js'));
+  maplibreLoading.catch(() => {
+    maplibreLoading = null; // a later map may try again
+  });
+  return maplibreLoading;
+}
+
+function hasWebGL() {
+  try {
+    const canvas = document.createElement('canvas');
+    return Boolean(canvas.getContext('webgl2') || canvas.getContext('webgl'));
+  } catch (error) {
+    return false;
+  }
+}
+
+/** A group that stands in at once and gets the vector map when it arrives. */
+function vectorLayer(settings) {
+  const group = L.layerGroup([], { attribution: settings.attribution });
+  const className = settings.invert ? 'basemap is-inverted' : 'basemap';
+  const fallback = () => {
+    group.clearLayers();
+    group.addLayer(basemapLayer(RASTER_FALLBACK));
+  };
+  if (!hasWebGL()) {
+    fallback();
+    return group;
+  }
+  loadMapLibre().then(
+    () => {
+      try {
+        group.addLayer(L.maplibreGL({ style: settings.style, className, attributionControl: false }));
+      } catch (error) {
+        console.warn('EFW: vector map failed, using raster tiles', error);
+        fallback();
+      }
+    },
+    (error) => {
+      console.warn('EFW: MapLibre did not load, using raster tiles', error);
+      fallback();
+    }
+  );
+  return group;
+}
+
+function basemapLayer(own) {
+  const settings = own || basemapSettings();
+  if (settings.vector) return vectorLayer(settings);
+  return L.tileLayer(settings.url, {
+    maxZoom: settings.max_zoom || 18,
+    attribution: settings.attribution || '',
+    // The site is dark; a light basemap is inverted to match it, in CSS and on
+    // this layer alone, so the radar and the fields keep their real colours.
+    className: settings.invert ? 'basemap is-inverted' : 'basemap',
+  });
+}
 
 /* A Leaflet map with dragging on claims every touch that lands on it --
    leaflet.css sets `touch-action: none` on it -- so on a phone the page cannot
@@ -756,24 +1561,21 @@ function initMap(data) {
   // reads as broken rather than busy. Count the tiles instead.
   radarMeter = EFW_LOADING.meter($('map'));
 
-  baseLayer = L.tileLayer(basemapUrl(), {
-    maxZoom: 19,
-    subdomains: 'abcd',
-    attribution: '© OpenStreetMap, © CARTO',
-  }).addTo(map);
-
-  radarLayer = L.tileLayer
-    .wms(DWD_WMS, {
-      layers: data.radar.layer,
-      format: 'image/png',
-      transparent: true,
-      version: '1.3.0',
-      opacity: 0.75,
-      attribution: 'Radar © DWD',
-    })
-    .addTo(map);
-
-  radarMeter?.follow(baseLayer).follow(radarLayer);
+  // basemap.de (or the site's own tiles) in Germany, on Europe's outline;
+  // elsewhere a map of that country that carries its own names and lines.
+  radarSources = (data.radar && data.radar.sources) || [];
+  const ground = groundFor(data);
+  if (ground.own) {
+    // Europe underneath: basemap.de is Germany only.
+    if (window.FW_EUROPE) FW_EUROPE.addTo(map, { cities: true });
+    if (window.FW_FIELD) FW_FIELD.watermark(map);
+    baseLayer = basemapLayer(ground.tiles).addTo(map);
+    map.attributionControl.addAttribution(window.FW_EUROPE ? FW_EUROPE.ATTRIBUTION : '');
+  } else {
+    baseLayer = basemapLayer(ground.tiles).addTo(map);
+  }
+  // The credits under the map, not in its corner (static/mapcredit.js).
+  if (window.FW_MAPCREDIT) FW_MAPCREDIT.below(map, $('map'));
 
   warningLayer = L.tileLayer.wms(DWD_WMS, {
     layers: 'dwd:Warnungen_Gemeinden',
@@ -783,6 +1585,15 @@ function initMap(data) {
     opacity: 0.45,
     attribution: 'Warnings © DWD',
   });
+
+  // Which radar: the ones that cover this event, the best first (app/dwd/radar.py).
+  if (radarMeter) {
+    // The vector map draws itself, with no tiles to count.
+    if (baseLayer && baseLayer.on && !ground.tiles.vector) radarMeter.follow(baseLayer);
+    radarMeter.follow(warningLayer);
+  }
+  buildRadarSources();
+  showRadarSource(pickedRadarSource(data.radar));
 
   L.circleMarker([latitude, longitude], {
     radius: 6,
@@ -794,21 +1605,138 @@ function initMap(data) {
     .addTo(map)
     .bindPopup(data.location.name);
 
-  radarMeter?.follow(warningLayer);
-
   $('toggle-warnings').addEventListener('change', (event) => {
-    if (event.target.checked) warningLayer.addTo(map);
+    if (event.target.checked && radarSourceOf(radarSourceId) && radarSourceOf(radarSourceId).warnings) warningLayer.addTo(map);
     else map.removeLayer(warningLayer);
   });
 
+}
+
+/* ----------------------------------------------------- radar sources
+
+   DWD covers Germany and its rim, OPERA (EUMETNET, via MeteoGate) the rest of
+   Europe, NOAA's MRMS the US (2026-11-28). The server lists the ones that
+   cover the event; with more than one, a switch under the map picks, and the
+   choice is remembered. A `wms` source is asked by the browser directly; an
+   OPERA scan is drawn by our server, so its tile address carries the scan
+   time, looked up at /api/radar/opera. */
+
+let radarSources = [];
+let radarSourceId = null;
+let operaInfo = null;
+
+function radarSourceOf(id) {
+  return radarSources.find((source) => source.id === id) || null;
+}
+
+function pickedRadarSource(radar) {
+  let saved = null;
+  try { saved = localStorage.getItem('efw.radarSource'); } catch (e) { /* private mode */ }
+  if (saved && radarSourceOf(saved)) return saved;
+  return (radar && radar.default) || (radarSources[0] && radarSources[0].id) || null;
+}
+
+function buildRadarSources() {
+  const host = $('radar-sources');
+  host.innerHTML = '';
+  host.setAttribute('aria-label', T('radar.source'));
+  for (const source of radarSources) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.setAttribute('role', 'radio');
+    button.dataset.source = source.id;
+    button.textContent = T(`radar.src.${source.id}`);
+    button.title = source.attribution;
+    button.addEventListener('click', () => {
+      try { localStorage.setItem('efw.radarSource', source.id); } catch (e) { /* private mode */ }
+      showRadarSource(source.id);
+    });
+    host.append(button);
+  }
+  host.hidden = radarSources.length < 2;
+  $('radar-none').hidden = radarSources.length > 0;
+}
+
+function showRadarSource(id) {
+  if (radarLayer) {
+    map.removeLayer(radarLayer);
+    radarLayer = null;
+  }
+  radarSourceId = id;
+  const source = radarSourceOf(id);
+  for (const button of $('radar-sources').children) {
+    button.setAttribute('aria-checked', button.dataset.source === id ? 'true' : 'false');
+  }
+  // DWD's warning areas only mean something where DWD warns.
+  const warns = Boolean(source && source.warnings);
+  $('warnings-switch').hidden = !warns;
+  if (!warns && warningLayer && map.hasLayer(warningLayer)) map.removeLayer(warningLayer);
+  if (warns && $('toggle-warnings').checked && warningLayer) warningLayer.addTo(map);
+  $('radar-legend').hidden = !(source && source.kind === 'tiles');
+  if (!source) return;
+  if (source.kind === 'wms') {
+    radarLayer = L.tileLayer
+      .wms(source.url, {
+        layers: source.layer,
+        format: 'image/png',
+        transparent: true,
+        version: '1.3.0',
+        opacity: 0.75,
+        attribution: source.attribution,
+        _t: radarStamp(source),
+      })
+      .addTo(map);
+    if (radarMeter) radarMeter.follow(radarLayer);
+    text($('radar-status'), T('radar.updated', { time: EFW_I18N.time(new Date()) }));
+  } else {
+    loadOpera(source);
+  }
+}
+
+function operaLayer(source, info) {
+  const b = source.bounds;
+  return L.tileLayer(info.tiles, {
+    minNativeZoom: source.min_zoom,
+    maxNativeZoom: source.max_zoom,
+    bounds: L.latLngBounds([b[0], b[1]], [b[2], b[3]]),
+    opacity: 0.9,
+    attribution: source.attribution,
+  });
+}
+
+function operaStatus(info) {
+  text($('radar-status'), T('radar.scan', { time: EFW_I18N.time(new Date(info.valid)) }));
+}
+
+function loadOpera(source) {
+  fetch(source.info)
+    .then((response) => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.json();
+    })
+    .then((info) => {
+      if (radarSourceId !== source.id) return; // switched away meanwhile
+      const changed = !operaInfo || operaInfo.stamp !== info.stamp;
+      operaInfo = info;
+      if (!radarLayer) {
+        radarLayer = operaLayer(source, info).addTo(map);
+        if (radarMeter) radarMeter.follow(radarLayer);
+      } else if (changed) {
+        radarLayer.setUrl(info.tiles);
+      }
+      operaStatus(info);
+    })
+    .catch(() => {
+      if (radarSourceId === source.id) text($('radar-status'), T('radar.unavailable'));
+    });
 }
 
 /* One cache-buster per radar cycle, shared by everyone, rather than one per tab
    per refresh: Date.now() made every visitor's tiles a unique URL to DWD, so no
    browser, proxy or tile cache between here and maps.dwd.de could serve any of
    them twice. The composite only changes every refresh_seconds anyway. */
-function radarStamp() {
-  const seconds = (latest && latest.radar && latest.radar.refresh_seconds) || 240;
+function radarStamp(source) {
+  const seconds = (source && source.refresh_seconds) || dig(latest, 'radar', 'refresh_seconds') || 240;
   return Math.floor(Date.now() / (seconds * 1000));
 }
 
@@ -819,19 +1747,27 @@ function refreshRadar() {
     text($('radar-status'), T('radar.offline'));
     return;
   }
-  const stamp = radarStamp();
-  if (radarLayer) radarLayer.setParams({ _t: stamp });
-  if (warningLayer) warningLayer.setParams({ _t: stamp });
-  text($('radar-status'), `${T('radar.updated')} ${EFW_I18N.time(new Date())}`);
+  if (!map) return; // the radar page has not been opened yet
+  const source = radarSourceOf(radarSourceId);
+  if (warningLayer) warningLayer.setParams({ _t: radarStamp(radarSourceOf('dwd')) });
+  if (!source) return;
+  if (source.kind === 'tiles') {
+    loadOpera(source);
+    return;
+  }
+  if (!radarLayer) return;
+  radarLayer.setParams({ _t: radarStamp(source) });
+  text($('radar-status'), T('radar.updated', { time: EFW_I18N.time(new Date()) }));
 }
 
 /* ------------------------------------------------------------ model card */
 
-/* The ICON-D2 fields. Pollen joins them as a fourth tab, but only once the
-   reader has named an allergy -- see modelParams(). */
-const ICON_PARAMS = ['clouds', 'temperature', 'wind'];
+/* The maps (2026-11-25): any model the instance offers, from /api/maps --
+   which models, their forecast hours from now, the kinds (tabs) and a key per
+   kind. Pollen joins the tabs once the reader has named an allergy (see
+   modelParams). The ICON-D2 card's own /api/model is no longer asked. */
 /* How long a frame stays up once it has actually arrived. Each step is a
-   separate GRIB file the server may still be fetching, so the timer starts on
+   separate file the server may still be fetching, so the timer starts on
    the image's load event rather than blindly -- otherwise the first run through
    would race ahead of the pictures and show nothing but the last frame. */
 const MODEL_FRAME_MS = 750;
@@ -839,7 +1775,10 @@ const MODEL_FRAME_MS = 750;
    the animation must not simply stop dead with the button still on "pause". */
 const MODEL_FRAME_TIMEOUT_MS = 12000;
 
-let modelInfo = null;
+let modelInfo = null; // /api/maps
+let mapsOffer = null; // the same, fetched early for the tabs
+let mapModel = ''; // which model the maps are from
+let mapLines = true; // the contour lines on the colour maps
 let modelParam = 'clouds';
 let modelStep = 0;
 let modelMap = null;
@@ -849,14 +1788,43 @@ let modelPlaying = false;
 let modelTimer = null;
 let modelFailedStep = null; // retried once, not in a loop
 let modelBounds = null; // which rectangle the overlay is currently hung on
+let modelField = null; // the field drawn by the page (fieldlayer.js, 2026-11-28)
+
+/** Drawn by the page (sharp at any zoom); the server's picture only for
+    pollen and a browser without fieldlayer.js. Settled 2026-11-28 (round 2). */
+const mapDraw = () => (window.FW_FIELD ? 'field' : 'image');
+/** Coastlines and borders over the field (settled 2026-11-28). */
+const mapGround = () => true;
+const drawsField = () => mapDraw() === 'field' && !isPollen();
+
+/** The model on show, from the payload. */
+function mapModelInfo() {
+  const models = (modelInfo && modelInfo.models) || [];
+  return models.find((m) => m.id === mapModel) || models[0] || null;
+}
+
+/** The kinds the model on show has, in the admin's order. */
+function mapKinds() {
+  const model = mapModelInfo();
+  if (!model || !modelInfo) return [];
+  return (modelInfo.order || []).filter((k) => (model.kinds || []).includes(k));
+}
+
+/** The forecast hours of the model on show, as Dates. */
+function mapTimes() {
+  const model = mapModelInfo();
+  return ((model && model.times) || []).map(
+    (t) => new Date(Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10), +t.slice(11, 13), +t.slice(13, 15)))
+  );
+}
 
 /* ------------------------------------------------- pollen (one tab of it) */
 
 /** The chosen species, or '' when pollen is off or unavailable. */
 function pollenSpecies() {
-  if (!modelInfo?.pollen) return '';
+  if (!modelInfo || !modelInfo.pollen) return '';
   const chosen = EFW_I18N.getAllergy();
-  return modelInfo.pollen.species?.[chosen] ? chosen : '';
+  return modelInfo.pollen.species && modelInfo.pollen.species[chosen] ? chosen : '';
 }
 
 function pollenMeta() {
@@ -864,10 +1832,22 @@ function pollenMeta() {
   return species ? modelInfo.pollen.species[species] : null;
 }
 
-/** Tabs on the model card: the ICON fields, plus pollen once one is chosen. */
+/** Tabs on the model card: every kind any offered model has (2026-11-28,
+    FW_MAPPICK), plus pollen once one is chosen. */
 function modelParams() {
-  return pollenSpecies() ? [...ICON_PARAMS, 'pollen'] : ICON_PARAMS;
+  const kinds = window.FW_MAPPICK ? FW_MAPPICK.kindsOf(offeredMapModels(), modelInfo && modelInfo.order) : mapKinds();
+  return pollenSpecies() ? [...kinds, 'pollen'] : kinds;
 }
+
+/** Models with any map at all. */
+function offeredMapModels() {
+  return ((modelInfo && modelInfo.models) || []).filter((m) => (m.kinds || []).length);
+}
+
+/** Kinds whose numbers are temperatures (the reader's unit applies). */
+const TEMP_KINDS = ['temperature', 'feels', 'dewpoint', 't850'];
+/** Of those, the ones whose LINES are temperatures too (t850's are isobars). */
+const TEMP_LINES = ['temperature', 'feels', 'dewpoint'];
 
 const isPollen = () => modelParam === 'pollen';
 
@@ -880,10 +1860,17 @@ const isPollen = () => modelParam === 'pollen';
  * caller.
  */
 function modelMeta() {
-  if (!isPollen()) return modelInfo?.parameters?.[modelParam] ?? null;
+  if (!isPollen()) {
+    const kind = orElse(dig(modelInfo, 'kinds', modelParam), null);
+    // Named blocks (the cloud layers): the names are the page's to translate.
+    if (kind && kind.categories) {
+      return { ...kind, bands: kind.bands.map((band) => ({ ...band, label: T(`maps.layer.${band.label}`) })) };
+    }
+    return kind;
+  }
   const meta = pollenMeta();
   if (!meta) return null;
-  // Shaped like an ICON parameter so the legend renderer needs no special case.
+  // Shaped like a map kind so the legend renderer needs no special case.
   // The API names the levels in its own vocabulary ("very_high"); only the
   // frontend knows the reader's language, so they are translated here.
   return {
@@ -899,28 +1886,83 @@ function modelMeta() {
 }
 
 const modelMaxStep = () =>
-  (isPollen() ? modelInfo?.pollen?.max_step : modelInfo?.max_step) ?? 24;
+  isPollen() ? orElse(dig(modelInfo, 'pollen', 'max_step'), 24) : Math.max(0, mapTimes().length - 1);
 
-const modelStepHours = () => (isPollen() ? modelInfo?.pollen?.step_hours ?? 24 : 1);
+const modelStepHours = () => (isPollen() ? orElse(dig(modelInfo, 'pollen', 'step_hours'), 24) : 1);
 
-const modelRun = () => (isPollen() ? modelInfo?.pollen?.run : modelInfo?.run) || null;
+const modelRun = () => (isPollen() ? dig(modelInfo, 'pollen', 'run') : dig(mapModelInfo(), 'run')) || null;
 
-const modelViewBox = () => (isPollen() ? modelInfo?.pollen?.bbox : modelInfo?.bbox) ?? null;
+// A weather chart (500 hPa, jet ...) has a wider box of its own (2026-11-28).
+const modelViewBox = () =>
+  orElse(isPollen() ? dig(modelInfo, 'pollen', 'bbox') : dig(modelInfo, 'kinds', modelParam, 'bbox') || dig(modelInfo, 'bbox'), null);
 
 /** True when the chosen species has no season today, so there is nothing to draw. */
-const pollenOffSeason = () => isPollen() && pollenMeta()?.in_season === false;
+const pollenOffSeason = () => isPollen() && dig(pollenMeta(), 'in_season') === false;
 
 function modelImageUrl(step) {
-  return isPollen()
-    ? `/api/pollen.png?species=${pollenSpecies()}&step=${step}&width=720`
-    : `/api/model.png?param=${modelParam}&step=${step}&width=720`;
+  if (isPollen()) return `/api/pollen.png?species=${pollenSpecies()}&step=${step}&width=720${eventQuery()}`;
+  const model = mapModelInfo();
+  const time = (model && model.times && model.times[step]) || '';
+  // The temperature lines are labelled in the reader's unit.
+  const unit = TEMP_LINES.includes(modelParam) && EFW_I18N.getUnit() === 'F' ? '&unit=F' : '';
+  return `/api/map.png?model=${model ? model.id : ''}&kind=${modelParam}&time=${time}&width=720&lines=${mapLines ? 1 : 0}${unit}${eventQuery()}`;
+}
+
+/** The same map as numbers, for the page to paint (fieldlayer.js). */
+function modelFieldUrl(step) {
+  const model = mapModelInfo();
+  const time = (model && model.times && model.times[step]) || '';
+  return `/api/map.field?model=${model ? model.id : ''}&kind=${modelParam}&time=${time}${eventQuery()}`;
+}
+
+/** The value under the pointer, in the reader's unit. */
+function fieldReadout(value) {
+  const unit = dig(modelInfo, 'kinds', modelParam, 'unit') || '';
+  if (TEMP_KINDS.includes(modelParam) && EFW_I18N.getUnit() === 'F') return `${Math.round((value * 9) / 5 + 32)} °F`;
+  const digits = Math.abs(value) >= 100 ? 0 : 1;
+  const text = value.toFixed(digits);
+  return `${EFW_I18N.getLang() === 'de' ? text.replace('.', ',') : text} ${unit}`.trim();
+}
+
+/** Hours between now and a step, rounded: the step buttons count from now. */
+function hoursFromNow(step) {
+  const when = mapTimes()[step];
+  return when ? Math.round((when.getTime() - Date.now()) / 3600000) : step;
+}
+
+/* Which models the reader may switch between, and the lines on or off. Both
+   sit beside the tabs; a single model needs no picker. */
+function buildMapSwitches() {
+  const host = $('map-switches');
+  if (!host || !modelInfo) return;
+  host.innerHTML = '';
+  // The model is chosen in the picker above (FW_MAPPICK, 2026-11-28).
+  const hasLines = modelParams().some((k) => dig(modelInfo, 'kinds', k, 'contours'));
+  if (hasLines) {
+    const label = document.createElement('label');
+    label.className = 'map-lines';
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.id = 'map-lines';
+    box.checked = mapLines;
+    box.addEventListener('change', () => {
+      mapLines = box.checked;
+      try { localStorage.setItem('efw.mapLines', mapLines ? '1' : '0'); } catch (e) { /* private mode */ }
+      legendParam = null;
+      if (modelField) modelField.lines(mapLines);
+      updateModel();
+    });
+    label.append(box, document.createTextNode(` ${T('maps.lines')}`));
+    host.append(label);
+  }
+  host.hidden = !host.children.length;
 }
 
 /** The allergy picker beside the language buttons. */
 function buildAllergySwitch() {
   const host = $('allergy-switch');
   const select = $('allergy-select');
-  if (!host || !select || !modelInfo?.pollen) return;
+  if (!host || !select || !modelInfo || !modelInfo.pollen) return;
 
   const chosen = EFW_I18N.getAllergy();
   select.innerHTML = '';
@@ -930,7 +1972,7 @@ function buildAllergySwitch() {
     // Out-of-season species stay on the list, marked. Dropping them would make
     // the menu change shape through the year with no explanation, and "birch is
     // not published in August" is a better answer than a missing entry.
-    const meta = key && modelInfo.pollen.species?.[key];
+    const meta = key && modelInfo.pollen.species && modelInfo.pollen.species[key];
     const suffix = meta && !meta.in_season ? ` (${T('pollen.offSeason')})` : '';
     option.textContent = key ? `${T(`pollen.${key}`)}${suffix}` : T('pollen.none');
     option.selected = key === chosen;
@@ -948,7 +1990,7 @@ function sizeAllergySwitch() {
   const select = $('allergy-select');
   const sizer = $('allergy-sizer');
   if (!select || !sizer) return;
-  sizer.textContent = select.options[select.selectedIndex]?.textContent ?? '';
+  sizer.textContent = orElse(dig(select.options[select.selectedIndex], 'textContent'), '');
 }
 
 function onAllergyChange() {
@@ -956,7 +1998,7 @@ function onAllergyChange() {
   sizeAllergySwitch();
   // The pollen tab appears or disappears with the choice, and a card sitting on
   // it when it goes has to fall back rather than keep requesting a dead layer.
-  if (isPollen() && !pollenSpecies()) modelParam = 'clouds';
+  if (isPollen() && !pollenSpecies()) modelParam = modelParams()[0] || 'clouds';
   else if (pollenSpecies()) modelParam = 'pollen'; // choosing one means wanting to see it
   buildModelTabs();
   buildModelHours();
@@ -966,8 +2008,8 @@ function onAllergyChange() {
 /**
  * The play button and the row of forecast hours.
  *
- * Built here if the markup does not carry them, for the same reason
- * ensureDetail exists: a browser holding a cached copy of the page from before
+ * Built here if the markup does not carry them: a browser holding a cached
+ * copy of the page from before
  * these controls existed would otherwise take the whole model card down with
  * it -- reaching for an id that is not there threw, and the map never
  * initialised at all. The cache headers make that window small; they do not
@@ -978,12 +2020,13 @@ function ensureModelControls() {
 
   console.warn('EFW: model controls missing from the markup, building them (stale cached HTML?)');
   const legend = $('model-legend');
-  const card = legend?.closest('.card');
+  const card = legend ? legend.closest('.card') : null;
   if (!card) return false;
 
   // Whatever the old markup used to drive the forecast hour goes: two of them
   // would fight over the same step.
-  card.querySelector('.model-step')?.remove();
+  const step = card.querySelector('.model-step');
+  if (step) step.remove();
 
   const row = document.createElement('div');
   row.className = 'model-step';
@@ -1003,39 +2046,118 @@ function ensureModelMap() {
   const container = $('model-map');
   if (!container || !container.offsetWidth) return;
 
-  const b = modelInfo.bbox;
+  const b = modelViewBox() || modelInfo.bbox;
   modelMap = L.map(container, {
     scrollWheelZoom: false,
     dragging: !COARSE_POINTER,
-    attributionControl: false,
     // Integer zoom steps would round down past the exact fit and leave the
     // field floating in the middle of the frame; fractional zoom fills it.
     zoomSnap: 0,
   });
   addMapHint(container);
   modelMeter = EFW_LOADING.meter(container);
-  const tiles = L.tileLayer(basemapUrl(), { maxZoom: 19, subdomains: 'abcd' }).addTo(modelMap);
-  modelMeter?.follow(tiles);
-  modelMap.fitBounds(
-    [
-      [b.min_lat, b.min_lon],
-      [b.max_lat, b.max_lon],
-    ],
-    { padding: [0, 0] }
-  );
+  // Credited under the map like the radar map: the basemap's licence asks for
+  // it wherever the map is shown.
+  // The world's land comes from the field layer (fieldlayer.js); Europe's
+  // file only names the cities here.
+  // The vector map outside Germany names its own towns, at every zoom: our
+  // city names on top would only say each one twice.
+  const ground = groundFor(latest);
+  if (window.FW_EUROPE) FW_EUROPE.addTo(modelMap, { cities: ground.own, land: !window.FW_FIELD });
+  if (window.FW_FIELD) FW_FIELD.watermark(modelMap);
+  // The colours (350) and lines (360) sit above the tiles (200), so the map
+  // under them gains streets and towns as it zooms in, wherever the event is.
+  const tiles = basemapLayer(ground.tiles).addTo(modelMap);
+  modelMap.attributionControl.addAttribution(window.FW_EUROPE ? FW_EUROPE.ATTRIBUTION : '');
+  if (window.FW_MAPCREDIT) FW_MAPCREDIT.below(modelMap, container);
+  if (modelMeter && !ground.tiles.vector) modelMeter.follow(tiles);
+  if (window.FW_FIELD) {
+    modelField = FW_FIELD.create(modelMap, {
+      lines: mapLines,
+      unitF: EFW_I18N.getUnit() === 'F',
+      ground: mapGround(),
+      format: fieldReadout,
+      label: () => T(`model.${modelParam}`),
+    });
+  }
+  if (window.FW_FIELD) {
+    FW_FIELD.fullScreen(modelMap, container.closest('.map-card'), {
+      enter: () => T('maps.fullscreen'),
+      leave: () => T('maps.exitFullscreen'),
+      fit: () => {
+        const b = modelViewBox() || modelInfo.bbox;
+        return [[b.min_lat, b.min_lon], [b.max_lat, b.max_lon]];
+      },
+    });
+  }
+  coverBounds(modelMap, [
+    [b.min_lat, b.min_lon],
+    [b.max_lat, b.max_lon],
+  ]);
+}
+
+/* Open on the box the field is cut to, zoomed so that it FILLS the map
+   rather than fits inside it (2026-11-28). Zoom comes in whole steps, so a
+   fitted box left bare strips on two sides, where the field stopped and the
+   edge of the box showed; covering crops a little of the box instead. */
+function coverBounds(target, bounds) {
+  const box = L.latLngBounds(bounds);
+  target.setView(box.getCenter(), target.getBoundsZoom(box, true));
+}
+
+/** /api/maps, once: early for the tabs, and again for the card if the
+    early one failed. */
+function fetchMaps() {
+  if (!fetchMaps.pending) {
+    fetchMaps.pending = EFW_LOADING.track(fetch(`/api/maps?x=1${eventQuery()}`, { cache: 'no-store' }))
+      .then((response) => {
+        if (!response.ok) throw new Error(`server ${response.status}`);
+        return response.json();
+      })
+      .then((info) => {
+        mapsOffer = info;
+        resyncTabs();
+        return info;
+      })
+      .catch((error) => {
+        fetchMaps.pending = null; // the next page view tries again
+        throw error;
+      });
+  }
+  return fetchMaps.pending;
+}
+
+/** Whether this instance offers any map page at all. */
+function mapsOffered() {
+  if (!mapsOffer) return true; // not known yet: do not grey it out on a guess
+  const kinds = (mapsOffer.models || []).some((m) => (m.kinds || []).length);
+  return kinds || Boolean(mapsOffer.pollen);
 }
 
 async function initModel() {
   if (modelInfo) return; // already set up on an earlier refresh
   try {
-    const response = await EFW_LOADING.track(fetch('/api/model', { cache: 'no-store' }));
-    if (!response.ok) throw new Error(`server ${response.status}`);
-    modelInfo = await response.json();
+    modelInfo = await fetchMaps();
   } catch (error) {
-    console.error('EFW: model info unavailable', error);
+    console.error('EFW: map info unavailable', error);
     text($('model-status'), T('model.unavailable'));
     return;
   }
+  const models = (modelInfo.models || []).filter((m) => (m.kinds || []).length);
+  let remembered = '';
+  try {
+    remembered = localStorage.getItem('efw.mapModel') || '';
+    const lines = localStorage.getItem('efw.mapLines');
+    mapLines = lines === null ? modelInfo.contours !== false : lines === '1';
+  } catch (e) {
+    mapLines = modelInfo.contours !== false;
+  }
+  const asked = new URLSearchParams(location.search).get('mapmodel');
+  const pick = [asked, remembered, modelInfo.default_model].find((id) => id && models.some((m) => m.id === id));
+  mapModel = pick || (models[0] ? models[0].id : '');
+  // The first hour is the one nearest now.
+  modelStep = 0;
+  if (!mapKinds().includes(modelParam)) modelParam = mapKinds()[0] || 'clouds';
 
   try {
     setUpModel();
@@ -1048,9 +2170,102 @@ async function initModel() {
   }
 }
 
+/** The step on another model or kind nearest the hour on show before. */
+function realignStep(before) {
+  if (isPollen()) {
+    modelStep = Math.min(modelStep, modelMaxStep());
+    return;
+  }
+  const times = mapTimes();
+  const same = before ? times.findIndex((t) => t.getTime() === before.getTime()) : -1;
+  modelStep = same >= 0 ? same : Math.min(modelStep, Math.max(0, times.length - 1));
+}
+
+function rememberedMapModel() {
+  try {
+    return localStorage.getItem('efw.mapModel') || '';
+  } catch (e) {
+    return '';
+  }
+}
+
+/** Kind first: a model without it gives way to the reader's own choice if
+    that has it, else to the sharpest that does. */
+function pickMapKind(key) {
+  stopModelPlay();
+  const before = isPollen() ? null : mapTimes()[modelStep];
+  modelParam = key;
+  if (key !== 'pollen' && window.FW_MAPPICK) {
+    const fits = FW_MAPPICK.modelsFor(offeredMapModels(), key);
+    if (fits.length && !fits.some((m) => m.id === mapModel)) {
+      const own = fits.find((m) => m.id === rememberedMapModel());
+      mapModel = (own || fits[0]).id;
+    }
+  }
+  realignStep(before);
+  buildModelTabs();
+  buildModelHours();
+  updateModel();
+}
+
+function pickMapModel(id) {
+  stopModelPlay();
+  const before = isPollen() ? null : mapTimes()[modelStep];
+  mapModel = id;
+  try { localStorage.setItem('efw.mapModel', mapModel); } catch (e) { /* private mode */ }
+  realignStep(before);
+  legendParam = null;
+  buildModelTabs();
+  buildModelHours();
+  updateModel();
+}
+
+function mapGroupWords() {
+  const out = {};
+  for (const g of ['surface', 'precip', 'upper', 'convection', 'pollen']) out[g] = T(`maps.group.${g}`);
+  return out;
+}
+
+/** "12Z 28 Nov": a run is named in UTC, as everyone who reads charts does. */
+function runZ(run) {
+  const day = new Intl.DateTimeFormat(EFW_I18N.getLang() === 'de' ? 'de-DE' : 'en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(run);
+  return `${String(run.getUTCHours()).padStart(2, '0')}Z ${day}`;
+}
+
 function buildModelTabs() {
   const tabs = $('model-tabs');
   if (!tabs) return;
+  const label = (key) => (key === 'pollen' ? T(`pollen.${pollenSpecies()}`) : T(`model.${key}`));
+  if (window.FW_MAPPICK) {
+    const kinds = modelParams().map((key) => ({
+      key,
+      label: label(key),
+      // Pollen has a column of its own, after the weather.
+      group: key === 'pollen' ? 'pollen' : dig(modelInfo, 'kinds', key, 'group') || 'surface',
+      note: key === 'pollen' ? '' : T(`maps.note.${key}`).indexOf('maps.') === 0 ? dig(modelInfo, 'kinds', key, 'note') : T(`maps.note.${key}`),
+    }));
+    // The lines switch rides at the end of the picker's line (2026-11-28):
+    // out of the way of the redraw, then back in.
+    const extra = $('map-switches');
+    if (extra && tabs.contains(extra)) tabs.after(extra);
+    FW_MAPPICK.render(
+      tabs,
+      {
+        kinds,
+        kind: modelParam,
+        models: isPollen() ? [] : FW_MAPPICK.modelsFor(offeredMapModels(), modelParam),
+        model: mapModel,
+      },
+      { kind: pickMapKind, model: pickMapModel },
+      { model: T('maps.model'), what: T('maps.what'), groups: mapGroupWords() }
+    );
+    const row = tabs.querySelector('.mp-bar');
+    if (extra && row && !extra.hidden) {
+      extra.classList.add('mp-extra');
+      row.append(extra);
+    }
+    return;
+  }
   tabs.innerHTML = '';
   for (const key of modelParams()) {
     const button = document.createElement('button');
@@ -1058,27 +2273,22 @@ function buildModelTabs() {
     button.dataset.param = key;
     // The pollen tab names the species, not the word "pollen": with a picker
     // above choosing between five of them, "Pollen" alone would not say which.
-    button.textContent = key === 'pollen' ? T(`pollen.${pollenSpecies()}`) : T(`model.${key}`);
+    button.textContent = label(key);
+    const kindNote = !isPollen() && dig(modelInfo, 'kinds', key, 'note');
+    if (key !== 'pollen' && kindNote) button.title = kindNote;
     button.setAttribute('role', 'tab');
     // Set here as well as in updateModel: the tabs are rebuilt on a language
     // switch, and the new buttons would otherwise come up with none marked.
     button.classList.toggle('active', key === modelParam);
-    button.addEventListener('click', () => {
-      stopModelPlay();
-      modelParam = key;
-      // Hours and days are different lengths of list; a step from one can sit
-      // off the end of the other.
-      modelStep = Math.min(modelStep, modelMaxStep());
-      buildModelHours();
-      updateModel();
-    });
+    button.addEventListener('click', () => pickMapKind(key));
     tabs.append(button);
   }
 }
 
 function setUpModel() {
   buildAllergySwitch();
-  $('allergy-select')?.addEventListener('change', onAllergyChange);
+  buildMapSwitches();
+  if ($('allergy-select')) $('allergy-select').addEventListener('change', onAllergyChange);
 
   // Pinnable like the language and unit switches, so a link can open on the
   // field it is talking about.
@@ -1086,6 +2296,7 @@ function setUpModel() {
   if (modelParams().includes(asked)) modelParam = asked;
 
   buildModelTabs();
+  // The picker's look is still an A/B question (round 11, 2026-11-28).
 
   if (ensureModelControls()) {
     buildModelHours();
@@ -1102,11 +2313,17 @@ function setUpModel() {
 
 /* A step is an hour on the ICON tabs and a day on the pollen one, so both the
    label and the tooltip have to follow the tab rather than be fixed. */
-const stepLabel = (step) =>
-  step === 0 ? T(isPollen() ? 'model.today' : 'model.now') : `+${step}${isPollen() ? ' d' : ''}`;
+function stepLabel(step) {
+  if (isPollen()) return step === 0 ? T('model.today') : `+${step} d`;
+  const hours = hoursFromNow(step);
+  return hours <= 0 ? T('model.now') : `+${hours}`;
+}
 
-const stepTitle = (step) =>
-  T(isPollen() ? 'model.daysAhead' : 'model.hoursAhead', { n: step });
+function stepTitle(step) {
+  if (isPollen()) return T('model.daysAhead', { n: step });
+  const when = mapTimes()[step];
+  return when ? EFW_I18N.dateTime(when, { weekday: 'short' }) : '';
+}
 
 /** One button per forecast step: "now" and then +1, +2, +3 … */
 function buildModelHours() {
@@ -1180,13 +2397,13 @@ function scheduleModelFrame() {
 }
 
 function onModelFrame() {
-  modelMeter?.settle();
+  if (modelMeter) modelMeter.settle();
   modelFailedStep = null;
   scheduleModelFrame();
 }
 
 function onModelFrameFailed() {
-  modelMeter?.settle();
+  if (modelMeter) modelMeter.settle();
   console.warn('EFW: model image failed for +%dh', modelStep);
 
   if (modelPlaying) {
@@ -1214,13 +2431,33 @@ function syncModelPlay() {
   button.title = T(modelPlaying ? 'model.pause' : 'model.play');
 }
 
+/* No maps switched on (2026-11-29): say so, and who to ask, instead of
+   asking for a cloud map that is not there. */
+function showMapsEmpty() {
+  const empty = !modelParams().length;
+  // The model card, not the radar's: both are .map-card.
+  const card = $('model-map') ? $('model-map').closest('.map-card') : null;
+  if (card) card.classList.toggle('is-empty', empty);
+  if ($('maps-empty')) $('maps-empty').hidden = !empty;
+  if ($('maps-empty-pollen')) $('maps-empty-pollen').hidden = !(empty && modelInfo && modelInfo.pollen);
+  return empty;
+}
+
 function updateModel() {
   if (!modelInfo) return;
+  if (showMapsEmpty()) {
+    text($('model-status'), '');
+    return;
+  }
+  if (!modelParams().includes(modelParam)) modelParam = modelParams()[0];
+  // "Lines" only where the map on show has lines (2026-11-29).
+  const linesSwitch = document.querySelector('#map-switches .map-lines');
+  if (linesSwitch) linesSwitch.hidden = isPollen() || !dig(modelInfo, 'kinds', modelParam, 'contours');
 
   const step = modelStep;
   syncModelHours();
 
-  for (const button of $('model-tabs').children) {
+  for (const button of $('model-tabs').querySelectorAll('[data-param]')) {
     button.classList.toggle('active', button.dataset.param === modelParam);
   }
 
@@ -1231,7 +2468,7 @@ function updateModel() {
   if (pollenOffSeason()) {
     stopModelPlay();
     if (modelOverlay) {
-      modelMap?.removeLayer(modelOverlay);
+      if (modelMap) modelMap.removeLayer(modelOverlay);
       modelOverlay = null;
       modelBounds = null;
     }
@@ -1256,18 +2493,48 @@ function updateModel() {
     [box.max_lat, box.max_lon],
   ];
 
-  if (modelOverlay) {
-    modelMeter?.expect();
+  if (modelField) {
+    modelField.unitF(EFW_I18N.getUnit() === 'F');
+    modelField.lines(mapLines);
+    modelField.ground(mapGround());
+  }
+  if (drawsField() && modelField) {
+    // The page paints the numbers itself; the picture steps aside.
+    if (modelOverlay) {
+      modelMap.removeLayer(modelOverlay);
+      modelOverlay = null;
+    }
+    if (bounds && String(bounds) !== String(modelBounds) && modelBounds) coverBounds(modelMap, bounds);
+    modelBounds = bounds;
+    if (modelMeter) modelMeter.expect();
+    modelField.show(modelFieldUrl(step)).then(onModelFrame, onModelFrameFailed);
+    // The next hours, so playing does not wait on each one.
+    const ahead = [1, 2, 3].map((n) => step + n).filter((n) => n <= modelMaxStep()).map(modelFieldUrl);
+    modelField.prefetch(ahead);
+  } else if (modelField) {
+    modelField.clear();
+  }
+
+  if (drawsField() && modelField) {
+    // drawn above
+  } else if (modelOverlay) {
+    if (modelMeter) modelMeter.expect();
     // The pollen grid covers Germany only, so it hangs on a different rectangle
     // from the ICON fields. Moving the image without moving its frame would
     // stretch one model's field across the other's ground.
-    if (bounds && String(bounds) !== String(modelBounds)) modelOverlay.setBounds(bounds);
+    if (bounds && String(bounds) !== String(modelBounds)) {
+      modelOverlay.setBounds(bounds);
+      // A weather chart covers far more than the event's box: show all of it.
+      if (modelMap) modelMap.fitBounds(bounds, { padding: [0, 0] });
+    }
     modelOverlay.setUrl(url);
   } else if (modelMap && bounds) {
-    modelMeter?.expect();
+    if (modelMeter) modelMeter.expect();
     modelOverlay = L.imageOverlay(url, bounds, {
       opacity: 0.75,
       interactive: false,
+      // Under the borders drawn on top (fieldlayer.js), when there are any.
+      pane: modelField && mapGround() ? 'fwfield' : 'overlayPane',
     }).addTo(modelMap);
     modelOverlay.on('load', onModelFrame);
     // A step DWD has not published yet answers 502. Say so, and when playing
@@ -1282,27 +2549,36 @@ function updateModel() {
     modelTimer = setTimeout(advanceModel, MODEL_FRAME_TIMEOUT_MS);
   }
 
-  // The pollen run is a bare date, so it is read as local noon; an ICON run is
-  // a full timestamp and keeps its hour.
-  const run = modelRun() ? EFW_I18N.dayStart(modelRun()) : null;
-  const valid = run
-    ? new Date(run.getTime() + step * modelStepHours() * 3600 * 1000)
-    : null;
+  // The pollen run is a bare date, so it is read as local noon; a model run is
+  // a full timestamp and keeps its hour. A map's hour is named by the API.
+  const run = modelRun() ? (isPollen() ? EFW_I18N.dayStart(modelRun()) : new Date(modelRun())) : null;
+  const valid = isPollen()
+    ? run && new Date(run.getTime() + step * modelStepHours() * 3600 * 1000)
+    : mapTimes()[step] || null;
   // A daily mean names a day and nothing finer; an hourly field names the hour.
   const stamp = isPollen() ? EFW_I18N.dateOnly : EFW_I18N.dateTime;
   text(
     $('model-status'),
-    [
-      run ? `${T('model.run')} ${stamp(run, { day: 'numeric', month: 'short' })}` : '',
-      valid ? `→ ${stamp(valid, { weekday: 'short' })}` : '',
-    ]
-      .filter(Boolean)
-      .join(' ')
+    run && valid
+      ? isPollen()
+        ? T('model.validFor', {
+            run: stamp(run, { day: 'numeric', month: 'short' }),
+            valid: stamp(valid, { weekday: 'short' }),
+          })
+        : // "ICON-D2 12Z 28 Nov run, valid Sat 17:00 (T+5)": the lead time
+          // counts from the run, as on any chart.
+          T('maps.runValid', {
+            model: window.FW_MAPPICK && mapModelInfo() ? FW_MAPPICK.shortName(mapModelInfo()) : dig(mapModelInfo(), 'name') || '',
+            run: runZ(run),
+            valid: stamp(valid, { weekday: 'short' }),
+            lead: Math.round((valid.getTime() - run.getTime()) / 3600000),
+          })
+      : ''
   );
 
   // The key describes the field, not the step: rebuilding it on every frame of
   // the animation would be churn for nothing.
-  if (legendParam !== modelParam + pollenSpecies()) renderModelLegend();
+  if (legendParam !== modelParam + pollenSpecies() + mapModel) renderModelLegend();
 }
 
 let legendParam = null; // which field the key on screen describes
@@ -1315,7 +2591,7 @@ function renderModelLegend() {
   // leave legendParam unset so updateModel still builds it when the data lands.
   if (!host || !meta) return;
 
-  legendParam = modelParam + pollenSpecies();
+  legendParam = modelParam + pollenSpecies() + mapModel;
   host.innerHTML = '';
 
   if (isPollen()) {
@@ -1331,7 +2607,7 @@ function renderModelLegend() {
     return;
   }
 
-  host.append(scaleRow(T(`model.${modelParam}`), meta, modelParam === 'temperature'));
+  host.append(scaleRow(T(`model.${modelParam}`), meta, TEMP_KINDS.includes(modelParam)));
 
   // Clouds carry rain on top, so that overlay needs its own scale.
   if (meta.overlay) {
@@ -1342,6 +2618,19 @@ function renderModelLegend() {
     const note = document.createElement('div');
     note.className = 'note';
     note.innerHTML = `<span class="arrow">→</span> ${T('model.windNote')}`;
+    host.append(note);
+  }
+
+  // What the map shows, and whose model it is.
+  const model = mapModelInfo();
+  const about = [T(`maps.note.${modelParam}`), mapLines && meta.contours ? T('maps.linesNote') : '']
+    .filter((part) => part && part.indexOf('maps.') !== 0)
+    .join(' ');
+  const credit = model ? [model.attribution, model.note].filter(Boolean).join('. ') : '';
+  if (about || credit) {
+    const note = document.createElement('div');
+    note.className = 'note';
+    note.textContent = [about, credit].filter(Boolean).join(' ');
     host.append(note);
   }
 }
@@ -1377,7 +2666,7 @@ function scaleRow(name, meta, isTemperature) {
   const number = (v) => (isTemperature ? EFW_I18N.tempShort(v).replace('°', '') : String(v));
   const full = (v) => (isTemperature ? EFW_I18N.temp(v, 0) : `${v} ${meta.unit}`);
 
-  if (meta.bands?.length) {
+  if (meta.bands && meta.bands.length) {
     const swatches = document.createElement('div');
     swatches.className = 'swatches';
     for (const band of meta.bands) {
@@ -1389,7 +2678,7 @@ function scaleRow(name, meta, isTemperature) {
         band.to === null || band.to === undefined
           ? `≥ ${full(band.from)}`
           : `${full(band.from)}–${full(band.to)}`;
-      cell.title = band.label ? `${band.label} — ${range}` : range;
+      cell.title = band.label && (band.from === null || band.from === undefined) ? band.label : band.label ? `${band.label} — ${range}` : range;
       swatches.append(cell);
     }
     bar.append(
@@ -1431,7 +2720,7 @@ function edgeMarks(bands, value) {
   const last = edges.length - 1;
   // Measured against the card: the bar itself has no width until it is in the
   // document, and this only has to decide how many numbers to draw.
-  const room = Math.max(140, ($('model-legend')?.clientWidth || 420) - 122); // less the name
+  const room = Math.max(140, (dig($('model-legend'), 'clientWidth') || 420) - 122); // less the name
   const stride = labelStride(bands.length, room);
 
   const wanted = new Set();
@@ -1441,6 +2730,12 @@ function edgeMarks(bands, value) {
   const previous = last - (last % stride || stride);
   if (last - previous < stride) wanted.delete(previous);
   wanted.add(last);
+  // An open top band (CAPE, pollen) has no number at its end: "null" was
+  // printed there (2026-11-29). Its lower edge says enough.
+  if (edges[last] === null || edges[last] === undefined) {
+    wanted.delete(last);
+    wanted.add(last - 1);
+  }
 
   for (const index of [...wanted].sort((a, b) => a - b)) {
     const mark = document.createElement('span');
@@ -1488,6 +2783,414 @@ function renderLoadNotice() {
   if (!box.hidden) text(box, T(`load.${siteLoad}`));
 }
 
+/* ------------------------------------------------------------------ event */
+
+/* The event this page is for -- its partner card, its status, and which of
+   the page's cards have anything to show. Everything here comes from the
+   `event` block /api/summary adds for /e/<slug> (app/events.py). */
+
+let suitPicker = null;
+
+/** "18 – 21 Aug 2027", or "Sat 14 Nov, 13:00 – 17:00" for an event with times. */
+function eventWhen(event) {
+  const locale = EFW_I18N.locale();
+  const dates = event.dates || [];
+  if (event.all_day && dates.length) {
+    const first = EFW_I18N.dayStart(dates[0]);
+    const last = EFW_I18N.dayStart(dates[dates.length - 1]);
+    const full = { day: 'numeric', month: 'short', year: 'numeric' };
+    let line;
+    if (dates.length === 1) {
+      line = first.toLocaleDateString(locale, Object.assign({ weekday: 'short' }, full));
+    } else {
+      const sameMonth = first.getMonth() === last.getMonth() && first.getFullYear() === last.getFullYear();
+      const head = first.toLocaleDateString(locale, sameMonth ? { day: 'numeric' } : { day: 'numeric', month: 'short' });
+      line = `${head} – ${last.toLocaleDateString(locale, full)}`;
+    }
+    return event.tbc ? `${line} (${T('ov.tbc')})` : line;
+  }
+  const start = new Date(event.start);
+  const end = new Date(event.end);
+  const day = start.toLocaleDateString(locale, EFW_I18N.zoned({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }));
+  return `${day}, ${EFW_I18N.time(start)} – ${EFW_I18N.time(end)}`;
+}
+
+/** date -> {role, number} for the event's days, travel days included. */
+function eventDays(data) {
+  const map = new Map();
+  for (const day of dig(data, 'event', 'days') || []) map.set(day.date, day);
+  return map;
+}
+
+function roleLabel(day) {
+  if (!day) return '';
+  if (day.role === 'arrival') return T('role.arrival');
+  if (day.role === 'departure') return T('role.departure');
+  return T('role.day', { n: day.number });
+}
+
+function suitParts(data) {
+  return dig(data, 'profile', 'parts') || FW_SUIT.get();
+}
+
+/** The event card, the status card and which blocks show. Returns what the
+    rest of render() may draw: {forecast, live}. */
+/* Forecast and Crystal ball are tabs of their own (2026-11-24). Whichever
+   has nothing to show is grey; the first load opens the one that has, the
+   crystal ball first for an event whose real dates are far. The preview
+   note and the button between them are gone: the tabs say it. */
+let tabPicked = false; // set once the page chose for the reader, or they did
+
+/** Grey out the tab that has nothing, with why on it. */
+let lastTabs = null; // the arguments of the last syncTabs, for resyncTabs
+
+/** Again with what is known now (the map offer arrives after the forecast). */
+function resyncTabs() {
+  if (lastTabs) syncTabs(lastTabs[0], lastTabs[1], lastTabs[2]);
+}
+
+function syncTabs(event, forecastAvail, crystalAvail) {
+  lastTabs = [event, forecastAvail, crystalAvail];
+  const opens = event.opens_at
+    ? new Date(event.opens_at).toLocaleDateString(EFW_I18N.locale(), EFW_I18N.zoned({ day: 'numeric', month: 'short' }))
+    : '';
+  const why = {
+    home: forecastAvail ? '' : (event.status === 'past' ? T('ev.pastTitle') : opens ? T('ev.tabOpens', { date: opens }) : T('ev.unavailableTitle')),
+    crystal: crystalAvail ? '' : T('ev.tabNoCrystal'),
+    // The admin chooses which maps the public sees (2026-11-25).
+    radar: mapsOffer && mapsOffer.radar === false
+      ? T('maps.notOffered')
+      : (latest && latest.radar && Array.isArray(latest.radar.sources) && !latest.radar.sources.length ? T('radar.none') : ''),
+    maps: mapsOffered() ? '' : T('maps.notOffered'),
+  };
+  const subs = {
+    home: T('ev.tabSubForecast'),
+    crystal: T('ev.tabSubCrystal'),
+    radar: T('ev.tabSubRadar'),
+    maps: T('ev.tabSubMaps'),
+  };
+  for (const link of document.querySelectorAll('[data-page-link]')) {
+    const name = link.dataset.pageLink;
+    if (!link.closest('.site-nav')) continue;
+    const off = Boolean(why[name]);
+    link.classList.toggle('is-off', off);
+    if (off) {
+      link.setAttribute('aria-disabled', 'true');
+      link.title = why[name];
+    } else {
+      link.removeAttribute('aria-disabled');
+      link.removeAttribute('title');
+    }
+    // A short line under each tab (ab "evtabs" cards) or the reason a grey
+    // one is grey (ab "greytab" note).
+    let sub = link.querySelector('.tab-sub');
+    if (!sub) {
+      const name0 = link.textContent;
+      link.textContent = '';
+      link.append(Object.assign(document.createElement('span'), { className: 'tab-name', textContent: name0 }));
+      sub = document.createElement('span');
+      sub.className = 'tab-sub';
+      link.append(sub);
+    }
+    link.querySelector('.tab-name').textContent = T(PAGE_NAMES[name] || 'nav.display');
+    sub.textContent = off ? why[name] : (subs[name] || '');
+    sub.classList.toggle('is-why', off);
+    // The closed Forecast tab counts down to its opening (2026-11-28).
+    const opensAt = name === 'home' && off && event.status !== 'past' && window.FW_LONGRANGE && FW_LONGRANGE.opensAt(event);
+    if (opensAt) {
+      FW_LONGRANGE.countTo(sub, opensAt, 'lr.opensShortIn', 'lr.opensShortSoon');
+      link.title = sub.textContent;
+      link.classList.add('is-opening');
+    } else {
+      delete sub.dataset.until;
+      link.classList.remove('is-opening');
+    }
+  }
+}
+
+function renderEvent(data) {
+  const event = data.event || {};
+  const statusCard = $('event-status');
+  const daysCard = $('days-card');
+
+  const status = event.status || 'live';
+  // A sample shown as a preview whose real dates are far away: its outlook
+  // for those dates comes first, today's weather there only on request.
+  const lrReady = Boolean(window.FW_LONGRANGE && FW_LONGRANGE.shows(event.long_range));
+  const held = false; // the preview no longer hides the forecast: it is a tab
+  const forecast = ['live', 'forecast', 'partial'].indexOf(status) !== -1 || !event.slug;
+  const crystalAvail = Boolean(event.slug) && lrReady;
+  syncTabs(event, forecast, crystalAvail);
+  // The first load opens a tab that has something; for a far event shown
+  // as a sample, the crystal ball for its real dates.
+  if (!tabPicked && event.slug) {
+    tabPicked = true;
+    const crystalFirst = window.FW_LONGRANGE && FW_LONGRANGE.crystalFirst(event);
+    if (page === 'home' && crystalAvail && (!forecast || crystalFirst)) goPage('crystal', true);
+    else if (page === 'crystal' && !crystalAvail && forecast) goPage('home', true);
+  }
+  const startsIn = event.start ? new Date(event.start).getTime() - Date.now() : 0;
+  const live = !event.slug || status === 'live' || (forecast && startsIn < 24 * 3600 * 1000);
+
+  // The index's own name follows the suit: a fursuiting index for anyone in
+  // one, an outdoor index for everybody else.
+  text($('fsi-heading'), FW_SUIT.indexName(suitParts(data)));
+
+  // The event in the header: its logo, a mark if it is made up, its website.
+  // Its own words and its other links wait, closed, at the foot of the page.
+  const partner = event.partner || {};
+  const logoLink = $('ev-logo-link');
+  if (logoLink) logoLink.hidden = !event.slug;
+  if (event.slug) {
+    $('ev-logo').src = partner.logo || '/partners/placeholder.svg';
+    // The logo leads to the forecast, from the radar and the maps too.
+    logoLink.href = `/e/${event.slug}`;
+  }
+  // Its cover photo across the top, cropped to a strip at the point the
+  // admin chose, with the photographer's credit.
+  const cover = $('ev-cover');
+  if (cover) {
+    const photo = event.cover && event.cover.image;
+    cover.hidden = !photo;
+    if (photo) {
+      const img = $('ev-cover-img');
+      if (img.getAttribute('src') !== photo) img.src = photo;
+      img.style.objectPosition = `50% ${event.cover.focus !== undefined ? event.cover.focus : 50}%`;
+      const credit = $('ev-cover-credit');
+      credit.hidden = !event.cover.credit;
+      credit.textContent = event.cover.credit || '';
+    }
+    document.body.classList.toggle('has-cover', Boolean(photo));
+  }
+  const badges = $('ev-badges');
+  const opensOn = event.opens_at
+    ? new Date(event.opens_at).toLocaleDateString(EFW_I18N.locale(), EFW_I18N.zoned({ day: 'numeric', month: 'long', year: 'numeric' }))
+    : '';
+  if (badges) {
+    badges.innerHTML = '';
+    badges.hidden = !event.sample;
+    if (event.sample) {
+      const badge = document.createElement('span');
+      badge.className = 'ov-badge is-sample';
+      badge.textContent = T('ov.sample');
+      badges.append(badge);
+    }
+  }
+  const site = $('ev-site');
+  if (site) {
+    const ok = /^https?:\/\//.test(event.website || '');
+    site.hidden = !ok;
+    if (ok) {
+      site.href = event.website;
+      site.textContent = `${T('ov.website')} ↗`;
+    }
+  }
+  const suitBar = $('suit-bar');
+  if (suitBar) suitBar.hidden = !event.slug;
+
+  // Why there is nothing to forecast, when there is not.
+  let title = '';
+  let body = '';
+  if (status === 'locked') {
+    title = T('ev.lockedTitle');
+    const opens = new Date(event.opens_at).toLocaleDateString(EFW_I18N.locale(), EFW_I18N.zoned({
+      weekday: 'short', day: 'numeric', month: 'long', year: 'numeric',
+    }));
+    body = T('ev.lockedBody', { event: event.short_name || event.name, days: event.access_days || 14, date: opens });
+  } else if (status === 'past') {
+    title = T('ev.pastTitle');
+    body = T('ev.pastBody');
+  } else if (status === 'unavailable') {
+    title = T('ev.unavailableTitle');
+    body = T('ev.unavailableBody');
+  } else if (status === 'longrange') {
+    title = T('ev.longrangeTitle');
+    body = T('ev.longrangeBody', { days: event.access_days || 14 });
+  }
+  if (statusCard) {
+    statusCard.hidden = !title;
+    statusCard.dataset.status = status;
+    text($('ev-status-title'), title);
+    text($('ev-status-body'), body);
+    const dates = $('ev-status-dates');
+    dates.innerHTML = '';
+    // When the hourly forecast opens, counted down live (2026-11-28).
+    if ((status === 'longrange' || status === 'locked') && window.FW_LONGRANGE && FW_LONGRANGE.opensAt(event)) {
+      dates.append(FW_LONGRANGE.opensLine(event, 'is-status'));
+    }
+    if (status === 'longrange') dates.append(longRangeDays(event.days || []));
+  }
+  // Days too far ahead for the hourly forecast: the long-range outlook
+  // (static/longrange.js), for a locked event all of its days.
+  // For a sample: only while the preview is not on show (lr-card), and with
+  // a button to show it.
+  // The Crystal ball tab: the summary in the front page's slots, then the
+  // weeks, the sources and the big picture.
+  const lrCard = $('lr-card');
+  const lrSlots = $('lr-slots');
+  if (lrCard && window.FW_LONGRANGE) {
+    lrSlots.hidden = !crystalAvail || !FW_LONGRANGE.slots(lrSlots, event, data.bands);
+    lrCard.hidden = !crystalAvail || !FW_LONGRANGE.render(lrCard, event.long_range, data.bands, { event, detail: true });
+  }
+  const none = $('crystal-none');
+  if (none) {
+    none.hidden = crystalAvail || !event.slug;
+    text($('crystal-none-title'), status === 'past' ? T('ev.pastTitle') : T('ev.tabNoCrystal'));
+    text($('crystal-none-body'), status === 'past' ? T('ev.pastBody') : T('ev.noCrystalBody', { event: event.short_name || event.name || '' }));
+  }
+  // The forecast tab is only reached without a forecast when there is no
+  // crystal ball either: then the status card says why.
+
+  // The index card shows whenever there is a forecast (2026-11-29): days
+  // before the event, its absence read as a glitch. Only "next 24 hours"
+  // waits for the event, since before it those hours are not the event's.
+  const [fsiCard, nextCard] = ['fsi-card', 'forecast-card'].map($);
+  if (fsiCard) fsiCard.hidden = !forecast;
+  if (nextCard) nextCard.hidden = !forecast || !live;
+  // Before the "next 24 hours" opens (2026-11-29): what to bring gets its
+  // own card under the index, and the first day opens by itself, once, so
+  // the days card does not read as a closed list. Closing it stays closed.
+  const early = forecast && !live && Boolean(event.slug);
+  const bringCard = $('bring-card');
+  if (bringCard) bringCard.hidden = !early;
+  if (early && !firstDayOpened && (data.daily || []).length) {
+    openDays.add(data.daily[0].date);
+    firstDayOpened = true;
+  }
+  // Two columns whenever the card is there to stand beside the days.
+  const cols = document.querySelector('.ev-cols');
+  if (cols) cols.classList.toggle('is-live', forecast);
+  if (daysCard) daysCard.hidden = !forecast || !(data.daily || []).length;
+
+  if (forecast && event.slug) renderEventSummary(data, early);
+  return { forecast, live, held };
+}
+
+/** The days only a long-range outlook will cover, as small dashed boxes. */
+function longRangeDays(days) {
+  const list = document.createElement('span');
+  list.className = 'ev-lr-days';
+  for (const day of days) {
+    if (day.source !== 'longrange') continue;
+    const item = document.createElement('span');
+    item.className = 'ev-lr-day';
+    item.textContent = `${EFW_I18N.dayStart(day.date).toLocaleDateString(EFW_I18N.locale(), {
+      weekday: 'short', day: 'numeric', month: 'short',
+    })}${day.role === 'day' ? '' : ` · ${roleLabel(day)}`}`;
+    list.append(item);
+  }
+  return list;
+}
+
+/** Around the day rows: what to bring, the days not in range yet, and which
+    models the forecast is made of. Each day speaks for itself; there is no
+    average over the event. */
+function renderEventSummary(data, early) {
+  const event = data.event || {};
+  const suited = Boolean(dig(data, 'profile', 'suited'));
+
+  // Early, the list is its own card beside the days, each item with its
+  // days; once the "next 24 hours" is open, a short row in the days card.
+  const bring = $('ev-bring');
+  const bringCard = $('bring-card');
+  if (early && bringCard) {
+    bringCard.hidden = !FW_BRING.render($('bring-list'), event.days, suited);
+    if (bring) {
+      bring.innerHTML = '';
+      bring.hidden = true;
+    }
+  } else if (bring) {
+    FW_BRING.render(bring, event.days, suited, { short: true });
+  }
+
+  const lr = $('ev-longrange');
+  const pending = (event.days || []).filter((d) => d.source === 'longrange');
+  // The outlook card shows these days once it has them; until then, a note.
+  lr.hidden = !pending.length;
+  lr.innerHTML = '';
+  if (pending.length) {
+    const head = document.createElement('b');
+    head.textContent = `${T('ev.longrangeTitle')}: `;
+    lr.append(head, document.createTextNode(T('ev.longrangeBody', { days: event.access_days || 14 })), longRangeDays(pending));
+    // Their outlook is on the Crystal ball tab (2026-11-24).
+    if (dig(event, 'long_range', 'available')) {
+      const go = document.createElement('a');
+      go.className = 'press is-small ev-to-crystal';
+      go.href = PAGE_PATHS.crystal;
+      go.textContent = `${T('nav.crystal')} →`;
+      go.addEventListener('click', (e) => {
+        e.preventDefault();
+        goPage('crystal');
+        window.scrollTo(0, 0);
+      });
+      lr.append(go);
+    }
+  }
+
+  const station = $('ev-station');
+  const parts = [];
+  const sources = data.sources;
+  if (sources && !sources.mosmix_only) {
+    // A stitched forecast says which models it is made of, in order.
+    const names = unique((sources.segments || []).map((s) => s.name));
+    if (names.length) parts.push(T('ev.models', { models: names.join(T('ev.modelsThen')) }));
+    const ensembles = unique((sources.probability || []).map((s) => s.name));
+    if (ensembles.length) parts.push(T('ev.probabilityFrom', { models: ensembles.join(', ') }));
+    // Say where Open-Meteo's filled-in hours begin, if the forecast uses any.
+    const filled = (sources.segments || []).filter((s) => s.interpolated)[0];
+    if (filled) {
+      const when = EFW_I18N.dateTime(filled.from, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      parts.push(T('ev.interpolatedFrom', { when }));
+    }
+  } else if (data.location && data.location.station_name) {
+    parts.push(T('ev.station', { station: data.location.station_name }));
+  }
+  // Where "now" was measured, when it was not the forecast station itself:
+  // a NOAA airport report or one of the instance's own stations.
+  const observed = data.location && data.location.observed;
+  const measuredNow = data.current && ['metar', 'own'].indexOf(data.current.source) !== -1;
+  if (observed && measuredNow) {
+    const source = observed.source === 'noaa' ? `NOAA, METAR ${observed.id}` : observed.label || observed.source;
+    parts.push(observed.km !== null && observed.km !== undefined
+      ? T('ev.observedAt', { station: observed.name, source, km: String(observed.km).replace('.', EFW_I18N.getLang() === 'de' ? ',' : '.') })
+      : T('ev.observedAtNoKm', { station: observed.name, source }));
+  }
+  if (!event.warnings_scope) parts.push(T('ev.noWarnings'));
+  text(station, parts.join(' '));
+}
+
+function unique(list) {
+  const out = [];
+  for (const item of list) if (item && out.indexOf(item) < 0) out.push(item);
+  return out;
+}
+
+function initSuit() {
+  const host = $('ev-suit-picker');
+  // Three choices in a bar, like the info kiosk's; the full partial and
+  // the parts one by one behind "Customise".
+  if (host) suitPicker = FW_SUIT.mount(host, { compact: true, presets: ['none', 'partial', 'fullsuit'] });
+  // "Customise" is a button of its own beside the presets (2026-11-24).
+  const custom = host && host.querySelector('.suit-customise');
+  const bar = $('suit-bar');
+  if (custom && bar) {
+    custom.classList.add('suit-outfit-btn');
+    const words = custom.textContent;
+    custom.textContent = '';
+    custom.insertAdjacentHTML('afterbegin', '<svg class="outfit-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.6"/><path d="M8 21v-7l-2-1 1.5-5h9L18 13l-2 1v7M10 21v-5h4v5"/></svg>');
+    custom.append(Object.assign(document.createElement('span'), { className: 'suit-customise-label', textContent: words }));
+    custom.title = T('suit.outfit');
+    bar.append(custom);
+    // The figure opens under the row, over its full width.
+    const body = host.querySelector('.suit-body, .suit-figure, [data-suit-body]');
+    if (body) bar.after(body);
+  }
+  // Right of the tabs, in the header (settled 2026-11-24).
+  const tabRow = $('ev-tabrow');
+  if (bar && tabRow) tabRow.append(bar);
+  FW_SUIT.onChange(() => load());
+}
+
 /* ------------------------------------------------------------- preferences */
 
 function initPreferences() {
@@ -1495,6 +3198,7 @@ function initPreferences() {
     button.addEventListener('click', () => {
       EFW_I18N.setLang(button.dataset.lang);
       syncToggles();
+      if (suitPicker) suitPicker.refresh();
       load(); // generated text comes from the API, so refetch in the new language
     });
   }
@@ -1538,12 +3242,23 @@ function syncToggles() {
 
 function render(data) {
   if (data.bands) EFW.setBands(data.bands);
+  // Every time on the page on the place's clock: MFF in Chicago time, from
+  // wherever it is read (2026-11-29).
+  EFW_I18N.setZone(dig(data, 'event', 'timezone') || dig(data, 'location', 'timezone') || '');
 
   charts = [];
   conditionsByTime = new Map((data.fsi_series || []).map((entry) => [entry.time, entry]));
   subLabels = labelsFor(data);
 
-  renderWarnings(data.warnings);
+  renderHeader(data);
+  const phase = renderEvent(data);
+  attachMascot(data);
+  renderWarnings(phase.held ? [] : data.warnings);
+  renderFurcasterWarnings(data.furcaster_warnings || []);
+  if (!phase.forecast) {
+    renderFooterMeta(data);
+    return; // nothing to forecast yet, or any more: the status card says why
+  }
   renderFSI(data);
 
   const timeline = $('timeline');
@@ -1551,13 +3266,18 @@ function render(data) {
   EFW.renderStrip(timeline, outlook, {
     labelEvery: 2,
     emptyLabel: T('days.noData'),
-    warnings: EFW.warningRanges(data.warnings),
-    ...registerChart('timeline', timeline, ensureDetail('hour-detail', timeline), outlook),
+    warnings: EFW.warningRanges(data.warnings).concat(EFW.furcasterRanges(data.furcaster_warnings)),
+    tempLine: true,
+    formatTemp: (t) => EFW_I18N.tempShort(t),
+    // No panel of its own: a picked bar shows in the card beside it.
+    ...registerChart('timeline', timeline, null, outlook),
   });
+  renderParts($('parts-grid'), outlook, timeline);
 
-  renderLegend($('legend-days'));
-  renderNow(data.current, data.fsi, data.location);
-  renderDays(data.daily);
+  renderLegend($('legend-strip'), true);
+  renderConditions();
+  fitSideColumn();
+  renderDays(data.daily, eventDays(data));
   renderModelLegend();
   if (modelInfo) {
     // All of these carry generated text, so they follow the language.
@@ -1568,24 +3288,9 @@ function render(data) {
   }
   applySelection(); // a panel left open survives the five-minute refresh
 
-  // The short name, not the full one: "EF30" is what the header has room for,
-  // and config.json already carries both. Falls back to the long name so an
-  // event that never set a short one still gets a heading rather than a blank.
-  const event = data.event || {};
-  const shortName = event.short_name || event.name;
-  if (shortName) text($('event-name'), shortName);
-  text($('where'), data.location.name);
-
-  // The subtitle is for trouble only -- it used to carry "observation HH:MM",
-  // which was wrong whenever the station report was missing and the hour came
-  // from MOSMIX instead. The timestamp lives on the index panel, which knows
-  // which of the two it is showing.
-  //
-  // What it says instead is *which* kind of "not live" this is. One line used to
-  // cover all of them by asserting the server could not be reached, which was a
-  // guess from the payload's age: a phone with a wrong clock, or a proxy holding
-  // a response, got told it was offline when it was not, and a server that was
-  // reached but had no DWD data behind it said nothing at all.
+  // The subtitle is for trouble only, and says *which* kind of "not live" this
+  // is: the offline copy, a server that could not reach DWD, or data that has
+  // simply not been refreshed in a while.
   const subtitle = $('subtitle');
   let notice = null;
   if (offlineCopyAt) {
@@ -1605,20 +3310,112 @@ function render(data) {
   subtitle.classList.toggle('stale', Boolean(notice));
   if (notice) text(subtitle, notice);
 
-  const stamp = { day: '2-digit', month: '2-digit', year: 'numeric' };
-  const meta = [`${T('footer.updated')} ${EFW_I18N.dateTime(data.generated_at, stamp)}`];
-  if (data.forecast_issued) {
-    meta.push(`${T('footer.mosmixRun')} ${EFW_I18N.dateTime(data.forecast_issued, stamp)}`);
+  renderFooterMeta(data);
+}
+
+function renderFooterMeta(data) {
+  const tips = $('tips');
+  const tipUrl = dig(data, 'site', 'tip_url');
+  if (tips) {
+    tips.hidden = !/^https?:\/\//.test(tipUrl || '');
+    if (!tips.hidden) $('tips-link').href = tipUrl;
   }
-  if (data.degraded.length) meta.push(`⚠️ ${data.degraded.join(', ')}`);
-  text($('footer-meta'), meta.join(' · '));
+
+  // Each fact its own piece, laid out with space between rather than strung
+  // together with dots.
+  const stamp = { day: '2-digit', month: '2-digit', year: 'numeric' };
+  const meta = [T('footer.updated', { when: EFW_I18N.dateTime(data.generated_at, stamp) })];
+  const sources = data.sources;
+  if (sources && !sources.mosmix_only) {
+    // One run per model in the chain, each once, in the order they are used.
+    const seen = {};
+    const runs = (sources.segments || []).concat(sources.probability || []);
+    for (const seg of runs) {
+      if (seen[seg.model]) continue;
+      seen[seg.model] = true;
+      // A DWD model answered through Open-Meteo until its native run is in.
+      const via = seg.via === 'openmeteo' && seg.fallback_reason ? ` (${T('footer.viaOpenMeteo')})` : '';
+      meta.push((seg.run
+        ? T('footer.modelRun', { model: seg.name, when: EFW_I18N.dateTime(seg.run, stamp) })
+        : T('footer.modelRunUnconfirmed', { model: seg.name })) + via);
+    }
+  } else if (data.forecast_issued) {
+    meta.push(T('footer.mosmixRun', { when: EFW_I18N.dateTime(data.forecast_issued, stamp) }));
+  }
+  if ((data.degraded || []).length) {
+    meta.push(`⚠️ ${T('footer.degraded', { sources: data.degraded.join(', ') })}`);
+  }
+  // Everyone whose data is on the page: DWD always, and whichever models the
+  // forecast is stitched from. CC BY data has to be credited where it is shown.
+  const credit = $('data-credit');
+  if (credit && (data.credits || []).length) {
+    credit.innerHTML = '';
+    data.credits.forEach((c, i) => {
+      if (i) credit.append(document.createTextNode('; '));
+      const link = document.createElement('a');
+      link.href = /^https?:\/\//.test(c.url || '') ? c.url : '#';
+      link.rel = 'noopener';
+      link.textContent = c.text + (c.licence && c.licence !== 'GeoNutzV' && c.text.indexOf(c.licence) < 0 ? ` (${c.licence})` : '');
+      credit.append(link);
+    });
+  }
+  const footer = $('footer-meta');
+  if (footer) {
+    footer.innerHTML = '';
+    for (const line of meta) {
+      const span = document.createElement('span');
+      span.textContent = line;
+      footer.append(span);
+    }
+  }
+}
+
+/** The event, the place and the map credit, all of which come from config.json. */
+function renderHeader(data) {
+  // The event's full name: the title is sized to the column, so a long name
+  // gets smaller rather than wrapping.
+  const event = data.event || {};
+  const name = event.name || event.short_name || '';
+  const heading = name || T('app.headingPlain');
+  text($('title'), heading);
+  pageTitle = event.short_name || heading;
+  syncDocumentTitle();
+
+  const loc = event.location || {};
+  const place = [loc.name, loc.city].filter(Boolean).join(', ') || (data.location && data.location.name);
+  const where = $('place');
+  if (where) where.hidden = !place;
+  text($('where'), place || '');
+
+  const whenLine = $('ev-when');
+  if (whenLine) {
+    whenLine.hidden = !event.start;
+    if (event.start) text(whenLine, eventWhen(event));
+  }
+
+  // Operator-written HTML from config.json, like the credit Leaflet shows.
+  const credit = $('map-credit');
+  if (credit) credit.innerHTML = groundFor(data).tiles.attribution || '';
+}
+
+/** The mascot, once, on the index panel -- unless config.json switched it off. */
+function attachMascot(data) {
+  const settings = data.site && data.site.mascot;
+  if (settings && settings.enabled === false) {
+    if (mascot) mascot.hide(true);
+    return;
+  }
+  if (!mascot && window.EFW_MASCOT) mascot = EFW_MASCOT.attach($('fsi-card'));
 }
 
 async function load() {
   lastLoadAt = Date.now(); // an attempt, so a failure throttles the retry too
   try {
     const response = await EFW_LOADING.track(
-      fetch(`/api/summary?lang=${EFW_I18N.getLang()}`, { cache: 'no-store' })
+      fetch(
+        `/api/summary?lang=${EFW_I18N.getLang()}${eventQuery()}&suit=${encodeURIComponent(FW_SUIT.token(FW_SUIT.get()))}`,
+        { cache: 'no-store' }
+      )
     );
     const storedAt = response.headers.get('X-EFW-Stored-At');
     offlineCopyAt = storedAt ? Number(storedAt) : null;
@@ -1639,10 +3436,9 @@ async function load() {
     const skeleton = $('skeleton');
     if (skeleton) skeleton.hidden = true; // the real thing has arrived
     render(data);
-
-    initMap(data);
-    refreshRadar();
-    initModel(); // only now that the card has a measurable size
+    // Which map pages this instance offers, for the tabs; cheap, and asked once.
+    if (!mapsOffer) fetchMaps().catch(() => {});
+    startPage(); // the maps of whichever page is open, and only those
   } catch (error) {
     console.error('EFW load failed', error);
     const box = $('error');
@@ -1661,6 +3457,12 @@ async function load() {
    are all measured at render time, so a resize has to redraw rather than
    reflow. Debounced: a drag fires this continuously. */
 let resizeTimer = null;
+// The card's column is sticky only while it fits; opening its breakdown can
+// change that. (A details element's toggle does not bubble.)
+for (const fold of document.querySelectorAll('#fsi-card details')) {
+  fold.addEventListener('toggle', fitSideColumn);
+}
+
 window.addEventListener('resize', () => {
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => latest && render(latest), 200);
@@ -1690,8 +3492,131 @@ function refreshIfDue() {
   load();
 }
 
+/* ------------------------------------------------------------------ pages */
+
+/* Overview, radar and model maps are one document with three addresses. The
+   path picks the page; the links in the top bar switch without a reload, and
+   back and forward work as they would between real pages. A page's maps start
+   the first time it is shown -- so nobody reading the overview costs the
+   server a single model image. To move a card to another page, change the
+   data-page of the block it sits in (index.html). */
+const PAGE_PATHS = {
+  home: EVENT_BASE || '/',
+  crystal: `${EVENT_BASE}/crystal`,
+  radar: `${EVENT_BASE}/radar`,
+  maps: `${EVENT_BASE}/maps`,
+};
+const PAGE_NAMES = { home: 'nav.home', crystal: 'nav.crystal', radar: 'nav.radar', maps: 'nav.maps' };
+
+let page = pageFromPath(location.pathname);
+let pageTitle = '';
+
+function pageFromPath(path) {
+  const clean = path.replace(/\/+$/, '') || '/';
+  for (const name of Object.keys(PAGE_PATHS)) if (PAGE_PATHS[name] === clean) return name;
+  return 'home';
+}
+
+function syncDocumentTitle() {
+  const heading = pageTitle ? `${pageTitle} – Weatherfur` : T('app.headingPlain');
+  document.title = page === 'home' ? heading : `${T(PAGE_NAMES[page])} – ${heading}`;
+}
+
+/** Change tab from a script (the first load's choice): replace the address. */
+function goPage(name, replace) {
+  if (name === page) return;
+  const url = `${PAGE_PATHS[name]}${location.search}`;
+  if (replace) history.replaceState({ page: name }, '', url);
+  else history.pushState({ page: name }, '', url);
+  showPage(name);
+}
+
+function showPage(name) {
+  page = PAGE_PATHS[name] ? name : 'home';
+  document.body.dataset.page = page;
+  for (const block of document.querySelectorAll('[data-page]')) {
+    block.hidden = block.dataset.page !== page;
+  }
+  for (const link of document.querySelectorAll('[data-page-link]')) {
+    const on = link.dataset.pageLink === page;
+    // The brand links home too, but only the nav entry is marked.
+    if (link.closest('.site-nav')) link.classList.toggle('active', on);
+    if (on && link.closest('.site-nav')) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+  syncDocumentTitle();
+  startPage();
+}
+
+/** Bring up whatever the page on show needs, once the data is in. */
+function startPage() {
+  if (page !== 'maps') stopModelPlay(); // nobody is watching it
+  if (!latest) return;
+
+  if (page === 'radar') {
+    initMap(latest);
+    // A map set up while hidden, or resized while away, has the wrong size.
+    if (map) map.invalidateSize();
+    refreshRadar();
+  }
+  if (page === 'maps') {
+    if (modelMap) modelMap.invalidateSize();
+    initModel(); // fetches /api/model the first time only
+    updateModel();
+  }
+}
+
+function initPages() {
+  // The links name the event's own pages, so they work in a new tab too.
+  for (const link of document.querySelectorAll('[data-page-link]')) {
+    if (PAGE_PATHS[link.dataset.pageLink]) link.href = PAGE_PATHS[link.dataset.pageLink];
+  }
+  const display = $('display-link');
+  if (display && EVENT_SLUG) {
+    // The kiosk takes the reader's units along in its address (2026-11-28):
+    // a board on another screen has none of this browser's settings.
+    const kioskHref = () => {
+      const q = new URLSearchParams({ event: EVENT_SLUG });
+      if (EFW_I18N.getUnit() === 'F') q.set('units', 'F');
+      if (EFW_I18N.getWind() !== 'kmh') q.set('wind', EFW_I18N.getWind());
+      if (EFW_I18N.getClock() === '12') q.set('clock', '12');
+      return `/display?${q.toString()}`;
+    };
+    display.href = kioskHref();
+    const refresh = () => { display.href = kioskHref(); };
+    display.addEventListener('mousedown', refresh);
+    display.addEventListener('focus', refresh);
+    display.addEventListener('click', refresh);
+  }
+  for (const link of document.querySelectorAll('[data-page-link]')) {
+    link.addEventListener('click', (event) => {
+      // A grey tab has nothing to show: it stays where it is.
+      // The maps tab still opens: its page says who to ask (2026-11-29).
+      if (link.classList.contains('is-off') && link.dataset.pageLink !== 'maps') {
+        event.preventDefault();
+        return;
+      }
+      // A new tab, a new window or a download is the browser's business.
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      const name = link.dataset.pageLink;
+      if (name !== page) {
+        // The query string carries the language, units and the like: keep it.
+        history.pushState({ page: name }, '', `${PAGE_PATHS[name]}${location.search}`);
+        showPage(name);
+      }
+      window.scrollTo(0, 0);
+    });
+  }
+  window.addEventListener('popstate', () => showPage(pageFromPath(location.pathname)));
+  if ($('fsi-back')) $('fsi-back').addEventListener('click', clearPick);
+  showPage(page);
+}
+
 EFW_I18N.apply();
 initPreferences();
+initPages();
+initSuit();
 initOffline();
 load();
 setInterval(refreshIfDue, REFRESH_MS);

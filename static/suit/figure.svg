@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300" class="suit-art">
+  <!--
+    PLACEHOLDER for the fursuit cross-section. Replace this file with the real
+    drawing; the page reads it as it is, so nothing else needs to change.
+
+    The contract the page relies on:
+
+      * Every element with  data-part="head|body|handpaws|feetpaws|tail"  is
+        one clickable region. A part may be several shapes (two paws, ears):
+        wrap them in one <g data-part="...">.
+      * The page adds class "is-on" to a region that is worn, and paints
+        every shape inside it (fill) in the accent colour. Off, the shapes are
+        drawn as outlines only.
+      * Shapes with class "line" are detail drawn on top (toe beans, seams):
+        always stroked, never filled, never clicked.
+      * Anything with class "decor" is ignored for clicks (shading, a ground
+        line, a shadow).
+      * Draw back to front: the tail first, so the body overlaps it.
+      * Keep the viewBox roughly 2:3 (portrait). Colours set in the file are
+        overridden by the page, so draw in plain black outlines.
+  -->
+
+  <!-- tail, behind everything -->
+  <g data-part="tail">
+    <path d="M128 170 C162 160 186 192 180 232 C176 252 158 254 161 236 C165 208 151 190 130 186 Z"/>
+  </g>
+
+  <!-- body: torso, arms and legs -->
+  <g data-part="body">
+    <path d="M74 88 C61 90 54 99 52 112 L40 166 L56 169 L65 124 L70 150 L72 182 L76 258 L96 258 L100 198 L104 258 L124 258 L128 182 L130 150 L135 124 L144 169 L160 166 L148 112 C146 99 139 90 126 88 Z"/>
+    <path class="line" d="M100 92 L100 150"/>
+  </g>
+
+  <!-- hand paws -->
+  <g data-part="handpaws">
+    <path d="M38 168 C32 174 32 188 40 194 C47 199 56 196 58 188 C60 180 58 172 55 168 Z"/>
+    <path d="M162 168 C168 174 168 188 160 194 C153 199 144 196 142 188 C140 180 142 172 145 168 Z"/>
+    <path class="line" d="M42 190 l1 -5 M48 192 l0 -6 M54 189 l-1 -5"/>
+    <path class="line" d="M158 190 l-1 -5 M152 192 l0 -6 M146 189 l1 -5"/>
+  </g>
+
+  <!-- feet paws -->
+  <g data-part="feetpaws">
+    <path d="M74 256 C66 258 62 266 64 272 C66 279 80 281 92 279 C100 277 101 268 98 256 Z"/>
+    <path d="M126 256 C134 258 138 266 136 272 C134 279 120 281 108 279 C100 277 99 268 102 256 Z"/>
+    <path class="line" d="M70 274 l3 -4 M78 277 l1 -5 M86 277 l0 -5"/>
+    <path class="line" d="M130 274 l-3 -4 M122 277 l-1 -5 M114 277 l0 -5"/>
+  </g>
+
+  <!-- head, in front -->
+  <g data-part="head">
+    <path d="M77 36 L70 8 L94 25 Z"/>
+    <path d="M123 36 L130 8 L106 25 Z"/>
+    <path d="M100 20 C118 20 132 34 132 52 C132 63 126 72 117 77 C112 80 106 82 100 82 C94 82 88 80 83 77 C74 72 68 63 68 52 C68 34 82 20 100 20 Z"/>
+    <path class="line" d="M88 50 h.01 M112 50 h.01"/>
+    <path class="line" d="M95 63 C98 66 102 66 105 63"/>
+  </g>
+
+  <path class="decor" d="M44 286 L156 286" opacity=".35"/>
+</svg>

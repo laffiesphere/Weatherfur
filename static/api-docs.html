@@ -3,21 +3,56 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Eurofurence Weather: API</title>
-  <meta name="description" content="Weather API for Eurofurence. Fursuiting Index, forecast, warnings and radar, built on DWD OpenData. By laffiesphere.">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦊</text></svg>">
+  <!-- The widget used to live on this page as #embed. Old links land on its
+       own page now. Before anything renders, so there is no flash of this one. -->
+  <script>if (location.hash === '#embed') location.replace('/widget');</script>
+  <title>Weatherfur: API</title>
+  <meta name="description" content="Weatherfur API: the Fursuiting Index for full suits, partials and no suit, forecast and warnings as JSON, built on the forecast models of DWD, ECMWF, NOAA and others. No key needed.">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <script src="/ab.js"></script>
+  <script src="/theme.js"></script>
+  <script src="/nav.js" defer></script>
+  <link rel="stylesheet" href="/theme.css">
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/press.css">
 </head>
 <body class="docs">
-<header class="site-header">
-  <h1>
-    <span class="event">EF30</span>
-    Weather API
-  </h1>
+<div class="backdrop" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+
+<!-- The API pages (Overview, Widget, Reference) share this bar and the tabs
+     below it. English only. -->
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">Weather<b>fur</b></span>
+    </a>
+    <nav class="site-nav" aria-label="Pages">
+      <a href="/">All events</a>
+      <a href="/guide">Description of the site</a>
+      <a href="/api-docs" class="active" aria-current="page">API</a>
+    </nav>
+    <div class="topbar-end">
+      <!-- Light or dark (static/theme.js): the device's own setting until clicked. -->
+      <button type="button" class="theme-btn" id="theme-toggle" aria-label="Switch to light mode">
+        <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M4.6 4.6l1.7 1.7M17.7 17.7l1.7 1.7M2.5 12h2.4M19.1 12h2.4M4.6 19.4l1.7-1.7M17.7 6.3l1.7-1.7"/></svg>
+        <svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<header class="site-header docs-head">
+  <h1 class="title">Weather API</h1>
   <p class="subtitle">
-    EF weather FSI api
-    <a href="https://opendata.dwd.de" rel="noopener">DWD OpenData</a>.
+    Free JSON from the weather models of DWD, ECMWF, NOAA, Météo-France and
+    the Met Office, and a widget for your own page. No key needed.
   </p>
+  <nav class="press-group docs-tabs" aria-label="API pages">
+    <a href="/api-docs" aria-current="page">Overview</a>
+    <a href="/widget">Widget</a>
+    <a href="/docs">Reference</a>
+  </nav>
 </header>
 
 <main class="docs-main">
@@ -25,9 +60,11 @@
   <nav class="card docs-toc" aria-label="Contents">
     <a href="#start">Quick start</a>
     <a href="#endpoints">Endpoints</a>
-    <a href="#fsi">The index</a>
+    <a href="#params">Parameters</a>
+    <a href="#point">Any place</a>
+    <a href="#fsi">The score</a>
     <a href="#warnings">Warnings</a>
-    <a href="#limits">Rate limit &amp; caching</a>
+    <a href="#limits">Limits</a>
     <a href="#errors">Errors</a>
     <a href="#terms">Attribution</a>
   </nav>
@@ -35,11 +72,11 @@
   <section class="card" id="start">
     <h2>Quick start</h2>
     <p>
-      Hi! This is the API behind the EF30 weather site, and you are welcome to use
-      it on yours. Everything is a plain <code>GET</code> that returns JSON. Want
-      German text? Add <code>?lang=de</code> to any endpoint.
+      Hi! This is the API behind Weatherfur, and you're welcome to use it.
+      Every endpoint is a plain <code>GET</code> that returns JSON. Add
+      <code>?lang=de</code> for German text.
     </p>
-    <pre><code>curl https://<span class="host">weather.eurofurence.org</span>/api/v1/fsi</code></pre>
+    <pre><code>curl https://<span class="host">weatherfur.org</span>/api/v1/fsi</code></pre>
     <pre><code>{
   "score": 8.5,
   "band": "Excellent",
@@ -52,13 +89,13 @@
   "meta": { "station_id": "10147", "language": "en", … }
 }</code></pre>
     <p class="note">
-      This page is the short version. Full schemas live at <a href="/docs">/docs</a>,
-      and the raw spec is at <a href="/openapi.json">/openapi.json</a>.
+      Every field and parameter is in the <a href="/docs">Reference</a>, where you
+      can also try each call. Raw spec: <a href="/openapi.json">/openapi.json</a>.
     </p>
     <h3>Two rules</h3>
     <ul class="docs-list">
       <li>
-        <strong>Build against <code>/api/v1</code>.</strong>: it will likely stay stable, and it is the only part of the site that is published.
+        <strong>Build against <code>/api/v1</code></strong>: it is the only published part, and likely to stay stable.
       </li>
       <li>
         <strong>Use responsefully</strong>: Server no likey big useages. Pwease be kind to the sewvew. uwu
@@ -70,227 +107,247 @@
     <h2>Endpoints</h2>
     <div class="table-scroll">
       <table class="docs-table">
-        <thead>
-          <tr><th>Endpoint</th><th>Returns</th><th>Size</th></tr>
-        </thead>
+        <thead><tr><th>Endpoint</th><th>Returns</th><th>Size</th></tr></thead>
         <tbody>
-          <tr>
-            <td><a href="/api/v1/fsi"><code>/api/v1/fsi</code></a></td>
-            <td>The index right now: score, band, colour, advice, four sub-scores</td>
-            <td>~1 kB</td>
-          </tr>
-          <tr>
-            <td><a href="/api/v1/current"><code>/api/v1/current</code></a></td>
-            <td>Latest station reading: temperature, wind, pressure, cloud</td>
-            <td>~0.7 kB</td>
-          </tr>
-          <tr>
-            <td><a href="/api/v1/forecast"><code>/api/v1/forecast</code></a></td>
-            <td>Weather <em>and</em> index, hour by hour. <code>?hours=1…120</code>, default 24</td>
-            <td>~7 kB</td>
-          </tr>
-          <tr>
-            <td><a href="/api/v1/daily"><code>/api/v1/daily</code></a></td>
-            <td>Per day: min, max and average index, best and worst hour, totals</td>
-            <td>~3 kB</td>
-          </tr>
-          <tr>
-            <td><a href="/api/v1/warnings"><code>/api/v1/warnings</code></a></td>
-            <td>Official DWD warnings and advance notices in force</td>
-            <td>~2 kB</td>
-          </tr>
-          <tr>
-            <td><a href="/api/v1/scale"><code>/api/v1/scale</code></a></td>
-            <td>The band thresholds and their colours</td>
-            <td>~0.6 kB</td>
-          </tr>
-          <tr>
-            <td><a href="/api/v1/overview"><code>/api/v1/overview</code></a></td>
-            <td>All of the above in one call, same shapes</td>
-            <td>~15 kB</td>
-          </tr>
-          <tr>
-            <td><a href="/api/health"><code>/api/health</code></a></td>
-            <td>Liveness, plus how old each cached source is</td>
-            <td>~0.3 kB</td>
-          </tr>
+          <tr><td><a href="/api/v1/fsi"><code>/api/v1/fsi</code></a></td><td>The score now: band, colour, advice, sub-scores</td><td>~1 kB</td></tr>
+          <tr><td><a href="/api/v1/current"><code>/api/v1/current</code></a></td><td>The latest station reading</td><td>~0.7 kB</td></tr>
+          <tr><td><a href="/api/v1/forecast"><code>/api/v1/forecast</code></a></td><td>Weather and score, hour by hour</td><td>~7 kB</td></tr>
+          <tr><td><a href="/api/v1/daily"><code>/api/v1/daily</code></a></td><td>Per day: score range, best and worst hour, totals</td><td>~3 kB</td></tr>
+          <tr><td><a href="/api/v1/warnings"><code>/api/v1/warnings</code></a></td><td>DWD warnings and advance notices in force</td><td>~2 kB</td></tr>
+          <tr><td><a href="/api/v1/scale"><code>/api/v1/scale</code></a></td><td>The bands and their colours</td><td>~0.6 kB</td></tr>
+          <tr><td><a href="/api/v1/point"><code>/api/v1/point</code></a></td><td>Any place and time range (<a href="#point">below</a>)</td><td>~2–20 kB</td></tr>
+          <tr><td><a href="/api/v1/overview"><code>/api/v1/overview</code></a></td><td>All of the above in one call</td><td>~15 kB</td></tr>
+          <tr><td><a href="/api/v1/measurements/latest"><code>/api/v1/measurements</code></a></td><td>Readings from sensors at the venue. Sending one needs a token.</td><td>small</td></tr>
+          <tr><td><a href="/api/load"><code>/api/load</code></a></td><td>How busy the site is</td><td>~0.2 kB</td></tr>
+          <tr><td><a href="/api/health"><code>/api/health</code></a></td><td>Liveness and cache age</td><td>~0.2 kB</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card" id="params">
+    <h2>Parameters</h2>
+    <p>These work on every endpoint they make sense for.</p>
+    <div class="table-scroll">
+      <table class="docs-table wrap">
+        <thead><tr><th>Parameter</th><th>Does</th><th>Default</th></tr></thead>
+        <tbody>
+          <tr id="event"><td><code>event</code></td><td>An event's slug, as in <code>/e/&lt;slug&gt;</code>. Answers for its place, models and warning areas. Unknown slug: <code>404</code>.</td><td>the venue</td></tr>
+          <tr><td><code>suit</code></td><td>What is worn: a preset or a list of parts (<a href="#suit">below</a>)</td><td><code>fullsuit</code></td></tr>
+          <tr><td><code>lang</code></td><td><code>en</code> or <code>de</code>, for text fields</td><td><code>en</code></td></tr>
+          <tr><td><code>hours</code></td><td>1 to 120, on <code>/forecast</code> and <code>/overview</code></td><td>24</td></tr>
+          <tr><td><code>wind_unit</code></td><td><code>mph</code> or <code>kn</code> adds converted wind fields. The km/h ones always stay.</td><td><code>kmh</code></td></tr>
         </tbody>
       </table>
     </div>
 
     <h3>Every response carries <code>meta</code></h3>
-    <p>So you can always tell where the numbers came from:</p>
     <ul class="docs-list">
-      <li><code>station_id</code>, <code>location</code>, <code>latitude</code>/<code>longitude</code>, <code>timezone</code>: what was measured, and where</li>
-      <li><code>generated_at</code>: ISO 8601 UTC</li>
-      <li><code>attribution</code>: the DWD credit you have to reproduce</li>
-      <li>
-        <code>degraded</code>: sources that were unreachable for <em>this</em>
-        response. We answer with what we have instead of failing, so
-        <strong>check this array</strong> before you treat a response as complete.
-      </li>
+      <li><code>station_id</code>, <code>location</code>, <code>latitude</code>/<code>longitude</code>, <code>timezone</code>: where the numbers are for</li>
+      <li><code>generated_at</code>: when, in ISO 8601 UTC</li>
+      <li><code>attribution</code>: the credit to show: every service whose data is in the answer (ECMWF data is CC&nbsp;BY&nbsp;4.0).</li>
+      <li><code>degraded</code>: sources that failed for this response. <strong>Check it</strong> before you treat a response as complete.</li>
     </ul>
   </section>
 
-  <section class="card" id="fsi">
-    <h2>The Fursuiting Index</h2>
+  <section class="card" id="point">
+    <h2>Forecast for any place</h2>
     <p>
-      The FSI is a 0 to 10 score for how safe and how pleasant it is to be in a
-      fullsuit outdoors. 0 is grim, 10 is perfect. It assumes no cooling vest and
-      no fans, so treat it as a hint rather than a verdict. Four weighted parts
-      feed it, and each one comes back with its own <code>score</code>,
-      <code>weight</code> and a plain <code>reason</code>:
+      <code>/api/v1/point</code> without a range: the next 24 hours. With one:
+      your event, and the hours around it. The <a href="/widget">widget</a> is
+      built on it.
+    </p>
+    <pre><code>curl "https://<span class="host">weatherfur.org</span>/api/v1/point?lat=53.5614&amp;lon=9.9811&amp;start=2027-08-20T14:00&amp;end=2027-08-20T18:00"</code></pre>
+    <ul class="docs-list">
+      <li>
+        <strong>Where:</strong> anywhere in the world. The hours come from this
+        site's chain of forecast models at that place (listed in
+        <code>models</code>), in the place's own <code>timezone</code>. The
+        nearest DWD MOSMIX station within 60&nbsp;km, if there is one, is named
+        in <code>station</code>. Leave out <code>lat</code>/<code>lon</code> for
+        the venue.
+      </li>
+      <li>
+        <strong>When:</strong> <code>start</code>/<code>end</code> in ISO 8601. A
+        bare date covers the whole day; a time without an offset is local time.
+        <code>margin</code> adds hours either side (default 4).
+        <code>in_range</code> marks your own hours, and <code>summary</code>
+        covers only those. Hours the forecast doesn't reach have
+        <code>score: null</code>.
+      </li>
+      <li>
+        <strong><code>status</code>:</strong> <code>live</code> (no range),
+        <code>complete</code>, <code>partial</code>, <code>pending</code> (too far
+        ahead; <code>available_from</code> says when) or <code>past</code>.
+      </li>
+      <li><strong>Warnings</strong> are attached only within 15&nbsp;km of the venue.</li>
+    </ul>
+    <p class="note">
+      A place nobody asked for in the last hour costs downloads from the
+      models, so new places are capped at 30 a minute across all callers
+      (<code>503</code> beyond). Places asked for lately are free. Please don't
+      walk the map.
+    </p>
+  </section>
+
+  <section class="card" id="fsi">
+    <h2>The score</h2>
+    <p>
+      0 to 10: how safe and pleasant it is outside in what you wear. It assumes
+      no cooling vest or fans, so it is a hint, not a verdict. Four parts feed
+      it, each returned with its <code>score</code>, <code>weight</code> and a
+      plain <code>reason</code>:
     </p>
     <div class="table-scroll">
-      <table class="docs-table">
-        <thead><tr><th><code>key</code></th><th>Weight</th><th>What it looks at</th></tr></thead>
+      <table class="docs-table prose">
+        <thead><tr><th><code>key</code></th><th>Weight</th><th>Looks at</th></tr></thead>
         <tbody>
-          <tr><td><code>thermal_humidity</code></td><td>50 %</td><td>Wet-bulb temperature plus sun load. The big one.</td></tr>
-          <tr><td><code>precipitation</code></td><td>30 %</td><td>Rain rate blended with the chance of rain, plus wet ground</td></tr>
-          <tr><td><code>wind</code></td><td>12 %</td><td>A light breeze is ideal. Still air and gales both hurt.</td></tr>
-          <tr><td><code>stickiness</code></td><td>8 %</td><td>Dew point. Above 15 °C the air feels clammy.</td></tr>
+          <tr><td><code>thermal_humidity</code></td><td>50 %</td><td>Wet-bulb temperature plus sun</td></tr>
+          <tr><td><code>precipitation</code></td><td>30 %</td><td>Rain rate and chance, wet ground</td></tr>
+          <tr><td><code>wind</code></td><td>12 %</td><td>A light breeze is best; still air and gales both hurt</td></tr>
+          <tr><td><code>stickiness</code></td><td>8 %</td><td>Dew point: clammy above 15 °C</td></tr>
         </tbody>
       </table>
     </div>
     <p>
-      <strong>It is not just a weighted mean.</strong> The score is the lower of
-      that mean and the <code>thermal_humidity</code> and
-      <code>precipitation</code> sub-scores, so neither dangerous heat nor rain
-      can be averaged away: without that, a perfect "it is not raining" would drag
-      a genuinely unsafe hour up into the middle of the scale. When one of the two
-      bites, the score is simply equal to that sub-score.
+      <strong>Not just a weighted mean:</strong> the score is the lowest of the
+      mean, <code>thermal_humidity</code> and <code>precipitation</code>, so
+      heat or rain can't be averaged away.
     </p>
+
+    <h3 id="suit">Suit profiles: <code>?suit=</code></h3>
+    <p>Every endpoint that returns a score takes it. Without it, the score is for a full suit.</p>
+    <div class="table-scroll">
+      <table class="docs-table prose">
+        <thead><tr><th><code>suit=</code></th><th>Means</th></tr></thead>
+        <tbody>
+          <tr><td><code>fullsuit</code></td><td>Head, body, hand paws, feet paws, tail</td></tr>
+          <tr><td><code>fullpartial</code></td><td>Head, hand paws, feet paws, tail</td></tr>
+          <tr><td><code>partial</code></td><td>Head, hand paws, tail</td></tr>
+          <tr><td><code>none</code></td><td>Ordinary clothes: an outdoor comfort score</td></tr>
+          <tr><td><code>head,tail</code></td><td>Any parts from <code>head</code>, <code>body</code>, <code>handpaws</code>, <code>feetpaws</code>, <code>tail</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Less suit means less heat stress, gentler rain and no penalty for still
+      air. Out of suit, wind chill counts. Thunderstorms and severe gusts cap the
+      score for everyone. <code>meta.suit</code> names the profile used; an
+      unknown part is a <code>422</code>.
+    </p>
+
     <h3>Switch on <code>band_key</code>, not <code>band</code></h3>
     <p>
-      <code>band</code> is translated text and changes with <code>?lang=</code>.
-      <code>band_key</code> stays put: <code>excellent</code>, <code>good</code>,
-      <code>fair</code>, <code>poor</code>, <code>bad</code>. Colours come from
-      <code>/api/v1/scale</code>, defined once on the server so your charts cannot
-      drift out of step with ours. An hour counts as suitable at or above
-      <code>suitable_from</code> (5.0).
+      <code>band</code> is translated. <code>band_key</code> is always one of
+      <code>excellent</code>, <code>good</code>, <code>fair</code>,
+      <code>poor</code>, <code>bad</code>. Take colours from
+      <code>/api/v1/scale</code> so yours match ours. An hour counts as suitable
+      from <code>suitable_from</code> (5.0).
     </p>
   </section>
 
   <section class="card" id="warnings">
     <h2>Warnings</h2>
-    <p>
-      <strong>Warnings do not change the index.</strong> They sit next to it and
-      you decide what to do with them. A warning covers a whole region for hours
-      at a time, so folding it into the score flattened the hour by hour detail
-      the forecast exists to show. The hazards that matter for suiting are already
-      measured per hour in the sub-scores. If you want them combined, do it
-      yourself from <code>/api/v1/warnings</code>.
-    </p>
-    <p>
-      <code>advance: true</code> marks a <em>Vorabinformation</em>. That is DWD
-      flagging possible severe weather before it is certain enough to warn on, so
-      please do not show it as a warning in force. This site draws it with red
-      diagonal hatching.
-    </p>
+    <ul class="docs-list">
+      <li><strong>They don't change the score.</strong> They sit beside it; combine them yourself if you need to.</li>
+      <li><code>hazard: false</code>: official, but no danger in suit. That is fog, which DWD warns about for traffic. Don't raise an alarm for it.</li>
+      <li><code>advance: true</code>: a DWD advance notice (<em>Vorabinformation</em>). Severe weather is possible but not certain, so don't show it as a warning in force.</li>
+    </ul>
     <p class="note">
       <code>headline</code>, <code>description</code> and <code>instruction</code>
-      are DWD's official wording and are <strong>always German</strong>, whatever
-      <code>lang</code> you ask for. Passing them through untouched is deliberate:
-      translating official safety text is not ours to do. Only <code>label</code>
-      is translated. Use <code>kind</code> and <code>severity</code> for logic.
+      are DWD's official text and always German. Only <code>label</code> is
+      translated. Use <code>kind</code> and <code>severity</code> for logic.
     </p>
   </section>
 
   <section class="card" id="limits">
-    <h2>Rate limit &amp; caching</h2>
-    <p>
-      <strong>100 requests per minute</strong> per client, on a sliding window.
-      Every response tells you where you stand:
-    </p>
+    <h2>Rate limit and caching</h2>
+    <p><strong>100 requests per minute</strong> per client, on a sliding window. Every response says where you stand:</p>
     <pre><code>X-RateLimit-Limit: 100
 X-RateLimit-Remaining: 97</code></pre>
     <p>
-      Go over and you get a <code>429</code> with a <code>Retry-After</code> header
-      and <code>retry_after_seconds</code> in the body. The pages themselves are
-      not limited, so a display board can never lock itself out of its own HTML.
+      Over the limit you get a <code>429</code> with <code>Retry-After</code>.
+      Pages are never limited.
     </p>
     <h3>Please cache</h3>
-    <p>
-      The limit is a politeness ceiling, not a challenge. Polling faster buys you
-      nothing, because the upstream data does not move that fast. Every response
-      carries an honest <code>Cache-Control</code> you can just obey.
-    </p>
+    <p>Polling faster than the data changes gains nothing. Every response has an honest <code>Cache-Control</code>.</p>
     <div class="table-scroll">
       <table class="docs-table">
         <thead><tr><th>Source</th><th>DWD publishes</th><th>We cache</th></tr></thead>
         <tbody>
-          <tr><td>Station observations</td><td>hourly</td><td>10 min</td></tr>
-          <tr><td>MOSMIX point forecast</td><td>every ~6 h</td><td>30 min</td></tr>
+          <tr><td>Station readings</td><td>hourly</td><td>10 min</td></tr>
+          <tr><td>Forecast</td><td>every ~6 h</td><td>30 min</td></tr>
           <tr><td>Warnings</td><td>every few minutes</td><td>3 min</td></tr>
         </tbody>
       </table>
     </div>
-    <p>Once a minute is plenty. This site's own frontend refreshes every five minutes.</p>
   </section>
 
   <section class="card" id="errors">
     <h2>Errors</h2>
     <div class="table-scroll">
-      <table class="docs-table">
+      <table class="docs-table prose">
         <thead><tr><th>Status</th><th>Meaning</th></tr></thead>
         <tbody>
-          <tr><td><code>422</code></td><td>A parameter failed validation, e.g. <code>lang=fr</code>, <code>wind_unit=mps</code>, or <code>hours</code> outside 1…120</td></tr>
-          <tr><td><code>429</code></td><td>Rate limited. The body has <code>retry_after_seconds</code></td></tr>
-          <tr><td><code>503</code></td><td>No usable DWD data at all right now</td></tr>
+          <tr><td><code>401</code></td><td>Missing or wrong token when sending a measurement</td></tr>
+          <tr><td><code>404</code></td><td>Unknown <code>event</code>, or no station near the point</td></tr>
+          <tr><td><code>422</code></td><td>A parameter failed validation, e.g. <code>lang=fr</code> or <code>suit=wings</code></td></tr>
+          <tr><td><code>429</code></td><td>Rate limited. The body has <code>retry_after_seconds</code>.</td></tr>
+          <tr><td><code>503</code></td><td>No usable DWD data right now</td></tr>
         </tbody>
       </table>
     </div>
     <p>
-      One source being down is not an error. The JSON endpoints still answer with
-      everything else and name the casualty in <code>meta.degraded</code>. A failed
-      refresh also falls back to the last good value, so you may get slightly stale
-      data rather than none. That is why <code>generated_at</code> and
-      <code>observed_at</code> are worth reading.
+      One source being down is not an error: you get everything else, with the
+      missing source in <code>meta.degraded</code>. A failed refresh falls back
+      to the last good value, so check <code>generated_at</code> and
+      <code>observed_at</code>.
     </p>
   </section>
 
   <section class="card" id="terms">
-    <h2>Attribution &amp; fair use</h2>
+    <h2>Attribution and fair use</h2>
     <p>
-      All weather data comes from <strong>Deutscher Wetterdienst (DWD)</strong> and
-      is used under
-      <a href="https://www.dwd.de/DE/service/copyright/copyright_node.html" rel="noopener">GeoNutzV</a>.
-      If you republish it, <strong>credit DWD</strong>. The exact string is in
-      <code>meta.attribution</code> of every response.
+      Weather data is from <strong>Deutscher Wetterdienst (DWD)</strong>, used
+      under <a href="https://www.dwd.de/DE/service/copyright/copyright_node.html" rel="noopener">GeoNutzV</a>,
+      and from the other models in the chain: ECMWF (CC&nbsp;BY&nbsp;4.0), NOAA,
+      Météo-France and the Met Office, through Open-Meteo. If you republish
+      it, <strong>credit every one named</strong>. The exact text is in
+      <code>attribution</code>; the full list is on
+      <a href="/attributions">Attributions</a>.
     </p>
     <p>
-      This is the official Eurofurence weather site. It is not an official DWD
-      service, and the index is advice, not a safety certification:
-      <strong>heat exhaustion is real, and no number replaces your
-      own judgement or a headless break.</strong> Please do not lean on it for
-      decisions where being wrong matters.
+      Weatherfur is a volunteer project: not for profit, not a convention's
+      official site and not a DWD service. The score is advice, not a safety
+      rating. <strong>Heat exhaustion is real, and no number replaces your own
+      judgement or a headless break.</strong>
     </p>
     <p>
-      If you build something with it, that is genuinely welcome. Just cache, and
-      set a <code>User-Agent</code> so a runaway script can be told apart from a
-      person.
+      Building something with it? Welcome! Cache, and set a
+      <code>User-Agent</code> so a runaway script can be told apart from a person.
     </p>
   </section>
 
 </main>
 
 <footer class="site-footer">
+  <ul class="footer-links">
+    <li><a href="/">All events</a></li>
+    <li><a href="/guide">Description of the site</a></li>
+    <li><a href="/widget">Widget</a></li>
+    <li><a href="/docs">Reference</a></li>
+    <li><a href="https://github.com/laffiesphere/Weatherfur" rel="noopener">Source code</a></li>
+    <li><a href="/attributions">Attributions</a></li>
+  </ul>
   <p>
-    <a href="/">← Weather overview</a> ·
-    <a href="/docs">Interactive API docs</a> ·
-    <a href="/display">ConOps display</a>
-  </p>
-  <p>
-    Weather data: <a href="https://opendata.dwd.de" rel="noopener">Deutscher Wetterdienst (DWD)</a>.
-    Built by <strong>laffiesphere</strong> ·
-    <a href="https://github.com/laffiesphere/EurofurenceWeather" rel="noopener">source</a>.
+    Weather data: DWD, ECMWF, NOAA, Météo-France, the Met Office and more, see <a href="/attributions">Attributions</a>.
+    Built by <strong>laffiesphere</strong>.
   </p>
 </footer>
 
-<!-- The samples are written for the convention's hostname, because that is the
-     one most readers arrive on. Anyone reading this page on the other name gets
-     the commands rewritten to it, so a copied line works where they are rather
-     than sending them across to the other door of the same building. -->
+<!-- The samples name the public host; on any other one (a self-hosted
+     instance, the LAN preview) they are rewritten to it, so a copied line works
+     where it was copied. -->
 <script>
   (function () {
     var here = location.host;

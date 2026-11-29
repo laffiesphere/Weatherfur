@@ -7,11 +7,11 @@ window.EFW = (function () {
   /* Fallback scale, replaced by setBands() with the one the API publishes so
      the colours are defined in exactly one place (app/fsi.py). */
   let SCALE = [
-    { min: 8.5, color: '#40ad3e', label: 'Excellent' },
-    { min: 7.0, color: '#7cc243', label: 'Good' },
-    { min: 5.0, color: '#ffd633', label: 'Fair' },
-    { min: 3.0, color: '#ff8a3d', label: 'Poor' },
-    { min: 0.0, color: '#f13ca3', label: 'Bad' },
+    { min: 8.5, key: 'excellent', color: '#40ad3e', label: 'Excellent' },
+    { min: 7.0, key: 'good', color: '#7cc243', label: 'Good' },
+    { min: 5.0, key: 'fair', color: '#ffd633', label: 'Fair' },
+    { min: 3.0, key: 'poor', color: '#ff8a3d', label: 'Poor' },
+    { min: 0.0, key: 'bad', color: '#f13ca3', label: 'Bad' },
   ];
 
   function setBands(bands) {
@@ -24,8 +24,13 @@ window.EFW = (function () {
   }
 
   function scoreLabel(score) {
-    for (const band of SCALE) if (score >= band.min) return band.label;
-    return SCALE[SCALE.length - 1].label;
+    return band(score).label;
+  }
+
+  /** The whole band a score falls in: key, label, colour and advice. */
+  function band(score) {
+    for (const entry of SCALE) if (score >= entry.min) return entry;
+    return SCALE[SCALE.length - 1];
   }
 
   function bands() {
@@ -78,9 +83,23 @@ window.EFW = (function () {
     return onDark >= onLight ? DARK_INK : '#ffffff';
   }
 
-  /** The start of the hour an ISO timestamp falls in, as epoch milliseconds. */
+  /**
+   * The start of the hour an ISO timestamp (or Date) falls in, as epoch milliseconds.
+   *
+   * Rounded with the UTC offset in force at that instant, not with
+   * setMinutes(0): on the night the clocks go back, 02:00-03:00 happens twice,
+   * and setMinutes turns 02:25 CET into "02:00 local", which JavaScript reads as
+   * the first 02:00 (CEST). Both 02:00 forecasts then shared one key, the second
+   * one's slot was drawn empty and the now line sat an hour early.
+   */
   function hourStart(iso) {
-    return new Date(iso).setMinutes(0, 0, 0);
+    const at = new Date(iso).getTime();
+    // The page's clock (EFW_I18N.setZone), so a half-hour zone's hours start
+    // at :30 UTC where the place starts them.
+    const ahead = window.EFW_I18N && EFW_I18N.offsetAt
+      ? EFW_I18N.offsetAt(at)
+      : -new Date(at).getTimezoneOffset() * 60 * 1000;
+    return Math.floor((at + ahead) / HOUR_MS) * HOUR_MS - ahead;
   }
 
   /** Longest run of missing hours worth drawing rather than skipping over. */
@@ -126,7 +145,7 @@ window.EFW = (function () {
   function outlook(series, ahead = 24, behind = 6) {
     if (!series || !series.length) return [];
     const hours = contiguous(series);
-    const now = new Date().setMinutes(0, 0, 0);
+    const now = hourStart(Date.now());
     const first = hours.findIndex((entry) => hourStart(entry.time) >= now);
     if (first === -1) return hours.slice(-ahead); // every hour we have is past
     return hours.slice(Math.max(0, first - behind), first + ahead);
@@ -148,6 +167,8 @@ window.EFW = (function () {
    *                  onSelect   - called with (entry, index) when a bar is picked
    *                  selected   - ISO time of the bar to show as picked
    *                  emptyLabel - tooltip for an hour with no forecast
+   *                  tempLine   - draw the temperature over the bars
+   *                  formatTemp - degrees -> label for that line ("5°")
    */
   function renderStrip(host, series, options = {}) {
     const {
@@ -172,13 +193,13 @@ window.EFW = (function () {
     host.classList.toggle('is-pickable', Boolean(onSelect));
 
     const now = Date.now();
-    const nowHour = new Date().setMinutes(0, 0, 0);
+    const nowHour = hourStart(Date.now());
     const columns = [];
 
     series.forEach((entry, index) => {
       const time = new Date(entry.time);
       const startsAt = hourStart(entry.time);
-      const hour = time.getHours();
+      const hour = window.EFW_I18N && EFW_I18N.hourOf ? EFW_I18N.hourOf(time) : time.getHours();
       const score = entry.score;
       const missing = score === null || score === undefined;
 
@@ -196,11 +217,11 @@ window.EFW = (function () {
       const temperature =
         entry.temperature === null || entry.temperature === undefined
           ? ''
-          : ` · ${Math.round(entry.temperature)} °C`;
+          : `, ${window.EFW_I18N ? EFW_I18N.temp(entry.temperature, 0) : `${Math.round(entry.temperature)} °C`}`;
       const clock = `${String(hour).padStart(2, '0')}:00`;
       column.title = missing
-        ? `${clock} — ${emptyLabel}`
-        : `${clock} — ${score.toFixed(1)} ${entry.label || scoreLabel(score)}${temperature}`;
+        ? `${clock}: ${emptyLabel}`
+        : `${clock}: ${score.toFixed(1)} ${entry.label || scoreLabel(score)}${temperature}`;
 
       if (onSelect && !missing) {
         column.tabIndex = 0;
@@ -233,7 +254,9 @@ window.EFW = (function () {
       if (options.values && !missing) {
         const value = document.createElement('b');
         value.className = 'fsi-value';
-        value.textContent = score.toFixed(1);
+        // A perfect hour is "10", not "10.0": four characters do not fit in a
+        // bar a 28-hour chart leaves room for.
+        value.textContent = score >= 9.95 ? '10' : score.toFixed(1);
         // Ink measured against the bar colour: the scale runs from green
         // through amber to pink, and amber needs dark text.
         value.style.color = contrastText(entry.color || scoreColor(score));
@@ -250,8 +273,6 @@ window.EFW = (function () {
       columns.push(column);
     });
 
-    if (markNow) drawNowLine(columns, series);
-
     // Warnings sit above the bars, best/worst below: two separate concerns.
     delete host.dataset.warnRows;
     host.style.removeProperty('--warn-rows');
@@ -260,10 +281,105 @@ window.EFW = (function () {
     // Only reserve room for the warning track if one was actually drawn -- a
     // warning that covers no hour we are showing should cost no space.
     const warned =
-      options.warnings?.length && drawRanges(host, series, options.warnings, 'warn-track');
-    if (options.ranges?.length) drawRanges(host, series, options.ranges, 'ranges');
+      options.warnings && options.warnings.length && drawRanges(host, series, options.warnings, 'warn-track');
+    if (options.ranges && options.ranges.length) drawRanges(host, series, options.ranges, 'ranges');
     host.classList.toggle('has-warnings', Boolean(warned));
+
+    // The temperature line and the "now" mark measure the bars, so they come
+    // last: the warning track above pushes the bars down, and a line drawn
+    // before it stayed where the bars had been (2026-11-24).
+    if (options.tempLine) drawTempLine(host, columns, series, options.formatTemp);
+    if (markNow) drawNowLine(columns, series);
   }
+
+  /**
+   * The temperature over the bars, as one thin line: where the score dips,
+   * the line shows whether the warmth did it. On a scale of its own, at
+   * least four degrees tall so a flat day draws a flat line, and coloured by
+   * the temperature. Labelled at its warmest and its coldest hour. A gap in
+   * the forecast is a gap in the line.
+   */
+  function drawTempLine(host, columns, series, formatTemp) {
+    const label = formatTemp || ((t) => `${Math.round(t)}°`);
+    if (!host.clientHeight) return; // hidden: nothing to measure against
+    const points = columns.map((column, index) => {
+      const t = series[index] && series[index].temperature;
+      if (typeof t !== 'number' || !Number.isFinite(t)) return null;
+      return { x: column.offsetLeft + column.offsetWidth / 2, top: column.offsetTop, h: column.offsetHeight, t };
+    });
+    const known = points.filter(Boolean);
+    if (known.length < 2) return;
+
+    let lo = Math.min.apply(null, known.map((p) => p.t));
+    let hi = Math.max.apply(null, known.map((p) => p.t));
+    const mid = (lo + hi) / 2;
+    const range = Math.max(hi - lo, 4);
+    lo = mid - range / 2;
+    hi = mid + range / 2;
+    for (const p of known) p.y = p.top + p.h * (0.14 + 0.62 * (1 - (p.t - lo) / (hi - lo)));
+
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'temp-line');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('width', String(host.scrollWidth));
+    svg.setAttribute('height', String(host.clientHeight));
+
+    // Coloured along its length by the temperature at each hour.
+    const first = known[0].x;
+    const last = known[known.length - 1].x;
+    const gradientId = `temp-${(tempLineSeq += 1)}`;
+    const gradient = document.createElementNS(NS, 'linearGradient');
+    gradient.setAttribute('id', gradientId);
+    gradient.setAttribute('gradientUnits', 'userSpaceOnUse');
+    gradient.setAttribute('x1', String(first));
+    gradient.setAttribute('x2', String(last > first ? last : first + 1));
+    gradient.setAttribute('y1', '0');
+    gradient.setAttribute('y2', '0');
+    for (const p of known) {
+      const stop = document.createElementNS(NS, 'stop');
+      stop.setAttribute('offset', String(last > first ? (p.x - first) / (last - first) : 0));
+      stop.setAttribute('stop-color', tempColor(p.t));
+      gradient.append(stop);
+    }
+    const defs = document.createElementNS(NS, 'defs');
+    defs.append(gradient);
+    svg.append(defs);
+
+    // One path per unbroken run of hours.
+    let d = '';
+    let pen = false;
+    for (const p of points) {
+      if (!p) {
+        pen = false;
+        continue;
+      }
+      d += `${pen ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)} `;
+      pen = true;
+    }
+    for (const cls of ['halo', 'stroke']) {
+      const path = document.createElementNS(NS, 'path');
+      path.setAttribute('class', cls);
+      path.setAttribute('d', d.trim());
+      if (cls === 'stroke') path.setAttribute('stroke', `url(#${gradientId})`);
+      svg.append(path);
+    }
+    host.append(svg);
+
+    // The warmest hour above the line, the coldest under it.
+    const warm = known.reduce((a, b) => (b.t > a.t ? b : a));
+    const cold = known.reduce((a, b) => (b.t < a.t ? b : a));
+    const marks = Math.round(warm.t) === Math.round(cold.t) ? [[warm, 'is-high']] : [[warm, 'is-high'], [cold, 'is-low']];
+    for (const [p, cls] of marks) {
+      const tag = document.createElement('span');
+      tag.className = `temp-tag ${cls}`;
+      tag.textContent = label(p.t);
+      tag.style.left = `${p.x}px`;
+      tag.style.top = `${p.y}px`;
+      host.append(tag);
+    }
+  }
+  let tempLineSeq = 0;
 
   /**
    * A red line at the current minute.
@@ -369,7 +485,7 @@ window.EFW = (function () {
       chip.title = overflow
         .map(({ range }) => range.title || (range.labels || [])[0] || '')
         .filter(Boolean)
-        .join(' · ');
+        .join('\n');
       rowElements[rowElements.length - 1].append(chip);
     }
 
@@ -392,7 +508,7 @@ window.EFW = (function () {
    * and if none of them fits, hang the label off whichever side has space.
    */
   function fitLabel(span, row, range, leftPct, widthPct) {
-    const variants = range.labels?.length ? range.labels : [range.label || ''];
+    const variants = range.labels && range.labels.length ? range.labels : [range.label || ''];
     const fits = () => span.scrollWidth <= span.clientWidth + 1;
 
     // Nothing to measure against (a chart drawn while its page is still
@@ -430,6 +546,34 @@ window.EFW = (function () {
   }
 
   /**
+   * Whether a warning is a danger to someone in a suit. Fog is not: DWD warns
+   * for it because of traffic, and on foot in a fursuit it is cool, still and
+   * dry. The server says so per warning (`hazard`); a payload from before that
+   * field existed is judged by its kind.
+   */
+  function isHazard(warning) {
+    if (!warning) return false;
+    if (warning.hazard === false) return false;
+    return warning.kind !== 'fog';
+  }
+
+  /**
+   * Whether an official warning that is a real hazard is in force at any point
+   * of [from, to) -- the hour the index panel is showing. An advance notice
+   * (Vorabinformation) does not count: it is DWD saying severe weather is
+   * possible, not that it is here. Neither does fog (see isHazard). A warning
+   * without an end runs until DWD withdraws it.
+   */
+  function hazardDuring(warnings, from, to) {
+    return (warnings || []).some((warning) => {
+      if (warning.advance || !warning.start || !isHazard(warning)) return false;
+      const start = new Date(warning.start).getTime();
+      const end = warning.end ? new Date(warning.end).getTime() : Infinity;
+      return start < to && end > from;
+    });
+  }
+
+  /**
    * Turn warnings into chart ranges. A Vorabinformation is drawn hatched in red:
    * it is DWD flagging possible severe weather, not a warning in force, and the
    * two must not look alike.
@@ -440,30 +584,195 @@ window.EFW = (function () {
       .filter((warning) => warning.start)
       .map((warning) => {
         const name = warning.event_en || warning.event;
+        // Fog gets its own glyph rather than the alarm sign: listed, not raised.
+        const mark = isHazard(warning) ? '⚠' : '🌫';
         return {
           start: warning.start,
           end: warning.end,
           kind: 'warn',
           hatched: Boolean(warning.advance),
-          color: warning.advance ? '#e53935' : warning.color,
+          // Harmless ones in the site's quiet lilac rather than DWD's yellow.
+          color: warning.advance ? '#e53935' : isHazard(warning) ? warning.color : '#8f76f4',
           // Longest first; a one-hour warning keeps just the glyph, or moves
           // its wording out beside the band.
-          labels: withLabel ? [`⚠ ${name}`, '⚠'] : [''],
-          outsideLabel: withLabel ? `⚠ ${name}` : '',
-          title: [warning.event_en || warning.event, warning.headline].filter(Boolean).join(' — '),
+          labels: withLabel ? [`${mark} ${name}`, mark] : [''],
+          outsideLabel: withLabel ? `${mark} ${name}` : '',
+          title: [warning.event_en || warning.event, warning.headline].filter(Boolean).join('\n'),
         };
       });
   }
 
+  /**
+   * The furcasters' warnings as chart ranges (2026-11-21): on the same track
+   * as DWD's, in their traffic light's colour with a dashed edge, so they
+   * never pass for an official warning. Words only, no emojis.
+   */
+  function furcasterRanges(list, options = {}) {
+    const { withLabel = true } = options;
+    return (list || [])
+      .filter((item) => item.start)
+      .map((item) => ({
+        start: item.start,
+        end: item.end,
+        kind: 'furcaster',
+        color: item.color,
+        labels: withLabel ? [item.title, 'Furcaster', ''] : [''],
+        outsideLabel: withLabel ? item.title : '',
+        title: `${item.title}\n${item.author}, furcaster`,
+      }));
+  }
+
+  /* ------------------------------------------------------- one-line bars */
+
+  /** Mix two #rrggbb colours, t = 0..1 of the way from a to b. */
+  function mix(a, b, t) {
+    const ha = normaliseHex(a);
+    const hb = normaliseHex(b);
+    if (!ha || !hb) return a;
+    const out = [0, 2, 4].map((i) => {
+      const x = parseInt(ha.slice(i, i + 2), 16);
+      const y = parseInt(hb.slice(i, i + 2), 16);
+      return Math.round(x + (y - x) * t)
+        .toString(16)
+        .padStart(2, '0');
+    });
+    return `#${out.join('')}`;
+  }
+
+  /* Temperature on the lab's colours: cold blue, cool mint, mild lime, warm
+     amber, hot magenta. Fixed anchors in °C, so 20° is the same colour on every
+     row and every day -- the scale says something on its own. */
+  const TEMP_STOPS = [
+    [-5, '#7fb2ff'],
+    [6, '#07fdb3'],
+    [15, '#c5f411'],
+    [23, '#ffb02e'],
+    [30, '#ff05cd'],
+  ];
+
+  function tempColor(celsius) {
+    if (celsius === null || celsius === undefined || Number.isNaN(celsius)) return null;
+    if (celsius <= TEMP_STOPS[0][0]) return TEMP_STOPS[0][1];
+    for (let i = 1; i < TEMP_STOPS.length; i += 1) {
+      const [hi, hiColor] = TEMP_STOPS[i];
+      const [lo, loColor] = TEMP_STOPS[i - 1];
+      if (celsius <= hi) return mix(loColor, hiColor, (celsius - lo) / (hi - lo));
+    }
+    return TEMP_STOPS[TEMP_STOPS.length - 1][1];
+  }
+
+  /* Rain chance as light blue whose strength is the chance itself: clear at 0,
+     full from 80 % on -- by then it is a plan, not a possibility. */
+  const RAIN_RGB = '124, 200, 255';
+  const RAIN_FULL_AT = 80;
+
+  function rainColor(percent) {
+    if (percent === null || percent === undefined) return null;
+    const alpha = Math.max(0, Math.min(1, percent / RAIN_FULL_AT));
+    return `rgba(${RAIN_RGB}, ${alpha.toFixed(3)})`;
+  }
+
+  /**
+   * A thick, rounded, one-line bar: one slot per hour, each its own colour.
+   *
+   * The same hours as a bar chart, folded into a single line -- the shape of a
+   * day at a glance, small enough to sit in a row of a list or in somebody
+   * else's sidebar. Hard edges between hours rather than a smooth fade: a fade
+   * from green to amber passes through colours that are no band at all.
+   *
+   * @param host     element to draw into (cleared first)
+   * @param slots    [{time, score?, ...}] one per hour, in order
+   * @param options  color     - slot -> CSS colour, or null for "no data"
+   *                 markNow   - dim the hours gone by and mark this minute
+   *                 range     - {start, end} ISO: the hours that matter; the
+   *                             rest is drawn as margin either side
+   *                 title     - slot -> tooltip text for the whole bar's label
+   *                 label     - accessible name for the bar
+   */
+  function renderPill(host, slots, options = {}) {
+    const { color = (slot) => (slot.score === null || slot.score === undefined ? null : slot.color || scoreColor(slot.score)) } = options;
+    host.innerHTML = '';
+    host.classList.add('pill');
+    if (!slots || !slots.length) return;
+
+    const n = slots.length;
+    const stops = [];
+    slots.forEach((slot, index) => {
+      const c = color(slot) || 'transparent';
+      const a = ((index / n) * 100).toFixed(3);
+      const b = (((index + 1) / n) * 100).toFixed(3);
+      stops.push(`${c} ${a}%`, `${c} ${b}%`);
+    });
+    const fill = document.createElement('span');
+    fill.className = 'pill-fill';
+    fill.style.backgroundImage = `linear-gradient(90deg, ${stops.join(', ')})`;
+    host.append(fill);
+
+    const first = hourStart(slots[0].time);
+    const span = n * HOUR_MS;
+    const at = (ms) => Math.max(0, Math.min(100, ((ms - first) / span) * 100));
+
+    if (options.range) {
+      const left = at(new Date(options.range.start).getTime());
+      const right = at(new Date(options.range.end).getTime());
+      if (left > 0) {
+        const before = document.createElement('span');
+        before.className = 'pill-margin';
+        before.style.left = '0';
+        before.style.width = `${left}%`;
+        host.append(before);
+      }
+      if (right < 100) {
+        const after = document.createElement('span');
+        after.className = 'pill-margin';
+        after.style.left = `${right}%`;
+        after.style.width = `${100 - right}%`;
+        host.append(after);
+      }
+      const core = document.createElement('span');
+      core.className = 'pill-range';
+      core.style.left = `${left}%`;
+      core.style.width = `${right - left}%`;
+      host.append(core);
+    }
+
+    if (options.markNow) {
+      const now = Date.now();
+      if (now > first) {
+        const past = document.createElement('span');
+        past.className = 'pill-past';
+        past.style.width = `${at(now)}%`;
+        host.append(past);
+      }
+      if (now >= first && now < first + span) {
+        const tick = document.createElement('span');
+        tick.className = 'pill-now';
+        tick.style.left = `${at(now)}%`;
+        host.append(tick);
+      }
+    }
+    if (options.label) {
+      host.setAttribute('role', 'img');
+      host.setAttribute('aria-label', options.label);
+    }
+  }
+
   return {
     scoreColor,
+    tempColor,
+    rainColor,
+    renderPill,
+    isHazard,
     scoreLabel,
+    band,
     contrastText,
     luminance,
     hourStart,
     outlook,
     renderStrip,
     warningRanges,
+    furcasterRanges,
+    hazardDuring,
     bands,
     setBands,
   };

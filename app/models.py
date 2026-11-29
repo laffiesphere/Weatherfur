@@ -17,6 +17,11 @@ def _clean(value: Any) -> Any:
     return value
 
 
+#: ``WeatherPoint.source`` values that are measurements, not forecasts. "poi"
+#: is the DWD station report; forecasts carry their model's id.
+OBSERVED_SOURCES = frozenset({"poi"})
+
+
 @dataclass
 class WeatherPoint:
     """One point in time -- either an observation or a forecast step.
@@ -66,6 +71,9 @@ class Warning:
     start: Optional[datetime] = None
     end: Optional[datetime] = None
     color: str = "#facc15"
+    #: False for a warning that is official but harmless to someone in a suit
+    #: (fog). Listed like any other, but it never sets the mascot to "danger".
+    hazard: bool = True
 
     def to_dict(self) -> Dict[str, Any]:
         return _clean(asdict(self))

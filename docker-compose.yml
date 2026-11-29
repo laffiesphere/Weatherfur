@@ -1,3 +1,7 @@
+# Fixed project name: the folder was renamed (EurofurenceWeather -> Weatherfur),
+# and the live container must stay the same Compose project.
+name: eurofurenceweather
+
 services:
   eurofurence-weather:
     build:
@@ -11,6 +15,14 @@ services:
     ports:
       - "8000:8000"
     mem_limit: 1g
+    # This instance's own files: a config.json or events.json put here wins
+    # over the ones baked into the image, and events.json is re-read when it
+    # changes, without a restart. Empty, the bundled ones are used.
+    volumes:
+      - ./data:/data
+    # As the owner of data/ on the host, so the container can write its store
+    # (downloaded model runs) and grid files there.
+    user: "${UID:-1000}:${GID:-1000}"
     environment:
       EFW_STATION_ID: "10147"          # Hamburg-Fuhlsbuettel
       EFW_WARNCELLS: "102000000"       # Hansestadt Hamburg
@@ -18,6 +30,9 @@ services:
       EFW_FORECAST_HOURS: "120"
       EFW_BUSY_AT: "40"
       EFW_CROWDED_AT: "80"
+      # Lets your own sensors post readings. Set it in a .env file beside this
+      # one (gitignored), never here; empty means nobody can post.
+      EFW_MEASUREMENT_TOKEN: "${EFW_MEASUREMENT_TOKEN:-}"
       TZ: "Europe/Berlin"
     logging:
       driver: json-file

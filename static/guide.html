@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Description of the site – Weatherfur</title>
+  <meta name="description" content="What Weatherfur is and how it works for organisers: event pages, info kiosk, widget, API, furcasters and running your own instance. And what every number on the site means.">
+  <meta name="theme-color" content="#0e1116">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <script src="/ab.js"></script>
+  <script src="/theme.js"></script>
+  <script src="/nav.js" defer></script>
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/press.css">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/overview.css">
+</head>
+<body class="guide-page">
+<div class="backdrop" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">Weather<b>fur</b></span>
+    </a>
+    <nav class="site-nav" aria-label="Pages">
+      <a href="/" data-i18n="nav.events">All events</a>
+      <a href="/guide" class="active" aria-current="page" data-i18n="nav.guide">Description of the site</a>
+      <a href="/api-docs" data-i18n="nav.api">API</a>
+    </nav>
+    <div class="topbar-end">
+      <!-- Light or dark (static/theme.js): the device's own setting until clicked. -->
+      <button type="button" class="theme-btn" id="theme-toggle" aria-label="Switch to light mode">
+        <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M4.6 4.6l1.7 1.7M17.7 17.7l1.7 1.7M2.5 12h2.4M19.1 12h2.4M4.6 19.4l1.7-1.7M17.7 6.3l1.7-1.7"/></svg>
+        <svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
+      </button>
+      <div class="lang-switch" role="group" id="lang-switch" aria-label="Language">
+        <button type="button" data-lang="en" aria-label="English" title="English"><svg class="flag" viewBox="0 0 60 30" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><clipPath id="uj-a"><path d="M0 0v30h60V0z"/></clipPath><clipPath id="uj-b"><path d="M30 15h30v15zv15H0zH0V0zV0h30z"/></clipPath><g clip-path="url(#uj-a)"><path d="M0 0v30h60V0z" fill="#012169"/><path d="M0 0l60 30m0-30L0 30" stroke="#fff" stroke-width="6"/><path d="M0 0l60 30m0-30L0 30" clip-path="url(#uj-b)" stroke="#c8102e" stroke-width="4"/><path d="M30 0v30M0 15h60" stroke="#fff" stroke-width="10"/><path d="M30 0v30M0 15h60" stroke="#c8102e" stroke-width="6"/></g></svg></button>
+        <button type="button" data-lang="de" aria-label="Deutsch" title="Deutsch"><svg class="flag" viewBox="0 0 5 3" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M0 0h5v1H0z" fill="#000"/><path d="M0 1h5v1H0z" fill="#dd0000"/><path d="M0 2h5v1H0z" fill="#ffce00"/></svg></button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- The description of the site (was the weather guide; renamed and moved
+     under For organisers 2026-11-28): first what the site is and does for an
+     organiser, with running an instance, then every number in plain words.
+     The same page twice, once per language. Long prose reads better written
+     as a whole in each language than stitched together from string keys. -->
+
+<main class="guide-main">
+
+<article class="guide" data-lang="en">
+  <header class="site-header">
+    <h1 class="title">Description of the site</h1>
+    <p class="ov-tagline">What Weatherfur is, how it works and what it does for your event. Below that, every number on the site in plain words.</p>
+  </header>
+
+  <nav class="card guide-toc" aria-label="Contents">
+    <p class="guide-toc-head">For organisers</p>
+    <a href="#en-what">What it is</a>
+    <a href="#en-how">How it works</a>
+    <a href="#en-get">What your event gets</a>
+    <a href="#en-furcasters">Furcasters</a>
+    <a href="#en-listed">Getting listed</a>
+    <a href="#en-selfhost">Running your own</a>
+    <p class="guide-toc-head">Reading the numbers</p>
+    <a href="#en-index">The score</a>
+    <a href="#en-parts">What counts</a>
+    <a href="#en-read">Reading a forecast</a>
+    <a href="#en-suits">Suits</a>
+    <a href="#en-warnings">Warnings</a>
+    <a href="#en-safe">Staying safe</a>
+    <a href="/attributions">Attributions</a>
+  </nav>
+
+  <h2 class="guide-part" id="en-organisers">For organisers</h2>
+
+  <section class="card" id="en-what">
+    <h2>What Weatherfur is</h2>
+    <p>
+      Weather for furry conventions and events, <strong>in suit or out</strong>.
+      It answers the question everybody at a con asks: can I go outside in what
+      I am wearing, and when? Fursuiters, partial suiters and people in ordinary
+      clothes each get their own score for every hour of your event.
+    </p>
+    <p>
+      It is a volunteer project: free, open source (MIT) and not run for profit.
+      Your attendees need no app and no account. It is a website that works on
+      any phone, and it keeps showing the last forecast it loaded when the con
+      Wi-Fi is overloaded, with how old it is.
+    </p>
+  </section>
+
+  <section class="card" id="en-how">
+    <h2>How it works</h2>
+    <dl class="guide-kv">
+      <dt>Your event</dt>
+      <dd>
+        Weatherfur needs your event's name, its dates, the venue on a map, your
+        website and your logo. Nothing else. A convention also gets an arrival
+        day before and a departure day after its own days.
+      </dd>
+      <dt>The forecast</dt>
+      <dd>
+        For the venue, the site takes the point forecast of a nearby weather
+        station (DWD MOSMIX, in and around Germany) and the weather models the
+        instance has chosen for its area: DWD ICON, ECMWF, NOAA GFS,
+        Météo-France ARPEGE and AROME, the Met Office. Rain chances come from
+        <strong>ensembles</strong>: the same model run many times with slightly
+        different starts, and counted. New runs are fetched as they come out,
+        several times a day.
+      </dd>
+      <dt>The score</dt>
+      <dd>
+        Every hour is scored from 0 to 10 for each outfit: heat, rain, wind and
+        humidity, weighed by how much suit someone wears
+        (<a href="#en-index">the score</a> explains it). Days and the whole event
+        are scored from their hours.
+      </dd>
+      <dt>How far ahead</dt>
+      <dd>
+        More than two weeks before your first day, your page shows the
+        <strong>Crystal ball</strong>: one look per week at what your dates were
+        like over the past 20 years, nudged by ECMWF's long-range outlook. The
+        page says plainly that this is not a forecast. <strong>14 days
+        before</strong> your first day the forecast opens, day by day and hour by
+        hour. Hourly forecasts reach about ten days; the days beyond keep the
+        weekly outlook until the forecast reaches them.
+      </dd>
+      <dt>Right now</dt>
+      <dd>
+        While the event is on, the page adds the weather right now and the next
+        24 hours. "Right now" is measured: at the event's station, or at the
+        nearest station or airport that reported in the last two hours, within
+        40 km. Sensors of your own at the venue can post readings too.
+      </dd>
+      <dt>Warnings</dt>
+      <dd>
+        Official DWD warnings for the venue's district (in Germany), and your
+        furcasters' warnings, each marked as what it is.
+      </dd>
+      <dt>Keeping up</dt>
+      <dd>
+        Pages refresh by themselves. Nobody has to press anything during the
+        con; the info kiosk runs all day on its own.
+      </dd>
+    </dl>
+  </section>
+
+  <section class="card" id="en-get">
+    <h2>What your event gets</h2>
+    <dl class="guide-kv">
+      <dt>Its own page</dt>
+      <dd>
+        <code>/e/&lt;your-event&gt;</code>: your days with their scores for each
+        outfit, the hours behind each day, what to bring, warnings, and the
+        Crystal ball before the forecast opens. Your attendees pick what they
+        wear once; their browser remembers it.
+      </dd>
+      <dt>Rain radar and model maps</dt>
+      <dd>
+        Tabs on the same page, centred on your venue. The rain radar is DWD's in
+        and around Germany, EUMETNET's OPERA composite for the rest of Europe, and
+        NOAA's MRMS in the US; where two cover the venue, guests can switch.
+      </dd>
+      <dt>Info kiosk</dt>
+      <dd>
+        <code>/e/&lt;your-event&gt;/display</code>: a full-screen board for a
+        screen at the info desk or in the lobby. No login, nothing to click.
+        See it on <a href="/display">the info kiosk</a>.
+      </dd>
+      <dt>Widget</dt>
+      <dd>
+        A weather box for your own website, for any outfit. The
+        <a href="/widget">widget builder</a> writes the code to paste.
+      </dd>
+      <dt>Weather API</dt>
+      <dd>
+        <code>/api/v1</code> with <code>?event=&lt;your-event&gt;</code>, for your
+        app, your Telegram or Discord bot or your stream overlay. Free and
+        documented in the <a href="/api-docs">Weather API</a> pages.
+      </dd>
+      <dt>A place on the front page</dt>
+      <dd>
+        In the events list, on the map and in the events menu. The biggest
+        conventions take turns in the featured weather at the top.
+      </dd>
+      <dt>Furcasters</dt>
+      <dd>Your own weather volunteers, with their warnings on all of the above (next part).</dd>
+    </dl>
+  </section>
+
+  <section class="card" id="en-furcasters">
+    <h2>Furcasters and your own warnings</h2>
+    <p>
+      Furcasters are weather volunteers at the con. On the furcaster desk,
+      <code>/furcaster</code>, they post warnings from their phone wherever they
+      are: a traffic light (<strong>green</strong> good to know or all clear,
+      <strong>yellow</strong> take care, <strong>red</strong> act now), what it is
+      about (thunderstorm, heat, gusts, Saharan dust and 20 more), a headline,
+      what to do, and from when until when.
+    </p>
+    <p>
+      A warning shows at once on the event page, the info kiosk, the widget
+      and the front page, with the furcaster's name. It never looks like an
+      official DWD warning. The desk has one password per instance, set by the
+      instance's admin; who becomes a furcaster is up to your con.
+    </p>
+  </section>
+
+  <section class="card" id="en-listed">
+    <h2>Getting your event on Weatherfur</h2>
+    <p>Two ways, both free.</p>
+    <dl class="guide-kv">
+      <dt>On this site</dt>
+      <dd>
+        Send us your event's name, its dates, the venue, your website and your
+        logo, and roughly how many people come. We add it; there is nothing to
+        install. Your page shows the Crystal ball at once, and the forecast
+        opens 14 days before your first day. Tell us who your furcasters are and
+        we give them the desk.
+      </dd>
+      <dt>Your own instance</dt>
+      <dd>
+        Run Weatherfur yourselves: your address, your colours and mascot, your
+        info kiosk, your furcasters and your own admin. Your events can still
+        appear on the Weatherfur hub at weatherfur.org: tell us your
+        instance's address, and the hub's admin adds it. The hub only ever reads
+        your public event list (<code>/api/v1/manifest</code>) and never writes to
+        your instance. A new event, or a new logo or website, waits until the
+        hub's admin approves it; dates, place and words update by themselves. If
+        you untick "Show us in the Weatherfur hub" in your admin, your events
+        leave the hub at its next read.
+      </dd>
+    </dl>
+    <p class="guide-links">
+      <a href="https://forms.gle/LMTQHvd5frtd7QJH6" target="_blank" rel="noopener noreferrer">Get in touch</a>
+      <a data-discord data-discord-wrap hidden href="#" target="_blank" rel="noopener noreferrer">Ask on Discord</a>
+    </p>
+  </section>
+
+  <section class="card" id="en-selfhost">
+    <h2>Running your own instance</h2>
+    <p>
+      An instance is <strong>one Docker container and one folder of data</strong>.
+      It runs on any machine with Docker and Docker Compose, x86 or ARM: a small
+      rented server, a box at home or a Raspberry Pi at the venue. 1 GB of memory
+      is plenty.
+    </p>
+
+    <h3>1. Build the image</h3>
+    <p>
+      A ready-made image on GitHub's registry comes with the first release.
+      Until then, build it from the code, under the name the compose file
+      expects:
+    </p>
+    <pre class="guide-code"><code>git clone https://github.com/laffiesphere/Weatherfur.git
+docker build -t ghcr.io/laffiesphere/weatherfur:latest Weatherfur</code></pre>
+
+    <h3>2. Make your instance's folder</h3>
+    <pre class="guide-code"><code>mkdir weatherfur &amp;&amp; cd weatherfur &amp;&amp; mkdir data
+cp ../Weatherfur/compose.example.yml compose.yml
+docker compose run --rm weatherfur python -m app.cli init</code></pre>
+    <p>
+      <code>init</code> puts <code>config.json</code> and <code>events.json</code>
+      into <code>data/</code>. The container writes to <code>data/</code> as user
+      1000. If your user has another id, say so in a <code>.env</code> file
+      before step 2's last line:
+      <code>echo "UID=$(id -u)" &gt; .env; echo "GID=$(id -g)" &gt;&gt; .env</code>.
+      Set <code>TZ</code> in <code>compose.yml</code> to your venue's time zone.
+    </p>
+
+    <h3>3. Start it</h3>
+    <pre class="guide-code"><code>docker compose up -d
+docker compose logs -f    # what it is doing; Ctrl+C leaves it running</code></pre>
+    <p>The site is now at <code>http://&lt;your server&gt;:8000</code>.</p>
+
+    <h3>4. Set it up in the admin</h3>
+    <p>
+      Open <code>http://&lt;your server&gt;:8000/admin</code> from the same network.
+      The admin only answers there: never through a proxy, a tunnel or the
+      internet. On a rented server, reach it through SSH with
+      <code>ssh -L 8000:127.0.0.1:8000 you@your-server</code> and open
+      <code>http://localhost:8000/admin</code>. Your first visit sets the admin
+      password. Then:
+    </p>
+    <ol class="guide-list">
+      <li><strong>Area and models</strong>: your venue (name, place, picture), the area your instance covers and its forecast models. "Suggest a start" picks sensible ones, and it shows how much data each choice downloads.</li>
+      <li><strong>Events</strong>: add your event with its dates, place, pictures and words. Delete the sample events from <code>init</code>.</li>
+      <li><strong>Furcasters</strong>: set the desk's password and give it to your furcasters.</li>
+      <li><strong>Health</strong>: later, to see that the forecast models arrive and the free data limits hold.</li>
+    </ol>
+    <p>
+      If you prefer files: <code>data/events.json</code> and
+      <code>data/config.json</code> can be edited by hand, and
+      <code>docker compose run --rm weatherfur python -m app.cli check</code>
+      says what is wrong with them.
+    </p>
+
+    <h3>5. Open it to your con</h3>
+    <p>
+      Put a reverse proxy with HTTPS in front of port 8000 (Caddy, nginx,
+      Traefik) or a tunnel such as Cloudflare Tunnel, and link your event page
+      from your website. The proxy must pass on the visitor's address
+      (<code>X-Forwarded-For</code>; Caddy, Traefik and Cloudflare do so by
+      themselves, nginx needs
+      <code>proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;</code>).
+      That header is how the site tells the internet from your network, so
+      without it the admin would answer the internet too.
+    </p>
+
+    <h3>Keeping it running</h3>
+    <dl class="guide-kv">
+      <dt>Back up</dt>
+      <dd>
+        Everything your instance keeps is in <code>data/</code>:
+        <code>admin.sqlite</code> (events, pictures, furcaster warnings),
+        <code>auth.json</code> (the password hashes) and your files.
+        <code>furweather.sqlite</code> is a cache and may be lost.
+      </dd>
+      <dt>Update</dt>
+      <dd>
+        <code>git -C ../Weatherfur pull</code>, build the image again as
+        in step 1, then <code>docker compose up -d</code>. Once the image is
+        published it is just <code>docker compose pull &amp;&amp; docker compose up -d</code>.
+        The image never touches <code>data/</code>.
+      </dd>
+      <dt>Help</dt>
+      <dd>
+        The <a href="https://github.com/laffiesphere/Weatherfur" target="_blank" rel="noopener noreferrer">code and its README</a>
+        go into every setting. Questions and ideas are welcome on Discord.
+      </dd>
+    </dl>
+  </section>
+
+  <h2 class="guide-part" id="en-numbers">Reading the numbers</h2>
+
+  <section class="card" id="en-index">
+    <h2>The score</h2>
+    <p>
+      Every hour, day and event gets a score from <strong>0 to 10</strong>: how
+      pleasant and how safe it is outside. 10 is perfect, 0 means stay in.
+    </p>
+    <div class="guide-bands"></div>
+    <p>
+      <strong>It depends on what you wear.</strong> The same afternoon can be
+      <em>Good</em> in a T-shirt and <em>Poor</em> in a fullsuit. Pick your
+      outfit on an event's page. In suit the score is the <em>Fursuiting
+      Index</em> (FSI), out of suit the <em>Outdoor Index</em>.
+    </p>
+  </section>
+
+  <section class="card" id="en-parts">
+    <h2>What counts</h2>
+    <dl class="guide-kv">
+      <dt>Heat <span>50 %</span></dt>
+      <dd>
+        Temperature, humidity and sun together, as the <strong>wet-bulb
+        temperature</strong>: the coolest sweating can get you. Humid 24 °C can
+        be worse than dry 28 °C. A suit blocks most sweating, and dark fur soaks
+        up sun.
+      </dd>
+      <dt>Rain <span>30 %</span></dt>
+      <dd>
+        Chance and amount. A suit soaks up rain and stays wet for hours, so even
+        light rain counts. Out of suit it counts less.
+      </dd>
+      <dt>Wind <span>12 %</span></dt>
+      <dd>A light breeze is best. Still air turns a suit into an oven; strong gusts take heads and props.</dd>
+      <dt>Humidity <span>8 %</span></dt>
+      <dd>The <strong>dew point</strong>: below 12 °C fresh, above 16 °C muggy, above 20 °C oppressive.</dd>
+    </dl>
+    <p class="guide-note">
+      Heat and rain can't be averaged away. If either scores lower than the
+      mix, the score drops to it.
+    </p>
+  </section>
+
+  <section class="card" id="en-read">
+    <h2>Reading a forecast</h2>
+    <dl class="guide-kv">
+      <dt>40 % rain</dt>
+      <dd>
+        In 4 of 10 similar situations it rains here in that hour. Not 40 % of
+        the time or the area. From about 40 %, plan for rain.
+      </dd>
+      <dt>Rain, mm/h</dt>
+      <dd>0.1–0.5 drizzle, 1–2 light rain (enough to soak a suit), 5 and more heavy rain.</dd>
+      <dt>Wind, km/h</dt>
+      <dd>10–20 a breeze, 30–40 fresh (hats fly), from 50 gusts pull at heads and props, from 75 a storm.</dd>
+      <dt>How far ahead</dt>
+      <dd>
+        The hourly forecast reaches about ten days and opens two weeks before an
+        event's first day. Before that, and for the days it does not reach yet,
+        the Crystal ball gives one look per week; it is not a forecast. Check
+        again the day before.
+      </dd>
+      <dt>Where</dt>
+      <dd>A weather station near the event, named on its page. Town centres are often 1–2 °C warmer.</dd>
+    </dl>
+  </section>
+
+  <section class="card" id="en-suits">
+    <h2>Suits</h2>
+    <div class="table-scroll">
+      <table class="docs-table prose guide-table">
+        <thead><tr><th>Outfit</th><th>Parts</th></tr></thead>
+        <tbody>
+          <tr><td>Fullsuit</td><td>Head, body, hand paws, feet paws, tail</td></tr>
+          <tr><td>Full partial</td><td>Head, hand paws, feet paws, tail</td></tr>
+          <tr><td>Partial</td><td>Head, hand paws, tail</td></tr>
+          <tr><td>No suit</td><td>Ordinary clothes</td></tr>
+          <tr><td>Custom</td><td>Any parts you pick</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="guide-list">
+      <li><strong>Head and body</strong> trap most of the heat.</li>
+      <li><strong>Feet paws and tail</strong> pick up wet, muddy ground.</li>
+      <li><strong>Heads</strong> catch strong gusts.</li>
+      <li><strong>Out of suit</strong>, the cold counts too (wind chill).</li>
+      <li><strong>Thunderstorms and severe gales</strong> lower the score for everyone.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="en-warnings">
+    <h2>Warnings</h2>
+    <p>
+      Official DWD warnings for the event's district, where available. They
+      show at the top of the event page and on the hourly bars.
+    </p>
+    <ul class="guide-levels">
+      <li><span class="wbadge" style="--level:#ffeb3b;--level-ink:#10161d">Minor</span> Take note.</li>
+      <li><span class="wbadge" style="--level:#fb8c00;--level-ink:#10161d">Moderate</span> Be careful.</li>
+      <li><span class="wbadge" style="--level:#e53935;--level-ink:#fff">Severe</span> Avoid being outside.</li>
+      <li><span class="wbadge" style="--level:#8e24aa;--level-ink:#fff">Extreme</span> Danger.</li>
+      <li><span class="wbadge is-advance">Advance notice</span> Severe weather possible, not yet certain.</li>
+      <li><span class="wbadge is-info">No danger</span> Fog. DWD warns for traffic; on foot it changes nothing.</li>
+    </ul>
+    <p class="guide-note">
+      Warnings don't change the score. Always follow them and your event's
+      announcements.
+    </p>
+  </section>
+
+  <section class="card" id="en-safe">
+    <h2>Staying safe in suit</h2>
+    <ul class="guide-list">
+      <li>Take breaks out of suit, more often the warmer it is. Head off in the shade.</li>
+      <li>Drink before you're thirsty. Bring more water than you think.</li>
+      <li>Go with a handler or a friend who sees what you can't.</li>
+      <li>
+        <strong>Headache, dizziness, nausea, cramps, very red or pale skin,
+        confusion:</strong> stop. Head off, into the shade, cool down, drink.
+      </li>
+      <li>Someone confused, fainting or not making sense: call <strong>112</strong>.</li>
+    </ul>
+  </section>
+
+</article>
+
+<article class="guide" data-lang="de" hidden>
+  <header class="site-header">
+    <h1 class="title">Beschreibung der Seite</h1>
+    <p class="ov-tagline">Was Weatherfur ist, wie es funktioniert und was es für dein Event tut. Darunter jede Zahl der Seite in einfachen Worten.</p>
+  </header>
+
+  <nav class="card guide-toc" aria-label="Inhalt">
+    <p class="guide-toc-head">Für Veranstalter</p>
+    <a href="#de-what">Was es ist</a>
+    <a href="#de-how">Wie es funktioniert</a>
+    <a href="#de-get">Was dein Event bekommt</a>
+    <a href="#de-furcasters">Furcaster</a>
+    <a href="#de-listed">Aufgenommen werden</a>
+    <a href="#de-selfhost">Selbst betreiben</a>
+    <p class="guide-toc-head">Die Zahlen lesen</p>
+    <a href="#de-index">Der Index</a>
+    <a href="#de-parts">Woraus er besteht</a>
+    <a href="#de-read">Vorhersagen lesen</a>
+    <a href="#de-suits">Suits und Wetter</a>
+    <a href="#de-warnings">Warnungen</a>
+    <a href="#de-safe">Sicher im Suit</a>
+    <a href="/attributions">Quellennachweise</a>
+  </nav>
+
+  <h2 class="guide-part" id="de-organisers">Für Veranstalter</h2>
+
+  <section class="card" id="de-what">
+    <h2>Was Weatherfur ist</h2>
+    <p>
+      Wetter für Furry-Conventions und -Events, <strong>mit Suit oder
+      ohne</strong>. Es beantwortet die Frage, die auf jeder Con gestellt wird:
+      Kann ich in dem, was ich trage, raus, und wann? Fursuiter, Partial-Suiter
+      und Leute in normaler Kleidung bekommen jeweils ihre eigene Bewertung für
+      jede Stunde eures Events.
+    </p>
+    <p>
+      Es ist ein ehrenamtliches Projekt: kostenlos, Open Source (MIT) und ohne
+      Gewinnabsicht. Eure Gäste brauchen keine App und kein Konto. Es ist eine
+      Website, die auf jedem Handy läuft, und wenn das Con-WLAN überlastet ist,
+      zeigt sie weiter die zuletzt geladene Vorhersage an, mit ihrem Alter.
+    </p>
+  </section>
+
+  <section class="card" id="de-how">
+    <h2>Wie es funktioniert</h2>
+    <dl class="guide-kv">
+      <dt>Euer Event</dt>
+      <dd>
+        Weatherfur braucht Name, Daten, den Veranstaltungsort auf der Karte,
+        eure Website und euer Logo. Sonst nichts. Eine Convention bekommt dazu
+        einen Anreisetag davor und einen Abreisetag danach.
+      </dd>
+      <dt>Die Vorhersage</dt>
+      <dd>
+        Für den Ort nimmt die Seite die Punktvorhersage einer nahen Wetterstation
+        (DWD MOSMIX, in und um Deutschland) und die Wettermodelle, die die
+        Instanz für ihr Gebiet gewählt hat: DWD ICON, ECMWF, NOAA GFS,
+        Météo-France ARPEGE und AROME, das Met Office. Regenwahrscheinlichkeiten
+        kommen aus <strong>Ensembles</strong>: dasselbe Modell, viele Male mit
+        leicht anderem Start gerechnet und ausgezählt. Neue Läufe werden geholt,
+        sobald sie erscheinen, mehrmals am Tag.
+      </dd>
+      <dt>Die Bewertung</dt>
+      <dd>
+        Jede Stunde bekommt eine Zahl von 0 bis 10 für jedes Outfit: Hitze,
+        Regen, Wind und Schwüle, gewichtet danach, wie viel Suit jemand trägt
+        (<a href="#de-index">der Index</a> erklärt es). Tage und das ganze Event
+        werden aus ihren Stunden bewertet.
+      </dd>
+      <dt>Wie weit voraus</dt>
+      <dd>
+        Mehr als zwei Wochen vor eurem ersten Tag zeigt eure Seite die
+        <strong>Kristallkugel</strong>: ein Blick pro Woche darauf, wie eure Tage
+        in den letzten 20 Jahren waren, angepasst an den Langfrist-Ausblick des
+        ECMWF. Die Seite sagt klar, dass das keine Vorhersage ist. <strong>14
+        Tage vorher</strong> öffnet die Vorhersage, Tag für Tag und Stunde für
+        Stunde. Stündliche Vorhersagen reichen etwa zehn Tage; die Tage danach
+        behalten den Wochenausblick, bis die Vorhersage sie erreicht.
+      </dd>
+      <dt>Gerade jetzt</dt>
+      <dd>
+        Während das Event läuft, zeigt die Seite das Wetter gerade jetzt und die
+        nächsten 24 Stunden. „Gerade jetzt“ ist gemessen: an der Station des
+        Events oder an der nächsten Station oder dem nächsten Flughafen, der in
+        den letzten zwei Stunden gemeldet hat, im Umkreis von 40 km. Eigene
+        Sensoren am Veranstaltungsort können ebenfalls Messwerte senden.
+      </dd>
+      <dt>Warnungen</dt>
+      <dd>
+        Amtliche DWD-Warnungen für den Landkreis des Orts (in Deutschland) und
+        die Warnungen eurer Furcaster, jeweils als das gekennzeichnet, was sie
+        sind.
+      </dd>
+      <dt>Immer aktuell</dt>
+      <dd>
+        Die Seiten aktualisieren sich selbst. Während der Con muss niemand etwas
+        drücken; der Info-Kiosk läuft den ganzen Tag von allein.
+      </dd>
+    </dl>
+  </section>
+
+  <section class="card" id="de-get">
+    <h2>Was euer Event bekommt</h2>
+    <dl class="guide-kv">
+      <dt>Eine eigene Seite</dt>
+      <dd>
+        <code>/e/&lt;euer-event&gt;</code>: eure Tage mit ihrer Bewertung für jedes
+        Outfit, die Stunden hinter jedem Tag, was man mitnehmen sollte,
+        Warnungen, und vor dem Öffnen der Vorhersage die Kristallkugel. Eure
+        Gäste wählen einmal, was sie tragen; ihr Browser merkt es sich.
+      </dd>
+      <dt>Regenradar und Modellkarten</dt>
+      <dd>
+        Reiter auf derselben Seite, auf euren Ort zentriert. Das Regenradar ist
+        in und um Deutschland das des DWD, im übrigen Europa der OPERA-Verbund von
+        EUMETNET und in den USA NOAAs MRMS; wo zwei den Ort abdecken, kann man
+        umschalten.
+      </dd>
+      <dt>Info-Kiosk</dt>
+      <dd>
+        <code>/e/&lt;euer-event&gt;/display</code>: eine Vollbild-Tafel für einen
+        Bildschirm am Infostand oder in der Lobby. Ohne Login, ohne Klicken.
+        Ansehen: <a href="/display">den Info-Kiosk</a>.
+      </dd>
+      <dt>Widget</dt>
+      <dd>
+        Ein Wetterkasten für eure eigene Website, für jedes Outfit. Der
+        <a href="/widget">Widget-Baukasten</a> schreibt den Code zum Einfügen.
+      </dd>
+      <dt>Wetter-API</dt>
+      <dd>
+        <code>/api/v1</code> mit <code>?event=&lt;euer-event&gt;</code>, für eure
+        App, euren Telegram- oder Discord-Bot oder euer Stream-Overlay.
+        Kostenlos und beschrieben auf den Seiten der <a href="/api-docs">Wetter-API</a>.
+      </dd>
+      <dt>Ein Platz auf der Startseite</dt>
+      <dd>
+        In der Eventliste, auf der Karte und im Events-Menü. Die größten
+        Conventions wechseln sich oben im hervorgehobenen Wetter ab.
+      </dd>
+      <dt>Furcaster</dt>
+      <dd>Eure eigenen Wetter-Freiwilligen, mit ihren Warnungen auf allem oben (nächster Teil).</dd>
+    </dl>
+  </section>
+
+  <section class="card" id="de-furcasters">
+    <h2>Furcaster und eigene Warnungen</h2>
+    <p>
+      Furcaster sind Wetter-Freiwillige auf der Con. Am Furcaster-Pult,
+      <code>/furcaster</code>, posten sie Warnungen vom Handy, wo immer sie gerade
+      sind: eine Ampel (<strong>grün</strong> gut zu wissen oder Entwarnung,
+      <strong>gelb</strong> aufpassen, <strong>rot</strong> jetzt handeln), worum
+      es geht (Gewitter, Hitze, Böen, Saharastaub und 20 weitere), eine
+      Überschrift, was zu tun ist, und von wann bis wann.
+    </p>
+    <p>
+      Eine Warnung erscheint sofort auf der Eventseite, dem Info-Kiosk, dem
+      Widget und der Startseite, mit dem Namen des Furcasters. Sie sieht nie aus
+      wie eine amtliche DWD-Warnung. Das Pult hat ein Passwort pro Instanz, das
+      der Admin der Instanz setzt; wer Furcaster wird, entscheidet eure Con.
+    </p>
+  </section>
+
+  <section class="card" id="de-listed">
+    <h2>Euer Event auf Weatherfur</h2>
+    <p>Zwei Wege, beide kostenlos.</p>
+    <dl class="guide-kv">
+      <dt>Auf dieser Seite</dt>
+      <dd>
+        Schickt uns Name, Daten, Veranstaltungsort, Website und Logo eures
+        Events und ungefähr, wie viele kommen. Wir nehmen es auf; installieren
+        müsst ihr nichts. Eure Seite zeigt sofort die Kristallkugel, und die
+        Vorhersage öffnet 14 Tage vor eurem ersten Tag. Sagt uns, wer eure
+        Furcaster sind, und sie bekommen das Pult.
+      </dd>
+      <dt>Eigene Instanz</dt>
+      <dd>
+        Betreibt Weatherfur selbst: eure Adresse, eure Farben und euer Maskottchen,
+        euer Info-Kiosk, eure Furcaster und euer eigener Admin. Eure Events
+        können trotzdem im Weatherfur-Hub auf weatherfur.org
+        erscheinen: Schickt uns die Adresse eurer Instanz, dann nimmt der Admin
+        des Hubs sie auf. Der Hub liest nur eure öffentliche Eventliste
+        (<code>/api/v1/manifest</code>) und schreibt nie auf eure Instanz. Ein
+        neues Event, ein neues Logo oder eine neue Website warten, bis der Admin
+        des Hubs sie freigibt; Daten, Ort und Texte aktualisieren sich selbst.
+        Entfernt ihr im Admin den Haken bei „Show us in the Weatherfur hub“,
+        verschwinden eure Events beim nächsten Lesen vom Hub.
+      </dd>
+    </dl>
+    <p class="guide-links">
+      <a href="https://forms.gle/LMTQHvd5frtd7QJH6" target="_blank" rel="noopener noreferrer">Schreib uns</a>
+      <a data-discord data-discord-wrap hidden href="#" target="_blank" rel="noopener noreferrer">Auf Discord fragen</a>
+    </p>
+  </section>
+
+  <section class="card" id="de-selfhost">
+    <h2>Eine eigene Instanz betreiben</h2>
+    <p>
+      Eine Instanz ist <strong>ein Docker-Container und ein Datenordner</strong>.
+      Sie läuft auf jedem Rechner mit Docker und Docker Compose, x86 oder ARM:
+      einem kleinen gemieteten Server, einer Kiste zu Hause oder einem
+      Raspberry Pi am Veranstaltungsort. 1 GB Arbeitsspeicher reicht gut.
+    </p>
+
+    <h3>1. Das Image bauen</h3>
+    <p>
+      Ein fertiges Image in der Registry von GitHub kommt mit dem ersten
+      Release. Bis dahin baut ihr es aus dem Code, unter dem Namen, den die
+      Compose-Datei erwartet:
+    </p>
+    <pre class="guide-code"><code>git clone https://github.com/laffiesphere/Weatherfur.git
+docker build -t ghcr.io/laffiesphere/weatherfur:latest Weatherfur</code></pre>
+
+    <h3>2. Den Ordner der Instanz anlegen</h3>
+    <pre class="guide-code"><code>mkdir weatherfur &amp;&amp; cd weatherfur &amp;&amp; mkdir data
+cp ../Weatherfur/compose.example.yml compose.yml
+docker compose run --rm weatherfur python -m app.cli init</code></pre>
+    <p>
+      <code>init</code> legt <code>config.json</code> und <code>events.json</code>
+      in <code>data/</code> ab. Der Container schreibt als Benutzer 1000 in
+      <code>data/</code>. Hat euer Benutzer eine andere ID, schreibt sie vor der
+      letzten Zeile von Schritt 2 in eine <code>.env</code>-Datei:
+      <code>echo "UID=$(id -u)" &gt; .env; echo "GID=$(id -g)" &gt;&gt; .env</code>.
+      In <code>compose.yml</code> <code>TZ</code> auf die Zeitzone eures Orts setzen.
+    </p>
+
+    <h3>3. Starten</h3>
+    <pre class="guide-code"><code>docker compose up -d
+docker compose logs -f    # was er tut; Strg+C lässt ihn weiterlaufen</code></pre>
+    <p>Die Seite ist jetzt unter <code>http://&lt;euer Server&gt;:8000</code> erreichbar.</p>
+
+    <h3>4. Im Admin einrichten</h3>
+    <p>
+      <code>http://&lt;euer Server&gt;:8000/admin</code> aus demselben Netz öffnen.
+      Der Admin antwortet nur dort: nie über einen Proxy, einen Tunnel oder
+      das Internet. Auf einem gemieteten Server erreicht ihr ihn über SSH mit
+      <code>ssh -L 8000:127.0.0.1:8000 du@euer-server</code> und öffnet
+      <code>http://localhost:8000/admin</code>. Der erste Besuch setzt das
+      Admin-Passwort. Dann (der Admin ist auf Englisch):
+    </p>
+    <ol class="guide-list">
+      <li><strong>Area and models</strong>: euer Ort (Name, Lage, Bild), das Gebiet eurer Instanz und ihre Vorhersagemodelle. „Suggest a start“ wählt sinnvolle aus und zeigt, wie viele Daten jede Wahl herunterlädt.</li>
+      <li><strong>Events</strong>: euer Event mit Daten, Ort, Bildern und Texten anlegen. Die Beispiel-Events von <code>init</code> löschen.</li>
+      <li><strong>Furcasters</strong>: das Passwort des Pults setzen und euren Furcastern geben.</li>
+      <li><strong>Health</strong>: später, um zu sehen, dass die Modelle ankommen und die kostenlosen Datenlimits halten.</li>
+    </ol>
+    <p>
+      Lieber mit Dateien: <code>data/events.json</code> und
+      <code>data/config.json</code> lassen sich von Hand bearbeiten, und
+      <code>docker compose run --rm weatherfur python -m app.cli check</code>
+      sagt, was daran nicht stimmt.
+    </p>
+
+    <h3>5. Für die Con öffnen</h3>
+    <p>
+      Einen Reverse Proxy mit HTTPS vor Port 8000 setzen (Caddy, nginx,
+      Traefik) oder einen Tunnel wie Cloudflare Tunnel, und die Eventseite auf
+      eurer Website verlinken. Der Proxy muss die Adresse der Besucher
+      weitergeben (<code>X-Forwarded-For</code>; Caddy, Traefik und Cloudflare
+      tun das von selbst, nginx braucht
+      <code>proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;</code>).
+      An diesem Header unterscheidet die Seite das Internet von eurem Netz;
+      ohne ihn würde der Admin auch dem Internet antworten.
+    </p>
+
+    <h3>Im Betrieb</h3>
+    <dl class="guide-kv">
+      <dt>Sichern</dt>
+      <dd>
+        Alles, was eure Instanz speichert, liegt in <code>data/</code>:
+        <code>admin.sqlite</code> (Events, Bilder, Furcaster-Warnungen),
+        <code>auth.json</code> (die Passwort-Hashes) und eure Dateien.
+        <code>furweather.sqlite</code> ist ein Cache und darf verloren gehen.
+      </dd>
+      <dt>Aktualisieren</dt>
+      <dd>
+        <code>git -C ../Weatherfur pull</code>, das Image wie in Schritt 1
+        neu bauen, dann <code>docker compose up -d</code>. Sobald das Image
+        veröffentlicht ist, reicht <code>docker compose pull &amp;&amp; docker compose up -d</code>.
+        Das Image fasst <code>data/</code> nie an.
+      </dd>
+      <dt>Hilfe</dt>
+      <dd>
+        Der <a href="https://github.com/laffiesphere/Weatherfur" target="_blank" rel="noopener noreferrer">Code und seine README</a>
+        erklären jede Einstellung. Fragen und Ideen gern auf Discord.
+      </dd>
+    </dl>
+  </section>
+
+  <h2 class="guide-part" id="de-numbers">Die Zahlen lesen</h2>
+
+  <section class="card" id="de-index">
+    <h2>Der Index in einer Minute</h2>
+    <p>
+      Weatherfur gibt jeder Stunde, jedem Tag und jedem Event eine Zahl von
+      <strong>0 bis 10</strong>: wie angenehm und wie sicher es draußen ist.
+      10 ist perfekt, 0 heißt: lieber drinnen bleiben. Die Farbe sagt dasselbe
+      auf einen Blick.
+    </p>
+    <div class="guide-bands"></div>
+    <p>
+      <strong>Die Zahl gilt für das, was du trägst.</strong> Derselbe Nachmittag
+      kann im T-Shirt <em>Gut</em> und im Fullsuit <em>Schlecht</em> sein. Wähle
+      dein Outfit auf der Seite eines Events. Mit
+      Suit oder Teilen davon ist es der <em>Fursuiting Index</em>, ohne der
+      <em>Draußen-Index</em>.
+    </p>
+  </section>
+
+  <section class="card" id="de-parts">
+    <h2>Woraus er besteht</h2>
+    <dl class="guide-dl">
+      <dt>Hitze <span>die Hälfte der Bewertung</span></dt>
+      <dd>
+        Nicht nur die Temperatur: Luftfeuchte und Sonne zählen genauso. Wir
+        nutzen die <strong>Feuchtkugeltemperatur</strong>, die kühlste
+        Temperatur, die deine Haut durch Schwitzen erreichen kann. Trockene Luft
+        bei 28 °C kann sich gut anfühlen, feuchte Luft bei 24 °C schlechter,
+        weil Schweiß nicht mehr verdunstet. Ein Fursuit blockiert den Großteil
+        dieser Kühlung, und dunkles Fell saugt Sonne auf: Je mehr Suit, desto
+        niedriger die Bewertung.
+      </dd>
+      <dt>Regen <span>30 %</span></dt>
+      <dd>
+        Ein Suit saugt Regen auf und bleibt stundenlang nass, deshalb zählt auch
+        leichter Regen. Wahrscheinlichkeit und Menge werden zusammengerechnet.
+        Ohne Suit hält eine Jacke leichten Regen ab, und die Bewertung ist milder.
+      </dd>
+      <dt>Wind <span>12 %</span></dt>
+      <dd>
+        Eine leichte Brise ist am besten. Windstille macht einen Suit zum Ofen,
+        starke Böen nehmen Köpfe und Requisiten mit.
+      </dd>
+      <dt>Schwüle <span>8 %</span></dt>
+      <dd>
+        Der <strong>Taupunkt</strong> sagt, wie klamm sich die Luft anfühlt: unter
+        etwa 12 °C frisch, über 16 °C schwül, über 20 °C drückend.
+      </dd>
+    </dl>
+    <p class="guide-note">
+      Hitze und Regen lassen sich nicht wegmitteln. Eine gefährlich heiße
+      Stunde wird nicht dadurch gut, dass es trocken ist, und eine nasse nicht
+      dadurch, dass es mild ist: Das Schlechtere von beiden bestimmt die Zahl.
+    </p>
+  </section>
+
+  <section class="card" id="de-read">
+    <h2>Vorhersagen lesen</h2>
+    <dl class="guide-dl">
+      <dt>„40 % Regenwahrscheinlichkeit“</dt>
+      <dd>
+        In 4 von 10 vergleichbaren Wetterlagen regnet es an diesem Ort in dieser
+        Stunde. Es heißt nicht, dass es 40 % der Zeit oder auf 40 % der Fläche
+        regnet. Ab etwa 40 % mit Regen planen.
+      </dd>
+      <dt>Regen in mm pro Stunde</dt>
+      <dd>
+        0,1–0,5 ist Niesel, 1–2 leichter Regen (reicht, um einen Suit
+        durchzunässen), ab 5 Starkregen.
+      </dd>
+      <dt>Wind und Böen</dt>
+      <dd>
+        10–20 km/h ist eine Brise, 30–40 km/h frisch: Hüte fliegen. Ab 50 km/h
+        zerren Böen an Köpfen, Requisiten und Bannern, ab 75 km/h ist es Sturm.
+      </dd>
+      <dt>Wie weit voraus</dt>
+      <dd>
+        Je weiter voraus, desto unsicherer. Die stündliche Vorhersage reicht
+        etwa zehn Tage und öffnet zwei Wochen vor dem ersten Tag eines Events.
+        Davor, und für die Tage, die sie noch nicht erreicht, gibt die
+        Kristallkugel einen Blick pro Woche; eine Vorhersage ist das nicht. Am
+        Vortag noch einmal nachsehen.
+      </dd>
+      <dt>Wo genau</dt>
+      <dd>
+        Jede Vorhersage gilt für eine DWD-Station nahe dem Event, auf seiner
+        Seite genannt, manchmal ein paar Kilometer entfernt. Innenstädte sind
+        oft ein bis zwei Grad wärmer als die Station.
+      </dd>
+    </dl>
+  </section>
+
+  <section class="card" id="de-suits">
+    <h2>Suits und Wetter</h2>
+    <div class="table-scroll">
+      <table class="docs-table guide-table">
+        <thead><tr><th>Profil</th><th>Teile</th></tr></thead>
+        <tbody>
+          <tr><td>Fullsuit</td><td>Kopf, Bodysuit, Handpfoten, Fußpfoten, Schweif</td></tr>
+          <tr><td>Full Partial</td><td>Kopf, Handpfoten, Fußpfoten, Schweif</td></tr>
+          <tr><td>Partial</td><td>Kopf, Handpfoten, Schweif</td></tr>
+          <tr><td>Ohne Suit</td><td>Normale Kleidung</td></tr>
+          <tr><td>Eigenes</td><td>Beliebige Teile, an der Figur gewählt</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="guide-list">
+      <li><strong>Kopf und Bodysuit</strong> halten den Großteil der Wärme: Über das Gesicht gibst du Wärme ab und atmest.</li>
+      <li><strong>Fußpfoten und Schweif</strong> bekommen nassen, matschigen Boden ab.</li>
+      <li><strong>Köpfe</strong> erwischen starke Böen.</li>
+      <li><strong>Ohne Suit</strong> zählt die Kälte mit, danach, wie kalt sich der Wind anfühlt. Ein Fullsuit ist warm genug, dass es ihm egal ist.</li>
+      <li><strong>Gewitter und schwere Sturmböen</strong> sind für alle schlecht, egal was sie tragen.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="de-warnings">
+    <h2>Amtliche Warnungen</h2>
+    <p>
+      Warnungen kommen vom Deutschen Wetterdienst (DWD) für den Landkreis des
+      Events, sofern einer hinterlegt ist. Sie stehen oben auf der Seite des
+      Events und sind auf den Stundenbalken markiert.
+    </p>
+    <ul class="guide-levels">
+      <li><span class="wbadge" style="--level:#ffeb3b;--level-ink:#10161d">Gering</span> Wetterwarnung: zur Kenntnis nehmen.</li>
+      <li><span class="wbadge" style="--level:#fb8c00;--level-ink:#10161d">Mäßig</span> Markantes Wetter: vorsichtig sein.</li>
+      <li><span class="wbadge" style="--level:#e53935;--level-ink:#fff">Schwer</span> Unwetter: draußen meiden.</li>
+      <li><span class="wbadge" style="--level:#8e24aa;--level-ink:#fff">Extrem</span> Extremes Unwetter: Gefahr.</li>
+      <li><span class="wbadge is-advance">Vorabinfo</span> Mögliches Unwetter, noch nicht sicher genug für eine Warnung.</li>
+      <li><span class="wbadge is-info">Keine Gefahr</span> Nebel: Der DWD warnt für den Verkehr, zu Fuß ändert er nichts.</li>
+    </ul>
+    <p class="guide-note">
+      Warnungen ändern die Bewertung nicht; du wägst sie selbst ab. Befolge
+      stets die amtlichen Warnungen und die Ansagen deines Events.
+    </p>
+  </section>
+
+  <section class="card" id="de-safe">
+    <h2>Sicher im Suit</h2>
+    <ul class="guide-list">
+      <li>Regelmäßig Pausen ohne Suit machen, und mehr, je wärmer es ist. Den Kopf im Schatten abnehmen.</li>
+      <li>Trinken, bevor du Durst hast, und mehr Wasser mitnehmen als gedacht.</li>
+      <li>Mit Handler oder Freund gehen, der sieht, was du nicht siehst.</li>
+      <li>
+        Achte auf <strong>Kopfschmerzen, Schwindel, Übelkeit, Krämpfe, sehr rote
+        oder sehr blasse Haut oder Verwirrtheit</strong>. Dann aufhören: raus aus
+        dem Suit (mindestens den Kopf ab), in den Schatten, abkühlen, trinken.
+      </li>
+      <li>Ist jemand verwirrt, wird ohnmächtig oder redet wirr: <strong>112</strong> rufen.</li>
+    </ul>
+  </section>
+
+</article>
+
+</main>
+
+<footer class="site-footer">
+  <div class="footer-grid">
+    <div class="footer-brand">
+      <p class="footer-name"><span class="brand-mark" aria-hidden="true"></span><span>Weather<b>fur</b></span></p>
+      <p><span data-i18n="footer.builtBy">Built by</span> <strong>Laffie @laffiesphere</strong></p>
+      <p class="footer-discord" data-discord-wrap hidden><a data-discord href="#" target="_blank" rel="noopener noreferrer"><svg class="footer-discord-logo" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg><span data-i18n="footer.joinDiscord">Join our Discord</span></a></p>
+    </div>
+    <ul class="footer-links">
+      <li><a href="/" data-i18n="nav.events">All events</a></li>
+      <li><a href="/api-docs" data-i18n="footer.api">Weather API</a></li>
+      <li><a href="/privacy" rel="noopener" data-i18n="footer.privacy">Privacy</a></li>
+      <li><a href="https://forms.gle/LMTQHvd5frtd7QJH6" target="_blank" rel="noopener noreferrer" data-i18n="footer.feedback">Feedback</a></li>
+      <li><a href="/attributions" data-i18n="footer.attributions">Attributions</a></li>
+    </ul>
+  </div>
+  <p class="disclaimer"><span data-i18n="footer.disclaimer"></span></p>
+</footer>
+
+<script src="/i18n.js"></script>
+<script src="/chart.js"></script>
+<script src="/guide.js"></script>
+</body>
+</html>
