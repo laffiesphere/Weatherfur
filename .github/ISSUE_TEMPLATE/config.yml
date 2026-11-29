@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Get your event listed on weatherfur.org
-    url: https://forms.gle/LMTQHvd5frtd7QJH6
-    about: Send us your event's name, dates, venue, website and logo. Free.
+  - name: Questions, ideas and feedback on Discord
+    url: https://discord.gg/v3QyV8sGsu
+    about: Talk to us and other users, or get your event listed on weatherfur.org (free).
   - name: Report a security problem
     url: https://github.com/laffiesphere/Weatherfur/security/advisories/new
     about: Privately, please, not as a public issue.

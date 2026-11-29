@@ -5,12 +5,12 @@ little coordination goes a long way.
 
 ## Ways to help
 
-- **Report a bug** or **suggest an idea**: [open an issue](https://github.com/laffiesphere/Weatherfur/issues/new/choose).
+- **Talk to us** on [Discord](https://discord.gg/v3QyV8sGsu): questions, ideas, feedback, getting your
+  event listed.
+- **Report a bug**: [open an issue](https://github.com/laffiesphere/Weatherfur/issues/new/choose).
 - **Tell us how the score feels.** If the index said "good" and you were
   melting in suit (or the other way round), that is exactly what tunes it.
   Use the *Score feedback* issue type.
-- **Get your event listed**: use the [contact form](https://forms.gle/LMTQHvd5frtd7QJH6),
-  not an issue.
 - **Translate**: German and English exist; more languages are welcome.
 - **Code**: see below.
 

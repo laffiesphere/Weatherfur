@@ -6,9 +6,24 @@ Weatherfur answers one question: *can I go outside in suit right now?* It
 turns the forecast into one score from 0 to 10, the **Fursuiting Index**, for
 whatever you wear: a full suit, a partial, or no suit at all.
 
-**Try it at [weatherfur.org](https://weatherfur.org)**
+<p>
+  <a href="https://discord.gg/v3QyV8sGsu"><img alt="Join us on Discord" src="https://img.shields.io/badge/Discord-Join%20us-5865F2?style=for-the-badge&logo=discord&logoColor=white"></a>
+  <a href="https://weatherfur.org"><img alt="weatherfur.org" src="https://img.shields.io/badge/Try%20it-weatherfur.org-2563eb?style=for-the-badge"></a>
+  <a href="https://ko-fi.com/B0B6BCXY7"><img alt="Support on Ko-fi" src="https://img.shields.io/badge/Ko--fi-Support-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white"></a>
+</p>
 
-![The Weatherfur front page](docs/screenshots/front.webp)
+<p>
+  <a href="https://github.com/laffiesphere/Weatherfur/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/laffiesphere/Weatherfur?style=flat-square"></a>
+  <a href="https://github.com/laffiesphere/Weatherfur/network/members"><img alt="Forks" src="https://img.shields.io/github/forks/laffiesphere/Weatherfur?style=flat-square"></a>
+  <a href="https://github.com/laffiesphere/Weatherfur/issues"><img alt="Open issues" src="https://img.shields.io/github/issues/laffiesphere/Weatherfur?style=flat-square"></a>
+  <a href="https://github.com/laffiesphere/Weatherfur/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/laffiesphere/Weatherfur?style=flat-square"></a>
+  <a href="https://github.com/laffiesphere/Weatherfur/graphs/commit-activity"><img alt="Commits per month" src="https://img.shields.io/github/commit-activity/m/laffiesphere/Weatherfur?style=flat-square"></a>
+  <a href="https://github.com/laffiesphere/Weatherfur/graphs/contributors"><img alt="Contributors" src="https://img.shields.io/github/contributors/laffiesphere/Weatherfur?style=flat-square"></a>
+  <img alt="Code size" src="https://img.shields.io/github/languages/code-size/laffiesphere/Weatherfur?style=flat-square">
+  <a href="LICENSE"><img alt="Licence" src="https://img.shields.io/github/license/laffiesphere/Weatherfur?style=flat-square"></a>
+</p>
+
+![The Weatherfur front page](docs/screenshots/site.webp)
 
 ---
 
@@ -18,24 +33,15 @@ whatever you wear: a full suit, a partial, or no suit at all.
 every day of the con, with an arrival and a departure day. Pick what you wear,
 and every number follows. A short packing list tells you what to bring.
 
-![An event page](docs/screenshots/event.webp)
-
 **Works on your phone**, and keeps working on a crowded con network: the last
 forecast stays on your phone and says how old it is.
 
-<img src="docs/screenshots/event-phone.webp" alt="An event page on a phone" width="300">
+![An event page on a desktop and on a phone](docs/screenshots/devices.webp)
 
 **A crystal ball for later.** The hourly forecast opens 14 days before the
 event. Before that, the crystal ball shows what those days were usually like
 in past years, nudged by the long-range outlook from ECMWF. It is a hint, not
 a forecast, and it says so.
-
-![The crystal ball](docs/screenshots/crystal.webp)
-
-**The climate of your con.** What your con's days were like 60 years ago, what
-they are like now, and where they are heading, in the same score.
-
-![The climate page](docs/screenshots/climate.webp)
 
 **For organisers**
 
@@ -50,19 +56,22 @@ they are like now, and where they are heading, in the same score.
 - Official warnings, rain radar (Europe and the US), model maps and pollen.
 - English and German, °C/°F, 24 or 12 hours.
 
-<p>
-  <img src="docs/screenshots/kiosk.webp" alt="The info kiosk" width="300">
-  <img src="docs/screenshots/widget.webp" alt="The widget builder" width="520">
-</p>
+The info kiosk, on a screen lying on its side or standing on its end:
+
+![The info kiosk in landscape and portrait](docs/screenshots/kiosk.webp)
+
+The widget, as it sits on your own website:
+
+<img src="docs/screenshots/widget.webp" alt="The widget" width="480">
 
 ## Get your event on Weatherfur
 
 It is free. There are two ways:
 
 1. **On weatherfur.org.** Send us your event's name, dates, venue, website,
-   logo and roughly how many people come, through the
-   [contact form](https://forms.gle/LMTQHvd5frtd7QJH6). We add it, and you
-   have nothing to install.
+   logo and roughly how many people come, on our
+   [Discord](https://discord.gg/v3QyV8sGsu). We add it, and you have nothing
+   to install.
 2. **Your own copy.** Run Weatherfur yourselves, with your own address,
    colours and admin. Your events can still show up on weatherfur.org.
 
@@ -103,9 +112,18 @@ used. The full list of sources and their licences is on the site's
 
 ## Help and ideas
 
-- Found a bug or have an idea? [Open an issue](https://github.com/laffiesphere/Weatherfur/issues/new/choose).
+Questions, ideas and feedback are welcome on our Discord:
+
+<a href="https://discord.gg/v3QyV8sGsu"><img alt="Join us on Discord" src="https://img.shields.io/badge/Discord-Join%20us-5865F2?style=for-the-badge&logo=discord&logoColor=white"></a>
+
+- Found a bug? [Open an issue](https://github.com/laffiesphere/Weatherfur/issues/new/choose).
 - Want to help with code? Read [CONTRIBUTING.md](CONTRIBUTING.md).
 - What is planned: [ROADMAP.md](ROADMAP.md).
+- New pictures for this page: `python tools/screenshots.py --base http://localhost:8000 --event <event>`.
+
+## The project in numbers
+
+[![Star history](https://api.star-history.com/svg?repos=laffiesphere/Weatherfur&type=Date)](https://star-history.com/#laffiesphere/Weatherfur&Date)
 
 ## Support the project
 
@@ -125,3 +143,4 @@ fork that runs a hub or a service of its own needs its own name, so visitors
 know whose site they are on.
 
 AI was used to help build this project.
+All art on this site however will remain human art.
