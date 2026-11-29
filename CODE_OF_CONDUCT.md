@@ -1,7 +1,7 @@
 # Code of conduct
 
 Weatherfur is made for the furry community, and its project spaces (issues,
-pull requests, discussions, the wiki) should feel like a good con: friendly,
+pull requests, discussions, the wiki, the Discord) should feel like a good con: friendly,
 welcoming, and safe for everyone.
 
 ## Expected
@@ -28,6 +28,8 @@ or for good.
 
 ## Reporting
 
-Report a problem privately through the [contact form](https://forms.gle/LMTQHvd5frtd7QJH6)
-(say it is a conduct report), or use GitHub's *Report content* on the comment
-in question. Reports are handled confidentially.
+Report a problem privately to a moderator on our [Discord](https://discord.gg/v3QyV8sGsu) (a direct
+message, saying it is a conduct report), or use GitHub's *Report content* on
+the comment in question. Reports are handled confidentially.
+
+These rules apply on the Discord too.
