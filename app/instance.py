@@ -2,10 +2,12 @@
 
 A convention that runs Weatherfur chooses, when it sets up its instance:
 
-* **an area**: the region its events are in. Never a whole model domain: an
-  instance forecasts for a few places, and the area keeps every estimate,
-  every native download and every map to that region. It is capped
-  (``MAX_SPAN_DEG``, ``MAX_DOMAIN_SHARE``);
+* **its areas**: the regions its events are in, one box or several
+  (2026-11-30: a convention in Germany and a meet in the US need two boxes,
+  not one across the Atlantic). They keep every estimate and every native
+  download to those regions. Each box is capped (``MAX_SPAN_DEG``, up to
+  ``MAX_AREAS`` of them); taking more than ``MAX_DOMAIN_SHARE`` of a regional
+  model's domain is a warning since 2026-11-30, no longer a refusal;
 * **the models it allows**: from the catalogue (app/providers/models.toml),
   with each one's coverage of the area and an estimate of what it costs
   (app/providers/usage.py);
@@ -44,8 +46,10 @@ HISTORY_KEEP = 40
 
 #: Largest span of the area, in degrees of latitude and of longitude.
 MAX_SPAN_DEG = (14.0, 20.0)
-#: The area may cover at most this share of a limited-area model's domain.
+#: Areas above this share of a limited-area model's domain get a warning.
 MAX_DOMAIN_SHARE = 0.5
+#: How many boxes an instance may have.
+MAX_AREAS = 8
 #: A suggested area when nothing is set: around the events, else Germany.
 DEFAULT_AREA = (47.0, 5.5, 55.2, 15.5)
 
@@ -101,7 +105,7 @@ def sources() -> Optional[Sources]:
 def is_set_up() -> bool:
     _reload()
     value = _cache["raw"]
-    return bool(value and value.get("area") and value.get("allowed"))
+    return bool(value and areas_of(value) and value.get("allowed"))
 
 
 # ---------------------------------------------------------------- the area
@@ -122,6 +126,40 @@ def _area(value: Any) -> tuple:
             f"{MAX_SPAN_DEG[1]:g}° west to east. Choose the region your events are in."
         )
     return south, west, north, east
+
+
+def _areas(value: Any) -> List[tuple]:
+    """One box [south, west, north, east] or a list of boxes, checked."""
+    if isinstance(value, (list, tuple)) and value and isinstance(value[0], (list, tuple)):
+        if len(value) > MAX_AREAS:
+            raise InstanceError(f"At most {MAX_AREAS} areas.")
+        out = []
+        for number, box in enumerate(value, 1):
+            try:
+                out.append(_area(box))
+            except InstanceError as exc:
+                if len(value) == 1:
+                    raise
+                raise InstanceError(f"Area {number}: {exc}") from None
+        return out
+    return [_area(value)]
+
+
+def areas_of(value: Optional[Dict[str, Any]]) -> List[tuple]:
+    """The saved boxes of an instance setting (``area`` alone before
+    2026-11-30, ``areas`` since; ``area`` is still written as the first)."""
+    value = value or {}
+    found = value.get("areas") or ([value["area"]] if value.get("area") else [])
+    return [tuple(box) for box in found]
+
+
+def areas() -> List[tuple]:
+    _reload()
+    return areas_of(_cache["raw"])
+
+
+def in_areas(boxes: Sequence[Sequence[float]], lat: float, lon: float) -> bool:
+    return any(s <= lat <= n and w <= lon <= e for s, w, n, e in boxes)
 
 
 def _venue(value: Any) -> Optional[Dict[str, Any]]:
@@ -215,15 +253,44 @@ def suggested_area() -> tuple:
     return tuple(round(v, 2) for v in (south, west, north, east))
 
 
-def places_in(area: Sequence[float], now: Optional[datetime] = None) -> List[Dict[str, Any]]:
-    """Events not over yet, and whether each lies in the area."""
+def suggested_areas() -> List[tuple]:
+    """One box per group of events (2026-11-30): events that fit together in
+    one capped box share it, the others get their own. Around the venue alone,
+    else DEFAULT_AREA, when there are no events."""
+    found = [e for e in events.local_catalogue() if not e.sample] or list(events.local_catalogue())
+    if not found:
+        return [suggested_area()]
+    pad_lat, pad_lon = 1.5, 2.25
+    groups: List[List[tuple]] = []
+    for lat, lon in sorted({(e.latitude, e.longitude) for e in found}):
+        for group in groups:
+            lats = [p[0] for p in group] + [lat]
+            lons = [p[1] for p in group] + [lon]
+            if (max(lats) - min(lats) + 2 * pad_lat <= MAX_SPAN_DEG[0]
+                    and max(lons) - min(lons) + 2 * pad_lon <= MAX_SPAN_DEG[1]):
+                group.append((lat, lon))
+                break
+        else:
+            groups.append([(lat, lon)])
+    out = []
+    for group in groups[:MAX_AREAS]:
+        lats = [p[0] for p in group]
+        lons = [p[1] for p in group]
+        box = (max(-89.0, min(lats) - pad_lat), max(-179.0, min(lons) - pad_lon),
+               min(89.0, max(lats) + pad_lat), min(179.0, max(lons) + pad_lon))
+        out.append(tuple(round(v, 2) for v in box))
+    return out
+
+
+def places_in(area: Any, now: Optional[datetime] = None) -> List[Dict[str, Any]]:
+    """Events not over yet, and whether each lies in one of the areas."""
     now = now or datetime.now(timezone.utc)
-    south, west, north, east = area
+    boxes = _areas(area)
     out = []
     for event in events.local_catalogue():
         if event.end < now - timedelta(hours=6):
             continue
-        inside = south <= event.latitude <= north and west <= event.longitude <= east
+        inside = in_areas(boxes, event.latitude, event.longitude)
         out.append(
             {
                 "slug": event.slug,
@@ -242,27 +309,28 @@ def places_in(area: Sequence[float], now: Optional[datetime] = None) -> List[Dic
 
 
 def review(
-    area: Sequence[float],
+    area: Any,
     allowed: Sequence[str],
     sources_raw: Optional[Dict[str, Any]],
     venue_raw: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Everything the setup page shows for a choice, saved or not: each
-    model's coverage and cost, the chain's warnings, the totals."""
-    area = _area(area)
-    places = places_in(area)
+    model's coverage and cost, the chain's warnings, the totals. ``area`` is
+    one box or a list of boxes."""
+    boxes = _areas(area)
+    area = boxes if len(boxes) > 1 else boxes[0]
+    places = places_in(boxes)
     try:
         place = _venue(venue_raw) if venue_raw else None
     except InstanceError:
         place = None
     if place:
-        south, west, north, east = area
         places.insert(0, {
             "slug": "",
             "name": place["name"],
             "latitude": place["latitude"],
             "longitude": place["longitude"],
-            "inside": south <= place["latitude"] <= north and west <= place["longitude"] <= east,
+            "inside": in_areas(boxes, place["latitude"], place["longitude"]),
             "sample": False,
             "own_chain": False,
             "venue": True,
@@ -310,16 +378,13 @@ def review(
             row = by_id.get(model_id)
             if row and row["coverage"] == "none":
                 warnings.append(f"{row['name']} does not reach the area: {row['why']}")
-    for row in rows:
-        if row["allowed"] and row["too_much_of_domain"]:
-            problems.append(
-                f"The area is {round(row['domain_share'] * 100)} % of the {row['name']} domain. "
-                f"Keep it below {round(MAX_DOMAIN_SHARE * 100)} %: an instance never takes a whole domain."
-            )
+    # No longer a refusal (2026-11-30): forecasts are asked per place, so a
+    # big area costs nothing more on Open-Meteo. The model tile still says so
+    # (too_much_of_domain).
     if not allowed:
         problems.append("Allow at least one model.")
     if place and not places[0]["inside"]:
-        problems.append(f"{place['name']} lies outside the area: move the area over it.")
+        problems.append(f"{place['name']} lies outside the area{'s' if len(boxes) > 1 else ''}: move an area over it.")
     if place:
         by_id = {r["id"]: r for r in rows}
         for model_id in allowed:
@@ -329,8 +394,10 @@ def review(
                 warnings.append(f"{row['name']} does not reach {place['name']}.")
     chosen = [m for m in (parsed.models() if parsed else allowed)]
     return {
-        "area": list(area),
-        "area_km2": round(usage.area_km2(area)),
+        "area": list(boxes[0]),
+        "areas": [list(box) for box in boxes],
+        "area_km2": round(usage.area_km2(boxes)),
+        "max_areas": MAX_AREAS,
         "max_span_deg": list(MAX_SPAN_DEG),
         "max_domain_share": MAX_DOMAIN_SHARE,
         "places": places,
@@ -363,7 +430,7 @@ def history() -> List[Dict[str, Any]]:
 
 
 def save(
-    area: Sequence[float],
+    area: Any,
     allowed: Sequence[str],
     sources_raw: Dict[str, Any],
     *,
@@ -386,6 +453,7 @@ def save(
     old_hub = (previous or {}).get("hub") or {}
     value = {
         "area": result["area"],
+        "areas": result["areas"],
         "allowed": allowed,
         "sources": provider_sources.parse(sources_raw, "chain").to_dict(),
         "furcasters_may_switch": bool(furcasters_may_switch),
@@ -427,12 +495,12 @@ def set_hub_listed(listed: bool, *, by: str = "admin") -> Dict[str, Any]:
 def switch_chain(sources_raw: Dict[str, Any], *, by: str, note: str = "") -> Dict[str, Any]:
     """A furcaster's change: only the chain, only between allowed models."""
     current = raw()
-    if not current or not current.get("area"):
+    if not current or not areas_of(current):
         raise InstanceError("The admin has not set up the models yet.")
     if not current.get("furcasters_may_switch"):
         raise InstanceError("The admin has not allowed furcasters to switch models.")
     return save(
-        current["area"],
+        [list(box) for box in areas_of(current)],
         current.get("allowed") or [],
         sources_raw,
         furcasters_may_switch=True,
@@ -448,7 +516,7 @@ def undo(index: int, *, by: str) -> Dict[str, Any]:
         raise InstanceError("There is no earlier setting to put back.")
     before = entries[index]["before"]
     return save(
-        before["area"],
+        [list(box) for box in areas_of(before)],
         before.get("allowed") or [],
         before.get("sources") or {},
         furcasters_may_switch=bool(before.get("furcasters_may_switch")),

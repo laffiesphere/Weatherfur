@@ -36,12 +36,67 @@ def test_the_chain_warns_about_thin_ensembles_and_missing_variables():
     assert not any("no fill model" in w for w in filled.warnings())
 
 
-def test_an_area_is_never_a_whole_domain():
+def test_each_area_is_capped_but_a_big_share_of_a_domain_is_no_refusal():
     with pytest.raises(instance.InstanceError):
         instance.review((30, -20, 70, 40), ["gfs"], None)  # beyond the cap
+    # 2026-11-30: more than half of ICON-D2's domain only marks the tile.
     review = instance.review((40, -10, 54, 10), ["icon_d2"], {"forecast": ["icon_d2"]})
-    assert any("ICON-D2 domain" in p for p in review["problems"])
+    assert not review["problems"]
+    assert next(m for m in review["models"] if m["id"] == "icon_d2")["too_much_of_domain"]
     assert not instance.review(BERLIN, ["icon_d2"], {"forecast": ["icon_d2"]})["problems"]
+
+
+CHICAGO = (40.0, -90.0, 44.0, -85.0)
+
+
+def test_several_areas():
+    both = instance.review([BERLIN, CHICAGO], ["icon_d2", "gfs"], {"forecast": ["icon_d2", "gfs"]})
+    assert both["areas"] == [list(BERLIN), list(CHICAGO)] and both["area"] == list(BERLIN)
+    assert both["area_km2"] == round(usage.area_km2(BERLIN) + usage.area_km2(CHICAGO))
+    rows = {m["id"]: m for m in both["models"]}
+    assert rows["gfs"]["coverage"] == "full"
+    assert rows["icon_d2"]["coverage"] == "partial" and "1 of the 2 areas" in rows["icon_d2"]["why"]
+    assert rows["arome_france"]["coverage"] == "partial"
+    assert rows["ukmo_ukv"]["coverage"] == "none"
+    # A server-side cut counts the cells of every box.
+    gfs = catalogue.get("gfs")
+    assert usage.native_cost(gfs, [BERLIN, CHICAGO])["cells"] == usage.native_cost(gfs, BERLIN)["cells"] + usage.native_cost(gfs, CHICAGO)["cells"]
+    # Each box keeps the cap, and says which one is wrong.
+    with pytest.raises(instance.InstanceError, match="Area 2"):
+        instance.review([BERLIN, (30, -20, 70, 40)], ["gfs"], None)
+    with pytest.raises(instance.InstanceError):
+        instance.review([BERLIN] * (instance.MAX_AREAS + 1), ["gfs"], None)
+    saved = instance.save([BERLIN, CHICAGO], ["gfs"], {"forecast": ["gfs"]}, furcasters_may_switch=True,
+                          venue={"name": "Rosemont", "latitude": 41.98, "longitude": -87.86})
+    assert saved["areas"] == [list(BERLIN), list(CHICAGO)] and saved["area"] == list(BERLIN)
+    assert instance.areas() == [BERLIN, CHICAGO] and instance.is_set_up()
+    # A furcaster's switch and the admin's undo keep every box.
+    instance.switch_chain({"forecast": ["gfs"]}, by="furcaster Laffie")
+    assert instance.areas() == [BERLIN, CHICAGO]
+    instance.undo(0, by="admin")
+    assert instance.areas() == [BERLIN, CHICAGO]
+
+
+def test_a_setting_saved_with_one_area_still_reads():
+    from app import content
+    import json
+
+    content.set_meta(instance.KEY, json.dumps({"area": list(BERLIN), "allowed": ["gfs"], "sources": {"forecast": ["gfs"]}}))
+    instance._reload(force=True)
+    assert instance.areas() == [BERLIN] and instance.is_set_up()
+
+
+def test_the_review_says_why_instead_of_answering_422(monkeypatch):
+    from app.providers import openmeteo
+
+    monkeypatch.setattr(openmeteo, "meta_of", lambda model: None)
+    client = admin_client()
+    body = {"areas": [list(BERLIN), [30, -20, 70, 40]], "allowed": ["gfs"], "sources": {"forecast": ["gfs"]}}
+    got = client.post("/admin/api/instance/review", json=body, headers=W)
+    assert got.status_code == 200 and got.json()["invalid"] and "too large" in got.json()["problems"][0]
+    body["areas"] = [list(BERLIN), list(CHICAGO)]
+    assert client.put("/admin/api/instance", json=body, headers=W).status_code == 200
+    assert client.get("/admin/api/instance").json()["current"]["areas"] == [list(BERLIN), list(CHICAGO)]
 
 
 def test_a_chain_may_only_use_allowed_models():
