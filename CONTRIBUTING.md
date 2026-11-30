@@ -11,7 +11,8 @@ little coordination goes a long way.
 - **Tell us how the score feels.** If the index said "good" and you were
   melting in suit (or the other way round), that is exactly what tunes it.
   Use the *Score feedback* issue type.
-- **Translate**: German and English exist; more languages are welcome.
+- **Translate**: German and English exist; more languages are welcome! But please don't just shatt jibitee it;
+  actually verify it.
 - **Code**: see below.
 
 ## Before you write code

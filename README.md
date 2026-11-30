@@ -23,6 +23,8 @@ whatever you wear: a full suit, a partial, or no suit at all.
   <a href="LICENSE"><img alt="Licence" src="https://img.shields.io/github/license/laffiesphere/Weatherfur?style=flat-square"></a>
 </p>
 
+[![Stand With Ukraine](https://raw.githubusercontent.com/vshymanskyy/StandWithUkraine/main/badges/StandWithUkraine.svg)](https://stand-with-ukraine.pp.ua)
+
 ![The Weatherfur front page](docs/screenshots/site.webp)
 
 ---
