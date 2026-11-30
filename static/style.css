@@ -2382,7 +2382,76 @@ a { color: var(--link); }
 @media (max-width: 1099px) {
   .has-unified-nav .topbar .nav-unified { display: none; }
   .has-unified-nav .nav-burger { display: grid; }
-  .has-unified-nav .topbar-inner { grid-template-columns: auto 1fr; grid-template-areas: 'brand lang'; }
+  /* The menu button first, on the side its panel opens from (2026-11-30). */
+  .has-unified-nav .topbar-inner { grid-template-columns: auto auto 1fr; grid-template-areas: 'menu brand lang'; }
+  .has-unified-nav .topbar-inner > .nav-burger { grid-area: menu; }
+}
+
+/* The language (nav.js, langDrop): a plain button like the menu's, the
+   flag in use and a caret; a click opens the languages as a small panel
+   under it. On a phone since 2026-11-30, on every width since the same day. */
+.lang-drop { position: relative; }
+.lang-drop { width: 3.4rem; height: 2.3rem; }
+.lang-drop #lang-switch {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 5;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 100%;
+  padding: 0;
+  border: 1px solid var(--glass-edge);
+  border-radius: 10px;
+  background: var(--surface-2);
+  box-shadow: none;
+  overflow: hidden;
+}
+.lang-drop #lang-switch > button {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  height: calc(2.3rem - 2px);
+  padding: 0 0.55rem;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text-strong);
+  white-space: nowrap;
+}
+.lang-drop #lang-switch > button.active,
+.lang-drop #lang-switch:not(:has(.active)) > button:first-child { display: inline-flex; background: none; box-shadow: none; color: var(--text-strong); }
+.lang-drop #lang-switch .flag,
+.lang-drop #lang-switch button:not(.active) .flag { flex: none; opacity: 1; filter: none; }
+/* The caret: there is more behind it. */
+.lang-drop:not(.is-open) #lang-switch > button::after {
+  content: '';
+  width: 0;
+  height: 0;
+  border: 0.26rem solid transparent;
+  border-top-color: currentColor;
+  border-bottom-width: 0;
+}
+.lang-drop.is-open #lang-switch {
+  padding: 0.25rem;
+  border-radius: 12px;
+  background: var(--backdrop-base);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 28%);
+}
+.lang-drop.is-open #lang-switch > button {
+  display: inline-flex;
+  justify-content: flex-start;
+  gap: 0.55rem;
+  height: 2.4rem;
+  padding: 0 0.75rem 0 0.55rem;
+  border-radius: 8px;
+}
+.lang-drop.is-open #lang-switch > button.active { order: -1; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.lang-drop.is-open #lang-switch > button::after {
+  content: attr(title);
+  font-size: 0.9rem;
+  font-weight: 700;
 }
 
 /* The event page's own pages, as tabs under its title. */

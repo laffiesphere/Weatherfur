@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#1f2a3a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Stand-in until the drawn icon exists (2026-11-30): replace this file
+       with the drawing (same name), or point app.js CUSTOMISE_ICON at it. -->
+  <circle cx="12" cy="5" r="2.6"/>
+  <path d="M8 21v-7l-2-1 1.5-5h9L18 13l-2 1v7M10 21v-5h4v5"/>
+</svg>

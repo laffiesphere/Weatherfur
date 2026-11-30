@@ -338,7 +338,9 @@
     if (tip && /^https?:\/\//.test(tip)) {
       list.push({ key: 'support', label: lang() === 'de' ? 'Unterstütze das Projekt!' : 'Support the project!', href: tip, support: true });
     }
-    end.append(drawer(list, extras));
+    // The menu button at the start of the bar, left of the name, on the side
+    // its panel opens from (2026-11-30, the user).
+    bar.prepend(drawer(list, extras));
     document.documentElement.classList.add('has-unified-nav');
   }
 
@@ -383,7 +385,41 @@
     if (url) for (const a of document.querySelectorAll('a[data-discord]')) a.href = url;
   }
 
+  /* ---------- the language (2026-11-30) ----------
+     Only the flag in use shows; a click on it opens the others as a list
+     under it, a click on one of those picks it. The buttons stay the same
+     elements in the same group, so every page's own handlers keep working
+     (style.css, .lang-drop). First on a phone, then on every width. */
+  function langDrop() {
+    const box = document.getElementById('lang-switch');
+    if (!box || (box.parentNode && box.parentNode.classList.contains('lang-drop'))) return;
+    const wrap = el('div', 'lang-drop');
+    box.parentNode.insertBefore(wrap, box);
+    wrap.append(box);
+    const open = (yes) => {
+      wrap.classList.toggle('is-open', yes);
+      box.setAttribute('aria-expanded', yes ? 'true' : 'false');
+    };
+    // Capturing on the group: the closed list swallows the tap that opens it.
+    box.addEventListener('click', (event) => {
+      if (!wrap.classList.contains('is-open')) {
+        event.stopPropagation();
+        event.preventDefault();
+        open(true);
+        return;
+      }
+      setTimeout(() => open(false), 0); // the pick goes through, then it closes
+    }, true);
+    document.addEventListener('click', (event) => {
+      if (wrap.classList.contains('is-open') && !wrap.contains(event.target)) open(false);
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && wrap.classList.contains('is-open')) open(false);
+    });
+  }
+
   function start() {
+    langDrop();
     fetch('/api/nav', { credentials: 'same-origin' })
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null)

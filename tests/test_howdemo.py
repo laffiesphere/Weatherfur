@@ -33,3 +33,15 @@ def test_endpoint_answers_without_weather_data_in_both_languages():
         body = response.json()
         assert body["bands"] and body["weights"]
     assert client.get("/api/howdemo?lang=xx").status_code == 422
+
+
+def test_every_outfit_carries_its_own_hours():
+    """The bar under "Hour by hour" follows the outfit picked (2026-11-30)."""
+    suits = howdemo.payload("en")["featured"]["by_suit"]["suits"]
+    for suit in suits.values():
+        assert len(suit["hours"]["score"]) == 24
+        assert len(suit["hours"]["costs_most"]) == 24
+        assert all(len(column) == 24 for column in suit["hours"]["parts"].values())
+    # A fullsuit in the hot afternoon scores lower than no suit at all.
+    hot = 15 - howdemo.START_HOUR
+    assert suits["fullsuit"]["hours"]["score"][hot] < suits["none"]["hours"]["score"][hot]
