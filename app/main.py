@@ -759,7 +759,11 @@ def display() -> FileResponse:
 
 
 ADMIN_UI = Path(__file__).resolve().parent / "admin_ui"
-ADMIN_ASSETS = {"admin.js": "text/javascript", "admin.css": "text/css"}
+#: The admin's own files: the request only picks one of these fixed paths.
+ADMIN_ASSETS = {
+    "admin.js": (ADMIN_UI / "admin.js", "text/javascript"),
+    "admin.css": (ADMIN_UI / "admin.css", "text/css"),
+}
 
 
 @app.get("/admin", include_in_schema=False)
@@ -773,9 +777,11 @@ def admin_page(request: Request) -> Response:
 
 @app.get("/admin/{asset}", include_in_schema=False)
 def admin_asset(asset: str, request: Request) -> Response:
-    if asset not in ADMIN_ASSETS or not auth.admin_reachable(request):
+    known = ADMIN_ASSETS.get(asset)
+    if known is None or not auth.admin_reachable(request):
         raise HTTPException(status_code=404, detail="Not Found")
-    return FileResponse(ADMIN_UI / asset, media_type=ADMIN_ASSETS[asset], headers={"Cache-Control": REVALIDATE})
+    path, media_type = known
+    return FileResponse(path, media_type=media_type, headers={"Cache-Control": REVALIDATE})
 
 
 @app.get("/uploads/{name}", include_in_schema=False)
@@ -844,7 +850,9 @@ def embed_data(
         try:
             place = found.place()
         except LookupError as exc:
-            return JSONResponse({"detail": str(exc)}, status_code=503)
+            # The reason goes to the log; the public gets a fixed sentence.
+            logger.warning("Widget for %s has no place: %s", event, exc)
+            return JSONResponse({"detail": "No forecast for this event's place"}, status_code=503)
         if start is None and end is None:
             start, end = api_v1.event_window(found)
     try:
