@@ -1029,7 +1029,9 @@ def describe(level: str, bbox: Sequence[float]) -> Dict[str, Any]:
                 if k in kinds and (KINDS[k].wide == 1.0 or _covers_box(model, widen(bbox, KINDS[k].wide)) == "full")
             ]
         except Exception as exc:  # noqa: BLE001 - one model down, the others still show
-            entry["error"] = str(exc)[:200]
+            # The reason stays in the log: this payload is public.
+            logger.warning("Maps: %s unavailable: %s", model.id, exc)
+            entry["error"] = "unavailable"
             entry["kinds"] = []
             entry["times"] = []
         models.append(entry)
