@@ -160,15 +160,30 @@ NATIVE: Dict[str, Dict[str, Any]] = {
 }
 
 
-def area_cells(area: Sequence[float], grid_deg: float) -> int:
-    south, west, north, east = area
-    return int((math.floor((north - south) / grid_deg) + 1) * (math.floor((east - west) / grid_deg) + 1))
+def boxes(area: Any) -> List[Tuple[float, float, float, float]]:
+    """One box [south, west, north, east] or a list of them (2026-11-30: an
+    instance may have several areas), always as a list of boxes."""
+    if area and isinstance(area[0], (list, tuple)):
+        return [tuple(float(v) for v in box) for box in area]  # type: ignore[misc]
+    return [tuple(float(v) for v in area)]  # type: ignore[list-item]
 
 
-def area_km2(area: Sequence[float]) -> float:
-    south, west, north, east = area
+def area_cells(area: Any, grid_deg: float) -> int:
+    total = 0
+    for south, west, north, east in boxes(area):
+        total += int((math.floor((north - south) / grid_deg) + 1) * (math.floor((east - west) / grid_deg) + 1))
+    return total
+
+
+def _box_km2(box: Sequence[float]) -> float:
+    south, west, north, east = box
     r = 6371.0
     return abs(math.radians(east - west) * r * r * (math.sin(math.radians(north)) - math.sin(math.radians(south))))
+
+
+def area_km2(area: Any) -> float:
+    """Summed over the boxes (overlaps counted twice: an estimate)."""
+    return sum(_box_km2(box) for box in boxes(area))
 
 
 def _runs_per_day(model: Model, every_h: Optional[int] = None) -> float:
@@ -248,11 +263,28 @@ def estimate(area: Sequence[float], model_ids: Sequence[str], places: int) -> Di
     }
 
 
-def coverage(model: Model, area: Sequence[float]) -> Tuple[str, str]:
-    """"full", "partial" or "none": how much of the area the model's domain
-    (less its edge zone) covers."""
+def coverage(model: Model, area: Any) -> Tuple[str, str]:
+    """"full", "partial" or "none": how much of the area (or of all the
+    areas together, 2026-11-30) the model's domain, less its edge zone, covers."""
+    parts = boxes(area)
+    if len(parts) == 1:
+        cover, why, _share = _box_coverage(model, parts[0])
+        return cover, why
+    found = [_box_coverage(model, box) for box in parts]
+    if all(f[0] == "full" for f in found):
+        return "full", found[0][1]
+    if all(f[0] == "none" for f in found):
+        return "none", f"outside the {model.name} domain"
+    sizes = [_box_km2(box) for box in parts]
+    share = sum(size * f[2] for size, f in zip(sizes, found)) / max(sum(sizes), 1.0)
+    reached = sum(1 for f in found if f[0] != "none")
+    return "partial", f"reaches {reached} of the {len(parts)} areas, about {round(share * 100)} % of them"
+
+
+def _box_coverage(model: Model, area: Sequence[float]) -> Tuple[str, str, float]:
+    """One box: the coverage word, why, and the share covered (0..1)."""
     if model.bbox is None:
-        return ("full", "global") if model.family != "dwd_mosmix" else ("full", "stations in Germany and around")
+        return ("full", "global", 1.0) if model.family != "dwd_mosmix" else ("full", "stations in Germany and around", 1.0)
     if model.laea is not None:
         # A projected rectangle: count a 13 x 13 sample of the area.
         a_s, a_w, a_n, a_e = area
@@ -265,25 +297,26 @@ def coverage(model: Model, area: Sequence[float]) -> Tuple[str, str]:
         )
         share = inside / (steps + 1) ** 2
         if share >= 0.999:
-            return "full", ""
+            return "full", "", 1.0
         if share <= 0.0:
-            return "none", f"outside the {model.name} domain"
-        return "partial", f"covers about {round(share * 100)} % of the area"
+            return "none", f"outside the {model.name} domain", 0.0
+        return "partial", f"covers about {round(share * 100)} % of the area", share
     south, west, north, east = model.bbox
     m = model.edge_deg
     s, w, n, e = south + m, west + m, north - m, east - m
     a_s, a_w, a_n, a_e = area
     inter_s, inter_w, inter_n, inter_e = max(s, a_s), max(w, a_w), min(n, a_n), min(e, a_e)
     if inter_s >= inter_n or inter_w >= inter_e:
-        return "none", f"outside the {model.name} domain"
+        return "none", f"outside the {model.name} domain", 0.0
     if inter_s <= a_s and inter_w <= a_w and inter_n >= a_n and inter_e >= a_e:
-        return "full", ""
-    share = area_km2((inter_s, inter_w, inter_n, inter_e)) / max(area_km2(area), 1.0)
-    return "partial", f"covers about {round(share * 100)} % of the area"
+        return "full", "", 1.0
+    share = _box_km2((inter_s, inter_w, inter_n, inter_e)) / max(_box_km2(area), 1.0)
+    return "partial", f"covers about {round(share * 100)} % of the area", share
 
 
-def domain_share(model: Model, area: Sequence[float]) -> Optional[float]:
-    """The area as a share of the model's whole domain (None: global)."""
+def domain_share(model: Model, area: Any) -> Optional[float]:
+    """The area (all areas together) as a share of the model's whole domain
+    (None: global)."""
     if model.bbox is None:
         return None
     if model.laea is not None:  # equal-area: the rectangle's own size
