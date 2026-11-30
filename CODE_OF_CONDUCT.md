@@ -1,21 +1,21 @@
 # Code of conduct
 
-Weatherfur is made for the furry community, and its project spaces (issues,
-pull requests, discussions, the wiki, the Discord) should feel like a good con: friendly,
-welcoming, and safe for everyone.
+Weatherfur is made for the diverse furry community, and so are its project spaces
+(issues, pull requests, discussions, the wiki, the Discord). Its sole purpose is to
+make a con more comfortable and safe for everyone.
 
 ## Expected
 
 - Be kind and patient. Many people here are volunteers, and many are new to
-  weather, code, or both.
+  weather, code, or both. That is also why AI was used to build this project.
 - Assume good intent, and critique ideas, not people.
 - Respect everyone regardless of age, body, disability, ethnicity, gender
   identity and expression, experience, nationality, appearance, race,
-  religion, or sexual orientation, and whether they suit or not.
+  religion, or sexual orientation.
 
 ## Not accepted
 
-- Harassment, insults, slurs, or personal attacks
+- Harassment, insults, slurs, or personal attacks that disrespect anyone listed above
 - Sexual or NSFW content of any kind: this is an all-ages project
 - Sharing someone's private information without their consent
 - Spam, trolling, or deliberately derailing a discussion
