@@ -446,7 +446,7 @@ def _models_view() -> Dict[str, Any]:
     allowed = current.get("allowed") or []
     health = instance.health() if allowed else {"status": "unknown", "models": []}
     by_id = {row["id"]: row for row in health["models"]}
-    area = current.get("area")
+    area = [list(box) for box in instance.areas_of(current)]
     models = []
     for model_id in allowed:
         try:

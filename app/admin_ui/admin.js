@@ -2182,7 +2182,9 @@
 
   const inst = {
     data: null,
-    area: null,
+    areas: [],
+    sel: 0,
+    boxes: [],
     allowed: [],
     chain: { forecast: [], probability: [], fill: [] },
     mayswitch: false,
@@ -2192,10 +2194,7 @@
     hub: true,
     pollen: 'auto',
     pin: null,
-    mover: null,
     map: null,
-    rect: null,
-    corners: [],
     domain: null,
     placesLayer: null,
     timer: 0,
@@ -2248,7 +2247,7 @@
 
   function instBody() {
     return {
-      area: inst.area,
+      areas: inst.areas,
       allowed: inst.allowed,
       sources: instChainOut(),
       furcasters_may_switch: inst.mayswitch,
@@ -2285,10 +2284,10 @@
 
   /* No venue saved yet: the biggest convention that is not a sample, else
      the first convention, else the first event. */
-  function firstVenue(area) {
+  function firstVenue(areas) {
     const inside = (raw) => {
       const loc = raw.location || {};
-      return area && loc.latitude >= area[0] && loc.latitude <= area[2] && loc.longitude >= area[1] && loc.longitude <= area[3];
+      return (areas || []).some((a) => loc.latitude >= a[0] && loc.latitude <= a[2] && loc.longitude >= a[1] && loc.longitude <= a[3]);
     };
     // Inside the saved area first: a venue outside it cannot be saved.
     const list = inst.events.some(inside) ? inst.events.filter(inside) : inst.events;
@@ -2363,7 +2362,7 @@
     if (!raw) return;
     inst.venue = venueFrom(raw);
     showVenue();
-    centreOnVenue(); // the area goes along with its convention (2026-11-29)
+    centreOnVenue(false); // an area goes along with its convention (2026-11-29)
   });
   $('venue-edit').addEventListener('click', () => {
     const raw = venueEvent();
@@ -2399,7 +2398,9 @@
       inst.data = data;
       inst.savedEst = data.estimate;
       const cur = data.current || {};
-      inst.area = (cur.area || data.suggested_area).slice();
+      const saved = cur.areas || (cur.area ? [cur.area] : null);
+      inst.areas = (saved || [data.suggested_area]).map((a) => a.slice());
+      inst.sel = Math.min(inst.sel, inst.areas.length - 1);
       inst.allowed = (cur.allowed || []).slice();
       instChainIn(cur.sources || null);
       inst.mayswitch = Boolean(cur.furcasters_may_switch);
@@ -2408,7 +2409,7 @@
       inst.venue = { event: v.event || '', name: v.name || '', latitude: v.latitude === undefined ? '' : String(v.latitude), longitude: v.longitude === undefined ? '' : String(v.longitude), image: v.image || '' };
       // The saved venue follows its event: renamed, moved or a new picture.
       const linked = venueEvent();
-      const first = !v.name ? firstVenue(cur.area || null) : null;
+      const first = !v.name ? firstVenue(saved) : null;
       if (linked || first) inst.venue = venueFrom(linked || first);
       // Compared as the server keeps it (name trimmed, five decimals): the
       // raw event values always differed, so every visit was "not saved".
@@ -2457,7 +2458,8 @@
     inst.timer = setTimeout(async () => {
       try {
         const data = await api('/instance/review', { method: 'POST', body: instBody() });
-        inst.data = Object.assign({}, inst.data, data);
+        // A box that cannot be saved answers only its problems (2026-11-30).
+        inst.data = Object.assign({}, inst.data, { warnings: [] }, data);
         renderInstance();
       } catch (problem) {
         say($('inst-message'), problem.message, 'error');
@@ -2466,124 +2468,277 @@
     renderChainParts();
   }
 
-  /* ---------- the map ---------- */
+  /* ---------- the map ----------
+     Several areas (2026-11-30): inst.areas is a list of boxes [s, w, n, e],
+     inst.sel the one the numbers below the map edit. Each box has its two
+     corners and a middle handle; a corner stops at the size limit, so a box
+     can no longer be dragged into a refusal. */
+
+  const AREA_BLUE = '#2f6fd8';
+  const AREA_RED = '#c93a3f';
+  const r2 = (v) => Math.round(v * 100) / 100;
+
+  function areaCap() {
+    return (inst.data && inst.data.max_span_deg) || [99, 99];
+  }
+
+  function areaOver(a) {
+    const cap = areaCap();
+    return a[2] - a[0] > cap[0] + 1e-9 || a[3] - a[1] > cap[1] + 1e-9;
+  }
+
+  function selArea() {
+    return inst.areas[inst.sel] || inst.areas[0];
+  }
+
+  function areasBounds() {
+    const s = Math.min(...inst.areas.map((a) => a[0]));
+    const w = Math.min(...inst.areas.map((a) => a[1]));
+    const n = Math.max(...inst.areas.map((a) => a[2]));
+    const e = Math.max(...inst.areas.map((a) => a[3]));
+    return [[s, w], [n, e]];
+  }
+
+  function fitAreas() {
+    if (inst.map) inst.map.fitBounds(areasBounds(), { padding: [30, 30] });
+  }
 
   function instMap() {
     if (!window.L) return;
-    const a = inst.area;
-    const bounds = [[a[0], a[1]], [a[2], a[3]]];
     if (!inst.map) {
       inst.map = L.map('area-map', { worldCopyJump: false, zoomControl: true });
       baseLayers(inst.map);
-      inst.rect = L.rectangle(bounds, { color: '#2f6fd8', weight: 2, fillOpacity: 0.1, className: 'area-box' }).addTo(inst.map);
       inst.placesLayer = L.layerGroup().addTo(inst.map);
-      const handle = () => L.divIcon({ className: 'area-handle', iconSize: [16, 16], iconAnchor: [8, 8] });
-      inst.corners = [L.marker([a[0], a[1]], { draggable: true, icon: handle(), title: 'South-west corner' }),
-        L.marker([a[2], a[3]], { draggable: true, icon: handle(), title: 'North-east corner' })];
-      inst.corners.forEach((corner) => {
-        corner.addTo(inst.map);
-        corner.on('drag', () => areaFromCorners(false));
-        corner.on('dragend', () => areaFromCorners(true));
-      });
-      // The whole box moves: by its middle handle (also by touch), or by
-      // pressing on the box itself and dragging.
-      const moveIcon = L.divIcon({ className: 'area-mover', iconSize: [26, 26], iconAnchor: [13, 13], html: '<span>&#x2725;</span>' });
-      inst.mover = L.marker(areaMiddle(), { draggable: true, icon: moveIcon, title: 'Move the area', zIndexOffset: 500 }).addTo(inst.map);
-      let from = null;
-      inst.mover.on('dragstart', () => { from = { at: inst.mover.getLatLng(), area: inst.area.slice() }; });
-      inst.mover.on('drag', () => { if (from) shiftArea(from, inst.mover.getLatLng(), false); });
-      inst.mover.on('dragend', () => { if (from) shiftArea(from, inst.mover.getLatLng(), true); from = null; });
-      inst.rect.on('mousedown', (event) => {
-        L.DomEvent.stop(event);
-        inst.map.dragging.disable();
-        const start = { at: event.latlng, area: inst.area.slice() };
-        const move = (e) => shiftArea(start, e.latlng, false);
-        const up = (e) => {
-          inst.map.off('mousemove', move);
-          inst.map.dragging.enable();
-          shiftArea(start, e.latlng || start.at, true);
-        };
-        inst.map.on('mousemove', move);
-        inst.map.once('mouseup', up);
-      });
-      inst.rect.on('click', (event) => L.DomEvent.stop(event));
     }
-    drawArea();
+    buildBoxes();
     germanBasemap(inst.map, Boolean(venueEvent() && evGerman(venueEvent())));
-    inst.map.fitBounds(bounds, { padding: [30, 30] });
+    fitAreas();
     setTimeout(() => inst.map.invalidateSize(), 60);
   }
 
-  function areaMiddle() {
-    const a = inst.area;
+  /* One rectangle, two corners and a mover per area, made afresh whenever
+     an area is added or removed. */
+  function buildBoxes() {
+    if (!inst.map) return;
+    for (const box of inst.boxes) {
+      box.rect.remove();
+      box.corners.forEach((corner) => corner.remove());
+      box.mover.remove();
+    }
+    inst.boxes = inst.areas.map((a, i) => makeBox(a, i));
+    drawArea();
+    renderAreaList();
+  }
+
+  function makeBox(a, i) {
+    const handle = () => L.divIcon({ className: 'area-handle', iconSize: [16, 16], iconAnchor: [8, 8] });
+    const rect = L.rectangle([[a[0], a[1]], [a[2], a[3]]], { color: AREA_BLUE, weight: 2, fillOpacity: 0.1, className: 'area-box' }).addTo(inst.map);
+    const corners = [L.marker([a[0], a[1]], { draggable: true, icon: handle(), title: 'South-west corner' }),
+      L.marker([a[2], a[3]], { draggable: true, icon: handle(), title: 'North-east corner' })];
+    corners.forEach((corner, which) => {
+      corner.addTo(inst.map);
+      corner.on('dragstart', () => selectArea(i));
+      corner.on('drag', () => areaFromCorner(i, which, false));
+      corner.on('dragend', () => areaFromCorner(i, which, true));
+    });
+    // The whole box moves: by its middle handle (also by touch), or by
+    // pressing on the box itself and dragging.
+    const many = inst.areas.length > 1;
+    const moveIcon = L.divIcon({
+      className: 'area-mover',
+      iconSize: [26, 26],
+      iconAnchor: [13, 13],
+      html: `<span>&#x2725;</span>${many ? `<b class="area-num">${i + 1}</b>` : ''}`,
+    });
+    const mover = L.marker(areaMiddle(a), { draggable: true, icon: moveIcon, title: many ? `Move area ${i + 1}` : 'Move the area', zIndexOffset: 500 }).addTo(inst.map);
+    let from = null;
+    mover.on('dragstart', () => { selectArea(i); from = { at: mover.getLatLng(), area: inst.areas[i].slice() }; });
+    mover.on('drag', () => { if (from) shiftArea(i, from, mover.getLatLng(), false); });
+    mover.on('dragend', () => { if (from) shiftArea(i, from, mover.getLatLng(), true); from = null; });
+    rect.on('mousedown', (event) => {
+      L.DomEvent.stop(event);
+      selectArea(i);
+      inst.map.dragging.disable();
+      const start = { at: event.latlng, area: inst.areas[i].slice() };
+      const move = (e) => shiftArea(i, start, e.latlng, false);
+      const up = (e) => {
+        inst.map.off('mousemove', move);
+        inst.map.dragging.enable();
+        shiftArea(i, start, e.latlng || start.at, true);
+      };
+      inst.map.on('mousemove', move);
+      inst.map.once('mouseup', up);
+    });
+    rect.on('click', (event) => L.DomEvent.stop(event));
+    return { rect, corners, mover };
+  }
+
+  function selectArea(i) {
+    if (inst.sel === i) return;
+    inst.sel = i;
+    drawArea();
+    renderAreaList();
+  }
+
+  function areaMiddle(a) {
     return [(a[0] + a[2]) / 2, (a[1] + a[3]) / 2];
   }
 
-  function shiftArea(from, to, final) {
-    const r = (v) => Math.round(v * 100) / 100;
+  function shiftArea(i, from, to, final) {
     let dLat = to.lat - from.at.lat;
     const dLon = to.lng - from.at.lng;
     const a = from.area;
     dLat = Math.max(-90 - a[0], Math.min(90 - a[2], dLat));
-    inst.area = [r(a[0] + dLat), r(a[1] + dLon), r(a[2] + dLat), r(a[3] + dLon)];
-    drawArea(true);
+    inst.areas[i] = [r2(a[0] + dLat), r2(a[1] + dLon), r2(a[2] + dLat), r2(a[3] + dLon)];
+    drawArea(i);
     if (final) instChanged();
   }
 
-  function areaFromCorners(final) {
-    const sw = inst.corners[0].getLatLng();
-    const ne = inst.corners[1].getLatLng();
-    const r = (v) => Math.round(v * 100) / 100;
-    inst.area = [r(Math.min(sw.lat, ne.lat)), r(Math.min(sw.lng, ne.lng)), r(Math.max(sw.lat, ne.lat)), r(Math.max(sw.lng, ne.lng))];
+  /* The dragged corner stops where the box reaches the size limit: the
+     other corner stays put. */
+  function areaFromCorner(i, which, final) {
+    const box = inst.boxes[i];
+    const fixed = box.corners[1 - which].getLatLng();
+    const moved = box.corners[which].getLatLng();
+    const cap = areaCap();
+    const lat = Math.max(fixed.lat - cap[0], Math.min(fixed.lat + cap[0], moved.lat));
+    const lon = Math.max(fixed.lng - cap[1], Math.min(fixed.lng + cap[1], moved.lng));
+    inst.areas[i] = [r2(Math.min(fixed.lat, lat)), r2(Math.min(fixed.lng, lon)), r2(Math.max(fixed.lat, lat)), r2(Math.max(fixed.lng, lon))];
     drawArea();
     if (final) instChanged();
   }
 
+  /* ``moving``: the index of the box whose mover is being dragged, which
+     keeps its place under the pointer. */
   function drawArea(moving) {
-    const a = inst.area;
-    if (inst.rect) inst.rect.setBounds([[a[0], a[1]], [a[2], a[3]]]);
-    if (inst.mover && !moving) inst.mover.setLatLng(areaMiddle());
-    if (inst.corners.length) {
-      inst.corners[0].setLatLng([a[0], a[1]]);
-      inst.corners[1].setLatLng([a[2], a[3]]);
-    }
+    inst.areas.forEach((a, i) => {
+      const box = inst.boxes[i];
+      if (!box) return;
+      box.rect.setBounds([[a[0], a[1]], [a[2], a[3]]]);
+      if (moving !== i) box.mover.setLatLng(areaMiddle(a));
+      box.corners[0].setLatLng([a[0], a[1]]);
+      box.corners[1].setLatLng([a[2], a[3]]);
+      const picked = i === inst.sel && inst.areas.length > 1;
+      box.rect.setStyle({ color: areaOver(a) ? AREA_RED : AREA_BLUE, weight: picked ? 3 : 2, fillOpacity: picked ? 0.16 : 0.1 });
+    });
+    const a = selArea();
     ['s', 'w', 'n', 'e'].forEach((k, i) => {
       const input = $(`area-${k}`);
       if (document.activeElement !== input) input.value = a[i];
     });
-    const midLat = ((a[0] + a[2]) / 2) * Math.PI / 180;
-    const ns = Math.round((a[2] - a[0]) * 111.2);
-    const we = Math.round((a[3] - a[1]) * 111.2 * Math.cos(midLat));
-    const cap = (inst.data && inst.data.max_span_deg) || [99, 99];
-    const over = a[2] - a[0] > cap[0] || a[3] - a[1] > cap[1];
-    $('area-size').textContent = `${number.format(we)} km west to east, ${number.format(ns)} km north to south${inst.data && inst.data.area_km2 ? `, about ${number.format(inst.data.area_km2)} km²` : ''}.${over ? ` Too large: at most ${cap[0]}° north to south and ${cap[1]}° west to east, and less than half of a regional model's domain.` : ''}`;
-    if (inst.rect) inst.rect.setStyle({ color: over ? '#c93a3f' : '#2f6fd8' });
+    const cap = areaCap();
+    const over = inst.areas.some(areaOver);
+    const km = (box) => {
+      const midLat = ((box[0] + box[2]) / 2) * Math.PI / 180;
+      return [Math.round((box[3] - box[1]) * 111.2 * Math.cos(midLat)), Math.round((box[2] - box[0]) * 111.2)];
+    };
+    const size = km(a);
+    const which = inst.areas.length > 1 ? `Area ${inst.sel + 1}: ` : '';
+    const total = inst.data && inst.data.area_km2 ? `, about ${number.format(inst.data.area_km2)} km²${inst.areas.length > 1 ? ' in all' : ''}` : '';
+    $('area-size').textContent = `${which}${number.format(size[0])} km west to east, ${number.format(size[1])} km north to south${total}. ` +
+      `Each area at most ${cap[0]}° north to south and ${cap[1]}° west to east${over ? ': one is larger, make it smaller or split it into two areas.' : '.'}`;
+    $('area-size').classList.toggle('is-bad', over);
+    for (const chip of document.querySelectorAll('#area-list .area-chip')) {
+      const i = Number(chip.dataset.index);
+      const s = inst.areas[i] && km(inst.areas[i]);
+      const label = chip.querySelector('.area-chip-size');
+      if (s && label) label.textContent = `${number.format(s[0])} × ${number.format(s[1])} km`;
+    }
+  }
+
+  /* The list under the map: pick, remove. */
+  function renderAreaList() {
+    const host = $('area-list');
+    host.innerHTML = '';
+    host.hidden = inst.areas.length < 2;
+    const max = (inst.data && inst.data.max_areas) || 8;
+    $('area-add').disabled = inst.areas.length >= max;
+    $('area-add').title = inst.areas.length >= max ? `At most ${max} areas` : 'A second region: another box on the map';
+    if (inst.areas.length < 2) return;
+    inst.areas.forEach((a, i) => {
+      const chip = el('span', `area-chip${i === inst.sel ? ' is-on' : ''}`);
+      chip.dataset.index = String(i);
+      const pick = el('button', 'area-chip-pick');
+      pick.type = 'button';
+      pick.append(el('b', null, `Area ${i + 1}`), el('span', 'area-chip-size', ''));
+      pick.addEventListener('click', () => {
+        selectArea(i);
+        if (inst.map) inst.map.fitBounds([[a[0], a[1]], [a[2], a[3]]], { padding: [30, 30], maxZoom: 7 });
+      });
+      const drop = el('button', 'area-chip-drop', '×');
+      drop.type = 'button';
+      drop.title = `Remove area ${i + 1}`;
+      drop.setAttribute('aria-label', `Remove area ${i + 1}`);
+      drop.addEventListener('click', () => {
+        inst.areas.splice(i, 1);
+        inst.sel = Math.min(inst.sel, inst.areas.length - 1);
+        buildBoxes();
+        instChanged();
+      });
+      chip.append(pick, drop);
+      host.append(chip);
+    });
+    drawArea();
   }
 
   ['s', 'w', 'n', 'e'].forEach((k, i) => {
     $(`area-${k}`).addEventListener('change', (event) => {
       const v = parseFloat(event.target.value);
       if (!Number.isFinite(v)) return;
-      inst.area[i] = v;
+      selArea()[i] = v;
       drawArea();
       instChanged();
     });
   });
-  $('area-venue').addEventListener('click', () => centreOnVenue());
-  function centreOnVenue() {
+
+  /* A new box: around the first event no area holds yet, else beside the
+     chosen one, else in the middle of the map. */
+  $('area-add').addEventListener('click', () => {
+    if (!inst.data) return;
+    const inside = (lat, lon) => inst.areas.some((a) => lat >= a[0] && lat <= a[2] && lon >= a[1] && lon <= a[3]);
+    const left = (inst.data.places || []).find((p) => !p.venue && !p.sample && !inside(p.latitude, p.longitude))
+      || (inst.data.places || []).find((p) => !p.venue && !inside(p.latitude, p.longitude));
+    let lat;
+    let lon;
+    if (left) {
+      lat = left.latitude;
+      lon = left.longitude;
+    } else if (inst.map) {
+      const c = inst.map.getCenter();
+      lat = c.lat;
+      lon = c.lng;
+    } else {
+      const a = selArea();
+      lat = (a[0] + a[2]) / 2;
+      lon = a[3] + 4;
+    }
+    lat = Math.max(-87, Math.min(87, lat));
+    lon = Math.max(-176, Math.min(176, lon));
+    inst.areas.push([r2(lat - 2), r2(lon - 3), r2(lat + 2), r2(lon + 3)]);
+    inst.sel = inst.areas.length - 1;
+    buildBoxes();
+    if (left) fitAreas();
+    instChanged();
+  });
+
+  $('area-venue').addEventListener('click', () => centreOnVenue(true));
+  /* ``always``: the button moves the chosen area over the venue; choosing
+     another convention moves it only when no area holds the venue yet. */
+  function centreOnVenue(always) {
     const lat = parseFloat(inst.venue.latitude);
     const lon = parseFloat(inst.venue.longitude);
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
       say($('inst-message'), 'Choose your convention first, at the top of this tab.', 'error');
       return;
     }
-    const a = inst.area;
+    if (!always && inst.areas.some((a) => lat >= a[0] && lat <= a[2] && lon >= a[1] && lon <= a[3])) return;
+    const a = selArea();
     const h = (a[2] - a[0]) / 2;
     const w = (a[3] - a[1]) / 2;
-    const r = (v) => Math.round(v * 100) / 100;
-    inst.area = [r(lat - h), r(lon - w), r(lat + h), r(lon + w)];
+    inst.areas[inst.sel] = [r2(lat - h), r2(lon - w), r2(lat + h), r2(lon + w)];
     drawArea();
-    if (inst.map) inst.map.fitBounds([[inst.area[0], inst.area[1]], [inst.area[2], inst.area[3]]], { padding: [30, 30] });
+    const b = inst.areas[inst.sel];
+    if (inst.map) inst.map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: [30, 30] });
     instChanged();
   }
 
@@ -2595,9 +2750,12 @@
 
   $('area-fit').addEventListener('click', () => {
     if (!inst.data) return;
-    inst.area = inst.data.suggested_area.slice();
-    drawArea();
-    if (inst.map) inst.map.fitBounds([[inst.area[0], inst.area[1]], [inst.area[2], inst.area[3]]], { padding: [30, 30] });
+    // One box per group of events that fits in one (2026-11-30).
+    const boxes = inst.data.suggested_areas || [inst.data.suggested_area];
+    inst.areas = boxes.map((a) => a.slice());
+    inst.sel = 0;
+    buildBoxes();
+    fitAreas();
     instChanged();
   });
   /* Pollen in the forecast (2026-11-29): what each choice means for the
@@ -2672,9 +2830,9 @@
       box.append(el('span', 'ap-mark', outside.length ? '✗' : '✓'));
       const body = el('div', 'ap-body');
       if (!outside.length) {
-        body.append(el('b', null, listed.length === 1 ? 'The event is in the area.' : `All ${listed.length} events are in the area.`));
+        body.append(el('b', null, listed.length === 1 ? `The event is in the area${inst.areas.length > 1 ? 's' : ''}.` : `All ${listed.length} events are in the area${inst.areas.length > 1 ? 's' : ''}.`));
       } else {
-        body.append(el('b', null, `${outside.length} of ${listed.length} event${listed.length === 1 ? ' is' : 's are'} outside the area:`));
+        body.append(el('b', null, `${outside.length} of ${listed.length} event${listed.length === 1 ? ' is' : 's are'} outside ${inst.areas.length > 1 ? 'every area' : 'the area'}:`));
         const ul = el('ul');
         for (const p of outside) ul.append(el('li', null, `${p.name}${p.sample ? ' (sample)' : ''}`));
         body.append(ul);
@@ -3170,10 +3328,10 @@
     const det = usable.filter((m) => !m.ensemble && m.family !== 'dwd_mosmix' && (m.missing || []).length <= 1);
     // Among regional models of about the same grid, the one the area lies
     // deepest inside: a domain's edge is relaxed towards its driving model.
-    const a = inst.area;
+    // Several areas (2026-11-30): the shallowest of them counts.
     const depth = (m) => {
       const b = m.bbox;
-      return Math.min((a[0] - b[0]) / (b[2] - b[0]), (b[2] - a[2]) / (b[2] - b[0]), (a[1] - b[1]) / (b[3] - b[1]), (b[3] - a[3]) / (b[3] - b[1]));
+      return Math.min(...inst.areas.map((a) => Math.min((a[0] - b[0]) / (b[2] - b[0]), (b[2] - a[2]) / (b[2] - b[0]), (a[1] - b[1]) / (b[3] - b[1]), (b[3] - a[3]) / (b[3] - b[1]))));
     };
     const gridClass = (m) => ((m.grid_km || 99) <= 3.5 ? 0 : m.grid_km);
     const regional = det.filter((m) => m.bbox).sort((x, y) => gridClass(x) - gridClass(y) || depth(y) - depth(x));

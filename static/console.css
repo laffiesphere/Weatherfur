@@ -836,6 +836,18 @@ li.drag-ghost::before { content: none; }
 .area-row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: end; }
 .area-row label { display: grid; gap: 0.2rem; font-size: 0.78rem; color: var(--muted); }
 .area-row input { width: 6.5rem; }
+/* Several areas (2026-11-30): a chip per box under the map. */
+.area-list { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 0.6rem; }
+.area-chip { display: inline-flex; align-items: stretch; border: 1px solid var(--glass-edge); border-radius: 999px; background: var(--inset); overflow: hidden; }
+.area-chip.is-on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--inset)); }
+.area-chip button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.area-chip-pick { display: inline-flex; gap: 0.45rem; align-items: baseline; padding: 0.3rem 0.4rem 0.3rem 0.75rem; font-size: 0.85rem; }
+.area-chip-size { color: var(--muted); font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+.area-chip-drop { padding: 0 0.65rem 0 0.35rem; font-size: 1rem; color: var(--muted); }
+.area-chip-drop:hover, .area-chip-drop:focus-visible { color: #c93a3f; }
+.area-mover { position: relative; }
+.area-num { position: absolute; top: -9px; right: -9px; min-width: 16px; height: 16px; padding: 0 3px; border-radius: 8px; background: #fff; color: #2f6fd8; font: 700 11px/16px system-ui, sans-serif; text-align: center; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); }
+#area-size.is-bad { color: #c93a3f; }
 .area-places { list-style: none; margin: 0.4rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; font-size: 0.85rem; }
 .area-places .is-out { color: var(--avoid-text); }
 
