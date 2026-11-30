@@ -241,11 +241,64 @@
     return list.length ? list : (data.featured ? [data.featured] : []);
   }
 
-  function renderFeatured(data) {
+  /** `keep`: more of the same arrived (the fast load's next event, or the
+      full list after it): the slide on show stays, only the dots change. */
+  function renderFeatured(data, keep) {
+    const before = feat.data ? featBlocks(feat.data) : [];
+    const current = before[feat.index] && before[feat.index].slug;
     feat.data = data;
     const list = featBlocks(data);
-    if (feat.index >= list.length) feat.index = 0;
+    const at = current ? list.findIndex((b) => b.slug === current) : -1;
+    feat.index = at >= 0 ? at : feat.index < list.length ? feat.index : 0;
+    const card = $('featured');
+    if (keep && at >= 0 && card && card.querySelector('.feat-slide')) {
+      featNav(card, list);
+      scheduleFeatured();
+      return;
+    }
     showFeatured(0);
+  }
+
+  /* ---------- The card, fast (2026-11-30) ----------
+     /api/events scores every event before it answers, seconds on a cold
+     server. The card first asks for its order (/api/featured, nothing
+     scored), then for each event on its own (/api/featured/{slug}), and
+     shows whichever answers first; the others join the turn as they come.
+     The full list, loading meanwhile, takes over when it is in. */
+  const FEAT_MAX = 6; // app/events.py, ROTATION_MAX
+  let fullSeen = false;
+
+  async function loadFast() {
+    const lang = EFW_I18N.getLang();
+    const suit = encodeURIComponent(FW_SUIT.token(FW_SUIT.get()));
+    let head = null;
+    try {
+      const response = await fetch(`/api/featured?lang=${lang}&suit=${suit}`);
+      if (response.ok) head = await response.json();
+    } catch (error) { /* the full list still comes */ }
+    if (latest || !head || !head.order || !head.order.length) return;
+    if (head.bands) EFW.setBands(head.bands);
+    const slots = head.order.map(() => null);
+    const infos = {};
+    const one = (slug, i) => fetch(`/api/featured/${encodeURIComponent(slug)}?lang=${lang}&suit=${suit}`)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((answer) => {
+        if (latest || !answer || !answer.block) return;
+        slots[i] = answer.block;
+        infos[slug] = answer.event;
+        const rotation = slots.filter(Boolean).slice(0, FEAT_MAX);
+        renderFeatured({
+          events: Object.keys(infos).map((key) => infos[key]),
+          rotation,
+          featured: rotation[0],
+          profile: head.profile,
+        }, Boolean(feat.data));
+      })
+      .catch(() => {});
+    // The featured con alone first: on a cold server everything at once
+    // made every answer wait for the others. Then the rest, side by side.
+    await one(head.order[0], 0);
+    head.order.slice(1).forEach((slug, i) => { one(slug, i + 1); });
   }
 
   /** Draw the current block; dir -1/1 slides, 0 swaps in place. */
@@ -345,6 +398,21 @@
       card.addEventListener('focusin', () => { feat.hold = true; scheduleFeatured(); });
       card.addEventListener('focusout', () => { feat.hold = false; scheduleFeatured(); });
       document.addEventListener('visibilitychange', scheduleFeatured);
+      // A swipe sideways turns the card too, as the arrows do (2026-11-30).
+      let touch = null;
+      card.addEventListener('touchstart', (event) => {
+        const t = event.touches[0];
+        touch = event.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null;
+      }, { passive: true });
+      card.addEventListener('touchend', (event) => {
+        if (!touch || nav.hidden) return;
+        const t = event.changedTouches[0];
+        const dx = t.clientX - touch.x;
+        const dy = t.clientY - touch.y;
+        touch = null;
+        if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+        goFeatured(feat.index + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
+      }, { passive: true });
     }
     nav.hidden = list.length < 2;
     const dots = nav.querySelector('.feat-dots');
@@ -708,14 +776,18 @@
       and "Your furmeet?", which lead to joining the project. */
   function renderTrust(list) {
     const track = $('trust-track');
-    const key = JSON.stringify([EFW_I18N.getLang(), list.map((p) => [p.name, p.logo])]);
+    trustList = list;
+    const swipe = onPhone();
+    const key = JSON.stringify([EFW_I18N.getLang(), swipe, list.map((p) => [p.name, p.logo])]);
     if (key === trustKey) return; // a refresh with the same partners: keep the motion going
     trustKey = key;
     track.innerHTML = '';
     // A few partners stand still, once each: a strip of the same name over
-    // and over reads as filler. From four on they move.
-    const still = list.length < 4;
+    // and over reads as filler. From four on they move. On a phone they
+    // always run in one row (2026-11-30): stacked, three logos took a screen.
+    const still = list.length < 4 && !swipe;
     track.classList.toggle('is-still', still);
+    track.classList.toggle('is-swipe', swipe);
     // Enough copies that one copy is wider than any screen, then the whole set
     // once more for the seamless loop. The open places come once per copy.
     const copies = still ? 1 : Math.max(1, Math.ceil(12 / list.length));
@@ -751,6 +823,76 @@
       }
     });
     track.style.setProperty('--trust-duration', `${Math.max(24, one.length * 4)}s`);
+  }
+
+  /* On a phone the strip is a row to swipe through that drifts on slowly by
+     itself (2026-11-30): the viewport scrolls instead of the track sliding,
+     so a finger can take it; let go, it waits a moment, then drifts on.
+     Past one copy it starts over, unseen, like the sliding strip. */
+  const PHONE = '(max-width: 759px)';
+  const onPhone = () => Boolean(window.matchMedia && matchMedia(PHONE).matches);
+  let trustList = [];
+  const TRUST_DRIFT = 22; // px a second: slow, so the names can be read
+  const drift = { on: false, frame: null, pos: 0, t: 0, until: 0, touch: false };
+
+  function driftTick(now) {
+    drift.frame = null;
+    const view = $('trust-viewport');
+    const track = $('trust-track');
+    if (!drift.on || !track.classList.contains('is-swipe')) {
+      drift.t = 0;
+      return;
+    }
+    const dt = drift.t ? Math.min(0.1, (now - drift.t) / 1000) : 0;
+    drift.t = now;
+    const half = track.scrollWidth / 2;
+    if (!drift.touch && now > drift.until && half > view.clientWidth) {
+      // Kept as a fraction here: scrollLeft rounds, and a slow drift would stall.
+      drift.pos += dt * TRUST_DRIFT;
+      if (drift.pos >= half) drift.pos -= half;
+      view.scrollLeft = drift.pos;
+    }
+    drift.frame = requestAnimationFrame(driftTick);
+  }
+
+  function initTrustDrift() {
+    const view = $('trust-viewport');
+    if (!view) return;
+    const run = () => {
+      if (!drift.frame && drift.on && !still()) drift.frame = requestAnimationFrame(driftTick);
+    };
+    view.addEventListener('touchstart', () => { drift.touch = true; }, { passive: true });
+    const release = () => {
+      drift.touch = false;
+      drift.until = performance.now() + 2500; // the fling settles first
+    };
+    view.addEventListener('touchend', release, { passive: true });
+    view.addEventListener('touchcancel', release, { passive: true });
+    // A finger's scroll (or its fling) moves the drift along, and wraps.
+    view.addEventListener('scroll', () => {
+      if (!drift.touch && performance.now() > drift.until) return; // our own step
+      const half = $('trust-track').scrollWidth / 2;
+      if (still() || half <= view.clientWidth) return;
+      if (view.scrollLeft >= half) view.scrollLeft -= half;
+      else if (view.scrollLeft <= 0) view.scrollLeft += half;
+      drift.pos = view.scrollLeft;
+    }, { passive: true });
+    if (window.IntersectionObserver) {
+      new IntersectionObserver((entries) => {
+        for (const entry of entries) drift.on = entry.isIntersecting;
+        run();
+      }).observe(view);
+    } else {
+      drift.on = true;
+      run();
+    }
+    // Turning a tablet, or a window narrowed: the strip changes kind.
+    if (window.matchMedia) {
+      const query = matchMedia(PHONE);
+      const redo = () => { if (trustList.length) renderTrust(trustList); run(); };
+      if (query.addEventListener) query.addEventListener('change', redo);
+      else if (query.addListener) query.addListener(redo);
+    }
   }
 
   /** An open place in "Trusted by" leads to the run part, its join panel
@@ -1071,6 +1213,7 @@
     // this outfit's score, with how much it changed under it.
     const result = suitDemo.suits && (suitDemo.suits[outfitToken(parts)] || (!ownParts && suitDemo.suits[key]));
     if (!result) return;
+    if (result.hours && hoursData) renderHours(hoursData, true);
     fsi.target = result;
     if (!$('fsi-demo').classList.contains('is-closed')) return; // counts to it when the ring closes
     const to = Number(result.score);
@@ -1215,13 +1358,40 @@
 
   /** The next 24 hours as one bar in the index colours (chart.js,
       renderPill, as on the widget), the hours under it every six. */
-  function renderHours(data) {
+  let hoursData = null;
+
+  /** The hours scored for the outfit on show (2026-11-30: the bar stayed
+      the full suit's whatever was picked). The example day sends each
+      outfit's scores as columns (app/howdemo.py, _hour_columns); laid over
+      the shared hours they make that outfit's day. */
+  function outfitHours(hours) {
+    const parts = suitDemo.parts || FW_SUIT.PRESETS[suitDemo.key] || [];
+    const own = suitDemo.suits && suitDemo.suits[outfitToken(parts)];
+    const cols = own && own.hours;
+    if (!cols || !cols.score || cols.score.length !== hours.length) return hours;
+    return hours.map((hour, i) => {
+      const score = cols.score[i];
+      const mine = {};
+      for (const key of Object.keys(cols.parts || {})) mine[key] = cols.parts[key][i];
+      return Object.assign({}, hour, {
+        score,
+        color: typeof score === 'number' ? EFW.scoreColor(score) : null,
+        parts: mine,
+        costs_most: (cols.costs_most || [])[i] || null,
+      });
+    });
+  }
+
+  /** `swap`: the outfit changed, the bar already on show takes the new
+      colours without wiping in again. */
+  function renderHours(data, swap) {
     const host = $('hours-demo');
     const block = $('how-hours');
-    if (!host || !block) return;
+    if (!host || !block || !data) return;
+    hoursData = data;
     const featured = data.featured;
     const event = featured && (data.events || []).find((e) => e.slug === featured.slug);
-    const hours = (featured && featured.next_hours) || [];
+    const hours = outfitHours((featured && featured.next_hours) || []);
     block.hidden = !hours.length;
     if (!hours.length) return;
     EFW.renderPill(host, hours, { markNow: !data.demo, label: T('home.hoursTitle') });
@@ -1234,15 +1404,15 @@
       ticks.append(tick);
     });
     $('hours-caption').textContent = data.demo ? T('home.hoursDemo') : (event && (event.short_name || event.name)) || '';
-    renderHourParts(hours, data.weights || []);
-    growHours();
+    renderHourParts(hours, data.weights || [], swap && host.classList.contains('is-grown'));
+    if (!swap) growHours();
   }
 
   /** Under the bar: a row per part, heaviest first, each hour in the colour
       of that part's own score, the part that cost the hour the most ringed
       (app/fsi.py, costliest). The same picture as "What set each hour" on
       an event's page. */
-  function renderHourParts(hours, weights) {
+  function renderHourParts(hours, weights, grown) {
     const grid = $('hours-grid');
     for (const old of grid.querySelectorAll('.hours-part')) old.remove();
     const parts = weights.filter((w) => w.weight > 0).sort((a, b) => b.weight - a.weight);
@@ -1255,7 +1425,7 @@
       const cells = el('div', 'hours-cells hours-part');
       cells.style.gridTemplateColumns = `repeat(${hours.length}, minmax(0, 1fr))`;
       cells.style.setProperty('--row', String(row));
-      if (still) cells.classList.add('is-grown', 'is-still');
+      if (still || grown) cells.classList.add('is-grown', 'is-still');
       for (const hour of hours) {
         const value = hour.parts && hour.parts[part.key];
         const cell = el('i', 'cell');
@@ -2043,7 +2213,9 @@
   function render(data) {
     if (!data) return;
     if (data.bands) EFW.setBands(data.bands);
-    renderFeatured(data);
+    // The first full list after the fast card keeps the slide on show.
+    renderFeatured(data, !fullSeen && Boolean(feat.data));
+    fullSeen = true;
     renderTrust(data.partners || []);
     if (initWorld.setPins) initWorld.setPins(data.events);
     renderEvents(data);
@@ -2243,9 +2415,17 @@
         // coming up, so there is no bare moment as it takes over the screen.
         p = Math.min(1, (bar - section.getBoundingClientRect().top) / travel);
       }
-      const d = clamp((p + 0.12) / 0.78); // how far it is drawn
-      const f = motion ? smooth(clamp((p - 0.7) / 0.26)) : 0; // how far it has filled the screen
       const across = W >= H * 0.95;
+      // A phone (2026-11-30, the user: the furcasters should come sooner):
+      // drawn by just past half-way, filled soon after, and the furcasters
+      // ride up over the filled screen (home.css, .ahead.is-quick).
+      const quick = !across;
+      section.classList.toggle('is-quick', quick && motion);
+      stage.classList.toggle('is-down', !across);
+      // (On a phone a short rest at the day before it fills, so "On the
+      // day" can be read.)
+      const d = clamp((p + 0.12) / (quick ? 0.56 : 0.78)); // how far it is drawn
+      const f = motion ? smooth(clamp((p - (quick ? 0.5 : 0.7)) / (quick ? 0.18 : 0.26))) : 0; // how far it has filled the screen
       const len = across ? W : H;
       const wide = across ? H : W;
       // Where the parts sit along the strip: the climate from sC (orange,
@@ -2254,9 +2434,16 @@
       // middle at c. The shape (settled 2026-11-29 over a skill-wide one):
       // wide beyond fourteen days (broad ranges only), closing as x² to its
       // narrowest there, then opening again as x²/a (a = 1) towards the day.
-      const sC = across ? W * 0.04 : H * 0.27;
-      const sA = across ? W * 0.14 : H * 0.345;
-      const s0 = across ? W * 0.26 : H * 0.44;
+      // Down a phone the strip starts under the heading, wherever that ends
+      // (it wraps to three or four lines), so the first words never sit on it.
+      const copy = stage.querySelector('.ahead-copy');
+      // (The marks are centred on their place: room for half the first one.)
+      const head = !across && copy ? copy.offsetTop + copy.offsetHeight + 64 : 0;
+      const top = across ? 0 : Math.max(H * 0.27, head);
+      const span = H * 0.86 - top;
+      const sC = across ? W * 0.04 : top;
+      const sA = across ? W * 0.14 : top + span * 0.13;
+      const s0 = across ? W * 0.26 : top + span * 0.29;
       const s1 = across ? W * 0.94 : H * 0.86;
       const start = sC;
       const c = across ? H * 0.64 : W * 0.14;
@@ -2292,8 +2479,20 @@
       for (let k = 0; k <= N; k += 1) {
         const at = from + (to - from) * (k / N);
         const x = along(at);
+        const shown = drawn > start || f > 0;
+        if (!across) {
+          // Down a phone the strip widens to both screen edges at once, in
+          // one smooth sweep from the bottom of the screen up, instead of
+          // swelling round its middle into a lopsided, blocky shape
+          // (2026-11-30).
+          const g = smooth(clamp(f * 2.2 - (1 - at / H) * 1.2));
+          const h = shown ? thick(at) / 2 : 0;
+          upper.push(point(at, (-h + (-c - 10 + h) * g)));
+          lower.push(point(at, (h + (W + 10 - c - h) * g)));
+          continue;
+        }
         const g = smooth(clamp(f * 1.7 - (1 - x) * 0.7));
-        const t = drawn > start || f > 0 ? thick(at) + (cover - thick(at)) * g : 0;
+        const t = shown ? thick(at) + (cover - thick(at)) * g : 0;
         upper.push(point(at, -t / 2));
         lower.push(point(at, t / 2));
       }
@@ -2301,7 +2500,6 @@
       line.style.setProperty('--ahead-dir', across ? '90deg' : '180deg');
       if (fill) fill.style.opacity = f.toFixed(3);
       stage.style.setProperty('--f', f.toFixed(3));
-      stage.classList.toggle('is-down', !across);
 
       const placeOf = (mark) => {
         const day = mark.dataset.day;
@@ -2320,16 +2518,36 @@
           const above = i % 2 === 0;
           const end = along(here.at) >= 0.5;
           mark.style.left = `${here.at}px`;
+          mark.style.right = 'auto';
+          mark.style.maxWidth = '';
           mark.style.top = `${above ? c - here.t / 2 - 18 : c + here.t / 2 + 18}px`;
           mark.style.transform = `translate(${end ? 'calc(-100% + 1px)' : '-1px'}, ${above ? '-100%' : '0'})`;
           mark.dataset.side = above ? 'above' : 'below';
           mark.dataset.align = end ? 'end' : 'start';
         } else {
-          mark.style.left = `${c + Math.min(here.t, wide * 0.2) / 2 + 18}px`;
+          // Down a phone (2026-11-30): left- and right-bound by turns, the
+          // first beside the strip, the next against the right edge, so two
+          // marks close together never run into each other.
+          const beside = c + Math.min(here.t, wide * 0.2) / 2 + 18;
+          const edge = copy ? copy.offsetLeft : 16; // the copy starts at the page's edge
+          const room = Math.max(120, W - beside - edge);
+          const right = i % 2 === 1;
+          mark.style.maxWidth = `${Math.round(room * 0.62)}px`;
           mark.style.top = `${here.at}px`;
           mark.style.transform = 'translate(0, -50%)';
-          mark.dataset.side = 'right';
-          mark.dataset.align = 'start';
+          mark.dataset.side = 'beside';
+          mark.dataset.align = right ? 'end' : 'start';
+          if (right) {
+            mark.style.left = 'auto';
+            mark.style.right = `${edge}px`;
+            // A dotted lead back to the strip's edge.
+            const reach = W - edge - mark.offsetWidth - beside + 10;
+            mark.style.setProperty('--lead', `${Math.max(0, reach)}px`);
+          } else {
+            mark.style.right = 'auto';
+            mark.style.left = `${beside}px`;
+            mark.style.setProperty('--lead', '0px');
+          }
         }
       });
 
@@ -2565,10 +2783,17 @@
       return canvas;
     };
     const mapCanvas = make('world-map', slotMap); // the map, and in flight the map flying
-    const bigGlobe = make('world-big', document.body); // the whole globe, prerendered, in flight
+    // In a layer of its own that clips it at the screen's sides: the canvas
+    // is wider than a phone, and it widened the whole page (2026-11-30).
+    const flyLayer = document.createElement('div');
+    flyLayer.className = 'world-fly';
+    flyLayer.setAttribute('aria-hidden', 'true');
+    document.body.append(flyLayer);
+    const bigGlobe = make('world-big', flyLayer); // the whole globe, prerendered, in flight
     const globeCanvas = make('world-globe', slotGlobe); // the globe at rest, turning
     if (!mapCanvas.getContext('2d')) {
       for (const c of [mapCanvas, bigGlobe, globeCanvas]) c.remove();
+      flyLayer.remove();
       return;
     }
     document.documentElement.classList.add('has-world');
@@ -2654,6 +2879,10 @@
         radius: size * 0.46,
         from,
         to: Math.max(from + 1, to),
+        // Only a short hop is flown: since the events come first
+        // (2026-11-30) the map is screens above "Your con", and the globe
+        // streaked in from far above. Then each simply stays in its place.
+        near: Math.abs(globe.top - host.top) < vh * 1.6,
       };
     }
 
@@ -2703,7 +2932,7 @@
 
     /** The flight as keyframes on the page's scroll, for the compositor. */
     function writeKeyframes() {
-      if (!timeline || !wide() || !motion) {
+      if (!timeline || !wide() || !motion || !place.near) {
         sheet.textContent = '';
         return;
       }
@@ -2728,7 +2957,7 @@
 
     function progress() {
       const y = window.scrollY;
-      if (!wide() || !motion) {
+      if (!wide() || !motion || !place.near) {
         // One or the other: whichever place is nearer the window's middle.
         const mid = y + window.innerHeight / 2;
         return Math.abs(place.globePage.y - mid) < Math.abs(place.mapPage.y - mid) ? 1 : 0;
@@ -2742,7 +2971,7 @@
       if (!ready || !place) return;
       const t = progress();
       const q = ease(t);
-      const flying = wide() && motion;
+      const flying = wide() && motion && place.near;
       if (!timeline || !flying) {
         const f = flying ? frameAt(q) : { map: 'none', mapAlpha: q > 0 ? 0 : 1, big: 'none', bigAlpha: 0, names: q > 0 ? 0 : 1 };
         mapCanvas.style.transform = f.map;
@@ -2840,6 +3069,7 @@
     }).catch((error) => {
       console.warn('Weatherfur: no globe', error);
       for (const c of [mapCanvas, bigGlobe, globeCanvas]) c.remove();
+      flyLayer.remove();
       document.documentElement.classList.remove('has-world');
     });
     initWorld.setPins = (events) => {
@@ -2904,8 +3134,10 @@
    */
   function initRail() {
     const rail = $('rail');
-    const parts = Array.prototype.slice.call(document.querySelectorAll('[data-rail]'));
+    // Only the parts on show: on a phone some are folded away (2026-11-30).
+    const parts = Array.prototype.slice.call(document.querySelectorAll('[data-rail]')).filter((part) => part.getClientRects().length > 0);
     if (!rail || !parts.length) return;
+    if (initRail.off) initRail.off(); // built again: the old listeners go
     rail.innerHTML = '';
     const list = el('ol', 'rail-list');
     const items = parts.map((part) => {
@@ -2983,9 +3215,93 @@
     };
     window.addEventListener('scroll', request, { passive: true });
     window.addEventListener('resize', request);
+    initRail.off = () => {
+      window.removeEventListener('scroll', request);
+      window.removeEventListener('resize', request);
+      clearTimeout(tellTimer);
+    };
     rail.hidden = false;
     update();
     initRail.update = request;
+  }
+
+  /* ---------- A phone: what you came for first (2026-11-30) ----------
+     The user: on a phone the cons and events come right under the first
+     forecast, then a button for how it works and the rest. The parts move
+     in the page (the same elements, so everything wired to them stays):
+     the card, the events, the partners, the button; how it works, the line,
+     the furcasters and "Your con" stay folded until the button is pressed.
+     A wider window puts everything back. */
+  let phoneLayout = null;
+  let unfolded = false;
+
+  function initPhoneLayout() {
+    const main = $('explore');
+    const events = $('events');
+    const run = $('run');
+    const trust = document.querySelector('.hero .trust, .home-main > .trust');
+    const hero = $('top');
+    const cue = $('scroll-cue');
+    const more = $('home-more');
+    const button = $('home-more-btn');
+    if (!main || !events || !run || !trust || !hero || !more || !button) return;
+    const settle = () => {
+      initRail();
+      // The globe and the line measure their places afresh.
+      window.dispatchEvent(new Event('resize'));
+    };
+    const apply = () => {
+      const phone = onPhone();
+      if (phone === phoneLayout) return;
+      const first = phoneLayout === null;
+      phoneLayout = phone;
+      if (phone) {
+        main.prepend(more);
+        main.insertBefore(trust, more);
+        main.insertBefore(events, trust);
+        more.hidden = unfolded;
+        main.classList.toggle('is-folded', !unfolded);
+      } else {
+        if (first) return; // the page is already in its wide order
+        hero.insertBefore(trust, cue);
+        main.insertBefore(events, more.nextSibling);
+        more.hidden = true;
+        main.classList.remove('is-folded');
+      }
+      if (!first) settle();
+    };
+    button.addEventListener('click', () => {
+      unfolded = true;
+      more.hidden = true;
+      button.setAttribute('aria-expanded', 'true');
+      main.classList.remove('is-folded');
+      settle();
+      const how = $('how');
+      if (how) how.scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'start' });
+    });
+    // Anything that leads into a folded part (the menu's "How it works",
+    // "Furcasters", "Join the project", a partner's open place) unfolds it.
+    document.addEventListener('click', (event) => {
+      const link = event.target.closest && event.target.closest('a[href^="#"]');
+      if (!link || !main.classList.contains('is-folded')) return;
+      const target = document.getElementById(link.getAttribute('href').slice(1));
+      if (target && target !== events && main.contains(target) && !target.getClientRects().length) {
+        event.preventDefault();
+        button.click();
+        setTimeout(() => target.scrollIntoView({ block: 'start' }), 60);
+      }
+    }, true);
+    apply();
+    // Arriving from another page at a folded part (/#how, /#furcasters).
+    const aimed = location.hash && document.getElementById(location.hash.slice(1));
+    if (aimed && main.classList.contains('is-folded') && main.contains(aimed) && !aimed.getClientRects().length) {
+      button.click();
+    }
+    if (window.matchMedia) {
+      const query = matchMedia(PHONE);
+      if (query.addEventListener) query.addEventListener('change', apply);
+      else if (query.addListener) query.addListener(apply);
+    }
   }
 
   /** The sun's rays turn with the page, and it dips a little as you read. */
@@ -3009,10 +3325,12 @@
     applyAttributes();
     initSky();
     initParts();
+    initPhoneLayout();
     initRail();
     initFsi();
     initSuitDemo();
     initAhead();
+    initTrustDrift();
     initHand();
     initHours();
     initWorld();
@@ -3056,7 +3374,8 @@
       renderLegend(latest);
     });
     loadDemo();
-    load();
+    // The full list once the card has its first event (or after a moment).
+    Promise.race([loadFast(), new Promise((resolve) => setTimeout(resolve, 1500))]).then(load);
     setInterval(() => {
       if (!document.hidden && Date.now() - lastLoadAt >= REFRESH_MS) load();
     }, 60 * 1000);

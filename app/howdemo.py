@@ -118,6 +118,22 @@ def _day_score(series: List[Dict[str, Any]], lang: str, profile: profiles.SuitPr
     return {key: stats[key] for key in ("score", "label", "color", "band_key")}
 
 
+def _hour_columns(series: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """An outfit's own hour by hour (2026-11-30: the bar used to stay the
+    full suit's whatever was picked), as columns to keep 35 outfits small:
+    the score, each part's score and the part that cost the hour the most.
+    The page lays these over next_hours (overview.js, hoursFor)."""
+    from app import events
+
+    cards = [events._hour_card(entry) for entry in series]  # noqa: SLF001
+    keys = sorted({key for card in cards for key in (card.get("parts") or {})})
+    return {
+        "score": [card["score"] for card in cards],
+        "costs_most": [card["costs_most"] for card in cards],
+        "parts": {key: [(card.get("parts") or {}).get(key) for card in cards] for key in keys},
+    }
+
+
 @lru_cache(maxsize=4)
 def payload(lang: str = "en") -> Dict[str, Any]:
     """What "How it works" draws: the bands and the parts' weights (the ring
@@ -134,7 +150,10 @@ def payload(lang: str = "en") -> Dict[str, Any]:
     for mask in range(1 << len(profiles.PARTS)):
         chosen = [part for i, part in enumerate(profiles.PARTS) if mask & (1 << i)]
         outfits.append((",".join(sorted(chosen)) or "-", profiles.from_parts(chosen)))
-    suits = {key: _day_score(service.scored_series(day, lang, suit, CLOCK), lang, suit) for key, suit in outfits}
+    suits = {}
+    for key, suit in outfits:
+        series = service.scored_series(day, lang, suit, CLOCK)
+        suits[key] = dict(_day_score(series, lang, suit), hours=_hour_columns(series))
     return {
         "demo": True,
         "start_hour": START_HOUR,

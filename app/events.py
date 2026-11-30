@@ -1156,21 +1156,70 @@ def partners(events: List[Event], now: Optional[datetime] = None) -> List[Dict[s
 
 _overview_cache: Dict[Tuple[str, str], Tuple[float, Dict[str, Any]]] = {}
 _overview_lock = threading.Lock()
+#: (2026-11-30) Past its time an answer is still served, for up to this many
+#: times its time, while a thread works out the new one: a visitor no longer
+#: waits seconds whenever the five minutes have run out.
+STALE_FACTOR = 6
+_refreshing: set = set()
+
+
+def _swr(cache: Dict[Any, Tuple[float, Any]], key: Any, build: Any) -> Any:
+    """``cache[key]`` if fresh; if stale, the stale one at once and a new one
+    built in the background; else built now. Stale-while-revalidate."""
+    import time as _time
+
+    ttl = settings.events.overview_cache_seconds
+    now = _time.time()
+    with _overview_lock:
+        hit = cache.get(key)
+        if hit and now - hit[0] < ttl:
+            return hit[1]
+        if hit and now - hit[0] < ttl * STALE_FACTOR:
+            mark = (id(cache), key)
+            if mark not in _refreshing:
+                _refreshing.add(mark)
+
+                def refresh() -> None:
+                    try:
+                        value = build()
+                        with _overview_lock:
+                            cache[key] = (_time.time(), value)
+                    except Exception:  # noqa: BLE001 - the stale answer stays
+                        logger.exception("Background refresh of %s failed", key)
+                    finally:
+                        with _overview_lock:
+                            _refreshing.discard(mark)
+
+                threading.Thread(target=refresh, name="furweather-refresh", daemon=True).start()
+            return hit[1]
+    value = build()
+    with _overview_lock:
+        cache[key] = (_time.time(), value)
+    return value
+
+
+def warm(lang: str = "en") -> None:
+    """Work out the front page once at start, so its first visitor does not
+    wait for the cold caches (2026-11-30): the overview for the default
+    outfit, then the featured card's events one by one."""
+    try:
+        profile = profiles.default()
+        order = featured_order(lang, profile)["order"]
+        for slug in order:
+            featured_slide(slug, lang, profile)
+        overview(lang, profile)
+    except Exception:  # noqa: BLE001 - only a head start
+        logger.exception("Warming the front page failed")
 
 
 def overview(lang: str, profile: SuitProfile) -> Dict[str, Any]:
     """The whole list, scored. Cached briefly per language and profile: the
     upstream forecast changes four times a day, and there are at most 32
     profiles in two languages."""
-    import time as _time
+    return _swr(_overview_cache, (lang, profile.token()), lambda: _build_overview(lang, profile))
 
-    key = (lang, profile.token())
-    ttl = settings.events.overview_cache_seconds
-    with _overview_lock:
-        hit = _overview_cache.get(key)
-        if hit and _time.time() - hit[0] < ttl:
-            return hit[1]
 
+def _build_overview(lang: str, profile: SuitProfile) -> Dict[str, Any]:
     now = datetime.now(timezone.utc)
     listed_events = listed(now)
     infos = [outlook(event, lang, profile, now) for event in listed_events]
@@ -1202,8 +1251,6 @@ def overview(lang: str, profile: SuitProfile) -> Dict[str, Any]:
         "attribution": "Data: Deutscher Wetterdienst (DWD) OpenData",
     }
     payload["rotation"] = rotation(top, listed_events, by_slug, payload["featured"], lang, profile, now)
-    with _overview_lock:
-        _overview_cache[key] = (_time.time(), payload)
     return payload
 
 
@@ -1226,29 +1273,94 @@ def rotation(
     outlook is in its list entry), so only the others cost a summary."""
     if top is None:
         return []
-    order = [top] + [e for e in listed_events if e.slug != top.slug and e.tier == "convention"]
-    order += [e for e in listed_events if e.slug != top.slug and e.tier != "convention"]
     out: List[Dict[str, Any]] = []
-    for event in order:
+    for event in rotation_order(listed_events, top):
         info = by_slug.get(event.slug) or {}
-        if info.get("status") in ("past", "unavailable"):
-            continue
         if event is top:
-            out.append(top_block or {"slug": top.slug})
+            if info.get("status") not in ("past", "unavailable"):
+                out.append(top_block or {"slug": top.slug})
         else:
-            lr = info.get("long_range") or {}
-            crystal = lr.get("tier") in ("crystal_ball", "super_crystal_ball") and (
-                info.get("status") == "locked" or info.get("preview")
-            )
-            if crystal or info.get("status") == "locked":
-                out.append({"slug": event.slug, "now": None, "day_hours": [], "event_hours": [], "warnings": []})
-            else:
-                out.append(featured(event, info, lang, profile))
+            block = rotation_block(event, info, lang, profile)
+            if block is not None:
+                out.append(block)
         if len(out) >= ROTATION_MAX:
             break
     return out
 
 
+def rotation_order(listed_events: List[Event], top: Optional[Event]) -> List[Event]:
+    """Who the featured card may turn through, in its order: the featured
+    con, the other conventions, then the rest. Cheap: nothing is scored."""
+    if top is None:
+        return []
+    order = [top] + [e for e in listed_events if e.slug != top.slug and e.tier == "convention"]
+    order += [e for e in listed_events if e.slug != top.slug and e.tier != "convention"]
+    return order
+
+
+def rotation_block(event: Event, info: Dict[str, Any], lang: str, profile: SuitProfile) -> Optional[Dict[str, Any]]:
+    """One event's slide on the featured card, or None when it has none (over,
+    or no forecast at all). An event that only has its crystal ball needs no
+    weather block (its outlook is in its list entry)."""
+    if info.get("status") in ("past", "unavailable"):
+        return None
+    lr = info.get("long_range") or {}
+    crystal = lr.get("tier") in ("crystal_ball", "super_crystal_ball") and (
+        info.get("status") == "locked" or info.get("preview")
+    )
+    if crystal or info.get("status") == "locked":
+        return {"slug": event.slug, "now": None, "day_hours": [], "event_hours": [], "warnings": []}
+    return featured(event, info, lang, profile)
+
+
+# ------------------------------------------------- the featured card, fast
+# (2026-11-30, the user: the first forecast took seconds.) /api/events scores
+# every event and the whole rotation before it answers: 6 to 8 s on a cold
+# server. The card asks for its order first (nothing scored), then for each
+# event on its own, and shows whichever answers first.
+
+_slide_cache: Dict[Tuple[str, str, str], Tuple[float, Dict[str, Any]]] = {}
+
+
+def featured_order(lang: str, profile: SuitProfile, now: Optional[datetime] = None) -> Dict[str, Any]:
+    """The card's events in their order, and what colours the scores."""
+    now = now or datetime.now(timezone.utc)
+    listed_events = listed(now)
+    top = pick_featured(listed_events, now)
+    order = rotation_order(listed_events, top)
+    return {
+        "top": top.slug if top else None,
+        # A few more than fit, for the ones that turn out to have no slide.
+        "order": [event.slug for event in order[: ROTATION_MAX + 3]],
+        "bands": fsi.band_scale(lang, profile),
+        "profile": profile.to_dict(),
+    }
+
+
+def featured_slide(slug: str, lang: str, profile: SuitProfile, now: Optional[datetime] = None) -> Optional[Dict[str, Any]]:
+    """One event of the card: its list entry and its slide (None for no
+    slide). None when the event is not listed. Cached like the overview."""
+    if now is not None:
+        return _build_slide(slug, lang, profile, now)
+    return _swr(_slide_cache, (slug, lang, profile.token()), lambda: _build_slide(slug, lang, profile, None))
+
+
+def _build_slide(slug: str, lang: str, profile: SuitProfile, now: Optional[datetime]) -> Optional[Dict[str, Any]]:
+    now = now or datetime.now(timezone.utc)
+    listed_events = listed(now)
+    event = next((e for e in listed_events if e.slug == slug), None)
+    if event is None:
+        return None
+    info = outlook(event, lang, profile, now)
+    top = pick_featured(listed_events, now)
+    if top is not None and top.slug == slug:
+        block = featured(event, info, lang, profile) if info.get("status") not in ("past", "unavailable") else None
+    else:
+        block = rotation_block(event, info, lang, profile)
+    return {"event": info, "block": block}
+
+
 def clear_cache() -> None:
     with _overview_lock:
         _overview_cache.clear()
+        _slide_cache.clear()

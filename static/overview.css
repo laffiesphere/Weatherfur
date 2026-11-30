@@ -774,3 +774,146 @@ body[data-page='radar'] .suit-body, body[data-page='maps'] .suit-body { display:
 .guide .card .guide-code code { font: inherit; overflow-wrap: normal; }
 .guide ol.guide-list { padding-left: 1.4rem; }
 .guide-links { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; font-weight: 700; }
+
+/* ======================================================================
+   The event page on a phone (2026-11-30, the user's mobile pass).
+   The banner goes behind the header: the lower half of the picture under
+   the name, its middle just showing through the top bar, fading into the
+   page so the words stay readable. The index comes first, with buttons
+   down to the next hours and the days; what to bring comes last; the
+   outfit is one icon button that opens the choices.
+   ====================================================================== */
+
+/* The outfit icon is a file (static/icons/customise.svg), drawn in the
+   button's text colour. */
+.outfit-icon {
+  display: inline-block;
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: none;
+  background: currentColor;
+  -webkit-mask: url('/icons/customise.svg') center / contain no-repeat;
+  mask: url('/icons/customise.svg') center / contain no-repeat;
+}
+.ev-jump { display: none; }
+
+@media (max-width: 759px) {
+  /* ---------- The banner behind the header ---------- */
+  body.has-cover .ev-header { position: relative; z-index: 0; isolation: isolate; padding-top: 0.5rem; }
+  body.has-cover .ev-cover {
+    position: absolute;
+    z-index: -1;
+    left: calc(-1 * var(--gutter, 1rem));
+    right: calc(-1 * var(--gutter, 1rem));
+    top: calc(-1 * var(--bar-h, 3.4rem));
+    bottom: 0;
+    width: auto;
+    height: auto;
+    max-height: none;
+    aspect-ratio: auto;
+    margin: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: none;
+  }
+  /* The picture's middle on the top bar's lower edge, scaled so its lower
+     half fills the header (the figure runs from the bar's top to the
+     header's foot: 100% = bar + header). Faded out downwards and dimmed,
+     so the name stays readable over the con's own lettering. */
+  body.has-cover .ev-cover img {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    top: calc(2 * var(--bar-h, 3.4rem) - 100%);
+    height: calc(200% - 2 * var(--bar-h, 3.4rem));
+    object-fit: cover;
+    object-position: 50% 50% !important;
+    opacity: 0.42;
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 45%, transparent 100%);
+    mask-image: linear-gradient(180deg, #000 0%, #000 45%, transparent 100%);
+  }
+  :root[data-theme='light'] body.has-cover .ev-cover img { opacity: 0.32; }
+  body.has-cover .ev-cover figcaption {
+    z-index: 1;
+    top: calc(var(--bar-h, 3.4rem) + 0.25rem);
+    bottom: auto;
+    right: var(--gutter, 1rem);
+    font-size: 0.6rem;
+    opacity: 0.8;
+  }
+  /* (Not the name: it is drawn as gradient text, and a glow shows through.) */
+  body.has-cover .ev-meta { text-shadow: 0 0 10px var(--bg), 0 0 2px var(--bg); }
+
+  /* ---------- The header, tighter ---------- */
+  .event-page .site-header { padding-bottom: 0.4rem; }
+  .event-page .title { font-size: clamp(1.4rem, 6.4vw, 1.8rem); line-height: 1.1; }
+  .ev-logo-link { width: 2.6rem; }
+  .ev-meta { gap: 0.15rem 0.9rem; margin-top: 0.35rem; font-size: 0.88rem; }
+
+  /* ---------- The tabs and the outfit icon on one row ----------
+     (2026-11-30) The six tabs ran off the screen's edge: now a grid of
+     three by two that always fits, the outfit icon beside it. */
+  .ev-tabrow { flex-wrap: nowrap; align-items: flex-start; gap: 0.5rem; margin-top: 0.7rem; }
+  .ev-tabrow .suit-bar { flex: none; }
+  .ev-tabrow .site-nav.ev-tabs {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.2rem;
+    width: auto;
+    margin: 0;
+    padding: 0.25rem;
+    border-radius: 14px;
+    overflow: visible;
+  }
+  .ev-tabrow .site-nav.ev-tabs a {
+    display: grid;
+    place-items: center;
+    align-content: center;
+    min-width: 0;
+    padding: 0.42rem 0.25rem;
+    border-radius: 10px;
+    font-size: 0.8rem;
+    line-height: 1.15;
+    text-align: center;
+    white-space: normal;
+  }
+  /* The closed Forecast tab keeps saying when it opens, small, under its name. */
+  .ev-tabrow .ev-tabs a.is-off.is-opening { display: grid; gap: 0.15rem; }
+  .ev-tabrow .ev-tabs a.is-opening .tab-sub { padding: 0 0.35rem; font-size: 0.6rem; white-space: normal; }
+  /* Only the icon, until it is pressed: then the three choices beside it
+     and the figure under the row. */
+  .suit-bar .suit-presets { display: none; }
+  .suit-bar .suit-customise.suit-outfit-btn {
+    width: 2.6rem;
+    height: 2.6rem;
+    padding: 0;
+    justify-content: center;
+    border-radius: 12px;
+  }
+  .suit-bar .suit-customise.suit-outfit-btn .suit-customise-label { display: none; }
+  .suit-bar .suit-customise.suit-outfit-btn .outfit-icon { width: 1.45rem; height: 1.45rem; }
+  .ev-tabrow:has(.suit-outfit-btn[aria-expanded='true']) { flex-wrap: wrap; }
+  .ev-tabrow:has(.suit-outfit-btn[aria-expanded='true']) .suit-bar { flex-basis: 100%; justify-content: flex-end; }
+  .suit-bar:has(.suit-outfit-btn[aria-expanded='true']) .suit-presets { display: inline-flex; }
+
+  /* ---------- The index first, the way on under it ---------- */
+  .ev-jump:not([hidden]) {
+    order: 3;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.6rem;
+    margin: -0.2rem 0 1rem;
+  }
+  .ev-jump .press { flex: 1 1 9rem; justify-content: center; text-align: center; font-size: 0.9rem; }
+  .ev-jump [hidden] { display: none; }
+  #forecast-card { order: 4; }
+  #days-card { order: 5; }
+  #ev-about { order: 6; }
+  #egg { order: 7; }
+  /* What to bring at the very end. */
+  #bring-card { order: 20; }
+  #forecast-card, #days-card, #bring-card { scroll-margin-top: calc(var(--bar-h, 3.4rem) + 0.8rem); }
+}

@@ -3051,8 +3051,11 @@ function renderEvent(data) {
   // own card under the index, and the first day opens by itself, once, so
   // the days card does not read as a closed list. Closing it stays closed.
   const early = forecast && !live && Boolean(event.slug);
+  // On a phone what to bring is always its own card, at the very end
+  // (2026-11-30, the user).
+  const bringAsCard = early || (forecast && Boolean(event.slug) && phoneView());
   const bringCard = $('bring-card');
-  if (bringCard) bringCard.hidden = !early;
+  if (bringCard) bringCard.hidden = !bringAsCard;
   if (early && !firstDayOpened && (data.daily || []).length) {
     openDays.add(data.daily[0].date);
     firstDayOpened = true;
@@ -3062,8 +3065,29 @@ function renderEvent(data) {
   if (cols) cols.classList.toggle('is-live', forecast);
   if (daysCard) daysCard.hidden = !forecast || !(data.daily || []).length;
 
-  if (forecast && event.slug) renderEventSummary(data, early);
+  if (forecast && event.slug) renderEventSummary(data, bringAsCard);
+  renderJumps();
   return { forecast, live, held };
+}
+
+/* ---------- A phone (2026-11-30) ---------- */
+const EV_PHONE = '(max-width: 759px)';
+function phoneView() {
+  return Boolean(window.matchMedia && matchMedia(EV_PHONE).matches);
+}
+
+/** Under the index on a phone: buttons down to the next 24 hours and the
+    event's days, each only while its card is there. */
+function renderJumps() {
+  const nav = $('ev-jump');
+  if (!nav) return;
+  let any = false;
+  for (const link of nav.querySelectorAll('[data-jump]')) {
+    const target = $(link.dataset.jump);
+    link.hidden = !target || target.hidden;
+    if (!link.hidden) any = true;
+  }
+  nav.hidden = !any;
 }
 
 /** The days only a long-range outlook will cover, as small dashed boxes. */
@@ -3177,7 +3201,10 @@ function initSuit() {
     custom.classList.add('suit-outfit-btn');
     const words = custom.textContent;
     custom.textContent = '';
-    custom.insertAdjacentHTML('afterbegin', '<svg class="outfit-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.6"/><path d="M8 21v-7l-2-1 1.5-5h9L18 13l-2 1v7M10 21v-5h4v5"/></svg>');
+    // The icon is a file (2026-11-30: the user draws one): any one-colour
+    // drawing with a transparent ground, shown in the button's text colour.
+    custom.insertAdjacentHTML('afterbegin', '<span class="outfit-icon" aria-hidden="true"></span>');
+    custom.setAttribute('aria-label', words);
     custom.append(Object.assign(document.createElement('span'), { className: 'suit-customise-label', textContent: words }));
     custom.title = T('suit.outfit');
     bar.append(custom);
@@ -3189,6 +3216,13 @@ function initSuit() {
   const tabRow = $('ev-tabrow');
   if (bar && tabRow) tabRow.append(bar);
   FW_SUIT.onChange(() => load());
+  // Turning a tablet: what to bring moves between its card and its row.
+  if (window.matchMedia) {
+    const query = matchMedia(EV_PHONE);
+    const again = () => load();
+    if (query.addEventListener) query.addEventListener('change', again);
+    else if (query.addListener) query.addListener(again);
+  }
 }
 
 /* ------------------------------------------------------------- preferences */

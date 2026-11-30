@@ -202,6 +202,12 @@
       </details>
       </details>
     </section>
+    <!-- A phone (2026-11-30): under the index, the way on to the next hours
+         and the event's days (app.js, renderJumps). Hidden on wider screens. -->
+    <nav class="ev-jump" id="ev-jump" hidden>
+      <a class="press" href="#forecast-card" data-jump="forecast-card" data-i18n="ev.jumpNext">Next 24 hours</a>
+      <a class="press" href="#days-card" data-jump="days-card" data-i18n="ev.jumpDays">During the event</a>
+    </nav>
     <!-- What to bring, as a card of its own under the index while the "next
          24 hours" is not open yet (2026-11-29). Then the days card carries it
          as a row again (app.js, renderEventSummary). -->

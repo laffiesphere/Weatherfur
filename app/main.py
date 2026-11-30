@@ -13,12 +13,15 @@ requires.
 from __future__ import annotations
 
 import logging
+import os
+import threading
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi import Path as PathParam
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.exception_handlers import http_exception_handler
@@ -59,6 +62,10 @@ async def lifespan(_app: FastAPI):
     if loaded:
         logger.info("%d kept sensor readings back in memory", loaded)
     worker.start()
+    # The front page worked out once, so its first visitor does not wait
+    # (2026-11-30). Not in the tests, which switch the worker off too.
+    if os.environ.get("EFW_WORKER") != "0":
+        threading.Thread(target=events.warm, name="furweather-warm", daemon=True).start()
     longrange_state.refresher.start()
     climate_data.refresher.start()
     federation.reader.start()
@@ -341,6 +348,33 @@ def get_events(
     featured = payload.get("featured")
     if featured and featured.get("slug"):
         payload = {**payload, "featured": {**featured, "furcaster_warnings": furcasters.public(featured["slug"])}}
+    return JSONResponse(payload, headers={"Cache-Control": "public, max-age=120"})
+
+
+@app.get("/api/featured", include_in_schema=False)
+def get_featured_order(
+    lang: str = Query("en", pattern="^(en|de)$"),
+    suit: Optional[str] = SuitParam,
+) -> JSONResponse:
+    """The front page's featured card, fast (2026-11-30): its events in
+    order, nothing scored yet. The page then asks for each one
+    (/api/featured/{slug}) and shows the first to answer."""
+    return JSONResponse(events.featured_order(lang, _suit(suit)), headers={"Cache-Control": "public, max-age=120"})
+
+
+@app.get("/api/featured/{slug}", include_in_schema=False)
+def get_featured_slide(
+    slug: str = PathParam(..., pattern="^[a-z0-9-]{1,80}$"),
+    lang: str = Query("en", pattern="^(en|de)$"),
+    suit: Optional[str] = SuitParam,
+) -> JSONResponse:
+    """One event of the featured card: its list entry and its slide."""
+    payload = events.featured_slide(slug, lang, _suit(suit))
+    if payload is None:
+        raise HTTPException(status_code=404, detail="No such event")
+    block = payload.get("block")
+    if block:
+        payload = {**payload, "block": {**block, "furcaster_warnings": furcasters.public(slug)}}
     return JSONResponse(payload, headers={"Cache-Control": "public, max-age=120"})
 
 
