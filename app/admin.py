@@ -466,7 +466,9 @@ HUB_URL = hublink.HUB_URL
 
 
 class InstanceIn(BaseModel):
-    area: List[float] = Field(min_length=4, max_length=4)
+    #: One box; ``areas`` (2026-11-30) wins when both are given.
+    area: Optional[List[float]] = Field(default=None, min_length=4, max_length=4)
+    areas: Optional[List[List[float]]] = Field(default=None, min_length=1, max_length=instance.MAX_AREAS)
     allowed: List[str] = Field(default_factory=list, max_length=60)
     sources: Dict[str, Any] = Field(default_factory=dict)
     furcasters_may_switch: bool = False
@@ -477,10 +479,17 @@ class InstanceIn(BaseModel):
     #: auto, dwd, cams or off (2026-11-29). None keeps what is saved.
     pollen: Optional[str] = Field(default=None, max_length=8)
 
+    def boxes(self) -> List[List[float]]:
+        if self.areas:
+            return self.areas
+        if self.area:
+            return [self.area]
+        raise instance.InstanceError("Give at least one area.")
+
 
 def _instance_payload() -> Dict[str, Any]:
     current = instance.raw()
-    area = (current or {}).get("area") or list(instance.suggested_area())
+    area = [list(box) for box in instance.areas_of(current)] or [list(instance.suggested_area())]
     allowed = (current or {}).get("allowed") or []
     chain_raw = (current or {}).get("sources") or {}
     out = instance.review(area, allowed, chain_raw or None, (current or {}).get("venue"))
@@ -488,6 +497,7 @@ def _instance_payload() -> Dict[str, Any]:
         set_up=instance.is_set_up(),
         current=current,
         suggested_area=list(instance.suggested_area()),
+        suggested_areas=[list(box) for box in instance.suggested_areas()],
         history=[{k: v for k, v in h.items() if k != "before"} | {"can_undo": bool(h.get("before"))}
                  for h in instance.history()],
         config_sources=bool(settings.sources),
@@ -516,16 +526,19 @@ def get_instance(_role: str = Depends(_admin)) -> Response:
 
 @router.post("/instance/review")
 def review_instance(body: InstanceIn, _role: str = Depends(_admin)) -> Response:
+    # A choice that cannot be saved is still a review (2026-11-30): 200 with
+    # its problems, which the page shows. The 422 it was came out as "The
+    # server answered 422" while the admin dragged a box too large.
     try:
-        return _no_store(instance.review(body.area, body.allowed, body.sources or None, body.venue))
+        return _no_store(instance.review(body.boxes(), body.allowed, body.sources or None, body.venue))
     except instance.InstanceError as exc:
-        return _no_store({"problems": [str(exc)]}, status=422)
+        return _no_store({"problems": [str(exc)], "invalid": True})
 
 
 @router.put("/instance")
 def save_instance(body: InstanceIn, _role: str = Depends(_admin)) -> Response:
     try:
-        instance.save(body.area, body.allowed, body.sources, furcasters_may_switch=body.furcasters_may_switch,
+        instance.save(body.boxes(), body.allowed, body.sources, furcasters_may_switch=body.furcasters_may_switch,
                       venue=body.venue, hub_listed=body.hub_listed, pollen=body.pollen, by="admin", note=body.note)
     except (instance.InstanceError, ModelError) as exc:
         raise HTTPException(422, str(exc)) from None
