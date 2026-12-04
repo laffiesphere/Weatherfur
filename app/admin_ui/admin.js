@@ -295,7 +295,7 @@
 
   /* ------------------------------------------------------------ tabs */
 
-  const TABS = ['events', 'models', 'maps', 'stations', 'health', 'furcasters', 'hub'];
+  const TABS = ['events', 'models', 'maps', 'stations', 'health', 'furcasters', 'feedback', 'hub'];
   // Area and models and Maps share one save (2026-11-29): moving between the
   // two loses nothing, and the save panel goes along.
   const SHARED_SAVE = ['models', 'maps'];
@@ -324,6 +324,7 @@
       healthTimer = setInterval(loadHealth, 30000);
     }
     if (name === 'furcasters') loadFurcasters();
+    if (name === 'feedback') loadFeedback();
     if (name === 'hub') loadHub();
     try {
       history.replaceState(null, '', name === 'events' ? '/admin' : `/admin#${name}`);
@@ -3717,6 +3718,45 @@
       }
     } catch (problem) {
       $('furcaster-password-state').textContent = problem.message;
+    }
+  }
+
+  /* ------------------------------------------------------------ feedback (2026-12-04) */
+
+  async function loadFeedback() {
+    try {
+      const data = await api('/feedback');
+      say($('feedback-message'), '');
+      const counts = $('feedback-events');
+      const texts = $('feedback-texts');
+      counts.innerHTML = '';
+      texts.innerHTML = '';
+      if (!data.events.length) counts.append(el('li', 'note', 'None so far.'));
+      for (const e of data.events) {
+        const row = el('li');
+        const what = el('div', 'what');
+        what.append(el('b', null, e.event), el('p', null, `${e.up} liked it, ${e.down} did not`));
+        row.append(what);
+        counts.append(row);
+      }
+      if (!data.texts.length) texts.append(el('li', 'note', 'None so far.'));
+      for (const t of data.texts) {
+        const row = el('li');
+        const what = el('div', 'what');
+        what.append(el('b', null, `${t.event}, ${whenTime.format(new Date(t.at * 1000))}`), el('p', null, t.text));
+        const actions = el('div', 'do');
+        const remove = el('button', 'press is-small is-danger', 'Delete');
+        remove.type = 'button';
+        twice(remove, 'Click again to delete', async () => {
+          await api(`/feedback/${t.id}`, { method: 'DELETE' });
+          loadFeedback();
+        });
+        actions.append(remove);
+        row.append(what, actions);
+        texts.append(row);
+      }
+    } catch (problem) {
+      say($('feedback-message'), problem.message, 'error');
     }
   }
 

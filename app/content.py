@@ -11,6 +11,7 @@ What the admin and the furcasters write lives here, in the data directory:
 * ``stations`` -- the instance's own weather stations, each one sensor of
   the measurements API (``app/measurements.py``), and ``readings``, what
   those sensors sent, so a restart no longer loses them.
+* ``feedback`` -- likes and dislikes of a forecast (``app/feedback.py``).
 * ``meta`` -- small facts: whether the events moved in from events.json yet,
   when, from where.
 
@@ -73,6 +74,10 @@ CREATE TABLE IF NOT EXISTS stations (
 CREATE TABLE IF NOT EXISTS readings (
     sensor TEXT NOT NULL, at TEXT NOT NULL, entry TEXT NOT NULL,
     PRIMARY KEY (sensor, at)
+);
+CREATE TABLE IF NOT EXISTS feedback (
+    id TEXT PRIMARY KEY, event TEXT NOT NULL, vote TEXT NOT NULL,
+    text TEXT NOT NULL, at REAL NOT NULL
 );
 """
 
@@ -462,6 +467,48 @@ def drop_readings_before(iso: str) -> int:
         with db:
             cursor = db.execute("DELETE FROM readings WHERE at < ?", (iso,))
     return cursor.rowcount
+
+
+# ---------------------------------------------------------------- feedback
+
+#: The newest votes kept: anyone can send one.
+KEEP_FEEDBACK = 20000
+
+
+def put_feedback(vote_id: str, event: str, vote: str, text: str) -> None:
+    with _lock:
+        db = _db()
+        with db:
+            db.execute("INSERT OR REPLACE INTO feedback VALUES (?, ?, ?, ?, ?)", (vote_id, event, vote, text, time.time()))
+            db.execute(
+                "DELETE FROM feedback WHERE rowid <= (SELECT MAX(rowid) FROM feedback) - ?", (KEEP_FEEDBACK,)
+            )
+
+
+def feedback_counts() -> List[Dict[str, Any]]:
+    """Likes and dislikes per event, the event voted on last first."""
+    with _lock:
+        rows = _db().execute(
+            "SELECT event, SUM(vote = 'up'), SUM(vote = 'down') FROM feedback GROUP BY event ORDER BY MAX(at) DESC"
+        ).fetchall()
+    return [{"event": e, "up": up, "down": down} for e, up, down in rows]
+
+
+def feedback_texts(limit: int = 200) -> List[Dict[str, Any]]:
+    """What people wrote with a dislike, newest first."""
+    with _lock:
+        rows = _db().execute(
+            "SELECT id, event, text, at FROM feedback WHERE text != '' ORDER BY at DESC LIMIT ?", (limit,)
+        ).fetchall()
+    return [{"id": i, "event": e, "text": t, "at": at} for i, e, t, at in rows]
+
+
+def delete_feedback(vote_id: str) -> bool:
+    with _lock:
+        db = _db()
+        with db:
+            cursor = db.execute("DELETE FROM feedback WHERE id = ?", (vote_id,))
+    return cursor.rowcount > 0
 
 
 # ---------------------------------------------------------------- health
