@@ -8,10 +8,9 @@
    - choosing a parameter the model on show lacks moves to the sharpest one
      that has it (the page keeps the reader's own choice and goes back to it).
 
-   One line on the page: [Parameter ▾ 2 m temperature] [Model ▾ ICON-D2 2.2 km]
-   and whatever the page adds after it (the lines switch). Each opens a panel.
-   Round 1 had a second look, two rows of pills; the user chose the panels
-   (round 2, 2026-11-28) and asked for it more concise and more technical.
+   Since 2026-12-04 a column on the left of the map: every model as a short
+   name (IFS, GFS, ICON-EU ...) and every parameter, the ones not there
+   greyed out (round 1 had pills, round 2 two menus with panels).
 
    Used by the event page (app.js) and the furcaster desk (deskmaps.js); both
    hand over plain lists, so this file knows nothing about the API. ES2018. */
@@ -25,8 +24,10 @@
     return node;
   }
 
-  /** "DWD ICON-D2" -> "ICON-D2": the producer is said elsewhere. */
+  /** "DWD ICON-D2" -> "ICON-D2": the producer is said elsewhere. The API's
+      own short name first (2026-12-04: IFS, GFS, ICON-EU ...). */
   function shortName(model) {
+    if (model.short) return model.short;
     const name = model.name || model.id;
     const origin = model.origin || '';
     const rest = origin && name.indexOf(`${origin} `) === 0 ? name.slice(origin.length + 1) : name;
@@ -42,151 +43,151 @@
     return `${de ? String(model.grid_km).replace('.', ',') : model.grid_km} km`;
   }
 
-  let openPanel = null;
+  /* The side column (2026-12-04, replacing the two menus of round 2): every
+     model there is as a short name in a grid, every parameter in groups
+     under it, all on show at once. What the page cannot show is greyed out:
 
-  function closePanel() {
-    if (!openPanel) return;
-    openPanel.panel.hidden = true;
-    openPanel.button.setAttribute('aria-expanded', 'false');
-    openPanel = null;
+     - "is-other": there, but not with the current choice (a model without
+       the parameter, a parameter the model lacks). Still a button: it moves
+       to the nearest choice that has it.
+     - "is-off": not on this page at all (not offered by the admin, does not
+       reach the place, down). Disabled, the reason in its title. */
+
+  function button(cls, text, title, pick) {
+    const node = el('button', cls, text);
+    node.type = 'button';
+    if (title) node.title = title;
+    if (pick) node.addEventListener('click', pick);
+    else node.disabled = true;
+    return node;
   }
 
-  document.addEventListener('click', (event) => {
-    if (openPanel && !openPanel.wrap.contains(event.target)) closePanel();
-  });
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') closePanel();
-  });
-
-  function menu(label, value, sub, fill) {
-    const wrap = el('div', 'mp-menu');
-    const button = el('button', 'mp-open');
-    button.type = 'button';
-    button.setAttribute('aria-expanded', 'false');
-    button.setAttribute('aria-haspopup', 'true');
-    button.append(el('span', 'mp-k', label), el('span', 'mp-v', value));
-    if (sub) button.append(el('small', 'mp-km', sub));
-    button.append(el('span', 'mp-caret', '▾'));
-    const panel = el('div', 'mp-panel');
-    panel.hidden = true;
-    fill(panel);
-    button.addEventListener('click', (event) => {
-      event.stopPropagation();
-      const wasOpen = openPanel && openPanel.panel === panel;
-      closePanel();
-      if (wasOpen) return;
-      panel.hidden = false;
-      button.setAttribute('aria-expanded', 'true');
-      openPanel = { wrap, panel, button };
-      const chosen = panel.querySelector('.active');
-      if (chosen) chosen.focus({ preventScroll: true });
-    });
-    wrap.append(button, panel);
-    return wrap;
+  function hasKind(model, key) {
+    return Boolean(model) && (model.kinds || []).indexOf(key) >= 0;
   }
 
-  /** Columns of plain entries under a small heading each. */
-  function columns(panel, entries, groupOf, heading, item) {
-    const cols = el('div', 'mp-cols');
-    let group = null;
-    let list = null;
-    for (const entry of entries) {
-      const g = groupOf(entry);
-      if (g !== group) {
-        group = g;
-        const col = el('div', 'mp-col');
-        col.append(el('p', 'mp-head', heading(g)));
-        list = el('div', 'mp-list');
-        col.append(list);
-        cols.append(col);
-      }
-      list.append(item(entry));
-    }
-    panel.append(cols);
-  }
-
-  function entry(text, sub, active, title, pick) {
-    const button = el('button', `mp-item${active ? ' active' : ''}`);
-    button.type = 'button';
-    button.append(el('span', 'mp-name', text));
-    if (sub) button.append(el('small', 'mp-km', sub));
-    if (title) button.title = title;
-    button.setAttribute('aria-pressed', String(active));
-    button.addEventListener('click', () => {
-      closePanel();
-      pick();
-    });
-    return button;
+  /** A model the page can draw at all: offered, up, reaching the place. */
+  function usable(model) {
+    return Boolean(model) && !model.error && model.covers !== 'none' && (model.kinds || []).length > 0;
   }
 
   /**
    * Draw the picker into host.
-   * state: { kinds: [{key, label, group, note}], kind,
-   *          models: [{id, name, origin, grid_km}] (only those with the kind), model }
+   * state: { kinds: [{key, label, group, note, free}] (every parameter; free:
+   *          needs no model, like pollen), kind,
+   *          offered: [{id, name, short, origin, grid_km, kinds, covers, error}],
+   *          catalogue: [{id, short, name, origin, grid_km, offered, why}] (optional),
+   *          model }
    * on:    { kind(key), model(id) }
-   * words: { model, what, groups: {surface, precip, upper, convection, pollen} }
+   * words: { model, what, groups: {...}, why: {not_offered, outside, unavailable, lacks, needs} }
+   * extra: a node to put at the foot of the column (the lines switch).
    */
-  function render(host, state, on, words) {
+  function render(host, state, on, words, extra) {
     if (!host) return;
-    closePanel();
     host.innerHTML = '';
-    host.classList.add('mp');
-    const bar = el('div', 'mp-bar');
-    const kind = state.kinds.find((k) => k.key === state.kind) || state.kinds[0];
-    bar.append(
-      menu(words.what, kind ? kind.label : '', '', (panel) => {
-        columns(
-          panel,
-          state.kinds,
-          (k) => k.group,
-          (g) => (words.groups && words.groups[g]) || g,
-          (k) => {
-            const item = entry(k.label, '', k.key === state.kind, k.note, () => on.kind(k.key));
-            item.dataset.param = k.key;
-            return item;
-          }
-        );
-      })
-    );
-    const model = state.models.find((m) => m.id === state.model);
-    if (state.models.length > 1) {
-      bar.append(
-        menu(words.model, model ? shortName(model) : '', model ? km(model) : '', (panel) => {
-          const sorted = state.models
-            .slice()
-            .sort((a, b) => (a.origin || '').localeCompare(b.origin || '') || (a.grid_km || 99) - (b.grid_km || 99));
-          columns(
-            panel,
-            sorted,
-            (m) => m.origin || '',
-            (g) => g,
-            (m) => {
-              const item = entry(shortName(m), km(m), m.id === state.model, [m.name, m.origin].filter(Boolean).join(', '), () => on.model(m.id));
-              item.dataset.model = m.id;
-              return item;
-            }
-          );
-        })
-      );
-    } else if (model) {
-      bar.append(el('span', 'mp-single', `${words.model}: ${shortName(model)}${km(model) ? `, ${km(model)}` : ''}`));
+    host.classList.add('mp', 'mp-side');
+    // The card lays the column out beside the map (style.css .mp-has-side).
+    if (host.parentElement) host.parentElement.classList.add('mp-has-side');
+    const why = words.why || {};
+    const offered = state.offered || [];
+    const byId = {};
+    for (const m of offered) byId[m.id] = m;
+    const kind = state.kinds.find((k) => k.key === state.kind) || null;
+    const free = Boolean(kind && kind.free);
+    const current = byId[state.model] || null;
+
+    // Models: the whole catalogue in its own order (by producer), else the
+    // offered ones.
+    const all = (state.catalogue && state.catalogue.length ? state.catalogue : offered).map((c) => Object.assign({}, c, byId[c.id] || {}, { offered: Boolean(byId[c.id]) }));
+    const modelsBox = el('div', 'mp-block');
+    modelsBox.append(el('p', 'mp-head', words.model));
+    const grid = el('div', 'mp-models');
+    for (const m of all) {
+      const name = shortName(m);
+      const plain = (m.name || '').replace(/\s+\d+(\.\d+)?\s*km$/, '');
+      const long = [plain, m.origin && plain.indexOf(m.origin) < 0 ? m.origin : '', km(m)].filter(Boolean).join(', ');
+      let cls = 'mp-model';
+      let title = long;
+      let pick = () => on.model(m.id);
+      if (!m.offered || !usable(m)) {
+        cls += ' is-off';
+        const reason = !m.offered ? why[m.why] || why.not_offered : m.covers === 'none' ? why.outside : why.unavailable;
+        title = `${long}: ${reason || ''}`;
+        pick = null;
+      } else if (!free && kind && !hasKind(m, kind.key)) {
+        cls += ' is-other';
+        title = `${long}: ${(why.lacks || '').replace('{what}', kind.label)}`;
+      } else if (free) {
+        cls += ' is-other';
+      }
+      if (!free && current && m.id === current.id) cls += ' active';
+      const node = button(cls, name, title, pick);
+      node.dataset.model = m.id;
+      if (cls.indexOf('active') >= 0) node.setAttribute('aria-pressed', 'true');
+      grid.append(node);
     }
-    host.append(bar);
+    modelsBox.append(grid);
+    if (current && !free) modelsBox.append(el('p', 'mp-now', [(current.name || '').replace(/\s+\d+(\.\d+)?\s*km$/, ''), km(current)].filter(Boolean).join(', ')));
+    host.append(modelsBox);
+
+    // Parameters: every one, in groups.
+    const kindsBox = el('div', 'mp-block');
+    kindsBox.append(el('p', 'mp-head', words.what));
+    let group = null;
+    let list = null;
+    for (const k of state.kinds) {
+      if (k.group !== group) {
+        group = k.group;
+        kindsBox.append(el('p', 'mp-group', (words.groups && words.groups[group]) || group));
+        list = el('div', 'mp-list');
+        kindsBox.append(list);
+      }
+      const somewhere = k.free || offered.some((m) => usable(m) && hasKind(m, k.key));
+      let cls = 'mp-item';
+      let title = k.note || '';
+      let pick = () => on.kind(k.key);
+      if (!somewhere) {
+        cls += ' is-off';
+        title = [k.note, why.needs].filter(Boolean).join(' ');
+        pick = null;
+      } else if (!k.free && current && !free && !hasKind(current, k.key)) {
+        cls += ' is-other';
+        const with_ = offered.filter((m) => usable(m) && hasKind(m, k.key)).map(shortName).join(', ');
+        title = [k.note, `${(why.lacks || '').replace('{what}', k.label)} (${with_})`].filter(Boolean).join(' ');
+      }
+      if (k.key === state.kind) cls += ' active';
+      if (k.desk) cls += ' is-desk-only';
+      const node = button(cls, k.label, title, pick);
+      node.dataset.param = k.key;
+      node.setAttribute('aria-pressed', String(k.key === state.kind));
+      list.append(node);
+    }
+    host.append(kindsBox);
+    if (extra) {
+      extra.classList.add('mp-extra');
+      host.append(extra);
+    }
   }
 
   /** Models that have a kind, sharpest first. */
   function modelsFor(models, kind) {
     return (models || [])
-      .filter((m) => (m.kinds || []).indexOf(kind) >= 0)
+      .filter((m) => usable(m) && (m.kinds || []).indexOf(kind) >= 0)
       .sort((a, b) => (a.grid_km || 99) - (b.grid_km || 99));
   }
 
   /** Every kind any model has, in the given order. */
   function kindsOf(models, order) {
     const have = new Set();
-    for (const m of models || []) for (const k of m.kinds || []) have.add(k);
+    for (const m of models || []) if (usable(m)) for (const k of m.kinds || []) have.add(k);
     return (order || []).filter((k) => have.has(k));
   }
 
-  window.FW_MAPPICK = { render, modelsFor, kindsOf, shortName, km };
+  /** A model was chosen that lacks the kind on show: the first it has. */
+  function kindFor(model, kind, order) {
+    if (hasKind(model, kind)) return kind;
+    return (order || []).find((k) => hasKind(model, k)) || (model.kinds || [])[0] || kind;
+  }
+
+  window.FW_MAPPICK = { render, modelsFor, kindsOf, shortName, km, kindFor, usable };
 })();

@@ -22,7 +22,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from app import fsi as fsi_engine
-from app import events, point, profiles, schemas, service
+from app import content, events, furcasters, point, profiles, schemas, service, warnfeed
 
 logger = logging.getLogger(__name__)
 
@@ -444,6 +444,86 @@ def get_warnings(
     payload = _summary(lang, None, event)
     _cache(response)
     return _warnings(payload)
+
+
+# ---------------------------------------------------------------- furcaster warnings (2026-12-04)
+
+#: Shorter than the rest: "suits inside now" should not wait two minutes.
+NOTICE_CACHE = "public, max-age=60"
+
+NoticeEventQuery = Query(
+    ...,
+    max_length=48,
+    pattern="^[a-z0-9][a-z0-9-]*$",
+    description="The event's slug, as in its page address `/e/{slug}`.",
+    examples=["ef31"],
+)
+
+
+def _notices(request: Request, slug: str) -> Dict[str, Any]:
+    from app.config import settings  # noqa: PLC0415
+
+    found = _event(slug)
+    if found.remote:
+        # Its furcasters post on its own instance; "none" here would be wrong.
+        raise HTTPException(status_code=404, detail=f"This event's warnings are on its own site: {found.remote_url}")
+    try:
+        warnings = furcasters.notices(found.slug)
+    except content.ContentError as exc:
+        logger.error("%s", exc)
+        raise HTTPException(status_code=503, detail="The warnings cannot be read right now") from exc
+    base = (settings.site.public_url or str(request.base_url)).rstrip("/")
+    return {
+        "event": {
+            "slug": found.slug,
+            "name": found.name,
+            "page": f"{base}/e/{found.slug}",
+            "city": found.city,
+            "country": found.country,
+            "latitude": found.latitude,
+            "longitude": found.longitude,
+            "timezone": found.timezone,
+        },
+        "warnings": warnings,
+        "count": len(warnings),
+    }
+
+
+@router.get(
+    "/furcaster-warnings",
+    response_model=schemas.FurcasterWarnings,
+    responses={**RESPONSES, 404: {"model": schemas.Problem}},
+    summary="An event's furcaster warnings, for notifications",
+    description="**Experimental: the fields may still change.**\n\n"
+    "Warnings the event's furcasters (its weather volunteers) chose to send out as "
+    "notifications. They are not official; those are in `/api/v1/warnings`.\n\n"
+    "Poll once a minute at most. Notify on a new `id`, and again when its `updated` "
+    "moves. One that is gone from the list is over or withdrawn: take its notification down.",
+)
+def get_furcaster_warnings(request: Request, response: Response, event: str = NoticeEventQuery) -> Dict[str, Any]:
+    payload = _notices(request, event)
+    response.headers["Cache-Control"] = NOTICE_CACHE
+    return payload
+
+
+@router.get(
+    "/furcaster-warnings.rss",
+    response_class=Response,
+    responses={
+        200: {"content": {"application/rss+xml": {}}, "description": "An RSS 2.0 feed"},
+        **RESPONSES,
+        404: {"model": schemas.Problem},
+    },
+    summary="The same as an RSS feed",
+    description="**Experimental.** For feed readers and anything else that follows RSS. "
+    "A changed warning is a new item, so readers show it again.",
+)
+def get_furcaster_warnings_rss(request: Request, event: str = NoticeEventQuery) -> Response:
+    return Response(
+        warnfeed.rss(_notices(request, event)),
+        media_type="application/rss+xml",
+        headers={"Cache-Control": NOTICE_CACHE},
+    )
 
 
 @router.get(

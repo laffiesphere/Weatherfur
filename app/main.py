@@ -17,6 +17,7 @@ import os
 import threading
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from html import escape
 from pathlib import Path
 from typing import Any, Dict, Optional
 from urllib.parse import urlencode
@@ -29,7 +30,7 @@ from fastapi.exception_handlers import http_exception_handler
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app import admin, api_v1, auth, config, content, events, federation, howdemo, maps, fsi, furcasters, measurements, point, presence, profiles, ratelimit, schemas, service
+from app import admin, api_v1, auth, config, content, events, federation, howdemo, look, maps, fsi, furcasters, measurements, observing, point, presence, profiles, ratelimit, schemas, service
 from app.worker import worker
 from app.longrange import state as longrange_state
 from app import climate
@@ -565,7 +566,7 @@ def get_maps(event: Optional[str] = SlugParam) -> JSONResponse:
 @app.get("/api/map.png", include_in_schema=False)
 def get_map_image(
     model: str = Query(..., pattern="^[a-z0-9_]{1,40}$"),
-    kind: str = Query(..., pattern="^[a-z]{1,20}$"),
+    kind: str = Query(..., pattern="^[a-z][a-z0-9]{0,19}$"),
     time: str = Query("", pattern=r"^[0-9T:\-]{0,20}$"),
     width: int = Query(720, ge=100, le=MAX_IMAGE_WIDTH),
     lines: int = Query(1, ge=0, le=1),
@@ -591,7 +592,7 @@ def get_map_image(
 def get_map_field(
     request: Request,
     model: str = Query(..., pattern="^[a-z0-9_]{1,40}$"),
-    kind: str = Query(..., pattern="^[a-z]{1,20}$"),
+    kind: str = Query(..., pattern="^[a-z][a-z0-9]{0,19}$"),
     time: str = Query("", pattern=r"^[0-9T:\-]{0,20}$"),
     event: Optional[str] = SlugParam,
 ) -> Response:
@@ -606,6 +607,21 @@ def get_map_field(
         logger.error("map field %s/%s %s failed: %s", model, kind, time, exc)
         raise HTTPException(status_code=502, detail="Model data unavailable") from exc
     return maps.field_response(result, 1800, request.headers.get("accept-encoding", ""))
+
+
+@app.get("/api/stations", include_in_schema=False)
+def get_stations(event: str = Query(..., max_length=48, pattern="^[a-z0-9][a-z0-9-]*$")) -> JSONResponse:
+    """What the stations around an event measure, for its page's small map.
+    Events only, never free coordinates: each place is asked for upstream."""
+    found = events.get(event)
+    if found is None:
+        raise HTTPException(status_code=404, detail="No such event")
+    try:
+        stations = observing.around(found.latitude, found.longitude)
+    except Exception as exc:  # noqa: BLE001 - the map stays away, the page does not
+        logger.warning("Stations around %s unavailable: %s", event, exc)
+        stations = []
+    return JSONResponse({"stations": stations}, headers={"Cache-Control": "public, max-age=300"})
 
 
 @app.get("/api/radar/opera", include_in_schema=False)
@@ -752,6 +768,20 @@ def overview() -> FileResponse:
     return FileResponse(STATIC_DIR / "overview.html", headers={"Cache-Control": REVALIDATE})
 
 
+#: The top bar's wordmark as static/index.html has it.
+WORDMARK = '<span class="brand-name">Weather<b>fur</b></span>'
+
+
+def _event_html(name: str, event: events.Event) -> Response:
+    """A page of static/ as the event's own: its colours (app/look.py), and
+    its name in the top bar, "WeatherMFF" over a small "weatherfur"."""
+    page = (STATIC_DIR / name).read_text(encoding="utf-8")
+    if event.wordmark:
+        own = f'<span class="brand-name">Weather<b>{escape(event.wordmark)}</b><small>weatherfur</small></span>'
+        page = page.replace(WORDMARK, own, 1)
+    return Response(look.dress(page, event.look), media_type="text/html", headers={"Cache-Control": REVALIDATE})
+
+
 # An event's pages, each its own address so a link or a QR code can open
 # straight onto one. They are one document: the script shows the page the path
 # names, and switching between them needs no reload. Only the page on show
@@ -770,7 +800,7 @@ def event_page(slug: str, request: Request) -> Response:
         # Listed from another instance: its page lives there. The address is
         # the one the hub's admin entered, never one the manifest gave.
         return _to_remote(found, request)
-    return FileResponse(STATIC_DIR / "index.html", headers={"Cache-Control": REVALIDATE})
+    return _event_html("index.html", found)
 
 
 # The old single-venue addresses are in links, bookmarks and printed QR codes.
@@ -802,7 +832,7 @@ def event_display(slug: str, request: Request) -> Response:
         return RedirectResponse("/display", status_code=307)
     if found.remote:
         return _to_remote(found, request)
-    return FileResponse(STATIC_DIR / "display.html", headers={"Cache-Control": REVALIDATE})
+    return _event_html("display.html", found)
 
 
 @app.get("/display", include_in_schema=False)

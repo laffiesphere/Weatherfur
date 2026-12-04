@@ -29,6 +29,15 @@
     more.dataset.i18n = 'map.allCredits';
     more.textContent = say('map.allCredits', 'All attributions');
     row.append(label, control.getContainer(), more);
+    // A model map (2026-12-04): at the foot of its card, after the legend and
+    // the hours, out of the way of the map.
+    const figure = container.closest && container.closest('.model-figure');
+    const card = figure && figure.closest('.map-card');
+    if (card) {
+      row.classList.add('is-foot');
+      card.append(row);
+      return row;
+    }
     // Under the map, after the two-finger hint when there is one.
     let after = container;
     const next = container.nextElementSibling;

@@ -234,6 +234,9 @@ class RadarSettings(_Section):
     #: NOAA/NWS MRMS over the US (CONUS, Alaska, Hawaii, Puerto Rico),
     #: straight from NOAA's WMS.
     mrms: bool = True
+    #: Lightning over the radar (app/lightning.py): EUMETSAT's Lightning
+    #: Imager or NOAA's strike density, straight from their WMS.
+    lightning: bool = True
     meteogate_api: str = "https://api.meteogate.eu/eu-eumetnet-weather-radar"
     #: Optional key from devportal.meteogate.eu (anonymous: 200 calls/hour,
     #: of which the radar makes at most 30).

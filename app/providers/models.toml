@@ -100,9 +100,9 @@ edge_deg = 0.5
 horizon_h = 48
 update_h = 3
 thunder = "explicit"
-# The *_native spatial data is on ICON's triangles; the maps read the
-# regular-grid copy of the same run.
-maps = ["dwd_icon_d2"]
+# On ICON's own triangles (app/providers/spatial.py, CELL_GRIDS): the
+# regular-grid copy stopped on 2026-11-30.
+maps = ["dwd_icon_d2_native"]
 attribution = "DWD ICON-D2 (native grid)"
 fallback_attribution = "DWD ICON-D2 via Open-Meteo.com"
 licence = "GeoNutzV"
@@ -125,9 +125,9 @@ update_h = 3
 # Hourly to 78 h in the 00/06/12/18 UTC runs; the 03/09/15/21 runs stop at 51 h.
 steps = [[78, 120, 3]]
 thunder = "explicit"
-# The *_native spatial data is on ICON's triangles; the maps read the
-# regular-grid copy of the same run.
-maps = ["dwd_icon_eu"]
+# On ICON's own triangles (app/providers/spatial.py, CELL_GRIDS): the
+# regular-grid copy stopped on 2026-11-30.
+maps = ["dwd_icon_eu_native"]
 attribution = "DWD ICON-EU (native grid)"
 fallback_attribution = "DWD ICON-EU via Open-Meteo.com"
 licence = "GeoNutzV"

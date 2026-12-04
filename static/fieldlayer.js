@@ -524,7 +524,7 @@
 
   // The world since 2026-11-28 (tools/build_basemap.py): l0 one file, l1
   // and l2 in tiles with an index each.
-  const ground = { l0: null, index: {}, tiles: new Map(), waiting: new Set() };
+  const ground = { l0: null, index: {}, tiles: new Map(), waiting: new Set(), redraw: new Set() };
 
   function once(key, path, store) {
     if (ground.waiting.has(key)) return;
@@ -532,7 +532,7 @@
     groundFile(path).then((json) => {
       store(json);
       ground.waiting.delete(key);
-      if (ground.redraw) ground.redraw();
+      for (const redraw of ground.redraw) redraw();
     }, () => {
       // Tried again on the next move rather than never.
       setTimeout(() => ground.waiting.delete(key), 30000);
@@ -574,7 +574,7 @@
 
   /** What the zoom wants; a coarser level until its tiles are in. */
   function groundFor(zoom, view, redraw) {
-    ground.redraw = redraw;
+    ground.redraw.add(redraw); // several maps on a page (static/minimaps.js)
     const order = zoom < 5 ? ['l0'] : zoom < 7 ? ['l1', 'l0'] : ['l2', 'l1', 'l0'];
     for (const name of order) {
       const got = level(name, view);
@@ -772,7 +772,7 @@
         const c = sampler(field, 'cloud')(fr, fc);
         const r = sampler(field, 'rain')(fr, fc);
         if (c !== c) return '';
-        return `${Math.round(c)} %, ${Math.ceil(Math.max(0, c) / 12.5 - 1e-9)}/8${r === r && r >= 0.05 ? `, ${r.toFixed(1)} mm/h` : ''}`;
+        return `${Math.round(c)} %, ${Math.ceil(Math.max(0, c) / 12.5 - 1e-9)}/8${r === r && r >= 0.05 ? `, ${window.EFW_I18N ? EFW_I18N.rain(r) : `${r.toFixed(1)} mm`}/h` : ''}`;
       }
       if (kind === 'layers') {
         const parts = ['low', 'mid', 'high'].map((n) => sampler(field, n)(fr, fc));

@@ -25,6 +25,14 @@ const PICK_TIMEOUT_MS = 90 * 1000;
    for the one screen at the desk that really is a touchscreen. */
 const TOUCH = new URLSearchParams(location.search).has('touch');
 
+/* Two boards in one (2026-12-04): the detailed one, and a simple one after the
+   event page's simple view -- the score, the sky and the temperature, the next
+   hours, the days. The event's admin picks (Info kiosk in the admin); a screen
+   of its own with /display?view=simple or ?view=detailed. */
+const VIEW = new URLSearchParams(location.search).get('view');
+let simple = VIEW === 'simple';
+const SIMPLE_HOURS = 8;
+
 const $ = (id) => document.getElementById(id);
 const fmt = (v, d = 0, u = '') => (v === null || v === undefined ? '–' : `${Number(v).toFixed(d)}${u}`);
 
@@ -35,6 +43,8 @@ const tempUnit = () => `°${EFW_I18N.getUnit()}`;
 const tempOf = (c) => (typeof c !== 'number' ? c : EFW_I18N.getUnit() === 'F' ? c * 1.8 + 32 : c);
 const windUnit = () => EFW_I18N.windUnit();
 const windOf = (kmh) => (typeof kmh !== 'number' ? kmh : Number(EFW_I18N.wind(kmh, { unit: false })));
+const rainOf = (mm) => (typeof mm === 'number' && EFW_I18N.getRain() === 'in' ? mm / 25.4 : mm);
+const rainDigits = () => (EFW_I18N.getRain() === 'in' ? 2 : 1);
 const twelve = () => EFW_I18N.getClock() === '12';
 
 let latest = null; // last good payload, so a redraw needs no fetch
@@ -50,12 +60,19 @@ function setText(id, value) {
   else console.warn('EFW display: missing element', id);
 }
 
+/* Every time on the board is on the event's clock, not the screen's
+   (2026-11-30, the user: a board for MFF showed Berlin time). display.js
+   calls EFW_I18N.setZone with the event's zone once the data is in; Z adds
+   that zone to any date format. Until then (and for an unknown zone) it is
+   the screen's own clock. */
+const Z = (options) => EFW_I18N.zoned(options);
+
 /** Both clocks, the chosen one first: "14:00 (2 PM)" or "2 PM (14:00)". */
 function clockPair(value) {
   const at = new Date(value);
-  const h24 = at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const h24 = at.toLocaleTimeString('en-GB', Z({ hour: '2-digit', minute: '2-digit' }));
   const h12 = at
-    .toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+    .toLocaleTimeString('en-US', Z({ hour: 'numeric', minute: '2-digit' }))
     .replace(':00', '');
   return twelve() ? `${h12} (${h24})` : `${h24} (${h12})`;
 }
@@ -63,14 +80,14 @@ function clockPair(value) {
 /** A time of day on the chosen clock: "14:00" or "2:00 PM". */
 const clock24 = (value) =>
   twelve()
-    ? new Date(value).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
-    : new Date(value).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    ? new Date(value).toLocaleTimeString('en-US', Z({ hour: 'numeric', minute: '2-digit' }))
+    : new Date(value).toLocaleTimeString('en-GB', Z({ hour: '2-digit', minute: '2-digit' }));
 
 /** An hour alone, for tight columns: "07" or "7 AM". */
 const hourOnly = (value) =>
   twelve()
-    ? new Date(value).toLocaleTimeString('en-US', { hour: 'numeric' })
-    : new Date(value).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }).slice(0, 2);
+    ? new Date(value).toLocaleTimeString('en-US', Z({ hour: 'numeric' }))
+    : new Date(value).toLocaleTimeString('en-GB', Z({ hour: '2-digit', minute: '2-digit' })).slice(0, 2);
 
 /* The clock ticks independently so the display never looks frozen, even if a
    refresh fails or DWD is briefly unreachable. */
@@ -78,7 +95,7 @@ function tick() {
   const now = new Date();
   setText('clock', clock24(now));
   // The month short: the suit chips under the title need the width.
-  setText('date', now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }));
+  setText('date', now.toLocaleDateString('en-GB', Z({ weekday: 'long', day: 'numeric', month: 'short' })));
 }
 setInterval(tick, 1000);
 tick();
@@ -95,10 +112,9 @@ const PORTRAIT_ALERTS = 2;
 /** "17:00", or "Sun 17:00" when it is not today. */
 function alertClock(value) {
   const at = new Date(value);
-  const today = new Date();
-  const sameDay = at.toDateString() === today.toDateString();
+  const sameDay = localDate(at) === localDate(new Date());
   const time = clock24(value);
-  return sameDay ? time : `${at.toLocaleDateString('en-GB', { weekday: 'short' })} ${time}`;
+  return sameDay ? time : `${at.toLocaleDateString('en-GB', Z({ weekday: 'short' }))} ${time}`;
 }
 
 /** "until 23:00" while it is on, "Sun 14:00 – 20:00" before it starts. */
@@ -108,7 +124,7 @@ function alertWhen(start, end) {
   if (from === null || from <= now) return end ? `Now, until ${alertClock(end)}` : 'Now, until further notice';
   if (!end) return `From ${alertClock(start)}`;
   // The end on the same day as the start needs no weekday of its own.
-  const sameDay = new Date(start).toDateString() === new Date(end).toDateString();
+  const sameDay = localDate(new Date(start)) === localDate(new Date(end));
   return `${alertClock(start)} – ${sameDay ? clock24(end) : alertClock(end)}`;
 }
 
@@ -396,10 +412,8 @@ function showSuit(animate) {
   if (!data) return;
   latest = data;
   if (data.bands) EFW.setBands(data.bands);
-  // Out of suit the same number is an outdoor index. Both names sit in one
-  // cell, so the badge beside them does not move.
-  const indexName = $('index-name');
-  if (indexName) indexName.classList.toggle('is-outdoor', Boolean(data.profile && data.profile.suited === false));
+  // Out of suit the same number is an outdoor index.
+  setText('index-name', data.profile && data.profile.suited === false ? 'Outdoor Index' : 'Fursuiting Index');
   // Say whose bars these are whenever it is not simply "a full suit".
   const note = suits.length > 1 || activeSuit().key !== 'fullsuit' ? activeSuit().long || activeSuit().name : '';
   setText('chart-suit', note);
@@ -411,10 +425,7 @@ function showSuit(animate) {
     showConditions();
     // After the score is drawn: its width decides how wide the advice is.
     reserveScoreText();
-    fitAlerts();
-    // Last: the chart's warnings, the legend and the conditions all take
-    // height, and the days get what is left.
-    fitDays();
+    settle();
   };
   const screen = $('screen');
   if (!animate || !screen) return draw();
@@ -533,15 +544,6 @@ function showScore(entry) {
   setText('label', source.label || band.label);
   setText('advice', entry ? band.advice || '' : source.advice);
 
-  const badge = $('score-source');
-  if (badge) {
-    const current = latest && latest.current;
-    const measured = !entry && current && current.source === 'poi';
-    const at = entry ? entry.time : current && current.time_local;
-    badge.className = `source ${measured ? 'is-measured' : 'is-forecast'}`;
-    badge.textContent = at ? `${measured ? 'Measured' : 'Forecast for'} ${clockPair(at)}` : '';
-  }
-
   if (mascot) {
     // A warning in force for the hour on show outranks the score.
     const from = entry ? EFW.hourStart(entry.time) : Date.now();
@@ -573,7 +575,7 @@ function quantity(value, digits, unit) {
     label over a value in the grid beside it. An item is
     [label, value, digits, unit, note], the note a smaller line underneath. */
 function fillConditions(lead, items) {
-  setText('cond-icon', lead.icon || '');
+  EFW.paintSky($('cond-icon'), lead.icon);
   setText('cond-text', lead.text || '–');
   const temp = $('cond-temp');
   if (temp) {
@@ -613,7 +615,7 @@ function observedConditions(current, fsi) {
       ['Dew point', tempOf(fsi && fsi.dewpoint), 1, tempUnit()],
       ['Wind', windOf(current.wind_speed_kmh), 0, windUnit()],
       ['Gusts', windOf(current.wind_gust_kmh), 0, windUnit()],
-      ['Rain, 1 h', current.precipitation, 1, 'mm'],
+      ['Rain, 1 h', rainOf(current.precipitation), rainDigits(), EFW_I18N.rainUnit()],
     ],
   };
 }
@@ -628,7 +630,7 @@ function forecastConditions(entry) {
       ['Wet-bulb', tempOf(entry.wetbulb), 1, tempUnit()],
       ['Dew point', tempOf(entry.dewpoint), 1, tempUnit()],
       ['Wind', windOf(entry.wind_speed_kmh), 0, windUnit(), typeof gust === 'number' ? `gusts ${windOf(gust)}` : ''],
-      ['Rain', entry.precipitation, 1, 'mm'],
+      ['Rain', rainOf(entry.precipitation), rainDigits(), EFW_I18N.rainUnit()],
       ['Chance of rain', entry.precipitation_prob, 0, '%'],
     ],
   };
@@ -652,8 +654,8 @@ function showConditions() {
 
   setText('conditions-head', 'Right now');
   const current = latest && latest.current;
-  // No station and time line: the badge on the score tile already says when
-  // the reading is from, and the board has no room for small print. What does
+  // No station and time line: the footer says when the reading is from, and
+  // the board has no room for small print. What does
   // get a line is your own sensor at the venue, when one has reported.
   const venue = (latest && latest.measurements) || [];
   const reading = venue[0];
@@ -664,6 +666,13 @@ function showConditions() {
   if (current) {
     const shownNow = observedConditions(current, latest.fsi);
     fillConditions(shownNow.lead, shownNow.items);
+  }
+  // The simple board's rain: what was measured, else the hour's chance.
+  if (current && typeof current.precipitation === 'number') {
+    setText('cond-rain', `${fmt(rainOf(current.precipitation), rainDigits())} ${EFW_I18N.rainUnit()}💧`);
+  } else {
+    const hour = EFW.outlook(latest && latest.fsi_series, 1, 0)[0];
+    fillRain($('cond-rain'), hour && hour.precipitation_prob);
   }
 }
 
@@ -685,6 +694,10 @@ function pickHour(time) {
 
 function drawTimeline() {
   if (!latest) return;
+  if (simple) {
+    renderEasyHours();
+    return;
+  }
   shown = EFW.outlook(latest.fsi_series, HOURS_AHEAD, PAST_CONTEXT_HOURS);
   if (picked && !shown.some((entry) => entry.time === picked)) picked = null;
 
@@ -692,6 +705,7 @@ function drawTimeline() {
     // Every third hour (00, 03, 06 ...): one label per bar ran together from
     // across the room.
     labelEvery: 3,
+    icons: 'svg',
     markNow: true,
     values: true,
     // The same temperature line as the forecast chart on the event page.
@@ -754,6 +768,7 @@ function renderLegend() {
     host.append(wrap);
   };
   for (const { color, label } of EFW.bands()) item('chip', color, label);
+  if (simple) return; // no bars to underline
   // The two lines under the bars, set apart from the colours of the bars.
   item('line is-good', '', 'Good for suiting');
   item('line is-avoid', '', 'Avoid');
@@ -761,10 +776,12 @@ function renderLegend() {
 
 /* ------------------------------------------------------------ next days */
 
-/** The day's date as the forecast names it (YYYY-MM-DD), in local time. */
+/** The day's date as the forecast names it (YYYY-MM-DD), on the event's clock. */
 function localDate(at) {
   const pad = (n) => String(n).padStart(2, '0');
-  return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
+  const w = EFW_I18N.wall ? EFW_I18N.wall(at) : null;
+  if (!w) return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
+  return `${w.y}-${pad(w.m)}-${pad(w.d)}`;
 }
 
 /** "07–13", short enough for a column of them. */
@@ -774,11 +791,12 @@ const hours = (window) => `${hourOnly(window.start)}–${hourOnly(window.end)}`;
 function dayNames(date) {
   const today = localDate(new Date());
   const tomorrow = localDate(new Date(Date.now() + 24 * 3600 * 1000));
-  const at = EFW_I18N.dayStart(date);
+  // Noon of that day on the event's clock, so the weekday is that day's.
+  const at = new Date(EFW_I18N.dayBegins(date) + 12 * 3600e3);
   const near = date === today || date === tomorrow;
   return {
-    name: date === today ? 'Today' : date === tomorrow ? 'Tomorrow' : at.toLocaleDateString('en-GB', { weekday: 'long' }),
-    date: at.toLocaleDateString('en-GB', { ...(near ? { weekday: 'short' } : {}), day: 'numeric', month: 'short' }),
+    name: date === today ? 'Today' : date === tomorrow ? 'Tomorrow' : at.toLocaleDateString('en-GB', Z({ weekday: 'long' })),
+    date: at.toLocaleDateString('en-GB', Z({ ...(near ? { weekday: 'short' } : {}), day: 'numeric', month: 'short' })),
   };
 }
 
@@ -811,6 +829,106 @@ function scorePill(score, withLabel) {
   return pill;
 }
 
+/** The sky's picture and its words: "Light drizzle". */
+function skyText(host, weather) {
+  const sky = document.createElement('span');
+  EFW.paintSky(sky, weather && weather.icon);
+  host.append(sky, document.createTextNode(` ${(weather && weather.text) || ''}`));
+  return host;
+}
+
+/* ------------------------------------------------------ the simple board */
+
+/** A chance of rain with its drop; nothing when there is next to none. */
+function fillRain(host, p) {
+  if (!host) return host;
+  const known = typeof p === 'number' && p >= 10;
+  host.textContent = known ? `${Math.round(p)}%💧` : '';
+  return host;
+}
+
+const easyPart = (className, content) => {
+  const span = document.createElement('span');
+  span.className = className;
+  if (content !== undefined) span.textContent = content;
+  return span;
+};
+
+/** The next hours side by side: the time, the sky, the temperature, the
+    chance of rain, the score. */
+function renderEasyHours() {
+  const host = $('easy-hours');
+  if (!host) return;
+  host.innerHTML = '';
+  for (const entry of EFW.outlook(latest.fsi_series, SIMPLE_HOURS, 0)) {
+    const hour = easyPart('easy-hour');
+    hour.append(
+      easyPart('easy-when', twelve() ? hourOnly(entry.time) : clock24(entry.time)),
+      EFW.paintSky(easyPart('easy-sky'), entry.icon),
+      easyPart('easy-temp', fmt(tempOf(entry.temperature), 0, '°')),
+      fillRain(easyPart('easy-rain'), entry.precipitation_prob),
+      scorePill(entry.score, false)
+    );
+    host.append(hour);
+  }
+}
+
+const DAY_PARTS = [['Morning', 6, 12], ['Afternoon', 12, 18], ['Evening', 18, 24]];
+const WET_SKY = /[\u{1F326}\u{1F327}\u{1F328}\u{1F9CA}\u2744\u26C8]/u;
+
+/** The sky that stands for some hours, as on the event page (app.js, skyFor):
+    the commonest, except that rain or snow in a third of them wins. */
+function skyFor(entries) {
+  const icons = entries.map((entry) => entry.icon).filter(Boolean);
+  const wet = icons.filter((icon) => WET_SKY.test(icon));
+  const among = wet.length && wet.length >= icons.length / 3 ? wet : icons;
+  const count = {};
+  let best = '';
+  for (const icon of among) {
+    count[icon] = (count[icon] || 0) + 1;
+    if (!best || count[icon] > count[best]) best = icon;
+  }
+  return best;
+}
+
+/** Today and the days after it: each day's morning, afternoon and evening,
+    its temperatures, and its hours as one bar in the index colours. */
+function renderEasyDays(data) {
+  const today = localDate(new Date());
+  const days = (data.daily || []).filter((day) => day.date >= today && day.hour_count >= 3);
+  const rain = new Map((data.fsi_series || []).map((entry) => [EFW.hourStart(entry.time), entry.precipitation_prob]));
+  $('days-tile').hidden = !days.length;
+  for (const day of days) {
+    const row = easyPart('day');
+    const names = dayNames(day.date);
+    const when = easyPart('when');
+    when.append(easyPart('name', names.name), easyPart('date', names.date));
+    row.append(when);
+    for (const [label, from, to] of DAY_PARTS) {
+      const entries = (day.series || []).filter((entry) => {
+        const hour = EFW_I18N.hourOf(entry.time);
+        return hour >= from && hour < to;
+      });
+      const part = easyPart('easy-part');
+      const chances = entries.map((entry) => rain.get(EFW.hourStart(entry.time))).filter((p) => typeof p === 'number');
+      part.append(
+        EFW.paintSky(easyPart('easy-sky'), skyFor(entries) || '–'),
+        easyPart('easy-label', label),
+        fillRain(easyPart('easy-rain'), chances.length ? Math.max(...chances) : null)
+      );
+      const last = entries[entries.length - 1];
+      part.classList.toggle('is-over', !last || EFW.hourStart(last.time) + 3600 * 1000 <= Date.now());
+      row.append(part);
+    }
+    const temps = easyPart('temps');
+    const high = document.createElement('b');
+    high.textContent = fmt(tempOf(day.temp_max), 0, '°');
+    temps.append(high, document.createTextNode(` ${fmt(tempOf(day.temp_min), 0, '°')}`));
+    row.append(temps, miniStrip(day));
+    $('days').append(row);
+  }
+}
+
 /** Every day of the forecast, today first, one row each: weather, temperatures,
     the day's score in its colour, its hours as a strip, and when it is good
     for suiting or one to avoid. An event of a single day gets one card for
@@ -826,6 +944,10 @@ function renderDays(data) {
   tile.classList.remove('is-single');
   host.innerHTML = '';
   setText('days-head', 'Day by day');
+  if (simple) {
+    renderEasyDays(data);
+    return;
+  }
 
   // A one-day event keeps its card on the day itself: it is the event's
   // hours, not a day of the list.
@@ -857,7 +979,7 @@ function renderDays(data) {
 
     const cond = document.createElement('span');
     cond.className = 'cond';
-    cond.textContent = `${(day.weather && day.weather.icon) || ''} ${(day.weather && day.weather.text) || ''}`.trim();
+    skyText(cond, day.weather);
 
     const temps = document.createElement('span');
     temps.className = 'temps';
@@ -945,7 +1067,7 @@ function renderEventDay(data, day, own) {
   const weather = commonWeather(series) || day.weather || {};
   const cond = document.createElement('span');
   cond.className = 'cond';
-  cond.textContent = `${weather.icon || ''} ${weather.text || ''}`.trim();
+  skyText(cond, weather);
   facts.append(cond);
   const tMax = typeof summary.temp_max === 'number' ? summary.temp_max : day.temp_max;
   const tMin = typeof summary.temp_min === 'number' ? summary.temp_min : day.temp_min;
@@ -975,7 +1097,7 @@ function renderEventDay(data, day, own) {
       value.style.color = EFW.contrastText(color);
       bar.append(value);
     }
-    const hour = new Date(entry.time).getHours();
+    const hour = EFW_I18N.hourOf(entry.time);
     const label = document.createElement('span');
     label.textContent = hour % every === 0 ? hourOnly(entry.time) : '';
     column.append(bar, label);
@@ -1027,6 +1149,10 @@ function fitDays() {
   grid.style.setProperty('--chart-min', `${CHART_MIN_VH}vh`);
   if (tile.hidden) return;
   const rows = [...host.children];
+  if (simple) {
+    dropOverflowingDays(tile, rows);
+    return;
+  }
   // Warnings in force come before the third day: the chart keeps its height
   // for their bands, and the days give way instead.
   const alerts = $('alerts-tile');
@@ -1037,6 +1163,15 @@ function fitDays() {
     chartMin -= 1;
     grid.style.setProperty('--chart-min', `${chartMin}vh`);
   }
+}
+
+/** Once everything is drawn: the warnings and the days are cut to what fits.
+    That changes the chart's height, and its temperature line is drawn for one
+    height only, so the chart comes once more, last. */
+function settle() {
+  fitAlerts();
+  fitDays();
+  drawTimeline();
 }
 
 /* Purely cosmetic: one particular score earns a video. */
@@ -1057,18 +1192,18 @@ function renderEasterEgg(egg) {
  * site's icon, which renderQr lays over it. The three eyes stay square:
  * with rounded corners, tested against OpenCV and ZXing at board sizes, the
  * code failed to read about a third of the time; square, almost never. Error correction H
- * restores up to 30 % of the code, which pays for the tile (about 6 % of
- * it); the ink is near black and the eyes a deep blue on white, which every
+ * restores up to 30 % of the code, which pays for the tile (6 to 11 % of
+ * it: `share` is its side against the code's); the ink is near black and the eyes a deep blue on white, which every
  * scanner reads. Returns the SVG and the tile's share of the code's width.
  */
-function qrSvg(text) {
+function qrSvg(text, share) {
   const code = qrcode(0, 'H');
   code.addData(text);
   code.make();
   const n = code.getModuleCount();
   // The icon's square, in whole modules, centred: n is always odd, so the
   // square must be odd too.
-  let logo = Math.round(n * 0.25);
+  let logo = Math.round(n * share);
   if (logo % 2 === 0) logo += 1;
   const lo = (n - logo) / 2;
   const hi = lo + logo;
@@ -1109,6 +1244,45 @@ function qrSvg(text) {
 
 /** A QR code to the public site, drawn once. The address is site.public_url
     from config.json; without one, the address this board was opened on. */
+/* The event's own look on its board (2026-11-30, branch ui): its banner
+   (the cover picture) faded in behind the header, its logo before the name.
+   The placeholder logo of an event without one is left out. */
+function renderBrand(event) {
+  const logo = $('ev-logo');
+  const src = (event.partner && event.partner.logo) || '';
+  const real = src && !/placeholder/.test(src);
+  if (logo) {
+    if (real && logo.getAttribute('src') !== src) logo.src = src;
+    logo.hidden = !real;
+  }
+  const banner = $('top-banner');
+  const cover = event.cover && event.cover.image;
+  if (banner) {
+    if (cover) {
+      banner.style.backgroundImage = `url("${encodeURI(cover)}")`;
+      banner.style.backgroundPosition = `center ${Number(event.cover.focus) >= 0 ? Number(event.cover.focus) : 50}%`;
+    }
+    banner.hidden = !cover;
+    document.body.classList.toggle('has-banner', Boolean(cover));
+  }
+}
+
+/** "WeatherMFF" with a small "weatherfur" under it, as on the event's page;
+    an event whose name is no single short word keeps "Weather for ...". */
+function renderTitle(word, name) {
+  const title = $('title');
+  title.classList.toggle('is-wordmark', Boolean(word));
+  if (!word) {
+    title.textContent = name ? `Weather for ${name}` : 'Weatherfur';
+    return;
+  }
+  const own = document.createElement('b');
+  own.textContent = word;
+  const site = document.createElement('small');
+  site.textContent = 'weatherfur';
+  title.replaceChildren('Weather', own, site);
+}
+
 function renderQr(data) {
   const link = $('qr');
   const host = $('qr-code');
@@ -1119,14 +1293,34 @@ function renderQr(data) {
   const url = slug ? `${base}/e/${slug}` : base;
   try {
     // The site root with its slash; an event page without one, as it is routed.
-    const drawn = qrSvg(slug || url.endsWith('/') ? url : `${url}/`);
+    // A con's logo has finer lines than the site's mark: it gets a bigger tile.
+    const src = (data.event && data.event.partner && data.event.partner.logo) || '';
+    const own = Boolean(src) && !/placeholder/.test(src);
+    const drawn = qrSvg(slug || url.endsWith('/') ? url : `${url}/`, own ? 0.33 : 0.25);
     host.innerHTML = drawn.svg;
-    // The icon is the site's brand mark (theme.css), so a new logo there is
-    // the new logo here too.
-    const mark = document.createElement('span');
-    mark.className = 'qr-logo brand-mark';
     host.style.setProperty('--qr-logo', `${(drawn.logo * 100).toFixed(2)}%`);
-    host.append(mark);
+    // The con's own logo in the middle; the site's brand mark (theme.css)
+    // for an event without one, or when it does not load.
+    const siteMark = () => {
+      host.classList.remove('has-logo');
+      const mark = document.createElement('span');
+      mark.className = 'qr-logo brand-mark';
+      host.append(mark);
+    };
+    if (own) {
+      const logo = document.createElement('img');
+      logo.className = 'qr-logo';
+      logo.alt = '';
+      logo.addEventListener('error', () => {
+        logo.remove();
+        siteMark();
+      });
+      logo.src = src;
+      host.classList.add('has-logo');
+      host.append(logo);
+    } else {
+      siteMark();
+    }
     link.href = url;
     link.hidden = false;
   } catch (error) {
@@ -1282,9 +1476,19 @@ async function load() {
     // The units the event's admin picked for its boards (Info kiosk in the
     // admin); what is left unset there is this browser's own choice.
     EFW_I18N.prefer(event.kiosk);
+    // The event's clock for every time on the board, the big clock included.
+    const zone = event.timezone || (data.location && data.location.timezone) || '';
+    if (zone !== EFW_I18N.getZone()) {
+      EFW_I18N.setZone(zone);
+      tick();
+    }
     const name = event.short_name || event.name;
-    setText('title', name ? `${name} weather` : 'Weatherfur');
-    document.title = name ? `${name} weather – Weatherfur` : 'Info kiosk – Weatherfur';
+    renderTitle(event.wordmark, name);
+    document.title = name ? `Weather for ${name} – Weatherfur` : 'Info kiosk – Weatherfur';
+    simple = VIEW ? VIEW === 'simple' : Boolean(event.kiosk && event.kiosk.view === 'simple');
+    document.body.classList.toggle('is-simple', simple);
+    setText('chart-head', simple ? 'Hour by hour' : 'Forecast, next 24 hours');
+    renderBrand(event);
 
     // Unhide before drawing: the chart measures itself as it draws, and inside
     // a hidden screen every one of those measurements comes back zero.
@@ -1340,8 +1544,7 @@ window.addEventListener('resize', () => {
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => {
     drawTimeline();
-    fitAlerts();
-    fitDays();
+    settle();
     placeSuits();
   }, 200);
 });

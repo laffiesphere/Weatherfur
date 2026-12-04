@@ -24,9 +24,11 @@
 
 <header class="topbar">
   <div class="topbar-inner">
-    <a class="brand" href="/">
+    <!-- The last word turns with the featured card: WeatherMFF, WeatherEF31
+         (overview.js, turnBrand). -->
+    <a class="brand" href="/" aria-label="Weatherfur">
       <span class="brand-mark" aria-hidden="true"></span>
-      <span class="brand-name">Weather<b>fur</b></span>
+      <span class="brand-name">Weather<b class="brand-turn"><span>fur</span></b><small>weatherfur.org</small></span>
     </a>
     <nav class="site-nav" aria-label="Pages">
       <a href="#events" data-i18n="home.navEvents">Events</a>
@@ -209,12 +211,50 @@
      (overview.js, initAhead).
      Without motion: the whole line, standing still. -->
   <section class="ahead" id="ahead" data-rail="rail.ahead" aria-labelledby="ahead-title">
+    <!-- UI pass (2026-11-30, branch ui; the user: "very hard to understand at
+         first"): before the scrolling line, say plainly what it is (a
+         timeline of how far ahead weather can be known, forecastability as a
+         whole) and show the common misconception beside how it really is,
+         as two small shapes in the line's own colours. -->
+    <div class="ahead-intro home-part" data-reveal>
+      <p class="hero-kicker" data-i18n="home.aheadKicker">A timeline of forecastability</p>
+      <h2 id="ahead-title" data-i18n="home.aheadTitle">How far ahead can anyone know the weather?</h2>
+      <p class="ahead-lead" data-i18n="home.aheadLead"></p>
+      <div class="ahead-myth">
+        <figure class="myth-card is-myth">
+          <figcaption><span class="myth-tag" data-i18n="home.mythTag">What many think</span><span data-i18n="home.mythText"></span></figcaption>
+          <svg class="myth-shape" viewBox="0 0 240 70" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="myth-grad" x1="0" x2="1" y1="0" y2="0">
+                <stop offset="0" stop-color="#f97316" stop-opacity="0.7"/>
+                <stop offset="0.3" stop-color="#8b5cf6" stop-opacity="0.6"/>
+                <stop offset="0.5" stop-color="#a78bfa" stop-opacity="0.6"/>
+                <stop offset="1" stop-color="var(--accent, #2f6fdf)" stop-opacity="0.85"/>
+              </linearGradient>
+            </defs>
+            <path class="myth-fill" d="M8 35 L232 8 L232 62 Z"/>
+          </svg>
+          <p class="myth-axis" aria-hidden="true"><span data-i18n="home.mythYears">Years before</span><span data-i18n="home.mythWeeks">Weeks</span><span data-i18n="home.mythDay">The day</span></p>
+        </figure>
+        <figure class="myth-card is-fact">
+          <figcaption><span class="myth-tag" data-i18n="home.factTag">How it really is</span><span data-i18n="home.factText"></span></figcaption>
+          <svg class="myth-shape" viewBox="0 0 240 70" preserveAspectRatio="none" aria-hidden="true">
+            <path class="myth-fill" d="M8 8 L42 8 C70 8 72 33 92 34 L120 35 C170 33 200 12 232 8 L232 62 C200 58 170 37 120 35 L92 36 C72 37 70 62 42 62 L8 62 Z"/>
+          </svg>
+          <p class="myth-axis" aria-hidden="true"><span data-i18n="home.mythYears">Years before</span><span data-i18n="home.mythWeeks">Weeks</span><span data-i18n="home.mythDay">The day</span></p>
+        </figure>
+      </div>
+      <p class="ahead-go" data-i18n="home.aheadGo">Scroll along the timeline</p>
+    </div>
+    <div class="ahead-track" id="ahead-track">
     <div class="ahead-stage" id="ahead-stage">
       <div class="ahead-line" id="ahead-line" aria-hidden="true"><i class="ahead-fill"></i></div>
       <header class="ahead-copy">
-        <p class="hero-kicker" data-i18n="home.aheadKicker">From years to hours</p>
-        <h2 id="ahead-title" data-i18n="home.aheadTitle">From the climate to the hour you suit up</h2>
+        <p class="hero-kicker" data-i18n="home.aheadStageKicker">The timeline</p>
+        <h3 class="ahead-stage-title" data-i18n="home.aheadStageTitle">From years before your con to the hour you suit up</h3>
       </header>
+      <!-- The time axis under the line (placed by initAhead). -->
+      <p class="ahead-axis" id="ahead-axis" aria-hidden="true"><span data-i18n="home.axisFrom">Years before</span><span class="ahead-axis-time" data-i18n="home.axisTime">Time</span><span data-i18n="home.axisTo">Your con</span></p>
       <p class="ahead-count" aria-hidden="true"><b id="ahead-n">14</b><span id="ahead-n-word"></span></p>
       <ol class="ahead-marks" id="ahead-marks">
         <li data-day="climate"><b data-i18n="home.aheadClimateTitle">Climate</b><span data-i18n="home.aheadClimate"></span></li>
@@ -224,6 +264,7 @@
         <li data-day="2"><b data-i18n="home.aheadMark2Title">2 days</b><span data-i18n="home.aheadMark2"></span></li>
         <li data-day="0"><b data-i18n="home.how3c">On the day</b><span data-i18n="home.aheadMark0"></span></li>
       </ol>
+    </div>
     </div>
   </section>
 
@@ -269,67 +310,26 @@
   <section class="home-section home-part run" id="run" data-reveal data-rail="rail.run" aria-labelledby="run-title">
     <div class="run-grid">
       <div class="run-text">
+        <!-- UI pass (2026-11-30, branch ui; the user: too much info): the
+             question first, then only the four things that matter (free, the
+             kiosk, instances and the hub, Docker) and the code on GitHub. The
+             self-hosting walk-through lives on /guide#en-selfhost. -->
         <p class="hero-kicker" data-i18n="home.runKicker">Open source</p>
-        <h2 id="run-title" data-i18n="home.runTitle">Your con, anywhere in the world</h2>
+        <h2 id="run-title" data-i18n="home.runTitle">Want forecasts for your location?</h2>
         <p class="run-lead" data-i18n="home.runLead"></p>
-        <ol class="run-steps">
-          <li><b>1</b><span data-i18n="home.runStep1">Build the image</span></li>
-          <li><b>2</b><span data-i18n="home.runStep2">Set it up in your admin</span></li>
-          <li><b>3</b><span data-i18n="home.runStep3">Open it to your con</span></li>
-        </ol>
-        <pre class="run-code" aria-label="Command"><code>docker compose up -d</code></pre>
         <div class="run-cta">
-          <button type="button" class="press is-primary" id="run-join-toggle" aria-expanded="false" aria-controls="run-join" data-i18n="home.runJoin">Join the project</button>
+          <a class="press is-primary" data-discord href="https://discord.gg/v3QyV8sGsu" target="_blank" rel="noopener noreferrer" data-i18n="home.runAsk">Yes, add my event</a>
           <a class="press run-github" href="https://github.com/laffiesphere/Weatherfur" target="_blank" rel="noopener noreferrer">
             <svg class="github-logo" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 0-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.2.5-2.3 1.3-3.1-.2-.4-.6-1.6 0-3.2 0 0 1-.3 3.4 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.6.2 2.8 0 3.2.9.8 1.3 1.9 1.3 3.2 0 4.6-2.8 5.6-5.5 5.9.5.4.9 1 .9 2.2v3.3c0 .3.1.7.8.6A12 12 0 0 0 12 .3"/></svg>
-            <span class="run-github-long" data-i18n="home.runGithub">Weatherfur on GitHub</span>
-            <span class="run-github-short" data-i18n="home.runCode">Get the code</span>
+            <span data-i18n="home.runCodeLook">Look at the code</span>
           </a>
         </div>
-        <!-- Joining, as docs/ARCHITECTURE.md plans it: a con runs its own
-             instance, the hub lists the instances that agree to it (pull
-             only, its admin approves), a con without a server is put on this
-             site. Then the self-hosting steps (2026-11-28, the user: "a real
-             explanation how it works and how to get the docker"). Until the
-             first release tag publishes ghcr.io/laffiesphere/weatherfur, the
-             image is built from the code under that very name, so
-             compose.example.yml works unchanged and `docker compose pull`
-             takes over once the image is out. The full walk-through is
-             /guide#en-selfhost. Folded until asked for. -->
-        <div class="run-join" id="run-join" hidden>
-          <div class="run-join-inner">
-            <p class="run-join-intro" data-i18n="home.runJoinIntro"></p>
-            <ol class="run-join-ways">
-              <li><b data-i18n="home.runJoin1Title">Run your own</b><span data-i18n="home.runJoin1"></span></li>
-              <li><b data-i18n="home.runJoin2Title">Be on the map</b><span data-i18n="home.runJoin2"></span></li>
-              <li><b data-i18n="home.runJoin3Title">Or let us host it</b><span data-i18n="home.runJoin3"></span></li>
-            </ol>
-            <div class="run-howto">
-              <p class="run-howto-head" data-i18n="home.runHowTitle">Your own instance with Docker</p>
-              <ol class="run-howto-steps">
-                <li>
-                  <span data-i18n="home.runHow1"></span>
-                  <pre class="run-cmd"><code>git clone https://github.com/laffiesphere/Weatherfur.git
-docker build -t ghcr.io/laffiesphere/weatherfur:latest Weatherfur</code></pre>
-                </li>
-                <li>
-                  <span data-i18n="home.runHow2"></span>
-                  <pre class="run-cmd"><code>mkdir weatherfur &amp;&amp; cd weatherfur &amp;&amp; mkdir data
-cp ../Weatherfur/compose.example.yml compose.yml
-docker compose run --rm weatherfur python -m app.cli init
-docker compose up -d</code></pre>
-                </li>
-                <li><span data-i18n="home.runHow3"></span></li>
-                <li><span data-i18n="home.runHow4"></span></li>
-              </ol>
-              <p class="run-howto-note"><span data-i18n="home.runHowNote"></span> <a href="/guide#en-selfhost" id="run-howto-more" data-i18n="home.runHowMore">The whole walk-through</a></p>
-            </div>
-            <p class="run-join-links">
-              <a href="/widget" data-i18n="home.runWidget">Or embed the widget</a>
-              <a data-discord data-discord-wrap hidden href="#" target="_blank" rel="noopener noreferrer" data-i18n="home.runDiscord">Suggest something on Discord</a>
-            </p>
-          </div>
-        </div>
+        <ul class="run-facts">
+          <li><b data-i18n="home.runFact1">Free</b><span data-i18n="home.runFact1Text"></span></li>
+          <li><b data-i18n="home.runFact2">Info kiosk</b><span data-i18n="home.runFact2Text"></span></li>
+          <li><b data-i18n="home.runFact3">Instances and the hub</b><span data-i18n="home.runFact3Text"></span></li>
+          <li><b data-i18n="home.runFact4">Docker</b><span data-i18n="home.runFact4Text"></span></li>
+        </ul>
       </div>
       <div class="run-globe" id="run-globe" aria-hidden="true">
         <!-- A cat licks the globe round, from behind its top right: the
@@ -365,11 +365,18 @@ docker compose up -d</code></pre>
         <button type="button" data-clock="12">12 h</button>
       </span>
     </span>
+    <span class="pair">
+      <span class="k" data-i18n="footer.rain">Rain</span>
+      <span role="group" class="press-group" id="rain-switch" aria-label="Rain unit">
+        <button type="button" data-rain="mm">mm</button>
+        <button type="button" data-rain="in">in</button>
+      </span>
+    </span>
   </p>
   </div>
   <div class="footer-grid">
     <div class="footer-brand">
-      <p class="footer-name"><span class="brand-mark" aria-hidden="true"></span><span>Weather<b>fur</b></span></p>
+      <p class="footer-name"><span class="brand-mark" aria-hidden="true"></span><span>Powered by Weather<b>fur</b></span></p>
       <p><span data-i18n="footer.builtBy">Built by</span> <strong>Laffie @laffiesphere</strong></p>
       <p class="footer-discord" data-discord-wrap hidden><a data-discord href="#" target="_blank" rel="noopener noreferrer"><svg class="footer-discord-logo" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg><span data-i18n="footer.joinDiscord">Join our Discord</span></a></p>
     </div>

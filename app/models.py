@@ -18,8 +18,9 @@ def _clean(value: Any) -> Any:
 
 
 #: ``WeatherPoint.source`` values that are measurements, not forecasts. "poi"
-#: is the DWD station report; forecasts carry their model's id.
-OBSERVED_SOURCES = frozenset({"poi"})
+#: is the DWD station report, "metar" an airport's, "own" one of the instance's
+#: sensors; forecasts carry their model's id.
+OBSERVED_SOURCES = frozenset({"poi", "metar", "own"})
 
 
 @dataclass

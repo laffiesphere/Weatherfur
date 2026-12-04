@@ -581,3 +581,51 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+/* ======================================================================
+   Simple and detailed, in words and pictures (2026-12-04)
+   ====================================================================== */
+.lr-sum { padding: 0.8rem 1rem; border-radius: 14px; background: color-mix(in srgb, var(--text) 6%, transparent); }
+.lr-sum b { font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.lr-sum p { margin: 0.2rem 0 0; font-size: 1.08rem; line-height: 1.5; color: var(--text-strong); text-wrap: pretty; }
+.fw-sky-low { color: var(--muted); font-size: 0.72em; }
+.fw-era-temp small { display: block; font-size: 0.82rem; color: var(--muted); }
+.lr-ranges h3, .lr-slots h3 { margin: 0.4rem 0 0.5rem; font-size: 1rem; }
+.lr-ranges dl { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.6rem; }
+.lr-ranges dl > div { padding: 0.6rem 0.8rem; border-radius: 12px; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.lr-ranges dt { font-size: 0.8rem; color: var(--muted); }
+.lr-ranges dd { margin: 0; font-size: 1.15rem; font-weight: 700; color: var(--text-strong); font-variant-numeric: tabular-nums; }
+.lr-eras { overflow-x: auto; }
+.lr-eras table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.lr-eras th, .lr-eras td { padding: 0.5rem 0.6rem; text-align: right; border-bottom: 1px solid var(--glass-edge); }
+.lr-eras tr > :first-child { text-align: left; font-weight: 600; }
+.lr-eras th small { display: block; font-weight: 400; color: var(--muted); }
+.lr-eras td { font-weight: 700; color: var(--text-strong); }
+.lr-more { display: grid; gap: 0.7rem; margin-top: 0.8rem; }
+
+/* ---------- The weather regimes (regimes.js) ---------- */
+.rg { margin-top: 0.8rem; }
+.rg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8rem; }
+.rg-card { margin: 0; overflow: hidden; border-radius: 14px; border: 1px solid var(--glass-edge); background: color-mix(in srgb, var(--text) 4%, transparent); }
+.rg-card.is-leading { box-shadow: 0 0 0 2px var(--accent); }
+.rg-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.6rem; padding: 0.55rem 0.8rem; }
+.rg-head b { font-size: 1.05rem; color: var(--text-strong); }
+.rg-share { font-size: 1.25rem; font-weight: 800; color: var(--text-strong); font-variant-numeric: tabular-nums; }
+.rg-map, .rg-motion { display: block; width: 100%; }
+.rg-card figcaption { padding: 0.6rem 0.8rem 0.75rem; font-size: 0.88rem; line-height: 1.45; }
+.rg-card figcaption p { margin: 0; }
+.rg-card .rg-local { margin-top: 0.35rem; color: var(--text-strong); }
+.rg-key { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; margin: 0.7rem 0 0; font-size: 0.8rem; color: var(--muted); }
+.rg-ramp { width: 6rem; height: 0.6rem; border-radius: 99px; background: linear-gradient(90deg, #3b82f6, transparent, #e8483c); }
+.rg-none { margin-left: auto; }
+.rg-motion-head { display: block; margin: 1.2rem 0 0.5rem; }
+.rg-motion { border-radius: 14px; border: 1px solid var(--glass-edge); }
+.rg-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; margin-top: 0.6rem; }
+.rg-clock { font-weight: 700; font-variant-numeric: tabular-nums; }
+.rg-note { margin: 0.5rem 0 0; font-size: 0.82rem; color: var(--muted); }
+@media (max-width: 620px) { .rg-grid { grid-template-columns: minmax(0, 1fr); } }
+/* The climate's detail: its own orange, not the crystal ball's violet. */
+.lr-card.is-climate { background: var(--card); border-color: rgb(249 115 22 / 55%); box-shadow: var(--shadow); }
+.lr-card.is-climate::before, .lr-card.is-climate::after { display: none; }
+.lr-card.is-climate h2 { background: none; color: #fb923c; -webkit-text-fill-color: currentColor; }
+:root[data-theme='light'] .lr-card.is-climate h2 { color: #c2410c; }

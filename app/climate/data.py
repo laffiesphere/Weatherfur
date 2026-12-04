@@ -25,7 +25,7 @@ import logging
 import os
 import threading
 import time as clock
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -36,6 +36,8 @@ from app.longrange import sources
 logger = logging.getLogger(__name__)
 
 CLIMATE_URL = "https://climate-api.open-meteo.com/v1/climate"
+#: The last day the HighResMIP models have.
+MODELS_END = date(2050, 12, 31)
 POLL_MINUTES = 30
 #: Open-Meteo name -> our key, per model.
 DAILY = {
@@ -175,6 +177,9 @@ def stamp(window: clim.Window) -> Tuple[Optional[float], ...]:
 def model_days(window: clim.Window, year: int) -> Dict[str, Any]:
     """Every model's days of ``year``'s window, one climate-API call."""
     lo, hi = window.span(year)
+    # A con late in December reaches into January, past where the models end:
+    # the whole year was refused, and its climate never came.
+    hi = min(hi, MODELS_END)
     names = list(settings.climate.models)
     params: Dict[str, Any] = {
         "latitude": window.latitude,

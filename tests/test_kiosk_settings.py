@@ -22,6 +22,11 @@ def test_the_kiosk_units_are_read_and_carried_to_the_page():
     assert event.to_dict()["kiosk"] == {"units": "F", "wind": "mph", "clock": "12"}
 
 
+def test_the_kiosk_can_be_the_simple_one():
+    assert events._parse_event(_raw(kiosk={"view": "Simple"})).to_dict()["kiosk"] == {"view": "simple"}  # noqa: SLF001
+    assert events._parse_event(_raw(kiosk={"view": "huge"})).to_dict()["kiosk"] == {}  # noqa: SLF001
+
+
 def test_unknown_kiosk_values_are_dropped_not_fatal():
     event = events._parse_event(_raw(kiosk={"units": "K", "wind": "kn", "clock": 7}))  # noqa: SLF001
     assert event.to_dict()["kiosk"] == {"wind": "kn"}

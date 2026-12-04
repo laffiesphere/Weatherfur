@@ -461,6 +461,50 @@ def _bands(key: str) -> List[Dict]:
     ]
 
 
+def parameters() -> Dict:
+    """The fields' ranges, colours and overlays: nothing is fetched."""
+    return {
+        "clouds": {
+            "unit": "%",
+            "min": 0.0,
+            "max": 100.0,
+            "step": STEPS["clouds"],
+            "bands": _bands("clouds"),
+            "ramp": _hex_ramp("clouds"),
+            "overlay": {
+                "label": "Rain",
+                "unit": "mm/h",
+                "min": RAIN_MIN,
+                "max": RAIN_MAX,
+                "ramp": _hex_ramp("rain"),
+                # The ramp is square-rooted, so the ticks carry their own
+                # positions rather than being spaced evenly.
+                "ticks": [
+                    {"value": value, "at": math.sqrt(value) / math.sqrt(RAIN_MAX)}
+                    for value in RAIN_TICKS
+                ],
+            },
+        },
+        "temperature": {
+            "unit": "°C",
+            "min": PARAMETERS["temperature"].vmin,
+            "max": PARAMETERS["temperature"].vmax,
+            "step": STEPS["temperature"],
+            "bands": _bands("temperature"),
+            "ramp": _hex_ramp("temperature"),
+        },
+        "wind": {
+            "unit": "km/h",
+            "min": PARAMETERS["wind"].vmin,
+            "max": PARAMETERS["wind"].vmax,
+            "step": STEPS["wind"],
+            "bands": _bands("wind"),
+            "ramp": _hex_ramp("wind"),
+            "arrows": True,
+        },
+    }
+
+
 def describe_parameters(bbox: Tuple[float, float, float, float]) -> Dict:
     """Metadata for the frontend: fields, ranges, overlays and the current run."""
     try:
@@ -472,45 +516,6 @@ def describe_parameters(bbox: Tuple[float, float, float, float]) -> Dict:
         "run": run,
         "max_step": MAX_STEP,
         "bbox": {"min_lat": bbox[0], "min_lon": bbox[1], "max_lat": bbox[2], "max_lon": bbox[3]},
-        "parameters": {
-            "clouds": {
-                "unit": "%",
-                "min": 0.0,
-                "max": 100.0,
-                "step": STEPS["clouds"],
-                "bands": _bands("clouds"),
-                "ramp": _hex_ramp("clouds"),
-                "overlay": {
-                    "label": "Rain",
-                    "unit": "mm/h",
-                    "min": RAIN_MIN,
-                    "max": RAIN_MAX,
-                    "ramp": _hex_ramp("rain"),
-                    # The ramp is square-rooted, so the ticks carry their own
-                    # positions rather than being spaced evenly.
-                    "ticks": [
-                        {"value": value, "at": math.sqrt(value) / math.sqrt(RAIN_MAX)}
-                        for value in RAIN_TICKS
-                    ],
-                },
-            },
-            "temperature": {
-                "unit": "°C",
-                "min": PARAMETERS["temperature"].vmin,
-                "max": PARAMETERS["temperature"].vmax,
-                "step": STEPS["temperature"],
-                "bands": _bands("temperature"),
-                "ramp": _hex_ramp("temperature"),
-            },
-            "wind": {
-                "unit": "km/h",
-                "min": PARAMETERS["wind"].vmin,
-                "max": PARAMETERS["wind"].vmax,
-                "step": STEPS["wind"],
-                "bands": _bands("wind"),
-                "ramp": _hex_ramp("wind"),
-                "arrows": True,
-            },
-        },
+        "parameters": parameters(),
         "model": "ICON-D2 (DWD), 2 km, regular lat-lon",
     }

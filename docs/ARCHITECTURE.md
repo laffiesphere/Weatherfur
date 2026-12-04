@@ -292,6 +292,7 @@ The image now includes `libaec0`.
 | "Now" | DWD POI reports, own sensors | DWD POI at some stations (12375 Warszawa-Okęcie has it). IMGW's public synop API (`danepubliczne.imgw.pl/api/data/synop`) is a candidate |
 | Warnings | DWD WarnWetter | Not yet. Candidates: IMGW `api/data/warningsmeteo`, MeteoAlarm CAP feeds |
 | Radar | DWD WMS | EUMETNET OPERA via MeteoGate, drawn here (app/opera.py, 2026-11-28); NOAA MRMS WMS for the US |
+| Lightning | EUMETSAT Lightning Imager WMS, read by the browser (app/lightning.py, 2026-12-04) | The same; NOAA nowCOAST WMS for the Americas and the Pacific |
 | Model maps | ICON-D2 fields | ICON-D2 covers western Poland; ICON-EU needs CCSDS |
 | Pollen | ICON-ART | Not checked yet |
 
@@ -379,8 +380,20 @@ SHA-256) writes only as that sensor, and needs no instance token.
 and `warning` are read as those. 24 kinds in seven groups, in words: no emojis
 on any page.
 
+**Warning notifications** (2026-12-04, an experiment): a warning with `notify`
+(the desk's "Also send it to apps and feed readers") is also in
+`/api/v1/furcaster-warnings?event=` and, as RSS 2.0, in
+`/api/v1/furcaster-warnings.rss?event=` (`app/warnfeed.py`). Clients poll;
+nothing is pushed and no subscriber is stored. Both list what stands now or is
+to come, so a warning that is gone is over. An unreadable database is a 503,
+never an empty list. The RSS id holds the time of the last change, so readers
+show a changed warning again. Warnings posted before this, or without the
+tick, stay on the pages only. Both sit under `/api/` because the bot check on
+the pages would stop a feed reader.
+
 Built: **Events** (cards with cover, logo, link and dates; an editor with a
-live preview: name and link, dates, pictures, the place on a map with the
+live preview: name and link, dates, pictures, its own colours (taken from the
+cover, `app/look.py`), the place on a map with the
 stations near it, the stations for "now" and for MOSMIX, front-page text, the
 forecast chain with each model's coverage, earlier versions), **Stations**
 (own stations, their keys and last readings; the inventories), **Health**

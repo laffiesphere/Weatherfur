@@ -13,6 +13,7 @@ from __future__ import annotations
 import logging
 from typing import Dict, List, Optional, Tuple
 
+from app import lightning
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -144,4 +145,5 @@ def radar_info(
         "refresh_seconds": RADAR_TTL,
         "sources": sources,
         "default": sources[0]["id"] if sources else None,
+        "lightning": lightning.source_for(lat, lon),
     }

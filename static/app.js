@@ -44,6 +44,9 @@ function text(el, value) {
 
 let latest = null;
 const PAST_CONTEXT_HOURS = 6;
+/* Before the event the hourly card shows its first hours, from its start;
+   once it has started, the next 24 hours (2026-11-30, the user). */
+const FIRST_HOURS = 24;
 const STALE_AFTER_MS = 15 * 60 * 1000;
 
 /* When the service worker stored the payload we are showing, or null when it
@@ -308,7 +311,7 @@ function renderIndexPanel() {
   const card = $('fsi-card');
   if (!card) return;
 
-  const entry = cardShown() ? pickedHour() : null;
+  const entry = shownHour();
   const hour = entry && typeof entry.score === 'number' ? entry : null;
   const source = hour || nowFsi;
   if (!source) return;
@@ -339,9 +342,13 @@ function renderIndexPanel() {
           time: hour ? EFW_I18N.dateTime(at, { weekday: 'short' }) : EFW_I18N.time(at),
         })
       : '';
+    // A hour picked on a chart: the way back. Else the other of the two.
+    const far = Boolean(pickedHour());
+    badge.classList.toggle('is-picked', far);
+    badge.disabled = !far && !nowMeta.measured;
+    badge.title = badge.disabled ? '' : T(far ? 'fsi.backToNow' : measured ? 'now.showForecast' : 'now.showMeasured');
   }
-  const back = $('fsi-back');
-  if (back) back.hidden = !hour;
+  syncNowSwitch();
 
   const subscores = hour && hour.subscores ? hour.subscores : nowFsi ? nowFsi.subscores : {};
   const list = $('subscores');
@@ -508,7 +515,7 @@ function renderParts(host, series, strip) {
           if (cost.alone) cell.classList.add('is-alone');
         }
         const clock = EFW_I18N.time(entry.time);
-        cell.title = `${clock}  ${partName(part)} ${sub.score.toFixed(1)}${sub.reason ? `: ${sub.reason}` : ''}` +
+        cell.title = `${clock}  ${partName(part)} ${sub.score.toFixed(1)}${sub.reason ? `: ${EFW_I18N.rainText(sub.reason)}` : ''}` +
           (cost && cost.key === part ? `  (−${cost.lost.toFixed(1)}${cost.alone ? `, ${T('fsi.decidesAlone')}` : ''})` : '');
         cell.addEventListener('click', () => pickHour('timeline', entry.time));
       }
@@ -539,7 +546,7 @@ function renderSubscores(list, subscores) {
   for (const key of Object.keys(subscores || {})) {
     const entry = subscores[key];
     const item = document.createElement('li');
-    if (entry.reason) item.title = entry.reason;
+    if (entry.reason) item.title = EFW_I18N.rainText(entry.reason);
 
     const name = document.createElement('span');
     name.className = 'name';
@@ -693,7 +700,84 @@ function renderLegend(host, withTemperature) {
     item.append(line, document.createTextNode(T('chart.temperature')));
     host.append(item);
   }
+  if (host.id === 'legend-strip') host.append(fsiInfo());
 }
+
+/* ---------- What the colours mean (2026-12-04) ----------
+   An "i" beside the legend: what the index is, what each band says, and the
+   way to the whole description. */
+let infoOpen = false;
+
+function fsiInfo() {
+  const wrap = document.createElement('span');
+  wrap.className = 'fsi-info';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'fsi-info-btn';
+  button.textContent = 'i';
+  button.setAttribute('aria-label', T('info.button'));
+  button.setAttribute('aria-expanded', String(infoOpen));
+  button.setAttribute('aria-controls', 'fsi-info-card');
+  const card = document.createElement('div');
+  card.className = 'fsi-info-card';
+  card.id = 'fsi-info-card';
+  card.hidden = !infoOpen;
+  const add = (tag, content, className) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    node.textContent = content;
+    card.append(node);
+    return node;
+  };
+  add('b', T('info.title'));
+  add('p', T('info.what'));
+  const list = add('ul', '');
+  const scale = EFW.bands();
+  scale.forEach((band, n) => {
+    const row = document.createElement('li');
+    const tile = document.createElement('span');
+    tile.className = 'fsi-info-band';
+    tile.style.setProperty('--c', band.color);
+    tile.style.setProperty('--ink', EFW.contrastText(band.color));
+    tile.textContent = `${band.min}–${n ? scale[n - 1].min : 10}`;
+    const words = document.createElement('span');
+    const name = document.createElement('b');
+    name.textContent = band.label;
+    words.append(name, document.createTextNode(band.advice ? ` ${band.advice}` : ''));
+    row.append(tile, words);
+    list.append(row);
+  });
+  add('p', T('info.worst'));
+  const more = add('a', `${T('nav.guide')} →`);
+  more.href = '/guide';
+  const show = (open) => {
+    infoOpen = open;
+    card.hidden = !open;
+    button.setAttribute('aria-expanded', String(open));
+    // Under the legend when there is no room over it.
+    card.classList.remove('is-below');
+    const bar = document.querySelector('.topbar');
+    if (open && card.getBoundingClientRect().top < (bar ? bar.getBoundingClientRect().bottom : 0) + 8) card.classList.add('is-below');
+  };
+  button.addEventListener('click', () => show(card.hidden));
+  wrap.append(button, card);
+  wrap.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || card.hidden) return;
+    show(false);
+    button.focus();
+  });
+  return wrap;
+}
+
+document.addEventListener('click', (event) => {
+  if (!infoOpen || !event.target.closest || event.target.closest('.fsi-info')) return;
+  infoOpen = false;
+  const card = $('fsi-info-card');
+  if (card) {
+    card.hidden = true;
+    card.previousSibling.setAttribute('aria-expanded', 'false');
+  }
+});
 
 /* ------------------------------------------------------- current + daily */
 
@@ -768,7 +852,7 @@ function statGrid(host, items) {
     formatters give one string; the number is split off its unit here. */
 function quantity(value) {
   const out = document.createDocumentFragment();
-  const match = /^([−\-–]?[\d.,]+)\s*(.*)$/.exec(String(value || ''));
+  const match = /^([−\-–<]?[\d.,]+)\s*(.*)$/.exec(String(value || ''));
   const num = document.createElement('span');
   num.className = 'num';
   num.textContent = match ? match[1] : String(value || '–');
@@ -788,7 +872,7 @@ function quantity(value) {
    you pick one. When and where they are from is on the card's badge. */
 function renderConditions() {
   const data = latest || {};
-  const hour = cardShown() ? pickedHour() : null;
+  const hour = shownHour();
   const current = data.current;
   // Your own sensors speak for now only.
   renderVenueReadings(hour ? null : data.measurements);
@@ -798,22 +882,36 @@ function renderConditions() {
   host.innerHTML = '';
   text($('cond-icon'), '');
   text($('cond-text'), '');
+  const rain = $('cond-rain');
+  if (rain) rain.hidden = true;
   const temp = $('cond-temp');
   if (temp) temp.innerHTML = '';
   const source = hour || current;
   if (!source) return;
 
   const weather = source.weather || {};
-  text($('cond-icon'), weather.icon || source.icon || '');
+  EFW.paintSky($('cond-icon'), weather.icon || source.icon || '', weather.text || '');
   text($('cond-text'), weather.text || '');
   if (temp) temp.append(quantity(EFW_I18N.temp(source.temperature)));
 
-  // The chance of rain: the hour's own, or for "now" the forecast hour we are in.
+  // The chance of rain: the hour's own, or for "now" without a measurement the
+  // forecast hour we are in. A measurement has none: it says what fell.
+  const measured = !hour && nowMeta.measured;
   let chance = hour ? hour.precipitation_prob : null;
-  if (!hour) {
+  if (!hour && !measured) {
     const nowHour = EFW.hourStart(Date.now());
     const next = (data.fsi_series || []).find((entry) => EFW.hourStart(entry.time) >= nowHour);
     chance = next ? next.precipitation_prob : null;
+  }
+  // The simple view's reading: the chance with a drop as its unit.
+  if (rain && measured && isNum(source.precipitation)) {
+    rain.hidden = false;
+    rain.textContent = `${EFW_I18N.rain(source.precipitation)}💧`;
+    rain.title = T('now.fell', { mm: EFW_I18N.rain(source.precipitation) });
+  } else if (rain && isNum(chance)) {
+    rain.hidden = false;
+    rain.textContent = `${Math.round(chance)}%💧`;
+    rain.title = T('now.chance', { p: Math.round(chance) });
   }
   const wetbulb = hour ? hour.wetbulb : nowFsi ? nowFsi.wetbulb : null;
   const dewpoint = hour ? hour.dewpoint : nowFsi ? nowFsi.dewpoint : null;
@@ -824,7 +922,7 @@ function renderConditions() {
     [T('now.dewpoint'), EFW_I18N.temp(dewpoint)],
     [T('now.wind'), EFW_I18N.wind(source.wind_speed_kmh), source.wind_direction_name || ''],
     [T('now.gusts'), EFW_I18N.wind(source.wind_gust_kmh)],
-    [T('now.rain1h'), fmt(source.precipitation, 1, ' mm'), '', isNum(chance) ? T('now.chance', { p: Math.round(chance) }) : ' '],
+    [T('now.rain1h'), EFW_I18N.rain(source.precipitation), '', isNum(chance) ? T('now.chance', { p: Math.round(chance) }) : ' '],
   ];
   for (const [label, value, note, below] of items) {
     const item = document.createElement('div');
@@ -937,6 +1035,52 @@ function pickedHour() {
   const chart = charts.find((item) => item.key === pickedChart);
   const entry = chart && chart.series.find((item) => item.time === picked);
   return entry ? hourEntry(entry) : null;
+}
+
+/* ---------- "Right now": measured or forecast (2026-12-04, the user) ----------
+   A station says what is and what fell; a forecast says what is likely. They
+   were mixed (a "measured" hour with a chance of rain). */
+let nowView = 'measured';
+
+/** The forecast hour the card is about, or null for what was measured: a hour
+    picked on a chart, else this hour's forecast if that is what is asked for. */
+function shownHour() {
+  if (!cardShown()) return null;
+  const hour = pickedHour();
+  if (hour || nowView !== 'forecast') return hour;
+  const at = EFW.hourStart(Date.now());
+  const entry = ((latest && latest.fsi_series) || []).find((item) => EFW.hourStart(item.time) === at && isNum(item.score));
+  return entry ? hourEntry(entry) : null;
+}
+
+function initNowSwitch() {
+  const badge = $('fsi-source');
+  if (badge) {
+    badge.addEventListener('click', () => {
+      if (!pickedHour()) nowView = nowView === 'measured' ? 'forecast' : 'measured';
+      clearPick();
+    });
+  }
+  for (const button of document.querySelectorAll('#now-switch [data-now]')) {
+    button.addEventListener('click', () => {
+      nowView = button.dataset.now;
+      clearPick(); // an hour picked on a chart gives way to now
+    });
+  }
+}
+
+function syncNowSwitch() {
+  const hour = pickedHour();
+  const on = nowMeta.measured ? nowView : 'forecast';
+  for (const button of document.querySelectorAll('#now-switch [data-now]')) {
+    const active = !hour && button.dataset.now === on;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-checked', String(active));
+    if (button.dataset.now === 'measured') {
+      button.disabled = !nowMeta.measured;
+      button.title = nowMeta.measured ? '' : T('now.noStation');
+    }
+  }
 }
 
 /** Two columns: the card's column stays in view while the days scroll by.
@@ -1084,7 +1228,7 @@ function renderHourDetail(host, entry, breakdown) {
       `${EFW_I18N.wind(entry.wind_speed_kmh)}${entry.wind_direction_name ? ` ${entry.wind_direction_name}` : ''}`,
     ],
     [T('now.gusts'), EFW_I18N.wind(entry.wind_gust_kmh)],
-    [T('hour.rain'), fmt(entry.precipitation, 1, ' mm')],
+    [T('hour.rain'), EFW_I18N.rain(entry.precipitation)],
     [T('hour.rainChance'), fmt(entry.precipitation_prob, 0, ' %')],
   ]);
 
@@ -1176,8 +1320,6 @@ function dayHilo(day) {
 /* Which days have their hourly chart open. Kept across the five-minute refresh
    and a language switch, both of which redraw the list. */
 const openDays = new Set();
-/* The first day is opened for the reader once, before the event (renderEvent). */
-let firstDayOpened = false;
 
 /** The temperature span every row is drawn against, padded to whole degrees. */
 function tempScale(days) {
@@ -1229,6 +1371,326 @@ function dayName(day, locale) {
   };
 }
 
+/* ---------- Which hours the hourly card shows (2026-11-30) ---------- */
+
+/** Before the event: its first FIRST_HOURS hours, from the hour it starts,
+    an empty slot for any hour the forecast does not reach. Null once it has
+    started (or on a page without an event): then the next 24 hours. */
+function firstHours(data) {
+  const event = data.event || {};
+  if (!event.slug || !event.start) return null;
+  const start = EFW.hourStart(event.start);
+  if (!Number.isFinite(start) || start <= Date.now()) return null;
+  const known = new Map((data.fsi_series || []).map((entry) => [EFW.hourStart(entry.time), entry]));
+  const slots = [];
+  for (let i = 0; i < FIRST_HOURS; i += 1) {
+    const at = start + i * 3600 * 1000;
+    slots.push(known.get(at) || { time: new Date(at).toISOString(), score: null });
+  }
+  return slots;
+}
+
+/** The card's heading, its chart's name and the phone's jump button follow
+    which hours are on show. */
+function renderHoursHeading(data, first) {
+  const event = data.event || {};
+  const heading = easyView ? T('easy.hours') : first
+    ? T('fsi.firstHoursHeading', { n: FIRST_HOURS, event: event.short_name || event.name || '' })
+    : T('fsi.forecastHeading');
+  text($('forecast-heading'), heading);
+  for (const id of ['timeline', 'easy-hours']) {
+    const host = $(id);
+    if (host) host.setAttribute('aria-label', heading);
+  }
+  text($('jump-hours'), easyView ? T('easy.hours') : first ? T('ev.jumpFirst', { n: FIRST_HOURS }) : T('ev.jumpNext'));
+}
+
+/* ---------- The simple view (2026-11-30, the user) ---------- */
+
+/* Only the index: the hours in one row to slide and a row per day, each with
+   its score. What everybody sees first (2026-12-04); "Detailed" is remembered
+   in this browser, under a new key so the old default does not count as a choice. */
+const VIEW_KEY = 'efw.view2';
+const EASY_RAIN_FROM = 10; // a chance of rain below this many percent is not worth a line
+let easyView = true;
+try { easyView = localStorage.getItem(VIEW_KEY) !== 'full'; } catch (e) { /* private mode */ }
+
+function initViewSwitch() {
+  const group = $('view-switch');
+  if (!group) return;
+  for (const button of group.querySelectorAll('[data-view]')) {
+    button.addEventListener('click', () => {
+      const easy = button.dataset.view === 'easy';
+      if (easy === easyView) return;
+      easyView = easy;
+      try { localStorage.setItem(VIEW_KEY, easy ? 'easy' : 'full'); } catch (e) { /* private mode */ }
+      syncViewSwitch();
+      if (latest) render(latest);
+    });
+  }
+  syncViewSwitch();
+}
+
+function syncViewSwitch() {
+  const page = document.querySelector('.page[data-page="home"]');
+  if (page) page.classList.toggle('is-easy', easyView);
+  for (const button of document.querySelectorAll('#view-switch [data-view]')) {
+    const on = (button.dataset.view === 'easy') === easyView;
+    button.classList.toggle('active', on);
+    button.setAttribute('aria-checked', String(on));
+  }
+}
+
+/** A score on its band's colour, with the ink chosen to read on it. */
+function scoreTile(score, color) {
+  const tile = document.createElement('b');
+  tile.className = 'easy-score';
+  if (isNum(score)) {
+    const fill = color || EFW.band(score).color;
+    tile.style.setProperty('--c', fill);
+    tile.style.setProperty('--ink', EFW.contrastText(fill));
+    tile.textContent = score.toFixed(1);
+  } else {
+    tile.classList.add('is-empty');
+    tile.textContent = '–';
+  }
+  return tile;
+}
+
+/** The hours in one row to slide left and right, to the event's end
+    (2026-12-04, the user): the time, the sky, the temperature, the chance of
+    rain when there is one, the score. An hour clicked shows in the index
+    card, like a bar does. */
+function renderEasyHours(host, series, chart) {
+  const before = host.querySelector('.hours-row');
+  const keep = before ? before.scrollLeft : 0; // the five-minute refresh stays put
+  host.innerHTML = '';
+  if (!series.length) {
+    const none = document.createElement('p');
+    none.className = 'empty';
+    none.textContent = T('days.noData');
+    host.append(none);
+    return;
+  }
+  const row = document.createElement('div');
+  row.className = 'hours-row';
+  let lastDate = null;
+  for (const entry of series) {
+    const has = isNum(entry.score);
+    const tile = document.createElement(has ? 'button' : 'div');
+    tile.className = `hour easy-hour${has ? '' : ' is-empty'}`;
+    tile.dataset.time = entry.time;
+    const part = (className, content) => {
+      const span = document.createElement('span');
+      span.className = className;
+      span.textContent = content;
+      tile.append(span);
+      return span;
+    };
+    // Each day's name stands over its first hour.
+    const date = EFW_I18N.localDate(new Date(entry.time));
+    const fresh = date !== lastDate;
+    if (fresh && lastDate !== null) tile.classList.add('is-new-day');
+    lastDate = date;
+    part('easy-newday', fresh ? EFW_I18N.dayStart(date).toLocaleDateString(EFW_I18N.locale(), { weekday: 'short' }) : '');
+    part('easy-when', EFW_I18N.time(entry.time));
+    EFW.paintSky(part('easy-sky', ''), entry.icon).setAttribute('aria-hidden', 'true');
+    part('easy-temp', isNum(entry.temperature) ? EFW_I18N.tempShort(entry.temperature) : '');
+    const p = entry.precipitation_prob;
+    rainChip(part('rain-chip', ''), isNum(p) && p >= EASY_RAIN_FROM ? p : null);
+    tile.append(scoreTile(entry.score, entry.color));
+    if (has) {
+      const label = entry.label || EFW.band(entry.score).label;
+      tile.type = 'button';
+      tile.title = label;
+      const spoken = [T('easy.scoreAria', {
+        when: EFW_I18N.dateTime(entry.time, { weekday: 'short' }), label, score: entry.score.toFixed(1),
+      })];
+      if (isNum(entry.temperature)) spoken.push(EFW_I18N.temp(entry.temperature, 0));
+      if (isNum(p)) spoken.push(`${T('hour.rainChance')} ${Math.round(p)}%`);
+      tile.setAttribute('aria-label', spoken.join(', '));
+      if (chart.selected === entry.time) tile.classList.add('is-selected');
+      tile.addEventListener('click', () => chart.onSelect(entry));
+    }
+    row.append(tile);
+  }
+
+  host.append(row, slideBar(row));
+  row.scrollLeft = keep;
+}
+
+/** A thin bar under a row that slides: how much of it shows, and where. It can
+    be pulled, and with a mouse so can the row itself. */
+function slideBar(row) {
+  const bar = document.createElement('div');
+  bar.className = 'slide-bar';
+  bar.setAttribute('aria-hidden', 'true');
+  const thumb = document.createElement('i');
+  bar.append(thumb);
+  const sync = () => {
+    const all = row.scrollWidth;
+    const shown = row.clientWidth;
+    bar.classList.toggle('is-whole', all - shown < 4);
+    if (!all) return;
+    thumb.style.width = `${(shown / all) * 100}%`;
+    thumb.style.left = `${(row.scrollLeft / all) * 100}%`;
+  };
+  row.addEventListener('scroll', sync, { passive: true });
+  // Drawn while another tab was open it measured nothing: again once it shows.
+  if (window.ResizeObserver) new ResizeObserver(sync).observe(row);
+  requestAnimationFrame(sync);
+
+  /* Pulling: by the bar, as far as the bar goes; by the row, along with it. */
+  const pull = (node, factor, mouseOnly) => {
+    node.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0 || (mouseOnly && event.pointerType !== 'mouse')) return;
+      const from = event.clientX;
+      const left = row.scrollLeft;
+      let moved = false;
+      const move = (e) => {
+        if (!moved && Math.abs(e.clientX - from) < 5) return;
+        moved = true;
+        row.classList.add('is-pulled');
+        row.scrollLeft = left + (e.clientX - from) * factor();
+      };
+      const up = () => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+        // The click that ends a pull must not pick the hour under it.
+        if (moved) setTimeout(() => row.classList.remove('is-pulled'), 0);
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
+    });
+  };
+  pull(thumb, () => row.scrollWidth / Math.max(1, bar.clientWidth), false);
+  pull(row, () => -1, true);
+  row.addEventListener('click', (event) => {
+    if (!row.classList.contains('is-pulled')) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
+  bar.addEventListener('click', (event) => {
+    if (event.target === thumb) return;
+    const box = bar.getBoundingClientRect();
+    row.scrollLeft = ((event.clientX - box.left) / box.width) * row.scrollWidth - row.clientWidth / 2;
+  });
+  return bar;
+}
+
+/** The day's name, its date and which day of the event it is. */
+function dayWhen(day, roles, locale) {
+  const when = document.createElement('span');
+  when.className = 'when';
+  const names = dayName(day, locale);
+  const name = document.createElement('span');
+  name.className = 'name';
+  const longName = document.createElement('span');
+  longName.className = 'long';
+  longName.textContent = names.long;
+  const shortName = document.createElement('span');
+  shortName.className = 'short';
+  shortName.setAttribute('aria-hidden', 'true');
+  shortName.textContent = names.short;
+  name.append(longName, shortName);
+  const small = document.createElement('span');
+  small.className = 'date';
+  small.textContent = EFW_I18N.dayStart(day.date).toLocaleDateString(locale, { day: 'numeric', month: 'short' });
+  const role = roles && roles.get(day.date);
+  if (role) {
+    const roleText = document.createElement('span');
+    roleText.className = 'role';
+    roleText.textContent = roleLabel(role);
+    small.append(roleText);
+  }
+  when.append(name, small);
+  return { when, names, role };
+}
+
+/** A chance of rain, the bluer the likelier. Keeps its room when there is none. */
+function rainChip(host, p) {
+  const known = isNum(p);
+  host.textContent = known ? `${Math.round(p)}%` : '';
+  if (known) {
+    const drop = document.createElement('span');
+    drop.className = 'drop';
+    drop.textContent = '💧';
+    host.append(drop);
+  }
+  host.classList.toggle('is-none', !known);
+  const tint = known ? EFW.rainColor(p) : '';
+  if (tint) host.style.setProperty('--r', tint);
+  host.classList.toggle('is-wet', known && p >= 45); // light enough a blue for dark ink
+  if (known) host.title = T('now.chance', { p: Math.round(p) });
+  return host;
+}
+
+/* Parts of a day, by the place's clock. */
+const DAY_PARTS = [['morning', 6, 12], ['afternoon', 12, 18], ['evening', 18, 24]];
+const WET_SKY = /[\u{1F326}\u{1F327}\u{1F328}\u{1F9CA}\u2744\u26C8]/u;
+
+/** The sky that stands for some hours: what there is most of, except that rain
+    or snow in a third of them is what people want to know. */
+function skyFor(hours) {
+  const icons = hours.map((entry) => entry.icon).filter(Boolean);
+  const wet = icons.filter((icon) => WET_SKY.test(icon));
+  const among = wet.length && wet.length >= icons.length / 3 ? wet : icons;
+  const count = {};
+  let best = '';
+  for (const icon of among) {
+    count[icon] = (count[icon] || 0) + 1;
+    if (!best || count[icon] > count[best]) best = icon;
+  }
+  return best;
+}
+
+/** A row per day (2026-12-04): its morning, afternoon and evening sky, each
+    with its highest chance of rain, the high and the low, and its hours as the
+    index bar.
+    Nothing to open. */
+function renderEasyDays(days, roles) {
+  const host = $('days');
+  host.innerHTML = '';
+  const locale = EFW_I18N.locale();
+  const make = (tag, className, content) => {
+    const node = document.createElement(tag);
+    node.className = className;
+    if (content !== undefined) node.textContent = content;
+    return node;
+  };
+  for (const day of days) {
+    const row = make('article', 'day easy-day');
+    const { when, names, role } = dayWhen(day, roles, locale);
+    if (role) row.classList.add(`role-${role.role}`);
+    const slots = fullDay(day);
+
+    const parts = make('span', 'easy-parts');
+    for (const [key, from, to] of DAY_PARTS) {
+      const hours = slots.filter((entry) => {
+        const hour = EFW_I18N.hourOf(new Date(entry.time));
+        return hour >= from && hour < to;
+      });
+      const sky = skyFor(hours);
+      const part = make('span', `easy-part${sky ? '' : ' is-empty'}`);
+      part.append(EFW.paintSky(make('span', 'easy-part-sky'), sky || '–'), make('small', '', T(`easy.${key}`)),
+        rainChip(make('span', 'rain-chip'), Math.max(...hours.map((entry) => hourEntry(entry).precipitation_prob).filter(isNum))));
+      part.classList.toggle('is-over', hours.length > 0 && EFW.hourStart(hours[hours.length - 1].time) + 3600 * 1000 <= Date.now());
+      parts.append(part);
+    }
+
+    const temps = make('span', 'easy-temps');
+    temps.append(make('b', 'hi', EFW_I18N.tempShort(day.temp_max)), make('span', 'lo', EFW_I18N.tempShort(day.temp_min)));
+
+    const bar = make('span', 'day-pill');
+    EFW.renderPill(bar, slots, { markNow: true, label: T('days.pillLabel', { day: names.long }) });
+
+    row.append(when, parts, temps, bar);
+    host.append(row);
+  }
+}
+
 function renderDays(days, roles) {
   const host = $('days');
   host.innerHTML = '';
@@ -1274,7 +1736,7 @@ function renderDays(days, roles) {
     if (role) {
       const roleText = document.createElement('span');
       roleText.className = 'role';
-      roleText.textContent = ` · ${roleLabel(role)}`;
+      roleText.textContent = roleLabel(role);
       small.append(roleText);
       row.classList.add(`role-${role.role}`);
     }
@@ -1282,8 +1744,7 @@ function renderDays(days, roles) {
 
     const sky = document.createElement('span');
     sky.className = 'sky';
-    sky.title = (day.weather && day.weather.text) || '';
-    sky.textContent = (day.weather && day.weather.icon) || '';
+    EFW.paintSky(sky, day.weather && day.weather.icon, (day.weather && day.weather.text) || '');
 
     const pill = document.createElement('span');
     pill.className = 'day-pill';
@@ -1329,7 +1790,7 @@ function renderDays(days, roles) {
     measures nothing. The rest of the page -- an open warning list, a picked
     hour on the strip above -- stays exactly as it was. */
 function redrawDays() {
-  if (!latest) return;
+  if (!latest || easyView) return;
   charts = charts.filter((chart) => chart.key === 'timeline');
   renderDays(latest.daily, eventDays(latest));
   applySelection();
@@ -1349,7 +1810,7 @@ function renderDayPanel(panel, day, slots, date, locale) {
     isNum(day.wind_gust_kmh)
       ? `💨 ${EFW_I18N.wind(day.wind_speed_kmh, { unit: false })}–${EFW_I18N.wind(day.wind_gust_kmh)}${direction}`
       : `💨 ${EFW_I18N.wind(day.wind_speed_kmh)}${direction}`,
-    `💧 ${fmt(day.precipitation, 1, ' mm')}`,
+    `💧 ${EFW_I18N.rain(day.precipitation)}`,
   ]) {
     if (!part) continue;
     const span = document.createElement('span');
@@ -1379,6 +1840,7 @@ function renderDayPanel(panel, day, slots, date, locale) {
   EFW.renderStrip(strip, slots, {
     labelEvery: 3,
     emptyLabel: T('days.noData'),
+    icons: 'svg',
     tempLine: true,
     formatTemp: (t) => EFW_I18N.tempShort(t),
     ...registerChart(day.date, strip, detail, slots),
@@ -1610,6 +2072,37 @@ function initMap(data) {
     else map.removeLayer(warningLayer);
   });
 
+  initLightning(data.radar && data.radar.lightning);
+}
+
+/* Lightning over whichever radar is shown (static/lightning.js). On unless
+   the reader switched it off: with no storm about there is nothing to see. */
+let lightning = null;
+
+function initLightning(source) {
+  if (!source || !window.FW_LIGHTNING) return;
+  const box = $('toggle-lightning');
+  const note = $('lightning-note');
+  lightning = FW_LIGHTNING.layer(map, source, (state) => {
+    text(note, state.failed
+      ? T('radar.lightningFailed')
+      : T('radar.lightningNote', { minutes: state.minutes, time: EFW_I18N.time(state.until) }));
+    note.hidden = false;
+  });
+  let saved = null;
+  try { saved = localStorage.getItem('efw.lightning'); } catch (e) { /* private mode */ }
+  box.checked = saved !== 'off';
+  $('lightning-switch').hidden = false;
+  box.addEventListener('change', () => {
+    try { localStorage.setItem('efw.lightning', box.checked ? 'on' : 'off'); } catch (e) { /* private mode */ }
+    if (box.checked) {
+      lightning.show();
+    } else {
+      lightning.hide();
+      note.hidden = true;
+    }
+  });
+  if (box.checked) lightning.show();
 }
 
 /* ----------------------------------------------------- radar sources
@@ -1750,6 +2243,7 @@ function refreshRadar() {
   if (!map) return; // the radar page has not been opened yet
   const source = radarSourceOf(radarSourceId);
   if (warningLayer) warningLayer.setParams({ _t: radarStamp(radarSourceOf('dwd')) });
+  if (lightning) lightning.refresh();
   if (!source) return;
   if (source.kind === 'tiles') {
     loadOpera(source);
@@ -1919,6 +2413,7 @@ function modelFieldUrl(step) {
 function fieldReadout(value) {
   const unit = dig(modelInfo, 'kinds', modelParam, 'unit') || '';
   if (TEMP_KINDS.includes(modelParam) && EFW_I18N.getUnit() === 'F') return `${Math.round((value * 9) / 5 + 32)} °F`;
+  if (unit === 'mm/h') return `${EFW_I18N.rain(value)}/h`;
   const digits = Math.abs(value) >= 100 ? 0 : 1;
   const text = value.toFixed(digits);
   return `${EFW_I18N.getLang() === 'de' ? text.replace('.', ',') : text} ${unit}`.trim();
@@ -2117,6 +2612,7 @@ function fetchMaps() {
       .then((info) => {
         mapsOffer = info;
         resyncTabs();
+        if (latest) renderMiniMaps(latest, cardShown());
         return info;
       })
       .catch((error) => {
@@ -2143,7 +2639,8 @@ async function initModel() {
     text($('model-status'), T('model.unavailable'));
     return;
   }
-  const models = (modelInfo.models || []).filter((m) => (m.kinds || []).length);
+  // Not a model that misses the place (ICON-D2 over Chicago drew an empty map).
+  const models = (modelInfo.models || []).filter((m) => (m.kinds || []).length && m.covers !== 'none');
   let remembered = '';
   try {
     remembered = localStorage.getItem('efw.mapModel') || '';
@@ -2212,6 +2709,10 @@ function pickMapModel(id) {
   stopModelPlay();
   const before = isPollen() ? null : mapTimes()[modelStep];
   mapModel = id;
+  // A model without the parameter on show (greyed in the column, 2026-12-04)
+  // brings its own first one; pollen gives way to the weather.
+  const chosen = offeredMapModels().find((m) => m.id === id);
+  if (chosen && window.FW_MAPPICK) modelParam = FW_MAPPICK.kindFor(chosen, isPollen() ? '' : modelParam, modelInfo && modelInfo.order);
   try { localStorage.setItem('efw.mapModel', mapModel); } catch (e) { /* private mode */ }
   realignStep(before);
   legendParam = null;
@@ -2237,33 +2738,43 @@ function buildModelTabs() {
   if (!tabs) return;
   const label = (key) => (key === 'pollen' ? T(`pollen.${pollenSpecies()}`) : T(`model.${key}`));
   if (window.FW_MAPPICK) {
-    const kinds = modelParams().map((key) => ({
+    // Every parameter there is (2026-12-04, the side column): the ones no
+    // model here has come greyed out.
+    const keys = (modelInfo && modelInfo.all_kinds) || modelParams().filter((k) => k !== 'pollen');
+    const kinds = keys.map((key) => ({
       key,
       label: label(key),
-      // Pollen has a column of its own, after the weather.
-      group: key === 'pollen' ? 'pollen' : dig(modelInfo, 'kinds', key, 'group') || 'surface',
-      note: key === 'pollen' ? '' : T(`maps.note.${key}`).indexOf('maps.') === 0 ? dig(modelInfo, 'kinds', key, 'note') : T(`maps.note.${key}`),
+      group: dig(modelInfo, 'kinds', key, 'group') || dig(modelInfo, 'kind_groups', key) || 'surface',
+      note: T(`maps.note.${key}`).indexOf('maps.') === 0 ? dig(modelInfo, 'kinds', key, 'note') : T(`maps.note.${key}`),
     }));
-    // The lines switch rides at the end of the picker's line (2026-11-28):
-    // out of the way of the redraw, then back in.
+    // Pollen has a group of its own, after the weather, and needs no model.
+    if (pollenSpecies()) kinds.push({ key: 'pollen', label: label('pollen'), group: 'pollen', note: '', free: true });
+    // The lines switch sits at the foot of the column.
     const extra = $('map-switches');
-    if (extra && tabs.contains(extra)) tabs.after(extra);
     FW_MAPPICK.render(
       tabs,
       {
         kinds,
         kind: modelParam,
-        models: isPollen() ? [] : FW_MAPPICK.modelsFor(offeredMapModels(), modelParam),
+        offered: offeredMapModels(),
+        catalogue: (modelInfo && modelInfo.catalogue) || [],
         model: mapModel,
       },
       { kind: pickMapKind, model: pickMapModel },
-      { model: T('maps.model'), what: T('maps.what'), groups: mapGroupWords() }
+      {
+        model: T('maps.model'),
+        what: T('maps.what'),
+        groups: mapGroupWords(),
+        why: {
+          not_offered: T('maps.why.not_offered'),
+          outside: T('maps.why.outside'),
+          unavailable: T('maps.why.unavailable'),
+          lacks: T('maps.why.lacks'),
+          needs: T('maps.why.needs'),
+        },
+      },
+      extra && !extra.hidden ? extra : null
     );
-    const row = tabs.querySelector('.mp-bar');
-    if (extra && row && !extra.hidden) {
-      extra.classList.add('mp-extra');
-      row.append(extra);
-    }
     return;
   }
   tabs.innerHTML = '';
@@ -2315,8 +2826,18 @@ function setUpModel() {
    label and the tooltip have to follow the tab rather than be fixed. */
 function stepLabel(step) {
   if (isPollen()) return step === 0 ? T('model.today') : `+${step} d`;
-  const hours = hoursFromNow(step);
-  return hours <= 0 ? T('model.now') : `+${hours}`;
+  // "now" is the hour we are in, and the others count from it (2026-12-04):
+  // counted from the clock, after half past the hour before and the hour
+  // after both rounded to 0 and both said "now".
+  const times = mapTimes();
+  if (!times[step]) return T('model.now');
+  let current = 0;
+  times.forEach((t, i) => {
+    if (t.getTime() <= Date.now()) current = i;
+  });
+  const hours = Math.round((times[step].getTime() - times[current].getTime()) / 3600000);
+  if (hours === 0) return T('model.now');
+  return hours < 0 ? `\u2212${-hours}` : `+${hours}`;
 }
 
 function stepTitle(step) {
@@ -2655,7 +3176,8 @@ function scaleRow(name, meta, isTemperature) {
 
   // The unit is named once, beside the field, rather than on every number
   // along the scale -- repeated, they were wide enough to collide at the end.
-  const unit = isTemperature ? `°${EFW_I18N.getUnit()}` : meta.unit;
+  const inches = meta.unit === 'mm/h' && EFW_I18N.getRain() === 'in';
+  const unit = isTemperature ? `°${EFW_I18N.getUnit()}` : inches ? 'in/h' : meta.unit;
   const label = document.createElement('span');
   label.className = 'name';
   label.textContent = `${name} (${unit})`;
@@ -2663,8 +3185,8 @@ function scaleRow(name, meta, isTemperature) {
   const bar = document.createElement('div');
   bar.className = 'bar';
 
-  const number = (v) => (isTemperature ? EFW_I18N.tempShort(v).replace('°', '') : String(v));
-  const full = (v) => (isTemperature ? EFW_I18N.temp(v, 0) : `${v} ${meta.unit}`);
+  const number = (v) => (isTemperature ? EFW_I18N.tempShort(v).replace('°', '') : inches ? inchMark(v) : String(v));
+  const full = (v) => (isTemperature ? EFW_I18N.temp(v, 0) : inches ? `${inchMark(v)} in/h` : `${v} ${meta.unit}`);
 
   if (meta.bands && meta.bands.length) {
     const swatches = document.createElement('div');
@@ -2692,11 +3214,18 @@ function scaleRow(name, meta, isTemperature) {
     const scale = document.createElement('span');
     scale.className = 'scale';
     scale.style.background = `linear-gradient(to right, ${stops.join(', ')})`;
-    bar.append(scale, tickMarks(meta.ticks || []));
+    bar.append(scale, tickMarks((meta.ticks || []).map((tick) => (inches ? { at: tick.at, value: inchMark(tick.value) } : tick))));
   }
 
   row.append(label, bar);
   return row;
+}
+
+/** A rate on a scale in inches: as many decimals as it needs, no more. */
+function inchMark(mm) {
+  if (!isNum(mm)) return mm;
+  const inches = mm / 25.4;
+  return String(Number(inches.toFixed(inches < 0.1 ? 3 : 2)));
 }
 
 /** A name centred under each block -- "1/8" … "8/8" for the cloud eighths. */
@@ -2892,7 +3421,17 @@ function syncTabs(event, forecastAvail, crystalAvail) {
       sub.className = 'tab-sub';
       link.append(sub);
     }
-    link.querySelector('.tab-name').textContent = T(PAGE_NAMES[name] || 'nav.display');
+    // More than 30 days ahead the crystal ball's tab is the climate, in its
+    // orange, and the link to the climate page steps aside for it.
+    const climate = name === 'crystal' && !off && Boolean(window.FW_LONGRANGE && FW_LONGRANGE.isClimate(event));
+    if (name === 'crystal') {
+      link.classList.toggle('is-climate', climate);
+      const other = document.querySelector('.ev-tabs a[href^="/climate#"]');
+      if (other) other.hidden = climate;
+    }
+    link.querySelector('.tab-name').textContent = climate
+      ? FW_LONGRANGE.L('lr.title.super_crystal_ball')
+      : T(PAGE_NAMES[name] || 'nav.display');
     sub.textContent = off ? why[name] : (subs[name] || '');
     sub.classList.toggle('is-why', off);
     // The closed Forecast tab counts down to its opening (2026-11-28).
@@ -3029,8 +3568,14 @@ function renderEvent(data) {
   const lrCard = $('lr-card');
   const lrSlots = $('lr-slots');
   if (lrCard && window.FW_LONGRANGE) {
-    lrSlots.hidden = !crystalAvail || !FW_LONGRANGE.slots(lrSlots, event, data.bands);
-    lrCard.hidden = !crystalAvail || !FW_LONGRANGE.render(lrCard, event.long_range, data.bands, { event, detail: true });
+    lrSlots.hidden = !crystalAvail || !FW_LONGRANGE.slots(lrSlots, event, data.bands, { easy: easyView });
+    // No weeks and outlooks that far ahead, only the climate: its numbers and
+    // its sources are the detailed view's.
+    if (crystalAvail && FW_LONGRANGE.isClimate(event)) {
+      lrCard.hidden = easyView || !FW_LONGRANGE.climateDetail(lrCard, event, FW_SUIT.token(FW_SUIT.get()));
+    } else {
+      lrCard.hidden = !crystalAvail || !FW_LONGRANGE.render(lrCard, event.long_range, data.bands, { event, detail: true, easy: easyView });
+    }
   }
   const none = $('crystal-none');
   if (none) {
@@ -3042,39 +3587,61 @@ function renderEvent(data) {
   // crystal ball either: then the status card says why.
 
   // The index card shows whenever there is a forecast (2026-11-29): days
-  // before the event, its absence read as a glitch. Only "next 24 hours"
-  // waits for the event, since before it those hours are not the event's.
+  // before the event, its absence read as a glitch. The hourly card too
+  // (2026-11-30): before the event it shows the event's first hours, then
+  // the next 24 (render, hourWindow).
   const [fsiCard, nextCard] = ['fsi-card', 'forecast-card'].map($);
   if (fsiCard) fsiCard.hidden = !forecast;
-  if (nextCard) nextCard.hidden = !forecast || !live;
+  if (nextCard) nextCard.hidden = !forecast;
+  // The toolbar is for the forecast and for the crystal ball or climate.
+  const tools = $('ev-tools');
+  if (tools) tools.hidden = !forecast && !crystalAvail;
+  document.body.classList.toggle('no-forecast', !forecast);
   // Before the "next 24 hours" opens (2026-11-29): what to bring gets its
   // own card under the index, and the first day opens by itself, once, so
   // the days card does not read as a closed list. Closing it stays closed.
-  const early = forecast && !live && Boolean(event.slug);
-  // On a phone what to bring is always its own card, at the very end
-  // (2026-11-30, the user).
-  const bringAsCard = early || (forecast && Boolean(event.slug) && phoneView());
+  // What to bring is its own card: under the index on a wide screen, at the
+  // very end on a phone (2026-12-04, the user).
+  const bringAsCard = forecast && Boolean(event.slug);
   const bringCard = $('bring-card');
   if (bringCard) bringCard.hidden = !bringAsCard;
-  if (early && !firstDayOpened && (data.daily || []).length) {
-    openDays.add(data.daily[0].date);
-    firstDayOpened = true;
-  }
   // Two columns whenever the card is there to stand beside the days.
   const cols = document.querySelector('.ev-cols');
   if (cols) cols.classList.toggle('is-live', forecast);
   if (daysCard) daysCard.hidden = !forecast || !(data.daily || []).length;
 
   if (forecast && event.slug) renderEventSummary(data, bringAsCard);
+  renderMiniMaps(data, forecast);
   renderJumps();
   return { forecast, live, held };
 }
 
 /* ---------- A phone (2026-11-30) ---------- */
-const EV_PHONE = '(max-width: 759px)';
-function phoneView() {
-  return Boolean(window.matchMedia && matchMedia(EV_PHONE).matches);
+/** The small maps under the index, once it is known which maps there are. */
+function renderMiniMaps(data, forecast) {
+  const host = $('mini-maps');
+  if (!host || !window.FW_MINIMAPS) return;
+  if (!forecast) {
+    host.hidden = true;
+    return;
+  }
+  // In whichever column has the room: under the index in the simple view,
+  // under the days in the detailed one, where the index card is long.
+  const column = document.querySelector(easyView ? '.ev-col-side' : '.ev-col-main');
+  if (column && host.parentNode !== column) column.append(host);
+  FW_MINIMAPS.render(host, {
+    data,
+    offer: mapsOffer,
+    paths: PAGE_PATHS,
+    open: (name) => {
+      goPage(name);
+      window.scrollTo(0, 0);
+    },
+  });
 }
+
+const EV_PHONE = '(max-width: 759px)';
+const phoneView = () => Boolean(window.matchMedia && matchMedia(EV_PHONE).matches);
 
 /** Under the index on a phone: buttons down to the next 24 hours and the
     event's days, each only while its card is there. */
@@ -3212,14 +3779,23 @@ function initSuit() {
     const body = host.querySelector('.suit-body, .suit-figure, [data-suit-body]');
     if (body) bar.after(body);
   }
-  // Right of the tabs, in the header (settled 2026-11-24).
-  const tabRow = $('ev-tabrow');
-  if (bar && tabRow) tabRow.append(bar);
+  // In the toolbar; on a phone beside the tabs, as an icon.
+  const place = () => {
+    const tabRow = $('ev-tabrow');
+    const tools = $('ev-tools');
+    if (!bar || !tabRow || !tools) return;
+    if (phoneView()) tabRow.append(bar);
+    else tools.insertBefore(bar, tools.querySelector('.view-pair'));
+  };
+  place();
   FW_SUIT.onChange(() => load());
   // Turning a tablet: what to bring moves between its card and its row.
   if (window.matchMedia) {
     const query = matchMedia(EV_PHONE);
-    const again = () => load();
+    const again = () => {
+      place();
+      load();
+    };
     if (query.addEventListener) query.addEventListener('change', again);
     else if (query.addListener) query.addListener(again);
   }
@@ -3243,6 +3819,7 @@ function initPreferences() {
     ['unit-switch', (button) => EFW_I18N.setUnit(button.dataset.unit)],
     ['clock-switch', (button) => EFW_I18N.setClock(button.dataset.clock)],
     ['wind-switch', (button) => EFW_I18N.setWind(button.dataset.wind)],
+    ['rain-switch', (button) => EFW_I18N.setRain(button.dataset.rain)],
   ]) {
     for (const button of $(id).children) {
       button.addEventListener('click', () => {
@@ -3267,6 +3844,9 @@ function syncToggles() {
   }
   for (const button of $('wind-switch').children) {
     button.classList.toggle('active', button.dataset.wind === EFW_I18N.getWind());
+  }
+  for (const button of $('rain-switch').children) {
+    button.classList.toggle('active', button.dataset.rain === EFW_I18N.getRain());
   }
   EFW_I18N.apply();
   renderLoadNotice(); // its text is set in JS, so apply() cannot reach it
@@ -3296,22 +3876,40 @@ function render(data) {
   renderFSI(data);
 
   const timeline = $('timeline');
-  const outlook = EFW.outlook(data.fsi_series, 24, PAST_CONTEXT_HOURS);
-  EFW.renderStrip(timeline, outlook, {
-    labelEvery: 2,
-    emptyLabel: T('days.noData'),
-    warnings: EFW.warningRanges(data.warnings).concat(EFW.furcasterRanges(data.furcaster_warnings)),
-    tempLine: true,
-    formatTemp: (t) => EFW_I18N.tempShort(t),
-    // No panel of its own: a picked bar shows in the card beside it.
-    ...registerChart('timeline', timeline, null, outlook),
-  });
-  renderParts($('parts-grid'), outlook, timeline);
+  const easyHours = $('easy-hours');
+  const first = firstHours(data);
+  const outlook = first || EFW.outlook(data.fsi_series, 24, PAST_CONTEXT_HOURS);
+  renderHoursHeading(data, Boolean(first));
+  timeline.hidden = easyView;
+  if (easyHours) easyHours.hidden = !easyView;
+  if (easyView && easyHours) {
+    // Every hour still to come; before the event from its start.
+    const from = first ? EFW.hourStart(data.event.start) : EFW.hourStart(Date.now());
+    const known = (data.fsi_series || []).filter((entry) => EFW.hourStart(entry.time) >= from);
+    const ahead = known.length ? known : first || [];
+    renderEasyHours(easyHours, ahead, registerChart('timeline', easyHours, null, ahead));
+    const parts = $('parts-grid');
+    parts.innerHTML = '';
+    parts.hidden = true;
+  } else {
+    EFW.renderStrip(timeline, outlook, {
+      labelEvery: 2,
+      emptyLabel: T('days.noData'),
+      warnings: EFW.warningRanges(data.warnings).concat(EFW.furcasterRanges(data.furcaster_warnings)),
+      icons: 'svg',
+      tempLine: true,
+      formatTemp: (t) => EFW_I18N.tempShort(t),
+      // No panel of its own: a picked bar shows in the card beside it.
+      ...registerChart('timeline', timeline, null, outlook),
+    });
+    renderParts($('parts-grid'), outlook, timeline);
+  }
 
-  renderLegend($('legend-strip'), true);
+  renderLegend($('legend-strip'), !easyView);
   renderConditions();
   fitSideColumn();
-  renderDays(data.daily, eventDays(data));
+  if (easyView) renderEasyDays(data.daily, eventDays(data));
+  else renderDays(data.daily, eventDays(data));
   renderModelLegend();
   if (modelInfo) {
     // All of these carry generated text, so they follow the language.
@@ -3643,12 +4241,13 @@ function initPages() {
     });
   }
   window.addEventListener('popstate', () => showPage(pageFromPath(location.pathname)));
-  if ($('fsi-back')) $('fsi-back').addEventListener('click', clearPick);
   showPage(page);
 }
 
 EFW_I18N.apply();
 initPreferences();
+initViewSwitch();
+initNowSwitch();
 initPages();
 initSuit();
 initOffline();

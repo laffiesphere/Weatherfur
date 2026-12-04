@@ -32,9 +32,11 @@ import re
 import tempfile
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from app import config, content
 from app.config import settings
@@ -407,6 +409,7 @@ def reporting_near(lat: float, lon: float, max_km: float) -> List[Tuple[Dict[str
         raw = fetch_bytes(NOAA_BBOX_URL.format(box=box), timeout=20)
         items = json.loads(raw) if raw.strip() else []
         newest: Dict[str, Tuple[Dict[str, Any], WeatherPoint]] = {}
+        reports: Dict[str, List[WeatherPoint]] = {}
         for item in items if isinstance(items, list) else []:
             point = metar_point(item) if isinstance(item, dict) else None
             icao = str(item.get("icaoId") or "").upper() if isinstance(item, dict) else ""
@@ -416,6 +419,7 @@ def reporting_near(lat: float, lon: float, max_km: float) -> List[Tuple[Dict[str
                 slat, slon = float(item["lat"]), float(item["lon"])
             except (KeyError, TypeError, ValueError):
                 continue
+            reports.setdefault(icao, []).append(point)
             if icao in newest and newest[icao][1].time >= point.time:
                 continue
             known = noaa_station(icao) or {}
@@ -430,7 +434,8 @@ def reporting_near(lat: float, lon: float, max_km: float) -> List[Tuple[Dict[str
                 "km": round(_km(lat, lon, slat, slon), 1),
             }
             newest[icao] = (station, point)
-        return sorted((v for v in newest.values() if v[0]["km"] <= max_km), key=lambda v: v[0]["km"])
+        found = [(station, with_hour_rain(reports[icao])) for icao, (station, _point) in newest.items()]
+        return sorted((v for v in found if v[0]["km"] <= max_km), key=lambda v: v[0]["km"])
 
     return cache.get_or_fetch(f"metar:box:{box}", METAR_TTL, fetch)
 
@@ -512,6 +517,34 @@ def _visibility(value: Any) -> Optional[float]:
     return 10000.0 if str(value).endswith("+") else round(miles * STATUTE_MILE, -1)
 
 
+def metar_rain(item: Dict[str, Any]) -> Optional[float]:
+    """Millimetres since the last full hourly report, or None when the station
+    does not measure them. American stations with a rain gauge (AO2) send the
+    amount in inches and leave it out when nothing fell; European airports
+    send no amounts at all."""
+    raw = str(item.get("rawOb") or "")
+    amount = item.get("precip")
+    if amount is not None:
+        try:
+            inches = float(amount)
+            # A trace (sent as 0.005) is less than the gauge can measure: it
+            # must not read, or score, as rain.
+            return round(inches * 25.4, 1) if inches >= 0.01 else 0.0
+        except (TypeError, ValueError):
+            return None
+    return 0.0 if re.search(r"\bAO2A?\b", raw) and "PNO" not in raw else None
+
+
+def with_hour_rain(points: Sequence[WeatherPoint]) -> WeatherPoint:
+    """The newest of a station's reports with the last hour's rain. A special
+    report between the hours only counts from the last full one, so right
+    after it a downpour would read as nothing."""
+    newest = max(points, key=lambda p: p.time)
+    since = newest.time - timedelta(minutes=60)
+    amounts = [p.precipitation for p in points if p.time > since and p.precipitation is not None]
+    return replace(newest, precipitation=max(amounts) if amounts else None)
+
+
 def metar_point(item: Dict[str, Any]) -> Optional[WeatherPoint]:
     """One METAR (aviationweather.gov JSON) as a WeatherPoint."""
     try:
@@ -548,6 +581,7 @@ def metar_point(item: Dict[str, Any]) -> Optional[WeatherPoint]:
         pressure=pressure,
         cloud_cover=float(cover) if cover is not None else None,
         visibility=_visibility(item.get("visib")),
+        precipitation=metar_rain(item),
         weather_code=weather_code(str(item.get("wxString") or ""), cover),
         source="metar",
     )
@@ -567,7 +601,8 @@ def metar_points(icao: str, hours: int = 3) -> List[WeatherPoint]:
         points = [p for p in (metar_point(i) for i in items if isinstance(i, dict)) if p is not None]
         if not points:
             raise LookupError(f"no METAR from {icao}")
-        return sorted(points, key=lambda p: p.time)
+        points.sort(key=lambda p: p.time)
+        return points[:-1] + [with_hour_rain(points)]
 
     return cache.get_or_fetch(f"metar:{icao}:{hours}", METAR_TTL, fetch)
 
@@ -630,3 +665,55 @@ def current(place: Any) -> Tuple[WeatherPoint, Dict[str, Any]]:
         raise
     _failed.pop(key, None)
     return point, station
+
+
+# ---------------------------------------------------------------- the small map
+
+
+AROUND_KM = 90
+AROUND_TTL = 600
+#: DWD publishes one file per station (7 kB): only the nearest are read.
+AROUND_DWD = 8
+AROUND_MOST = 14
+#: Two readings closer than this are the same spot on a small map.
+AROUND_APART_KM = 5
+
+
+def around(lat: float, lon: float) -> List[Dict[str, Any]]:
+    """What the stations near a place measure now, nearest first, for the event
+    page's small map. Asked for at most every ten minutes per place, and only
+    while somebody looks."""
+
+    def dwd_point(station: Dict[str, Any]) -> Optional[Tuple[Dict[str, Any], WeatherPoint]]:
+        try:
+            return station, observations.fetch_current(station["id"])
+        except Exception as exc:  # noqa: BLE001 - one station fewer
+            logger.debug("No report from %s: %s", station["id"], exc)
+            return None
+
+    def fetch() -> List[Dict[str, Any]]:
+        found: List[Tuple[Dict[str, Any], WeatherPoint]] = []
+        near = nearby(lat, lon, limit=AROUND_DWD, max_km=AROUND_KM)["dwd"]
+        if near:
+            with ThreadPoolExecutor(max_workers=AROUND_DWD) as pool:
+                found += [pair for pair in pool.map(dwd_point, near) if pair]
+        if settings.observing.noaa:
+            try:
+                found += reporting_near(lat, lon, AROUND_KM)
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("METARs for the station map unavailable: %s", exc)
+        oldest = datetime.now(timezone.utc) - timedelta(hours=2)
+        out: List[Dict[str, Any]] = []
+        for station, point in sorted(found, key=lambda pair: pair[0]["km"]):
+            if point.temperature is None or math.isnan(point.temperature) or point.time < oldest:
+                continue
+            if any(_km(station["lat"], station["lon"], s["lat"], s["lon"]) < AROUND_APART_KM for s in out):
+                continue
+            out.append({
+                "name": station["name"], "source": station["source"], "km": station["km"],
+                "lat": round(station["lat"], 4), "lon": round(station["lon"], 4),
+                "temperature": round(point.temperature, 1), "time": point.time.isoformat(),
+            })
+        return out[:AROUND_MOST]
+
+    return cache.get_or_fetch(f"around:{lat:.2f},{lon:.2f}", AROUND_TTL, fetch)

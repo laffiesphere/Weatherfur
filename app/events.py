@@ -33,9 +33,10 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 from zoneinfo import ZoneInfo
 
-from app import content, fsi, longrange, profiles, service
+from app import content, fsi, longrange, look, profiles, service
 from app.config import resolve_file, settings
 from app.dwd import stations
+from app.models import OBSERVED_SOURCES as MEASURED_SOURCES
 from app.places import Place
 from app.profiles import SuitProfile
 from app.providers import sources as provider_sources
@@ -132,10 +133,13 @@ class Event:
     #: Where "Right now" is measured: ("dwd" | "noaa" | "own", id). Empty:
     #: automatic, see app/observing.py.
     observed: Tuple[str, ...] = ()
-    #: How its info kiosk writes things down, set in the admin: "units" C|F,
-    #: "wind" kmh|mph|kn, "clock" 24|12. A key left out is the viewer's own
+    #: How its info kiosk looks and writes things down, set in the admin:
+    #: "view" simple, "units" C|F, "wind" kmh|mph|kn, "clock" 24|12. A key left out is the viewer's own
     #: setting; ?units=&wind=&clock= in the kiosk's address still win.
     kiosk: Tuple[Tuple[str, str], ...] = ()
+    #: Its page's and kiosk's own colours: "style", "accent", "ground"
+    #: (app/look.py). Empty: the site's.
+    look: Tuple[Tuple[str, str], ...] = ()
     #: Listed by the hub from another instance (app/federation.py): that
     #: instance's id, its name, and the event's page there. Its /e/<slug>
     #: here leads to that page. Empty for the instance's own events.
@@ -156,6 +160,14 @@ class Event:
     def one_sitting(self) -> bool:
         """A dance from 20:00 to 02:00 is one evening, not two days."""
         return not self.all_day and self.end - self.start <= timedelta(hours=24)
+
+    @property
+    def wordmark(self) -> str:
+        """What follows "Weather" in the top bar: WeatherMFF, WeatherNFC. The
+        short name without its year; "" when it is no single short word, and
+        the bar says Weatherfur."""
+        word = re.sub(r"\s*(?:19|20)\d\d$", "", self.short_name).strip()
+        return word if len(word) <= 12 and not re.search(r"\s", word) else ""
 
     def local_dates(self) -> List[date]:
         """The event's own days, in its timezone."""
@@ -282,6 +294,7 @@ class Event:
             "slug": self.slug,
             "name": self.name,
             "short_name": self.short_name,
+            "wordmark": self.wordmark,
             "tier": self.tier,
             "kind": self.kind,
             "start": self.start.astimezone(tz).isoformat(),
@@ -489,14 +502,15 @@ def _parse_event(raw: Dict[str, Any]) -> Event:
         cover_focus=max(0, min(100, int(cover.get("focus", 50) or 0))),
         observed=_observed(raw.get("observed"), slug),
         kiosk=_kiosk(raw.get("kiosk")),
+        look=look.parse(raw.get("look")),
     )
 
 
-KIOSK_CHOICES = {"units": ("C", "F"), "wind": ("kmh", "mph", "kn"), "clock": ("24", "12")}
+KIOSK_CHOICES = {"units": ("C", "F"), "wind": ("kmh", "mph", "kn"), "clock": ("24", "12"), "view": ("simple",)}
 
 
 def _kiosk(raw: Any) -> Tuple[Tuple[str, str], ...]:
-    """The kiosk's units; anything unknown is dropped, never fatal."""
+    """The kiosk's layout and units; anything unknown is dropped, never fatal."""
     if not isinstance(raw, dict):
         return ()
     out = []
@@ -1046,7 +1060,9 @@ def featured(
     if current and current_fsi:
         out["now"] = {
             "time": current.get("time_local"),
-            "observed": current.get("source") == "poi",
+            "observed": current.get("source") in MEASURED_SOURCES,
+            # What fell in the last hour, when a station measured it.
+            "precipitation": current.get("precipitation") if current.get("source") in MEASURED_SOURCES else None,
             "temperature": current.get("temperature"),
             "weather": current.get("weather"),
             "wind_speed_kmh": current.get("wind_speed_kmh"),
@@ -1068,7 +1084,9 @@ def featured(
     ]
     out["next_hours"] = [_hour_card(entry) for entry in upcoming]
     if out["now"] and upcoming:
-        out["now"]["precipitation_prob"] = upcoming[0].get("precipitation_prob")
+        # A chance belongs to a forecast: a measurement says what fell.
+        if not out["now"]["observed"]:
+            out["now"]["precipitation_prob"] = upcoming[0].get("precipitation_prob")
     out["warnings"] = [
         {
             "label": w.get("event_en") or w.get("event"),
