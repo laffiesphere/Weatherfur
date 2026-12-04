@@ -17,6 +17,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
+from urllib.parse import urlencode
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -379,12 +380,28 @@ NOT_PAGES = ("/api/", "/admin/api", "/furcaster/api", "/uploads/", "/media/", "/
 
 def _wants_page(request: Request) -> bool:
     """A browser asking for a page, not a script asking for data."""
-    if request.method not in ("GET", "HEAD"):
-        return False
+    return request.method in ("GET", "HEAD") and _is_page(request)
+
+
+def _is_page(request: Request) -> bool:
     path = request.url.path
     if path == "/api" or path.startswith(NOT_PAGES):
         return False
     return "text/html" in request.headers.get("accept", "")
+
+
+def _page_again(request: Request) -> RedirectResponse:
+    """The same address, asked for with GET.
+
+    Cloudflare's bot check submits a form to the page it guards. Safari sends
+    that form again on a reload or a restored tab, and the visitor would be left
+    with a bare "Method Not Allowed" (2026-12-04)."""
+    # One leading slash: "//elsewhere.example" would lead off the site.
+    path = "/" + request.url.path.lstrip("/\\")
+    query = urlencode([(k, v) for k, v in request.query_params.multi_items() if not k.startswith("__cf_chl")])
+    return RedirectResponse(
+        f"{path}?{query}" if query else path, status_code=303, headers={"Cache-Control": "no-store"}
+    )
 
 
 @app.exception_handler(StarletteHTTPException)
@@ -394,6 +411,8 @@ async def not_found_page(request: Request, exc: StarletteHTTPException) -> Respo
     API, its scripts and missing assets keep FastAPI's JSON."""
     if exc.status_code == 404 and _wants_page(request):
         return FileResponse(STATIC_DIR / "404.html", status_code=404, headers={"Cache-Control": "no-store"})
+    if exc.status_code == 405 and request.method == "POST" and _is_page(request):
+        return _page_again(request)
     return await http_exception_handler(request, exc)
 
 
