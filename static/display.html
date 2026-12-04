@@ -26,10 +26,19 @@
          suit, partial, none), standing on a tilted ring that turns: the one
          at the front is what the score, the bars and the days show. ?suit=
          holds the board on one. -->
+    <!-- The event's banner behind the header and its logo before the name
+         (2026-11-30, branch ui): the board belongs to the con. Both come from
+         the event (cover.image, partner.logo) and stay hidden without one. -->
+    <div class="top-banner" id="top-banner" aria-hidden="true" hidden></div>
     <div class="title-block">
-      <h1 class="title" id="title">Weatherfur</h1>
-      <div class="suits" id="suits" role="group" aria-label="Index by suit" hidden></div>
+      <div class="title-row">
+        <img class="ev-logo" id="ev-logo" alt="" hidden>
+        <h1 class="title" id="title">Weatherfur</h1>
+      </div>
     </div>
+    <!-- The suits' ring at the top in the middle (2026-11-30, branch ui, the
+         user: room for the banner and the logo beside the name). -->
+    <div class="suits" id="suits" role="group" aria-label="Index by suit" hidden></div>
     <!-- The public site, for anyone walking past with a phone. The address is
          site.public_url in config.json. No words: a phone and an arrow
          nudging towards the code say it. -->
@@ -48,8 +57,7 @@
 
   <main class="grid">
     <!-- The index: the tile itself carries the score colour, and the mascot
-         flies round its edge. Like the public page it shows one hour at a time
-         and says which: the measured now, or a picked forecast hour.
+         flies round its edge.
 
          It takes turns between a full suit, a partial suit and no suit at all
          (?suit= holds it on one). The three chips say all three numbers at
@@ -58,8 +66,7 @@
       <div class="tile-head">
         <!-- Both names in one cell, one of them invisible: the badge beside it
              stays put when the suit without one comes round. -->
-        <h2 class="index-name" id="index-name"><span>Fursuiting Index</span><span>Outdoor Index</span></h2>
-        <span class="source" id="score-source"></span>
+        <h2 id="index-name">Fursuiting Index</h2>
       </div>
       <div class="score-row" id="score-row">
         <div class="score"><span id="score">–</span><span class="of">/10</span></div>
@@ -82,6 +89,8 @@
           <span class="cond-icon" id="cond-icon" aria-hidden="true"></span>
           <span class="cond-temp" id="cond-temp"></span>
           <span class="cond-text" id="cond-text"></span>
+          <!-- The simple board only: the hour's chance of rain. -->
+          <span class="cond-rain" id="cond-rain"></span>
         </div>
         <dl class="cond-grid" id="conditions"></dl>
       </div>
@@ -105,10 +114,12 @@
          opened with ?touch. -->
     <section class="tile chart-tile">
       <div class="tile-head">
-        <h2>Forecast, next 24 hours</h2>
+        <h2 id="chart-head">Forecast, next 24 hours</h2>
         <span class="tile-note suit-note" id="chart-suit"></span>
       </div>
       <div class="timeline" id="timeline" role="group" aria-label="Hourly fursuiting index"></div>
+      <!-- The simple board's hours, in place of the chart. -->
+      <div class="easy-hours" id="easy-hours"></div>
       <p class="legend" id="legend"></p>
     </section>
 
@@ -131,7 +142,10 @@
   </main>
 
   <footer class="foot">
-    <span class="foot-left" id="foot-left"></span>
+    <div class="foot-own">
+      <span class="foot-powered">Powered by Weather<b>fur</b></span>
+      <span class="foot-left" id="foot-left"></span>
+    </div>
     <span class="foot-right" id="foot-right">Data: Deutscher Wetterdienst (DWD)</span>
   </footer>
 </div>

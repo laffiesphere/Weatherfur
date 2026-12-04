@@ -36,7 +36,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app import auth, config, content, events, furcasters, hublink, images, instance, maps, measurements, observing, service
+from app import auth, config, content, events, furcasters, hublink, images, instance, look, maps, measurements, observing, service
 from app.config import settings
 from app.dwd import stations
 from app.worker import worker as native_worker
@@ -399,6 +399,29 @@ def list_images(_role: str = Depends(_admin)) -> Response:
     return _no_store({"images": [{k: v for k, v in i.items()} for i in content.images()]})
 
 
+# ---------------------------------------------------------------- colours
+
+
+@router.get("/look/suggest")
+def suggest_look(image: str = Query(..., max_length=200), _role: str = Depends(_admin)) -> Response:
+    """Colours from an uploaded cover photo."""
+    data = look.picture(image)
+    if data is None:
+        raise HTTPException(status_code=404, detail="Upload the cover photo here to take colours from it")
+    return _no_store(look.suggest(data))
+
+
+@router.get("/look/css")
+def preview_look(
+    style: str = Query("", max_length=20),
+    accent: str = Query("", max_length=7),
+    ground: str = Query("", max_length=7),
+    _role: str = Depends(_admin),
+) -> Response:
+    """What the pages would wear, for the editor's preview. Nothing is saved."""
+    return _no_store({"css": look.css(look.parse({"style": style, "accent": accent, "ground": ground}))})
+
+
 # ---------------------------------------------------------------- models
 
 
@@ -630,7 +653,7 @@ def reset_maps(_role: str = Depends(_admin)) -> Response:
 @router.get("/maps/test.png")
 def test_map(
     model: str = Query(..., pattern="^[a-z0-9_]{1,40}$"),
-    kind: str = Query(..., pattern="^[a-z]{1,20}$"),
+    kind: str = Query(..., pattern="^[a-z][a-z0-9]{0,19}$"),
     time: str = Query("", max_length=20),
     width: int = Query(480, ge=100, le=900),
     lines: int = Query(1, ge=0, le=1),

@@ -269,3 +269,14 @@ def test_the_box_is_on_the_globe_anywhere(lat, lon):
     if abs(lat) < 70:
         tall = math.degrees(math.log(math.tan(math.pi / 4 + math.radians(north) / 2)) - math.log(math.tan(math.pi / 4 + math.radians(south) / 2)))
         assert (east - west) / tall == pytest.approx(maps.ASPECT, rel=0.12)
+
+
+def test_a_kind_with_digits_reaches_the_map_endpoints():
+    """t850 (850 hPa temperature) was refused by the query pattern [a-z]
+    on every map endpoint, so the chart never loaded (found 2026-12-04)."""
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    answer = TestClient(app).get("/api/map.field?model=nosuchmodel&kind=t850&time=2026-12-04T1800")
+    assert answer.status_code != 422 or "pattern" not in answer.text

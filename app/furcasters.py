@@ -12,6 +12,10 @@ emojis. Kept in the admin's database (``app/content.py``); the JSON file
 the first version wrote is read in once. A warning that ended a week ago is
 dropped. Logging in is ``app/auth.py`` (one shared password per instance,
 role "furcaster").
+
+A furcaster can also send a warning out as a notification (``notify``,
+2026-12-04, an experiment): apps and feed readers then get it from
+``/api/v1/furcaster-warnings`` and its RSS feed (``app/api_v1.py``).
 """
 
 from __future__ import annotations
@@ -183,18 +187,27 @@ def all_warnings(now: Optional[datetime] = None) -> List[Dict[str, Any]]:
 def public(slug: str, now: Optional[datetime] = None) -> List[Dict[str, Any]]:
     """What the pages show for one event: the warnings still to end, soonest
     first, as the reader needs them."""
-    now = now or datetime.now(timezone.utc)
-    shown = []
     try:
-        items = _items(now)
+        return _standing(slug, now or datetime.now(timezone.utc))
     except content.ContentError as exc:
         logger.error("%s", exc)
         return []
-    for item in items:
+
+
+def notices(slug: str, now: Optional[datetime] = None) -> List[Dict[str, Any]]:
+    """Those of them sent out as notifications. Raises ContentError when they
+    cannot be read: an app would take an empty list for "all over"."""
+    return [w for w in _standing(slug, now or datetime.now(timezone.utc)) if w["notify"]]
+
+
+def _standing(slug: str, now: datetime) -> List[Dict[str, Any]]:
+    shown = []
+    for item in _items(now):
         if item.get("event") != slug:
             continue
         try:
-            if _when(item["end"]) <= now:
+            # One called off before it began ends at its own start (end_now).
+            if _when(item["end"]) <= max(now, _when(item["start"])):
                 continue
         except (KeyError, ValueError, TypeError):
             continue
@@ -215,6 +228,8 @@ def public(slug: str, now: Optional[datetime] = None) -> List[Dict[str, Any]]:
                 "author": item.get("author", ""),
                 "active": _when(item["start"]) <= now,
                 "source": "furcaster",
+                "notify": bool(item.get("notify")),
+                "updated": item.get("updated") or item.get("created") or item["start"],
             }
         )
     return sorted(shown, key=lambda w: w["start"])
@@ -242,6 +257,9 @@ class WarningIn(BaseModel):
     start: datetime
     end: datetime
     author: str = Field(min_length=1, max_length=40)
+    #: Also sent to apps and feed readers. Left out: no for a new warning, as
+    #: it was for a changed one.
+    notify: Optional[bool] = None
 
 
 def _checked(body: WarningIn, now: datetime) -> Dict[str, Any]:
@@ -281,7 +299,9 @@ def _stored(item: Dict[str, Any]) -> Dict[str, Any]:
 def create(body: WarningIn) -> Dict[str, Any]:
     now = datetime.now(timezone.utc)
     item = _checked(body, now)
-    item.update(id=f"fw{secrets.token_hex(5)}", created=now.isoformat(), updated=now.isoformat())
+    item.update(
+        id=f"fw{secrets.token_hex(5)}", created=now.isoformat(), updated=now.isoformat(), notify=bool(body.notify)
+    )
     with _lock:
         _items(now)
         content.put_warning(item)
@@ -295,6 +315,8 @@ def update(warning_id: str, body: WarningIn) -> Dict[str, Any]:
     with _lock:
         item = _find(warning_id, now)
         item.update(fresh, updated=now.isoformat())
+        if body.notify is not None:
+            item["notify"] = body.notify
         content.put_warning(_stored(item))
     return item
 
@@ -388,6 +410,8 @@ def session(request: Request) -> Response:
             "kinds": [{"group": group, "kinds": [{"id": k, "label": label} for k, label in kinds]}
                       for group, kinds in KIND_GROUPS],
             "levels": LEVELS,
+            # Whether there is a public API to send notifications through.
+            "can_notify": config.settings.api.public_api_enabled,
             "site": events.site_info(),
         }
     )
@@ -522,7 +546,7 @@ def desk_maps(event: Optional[str] = Query(None, max_length=80), _role: str = De
 @router.get("/map.png")
 def desk_map(
     model: str = Query(..., pattern="^[a-z0-9_]{1,40}$"),
-    kind: str = Query(..., pattern="^[a-z]{1,20}$"),
+    kind: str = Query(..., pattern="^[a-z][a-z0-9]{0,19}$"),
     time: str = Query("", max_length=20),
     width: int = Query(720, ge=100, le=900),
     lines: int = Query(1, ge=0, le=1),
@@ -546,7 +570,7 @@ def desk_map(
 def desk_map_field(
     request: Request,
     model: str = Query(..., pattern="^[a-z0-9_]{1,40}$"),
-    kind: str = Query(..., pattern="^[a-z]{1,20}$"),
+    kind: str = Query(..., pattern="^[a-z][a-z0-9]{0,19}$"),
     time: str = Query("", max_length=20),
     event: Optional[str] = Query(None, max_length=80),
     _role: str = Depends(_furcaster),

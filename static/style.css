@@ -200,6 +200,16 @@ a { color: var(--link); }
 }
 .brand-name { color: var(--text-strong); white-space: nowrap; }
 .brand-name b { color: var(--accent); font-weight: 700; }
+/* An event's page says WeatherMFF, with the site's own name small under it;
+   the front page's last word rolls over with the featured card. */
+.brand-name small { display: block; font-size: 0.62rem; font-weight: 600; line-height: 1; letter-spacing: 0.03em; color: var(--muted); }
+.brand-name:has(small) { line-height: 1.2; }
+.brand-turn { display: inline-grid; min-width: 4.4em; overflow: hidden; vertical-align: bottom; }
+.brand-turn span { grid-area: 1 / 1; }
+.brand-turn .is-entering { animation: brand-in 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.brand-turn .is-leaving { animation: brand-out 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) forwards; }
+@keyframes brand-in { from { transform: translateY(calc(var(--dir) * 100%)); opacity: 0; } }
+@keyframes brand-out { to { transform: translateY(calc(var(--dir) * -100%)); opacity: 0; } }
 
 .site-nav {
   grid-area: nav;
@@ -1210,13 +1220,17 @@ a { color: var(--link); }
 .fw-city.is-capital span { font-weight: 800; }
 
 .radar-controls { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin: 0.65rem 0 0; font-size: 0.88rem; color: var(--muted); }
-.radar-controls label { display: flex; align-items: center; gap: 0.4rem; cursor: pointer; }
-.radar-controls label[hidden], .radar-legend[hidden] { display: none; }
+.radar-controls label, .radar-head label { display: flex; align-items: center; gap: 0.4rem; cursor: pointer; }
+/* The time sits beside the title, the lightning switch at the far end. */
+.radar-head { justify-content: flex-start; column-gap: 0.55rem; }
+.radar-head label { margin-left: auto; font-size: 0.88rem; color: var(--muted); }
+.radar-controls label[hidden], .radar-head label[hidden], .radar-legend[hidden] { display: none; }
 /* OPERA's colours are ours (the rain ramp of the model maps, square-rooted
    from 0.08 to 10 mm/h); DWD's and NOAA's pictures carry their own. */
 .radar-legend { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.82rem; }
 .radar-ramp { display: inline-block; width: 7rem; height: 0.55rem; border-radius: 999px; background: linear-gradient(90deg, rgb(90 170 255), rgb(60 225 255) 35%, rgb(255 214 51) 70%, rgb(241 60 163)); }
-.radar-none { margin-top: 0.5rem; }
+.radar-none, .lightning-note { margin-top: 0.5rem; }
+.lightning-mark { width: 0.75rem; height: 1.05rem; flex: 0 0 auto; fill: #fff; stroke: #5b12d6; stroke-width: 3; stroke-linejoin: round; paint-order: stroke; }
 
 /* ---------- Footer / errors ---------- */
 
@@ -1451,51 +1465,82 @@ a { color: var(--link); }
 .map-switches select option { background: var(--card-solid); color: var(--text); }
 .map-switches .k { font-weight: 700; }
 
-/* The picker (2026-11-28, mappick.js; round 2): one line, two buttons that
-   open a panel each, the groups in columns like a chart service's menu.
-   Compact on purpose: a tool for reading charts, not a menu to browse. */
-.model-tabs.mp { display: block; margin-bottom: 0.4rem; }
-.mp-bar { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
-.mp-menu { position: relative; }
-.mp .mp-open {
-  display: inline-flex; align-items: baseline; gap: 0.35rem;
-  font: inherit; font-size: 0.8rem; line-height: 1.25; color: var(--text); cursor: pointer;
-  background: color-mix(in srgb, var(--surface-2) 70%, transparent);
-  border: 1px solid var(--glass-edge); border-radius: 6px;
-  padding: 0.22rem 0.55rem;
-}
-.mp .mp-open:hover, .mp .mp-open[aria-expanded="true"] { border-color: var(--accent); color: var(--text); }
-.mp-k { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
-.mp-open .mp-v { font-weight: 800; }
-.mp-km { font-size: 0.68rem; font-weight: 600; color: var(--muted); }
-.mp-caret { color: var(--muted); font-size: 0.7rem; }
-.mp-single { font-size: 0.78rem; color: var(--muted); }
-.mp-panel {
-  position: absolute; z-index: 1200; top: calc(100% + 0.3rem); left: 0;
-  width: max-content; max-width: min(52rem, calc(100vw - 2rem));
-  max-height: min(70vh, 34rem); overflow: auto;
-  background: var(--card-solid); border: 1px solid var(--glass-edge); border-radius: 8px;
-  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.4);
-  padding: 0.45rem 0.55rem 0.55rem;
-}
-.mp-cols { display: flex; flex-wrap: wrap; gap: 0.2rem 1.1rem; align-items: flex-start; }
-.mp-col { min-width: 9rem; }
+/* The picker (mappick.js), since 2026-12-04 a column left of the map: the
+   models as short names in a grid, the parameters in groups under it. What
+   the current choice lacks is faded (is-other, still a button), what this
+   page cannot show at all is greyed out and disabled (is-off). On a narrow
+   screen the column sits above the map and the parameters wrap as chips. */
+.model-tabs.mp-side { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 0.75rem; margin-bottom: 0.6rem; font-size: 0.8rem; min-width: 0; }
+.mp-block { min-width: 0; }
 .mp-head {
-  margin: 0.15rem 0 0.2rem; padding-bottom: 0.15rem; border-bottom: 1px solid var(--glass-edge);
-  font-size: 0.64rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted);
+  margin: 0 0 0.3rem; padding-bottom: 0.15rem; border-bottom: 1px solid var(--glass-edge);
+  font-size: 0.66rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted);
 }
+.mp-models { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.3rem, 1fr)); gap: 0.25rem; }
+.mp .mp-model {
+  font: inherit; font-size: 0.74rem; font-weight: 800; letter-spacing: 0.01em; line-height: 1.2;
+  padding: 0.3rem 0.25rem; border-radius: 5px; cursor: pointer; text-align: center;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  color: var(--text); background: color-mix(in srgb, var(--surface-2) 70%, transparent);
+  border: 1px solid var(--glass-edge);
+}
+.mp .mp-model:hover, .mp .mp-model:focus-visible { border-color: var(--accent); outline: none; }
+.mp .mp-model.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.mp-now { margin: 0.3rem 0 0; font-size: 0.72rem; color: var(--muted); }
+.mp-group { margin: 0.45rem 0 0.1rem; font-size: 0.7rem; font-weight: 700; color: var(--muted); }
 .mp-list { display: flex; flex-direction: column; }
 .mp .mp-item {
-  display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem;
-  font: inherit; font-size: 0.8rem; line-height: 1.3; text-align: left; white-space: nowrap;
+  display: block; width: 100%; font: inherit; font-size: 0.8rem; line-height: 1.3; text-align: left;
   color: var(--text); background: none; border: 0; border-radius: 4px;
-  padding: 0.14rem 0.35rem; cursor: pointer; font-weight: 500; width: 100%;
+  padding: 0.16rem 0.4rem; cursor: pointer; font-weight: 500;
 }
 .mp .mp-item:hover, .mp .mp-item:focus-visible { background: color-mix(in srgb, var(--accent) 16%, transparent); outline: none; }
-.mp .mp-item.active { border: 0; background: var(--accent); color: var(--accent-ink); font-weight: 700; }
-.mp .mp-item.active .mp-km { color: inherit; opacity: 0.8; }
-.mp .map-switches.mp-extra { display: inline-flex; margin: 0 0 0 auto; font-size: 0.74rem; }
+.mp .mp-item.active { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.mp .is-other { opacity: 0.55; }
+.mp .is-other:hover, .mp .is-other:focus-visible { opacity: 1; }
+.mp .is-off, .mp .is-off:hover {
+  opacity: 0.38; cursor: not-allowed; background: none; color: var(--muted);
+  border-color: transparent; border-style: dashed;
+}
+.mp .mp-model.is-off { border: 1px dashed var(--glass-edge); }
+.mp .map-switches.mp-extra { display: flex; margin: 0; font-size: 0.76rem; }
 .mp .map-switches.mp-extra input { margin: 0; }
+/* Map, legend, hours, then the sources (2026-12-04): the key right under
+   the map and no wider than can be read at a glance; the credits at the
+   card's foot (mapcredit.js puts them last). */
+.map-card.mp-has-side { display: flex; flex-direction: column; }
+.map-card.mp-has-side > .model-figure, .map-card.mp-has-side > .dm-status { order: 1; }
+.map-card.mp-has-side > .model-legend, .map-card.mp-has-side > .dm-legend { order: 2; }
+.map-card.mp-has-side > .model-step, .map-card.mp-has-side > .dm-step { order: 3; }
+.map-card.mp-has-side > .maps-empty { order: 4; }
+.map-card.mp-has-side > .map-credit { order: 9; }
+.map-card.mp-has-side > .card-head, .map-card.mp-has-side > .mp-side { order: 0; }
+.map-card.mp-has-side .model-legend, .map-card.mp-has-side .dm-legend {
+  width: 100%; max-width: 36rem; margin-top: 0.45rem; gap: 0.45rem; font-size: 0.78rem;
+}
+.map-card.mp-has-side .model-legend .name { flex-basis: 6rem; font-size: 0.74rem; }
+.map-card.mp-has-side .model-legend .note, .map-card.mp-has-side .dm-legend .note { font-size: 0.74rem; color: var(--muted); }
+.map-card .map-credit.is-foot { margin-top: 0.8rem; padding-top: 0.45rem; border-top: 1px solid var(--glass-edge); }
+@media (min-width: 900px) {
+  .map-card.mp-has-side {
+    display: grid; grid-template-columns: minmax(10.5rem, 12.5rem) minmax(0, 1fr);
+    column-gap: 1rem; align-items: start;
+  }
+  .map-card.mp-has-side > * { grid-column: 2; }
+  .map-card.mp-has-side > .card-head { grid-column: 1 / -1; grid-row: 1; }
+  .map-card.mp-has-side > .mp-side { grid-column: 1; grid-row: 2 / span 6; margin: 0; }
+  .map-card.mp-has-side.is-full { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto auto auto; }
+  .map-card.mp-has-side.is-full > .mp-side { grid-row: 2 / span 5; align-self: stretch; overflow-y: auto; scrollbar-width: thin; }
+  .map-card.mp-has-side.is-full > .model-figure { grid-row: 2; align-self: stretch; }
+}
+@media (max-width: 899.98px) {
+  .model-tabs.mp-side { gap: 0.5rem; }
+  .mp-list { flex-direction: row; flex-wrap: wrap; gap: 0.2rem; }
+  .mp .mp-item { width: auto; border: 1px solid var(--glass-edge); border-radius: 999px; padding: 0.14rem 0.55rem; font-size: 0.76rem; }
+  .mp .mp-item.is-off { border-style: dashed; }
+  .mp .mp-item.active { border-color: var(--accent); }
+  .mp-group { margin-top: 0.3rem; }
+}
 .model-figure .model-status { margin-top: 0.3rem; font-size: 0.78rem; }
 .map-card .model-step { margin-top: 0.4rem; }
 .map-card .model-legend { margin-top: 0.4rem; }
@@ -1564,11 +1609,8 @@ a { color: var(--link); }
 .fw-watermark img { width: 18px; height: 18px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7)); }
 .fw-watermark b { color: #8fc4ff; font-weight: 800; }
 .fw-field-canvas { pointer-events: none; }
-/* A phone: the panels open over the whole width, one column under the
-   other; the map a little taller than wide. */
+/* A phone: the map a little taller than wide. */
 @media (max-width: 640px) {
-  .mp-panel { position: fixed; left: 0.5rem; right: 0.5rem; top: auto; width: auto; max-width: none; max-height: 70vh; }
-  .mp-col { min-width: 0; flex: 1 1 100%; }
   .page[data-page="maps"] .map-card #model-map { height: clamp(320px, 125vw, 620px); }
 }
 
@@ -2484,6 +2526,11 @@ a { color: var(--link); }
   .has-unified-nav .topbar-end { gap: 0.4rem; }
 }
 @media (min-width: 481px) { .nav-drawer .nav-item.is-support { display: none; } }
+/* The menu on one line beside a con's name: Support says it in one word. */
+@media (min-width: 1100px) and (max-width: 1219px) {
+  .has-unified-nav .kofi-long { display: none; }
+  .has-unified-nav .kofi-short { display: inline; }
+}
 /* Points lost: one number with its arrow (2026-11-24), on any band colour. */
 .fsi-costs { display: flex; align-items: center; gap: 0.5rem; cursor: help; }
 .fsi-costs .cost-total {
@@ -2617,7 +2664,7 @@ a { color: var(--link); }
 }
 @media (max-width: 520px) {
   .fw-main.has-days,
-  .fw-main:not(.has-days) { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'score' 'facts' 'days'; }
+  .fw-main:not(.has-days) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: 'score facts' 'days days'; }
   .fw-main .fw-main-score b { font-size: 3.6rem; }
   .fw-row { grid-template-columns: 2.8rem 1.3rem minmax(2rem, 1fr) 3.2rem 4.6rem; gap: 0.4rem; padding-inline: 0.45rem; }
   .fw-row-when small { display: none; }
@@ -2630,3 +2677,84 @@ a { color: var(--link); }
 .maps-empty[hidden] { display: none; }
 .maps-empty h3 { margin: 0; font-size: 1.15rem; }
 .maps-empty p { margin: 0; max-width: 34rem; color: var(--muted); }
+
+/* The sky as a picture (chart.js, paintSky), as large as the text it is in. */
+.sky-img { display: inline-block; width: 1.2em; height: 1.2em; vertical-align: -0.28em; -webkit-user-drag: none; }
+/* Its clouds are near white: greyer on a light page, or they vanish. */
+:root[data-theme='light'] .sky-img { filter: brightness(0.8) saturate(1.3); }
+
+/* ---------- The weather beside the score: a picture, the temperature, the
+   rain (2026-12-04). The front page's card and the event page's outlook. */
+.fw-main .fw-main-facts.fw-sky {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: auto;
+  justify-items: center;
+  align-content: center;
+  gap: 0.55rem;
+}
+.fw-sky-icon { font-size: 5rem; line-height: 1; }
+.fw-sky-icon .sky-img { display: block; }
+.fw-sky-icon .lr-orb-mini { display: block; width: 4.2rem; height: 4.2rem; margin-bottom: 0.4rem; }
+.fw-sky-temp { font-size: 2.1rem; font-weight: 700; line-height: 1; color: var(--text-strong); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fw-sky-rain { font-size: 1.35rem; font-weight: 700; line-height: 1; color: var(--text-strong); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fw-drop { margin-left: 0.15em; font-size: 0.85em; }
+@media (max-width: 759px) {
+  .fw-main .fw-main-facts.fw-sky { gap: 0.4rem; }
+  .fw-sky-icon { font-size: 4rem; }
+  .fw-sky-temp { font-size: 1.9rem; }
+  .fw-sky-rain { font-size: 1.15rem; }
+}
+
+/* ---------- What these days are usually like (longrange.js, panel) ---------- */
+.fw-panel {
+  --p: 167 139 250;
+  height: 100%;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0.5rem;
+  padding: 0.8rem 1rem 0.9rem;
+  border-radius: var(--radius-small, 12px);
+  border: 1px solid rgb(var(--p) / 45%);
+  background: rgb(var(--p) / 9%);
+}
+.fw-panel.is-climate { --p: 249 115 22; border-width: 2px; }
+.fw-panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.2rem 1rem; }
+.fw-panel-head p { margin: 0; font-weight: 800; color: var(--text-strong); }
+.fw-panel-head span { font-size: 0.8rem; color: var(--muted); }
+.fw-panel.is-climate .fw-panel-head p { color: #fb923c; }
+:root[data-theme='light'] .fw-panel.is-climate .fw-panel-head p { color: #c2410c; }
+.fw-odds { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-rows: minmax(1.8rem, 1fr); }
+.fw-odd { display: grid; grid-template-columns: 7.1rem minmax(0, 1fr) 2.8rem; align-items: center; gap: 0.7rem; }
+.fw-odd b { font-size: 0.95rem; color: var(--text-strong); }
+.fw-odd-track { height: 0.95rem; border-radius: 99px; background: color-mix(in srgb, var(--text) 7%, transparent); overflow: hidden; }
+.fw-odd-track i { display: block; height: 100%; border-radius: inherit; }
+.fw-odd-share { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
+.fw-odds.is-eras { grid-auto-rows: minmax(3.3rem, 1fr); }
+.fw-era { display: grid; grid-template-columns: 5.6rem 3.4rem minmax(0, 1fr) 2.4rem; align-items: center; gap: 0.8rem; }
+.fw-era + .fw-era { border-top: 1px solid rgb(var(--p) / 25%); }
+.fw-era-when { display: grid; line-height: 1.2; }
+.fw-era-when b { color: var(--text-strong); }
+.fw-era-when small { font-size: 0.74rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.fw-era-score { padding: 0.15rem 0; border-radius: 9px; background: var(--c); color: var(--c-ink); font-size: 1.35rem; line-height: 1.3; text-align: center; font-variant-numeric: tabular-nums; }
+.fw-era .lr-bar { height: 1.05rem; }
+.fw-era-temp { text-align: right; font-size: 1.1rem; font-weight: 800; color: var(--text-strong); }
+@media (max-width: 520px) {
+  .fw-panel { padding: 0.7rem 0.75rem; }
+  .fw-era { grid-template-columns: 4.9rem 3rem minmax(0, 1fr) 2rem; gap: 0.55rem; }
+}
+/* The outlook's tab, when it is the climate. */
+.ev-tabs a.is-climate[data-page-link='crystal'].active { background: #ea580c; color: #fff; }
+.lr-slots.is-climate .lr-s-head h2 { color: #fb923c; }
+:root[data-theme='light'] .lr-slots.is-climate .lr-s-head h2 { color: #c2410c; }
+.feat[data-climate] .fw-opens, .lr-slots.is-climate .fw-gate { color: var(--text); border-color: rgb(249 115 22 / 65%); background: rgb(249 115 22 / 12%); box-shadow: none; }
+.lr-slots.is-climate .fw-gate .fw-gate-title { color: #fb923c; }
+:root[data-theme='light'] .lr-slots.is-climate .fw-gate .fw-gate-title { color: #c2410c; }
+.lr-slots.is-climate .lr-s-tile { box-shadow: inset 0 0 0 2px rgb(249 115 22 / 85%), 0 0 0 3px rgb(249 115 22 / 20%); }
+.lr-slots .lr-s-head .press { margin-left: auto; }
+.press.is-primary.is-climate { --press-bg: #ea580c; --press-ink: #fff; }
+/* Over the bars the icons are small: use all the room there is. */
+.timeline .wx .sky-img { width: 1.75em; height: 1.75em; }
+.fw-era-when b { white-space: nowrap; }
+@media (max-width: 520px) { .fw-era-when b { font-size: 0.92rem; } }

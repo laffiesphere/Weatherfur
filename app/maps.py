@@ -578,7 +578,7 @@ def legend(key: str) -> Dict[str, Any]:
     """The key under the map, in the shape the page's legend already reads
     (/api/model's ``parameters``)."""
     if key == "clouds":
-        meta = icon.describe_parameters((0, 0, 1, 1))["parameters"]["clouds"]
+        meta = icon.parameters()["clouds"]
         meta.pop("ramp", None)
         return {**meta, "contours": False, "note": KINDS[key].note, "group": KINDS[key].group}
     kind = KINDS[key]
@@ -1011,6 +1011,7 @@ def describe(level: str, bbox: Sequence[float]) -> Dict[str, Any]:
         entry: Dict[str, Any] = {
             "id": model.id,
             "name": model.name,
+            "short": short_name(model),
             "origin": model.origin,
             "grid_km": model.grid_km,
             "attribution": model.attribution,
@@ -1038,6 +1039,9 @@ def describe(level: str, bbox: Sequence[float]) -> Dict[str, Any]:
     return {
         "bbox": {"min_lat": bbox[0], "min_lon": bbox[1], "max_lat": bbox[2], "max_lon": bbox[3]},
         "models": models,
+        "catalogue": _catalogue_view(view, bbox),
+        "all_kinds": [k for k in sorted(KINDS, key=_order) if KINDS[k].group != "pollen" or k in view["kinds"]],
+        "kind_groups": {k: KINDS[k].group for k in KINDS},
         "default_model": view["default_model"],
         "kinds": {
             k: {**_with_box(k, bbox), **({"desk_only": True} if level == "desk" and view["states"].get(k) == "desk" else {})}
@@ -1048,6 +1052,40 @@ def describe(level: str, bbox: Sequence[float]) -> Dict[str, Any]:
         "radar": view["radar"],
         "pollen_on": view["pollen"],
     }
+
+
+#: Short names for the picker (2026-12-04): what a chart reader calls them.
+SHORT_NAMES = {
+    "icon_d2": "ICON-D2", "icon_eu": "ICON-EU", "icon_global": "ICON", "ecmwf_ifs": "IFS", "ecmwf_aifs": "AIFS",
+    "gfs": "GFS", "arpege_europe": "ARPEGE-EU", "arpege_world": "ARPEGE", "arome_france": "AROME",
+    "arome_france_hd": "AROME-HD", "ukmo_global": "UKMO", "ukmo_ukv": "UKV", "cams_europe": "CAMS",
+}
+
+
+def short_name(model: Model) -> str:
+    return SHORT_NAMES.get(model.id) or model.name
+
+
+def _catalogue_view(view: Dict[str, Any], bbox: Sequence[float]) -> List[Dict[str, Any]]:
+    """Every map model there is, offered here or not (2026-12-04): the picker
+    shows them all and greys out the ones this page cannot show, with why.
+    Air-quality models (pollen) only when offered: they have no weather maps."""
+    out = []
+    for model in map_models():
+        offered = model.id in view["models"]
+        if model.id in EXTRA_MODELS and not offered:
+            continue
+        reach = _covers_box(model, bbox)
+        out.append({
+            "id": model.id,
+            "short": short_name(model),
+            "name": model.name,
+            "origin": model.origin,
+            "grid_km": model.grid_km,
+            "offered": offered,
+            "why": "" if offered else ("outside" if reach == "none" else "not_offered"),
+        })
+    return out
 
 
 def _with_box(key: str, bbox: Sequence[float]) -> Dict[str, Any]:

@@ -15,7 +15,9 @@ data, outside the 10,000 calls a day.
 
 The grids are regular latitude/longitude, or (the Met Office UK models) a
 rectangle on a Lambert azimuthal equal-area projection, whose extents come from
-the catalogue's ``laea`` (the file's own BBOX is only the enclosing box).
+the catalogue's ``laea`` (the file's own BBOX is only the enclosing box), or
+ICON's own triangles (``CELL_GRIDS``): one long row of cells, in the order of
+DWD's CLAT and CLON files. The regular copies of ICON stopped on 2026-11-30.
 
 Reads go through 64 kB blocks kept in memory (``BLOCK_CACHE_MB``): the index
 and the chunks of the next hour of the same field are often in a block already
@@ -277,6 +279,130 @@ def grid_of(crs_wkt: str, shape: Sequence[int], laea: Optional[Sequence[float]] 
     return Grid("ll", ny, nx, south=south, west=west, north=north, east=east)
 
 
+# ------------------------------------------------------------ ICON's cells
+
+#: Datasets on ICON's triangles -> the DWD product whose grid they are on.
+CELL_GRIDS = {"dwd_icon_d2_native": "icon-d2", "dwd_icon_eu_native": "icon-eu"}
+CELL_CHUNK = 1024
+#: Unwanted chunks read along rather than starting another request.
+CELL_GAP = 6
+NEIGHBOURS = 6
+
+_layouts = TTLCache(max_entries=12)
+
+
+@dataclass(frozen=True)
+class CellLayout:
+    """How a box's regular grid is made of cells: the stretches of cells to
+    read, and for every point its nearest cells and their weights."""
+
+    shape: Tuple[int, int]
+    runs: Tuple[Tuple[int, int], ...]  # first and last+1 cell of each stretch
+    cells: np.ndarray  # (points, NEIGHBOURS), positions in the stretches put end to end
+    weights: np.ndarray  # the same shape, each row adding up to 1
+    inside: np.ndarray  # points the model covers
+
+
+def cell_layout(latitude: np.ndarray, longitude: np.ndarray, bbox: Sequence[float]) -> CellLayout:
+    """The layout of ``bbox`` on cells at ``latitude``/``longitude`` (degrees)."""
+    # The area of a cell from how many there are: the spacing in degrees.
+    inner = np.abs(latitude - np.median(latitude)) < 2
+    box_w = float(np.ptp(longitude[inner])) * math.cos(math.radians(float(np.median(latitude))))
+    spacing = math.sqrt(box_w * 4.0 / max(1, int(inner.sum())))
+    lats, lons = target_grid(bbox, spacing)
+    shape = (len(lats), len(lons))
+    south, west, north, east = bbox
+    pad = 4 * spacing
+    shrink = math.cos(math.radians((south + north) / 2))
+    pad_lon = pad / max(0.1, shrink)
+    wanted = np.where(
+        (latitude > south - pad) & (latitude < north + pad) & (longitude > west - pad_lon) & (longitude < east + pad_lon)
+    )[0]
+    points = shape[0] * shape[1]
+    if wanted.size == 0:
+        none = np.zeros((points, NEIGHBOURS), dtype=np.int32)
+        return CellLayout(shape, (), none, none.astype(np.float32), np.zeros(points, dtype=bool))
+
+    chunks = np.unique(wanted // CELL_CHUNK)
+    breaks = np.where(np.diff(chunks) > CELL_GAP)[0] + 1
+    runs = tuple(
+        (int(part[0]) * CELL_CHUNK, min(int(part[-1] + 1) * CELL_CHUNK, latitude.size)) for part in np.split(chunks, breaks)
+    )
+    offsets = np.cumsum([0] + [stop - start for start, stop in runs])
+    which = np.searchsorted([start for start, _stop in runs], wanted, side="right") - 1
+    position = wanted - np.array([start for start, _stop in runs])[which] + offsets[which]
+
+    # Cells sorted into square bins a little wider than a cell, so a point's
+    # neighbours are in its own bin and the eight around it.
+    size = 1.6 * spacing
+    cy = (latitude[wanted] - (south - pad)) / size
+    cx = (longitude[wanted] - (west - pad_lon)) * shrink / size
+    ny, nx = int(cy.max()) + 3, int(cx.max()) + 3
+    bins = (cy.astype(int) + 1) * nx + cx.astype(int) + 1
+    order = np.argsort(bins, kind="stable")
+    ordered = bins[order]
+    count = np.bincount(ordered, minlength=ny * nx)
+    first = np.concatenate(([0], np.cumsum(count)[:-1]))
+    table = np.full((ny * nx, int(count.max())), -1, dtype=np.int32)
+    table[ordered, np.arange(ordered.size) - first[ordered]] = order
+
+    mesh_lat, mesh_lon = np.meshgrid(lats, lons, indexing="ij")
+    py = ((mesh_lat - (south - pad)) / size).ravel()
+    px = ((mesh_lon - (west - pad_lon)) * shrink / size).ravel()
+    row, col = py.astype(int) + 1, px.astype(int) + 1
+    near_cells = np.zeros((points, NEIGHBOURS), dtype=np.int32)
+    near = np.full((points, NEIGHBOURS), np.inf, dtype=np.float32)
+    around = [(dy, dx) for dy in (-1, 0, 1) for dx in (-1, 0, 1)]
+    for start in range(0, points, 20000):  # in slices: a few MB at a time
+        part = slice(start, min(points, start + 20000))
+        found = []
+        for dy, dx in around:
+            r, c = row[part] + dy, col[part] + dx
+            ok = (r >= 0) & (r < ny) & (c >= 0) & (c < nx)
+            got = table[np.where(ok, r * nx + c, 0)]
+            found.append(np.where(ok[:, None], got, -1))
+        candidates = np.concatenate(found, axis=1)
+        dist = np.hypot(cy[candidates] - py[part][:, None], cx[candidates] - px[part][:, None])
+        dist = np.where(candidates < 0, np.inf, dist)
+        if candidates.shape[1] > NEIGHBOURS:
+            best = np.argpartition(dist, NEIGHBOURS - 1, axis=1)[:, :NEIGHBOURS]
+        else:
+            best = np.arange(candidates.shape[1])[None, :].repeat(candidates.shape[0], axis=0)
+        width = best.shape[1]
+        near_cells[part, :width] = position[np.maximum(np.take_along_axis(candidates, best, axis=1), 0)]
+        near[part, :width] = np.take_along_axis(dist, best, axis=1)
+    nearest = near.min(axis=1)
+    inside = nearest * size < 1.5 * spacing
+    # Relative to the nearest cell, so the weights never all round to nothing.
+    closest = np.where(np.isfinite(nearest), nearest, 0)[:, None]
+    reach = 0.7 * spacing / size
+    weights = np.where(np.isfinite(near), np.exp(-(near**2 - closest**2) / reach**2), 0)
+    total = weights.sum(axis=1, keepdims=True)
+    weights = (weights / np.where(total > 0, total, 1)).astype(np.float32)
+    return CellLayout(shape, runs, near_cells, weights, inside)
+
+
+def _layout_for(dataset: str, bbox: Sequence[float], size: int) -> CellLayout:
+    from app.dwd import icon_native  # noqa: PLC0415 - only for ICON's own grid
+
+    product = CELL_GRIDS.get(dataset)
+    if product is None:
+        raise SpatialError(f"{dataset} is on a grid of cells nobody has described")
+    grid = icon_native.grid(product, False)
+    if grid.latitude.size != size:
+        raise SpatialError(f"{dataset}: {size} cells, but DWD's {product} grid has {grid.latitude.size}")
+    key = f"{grid.uuid}:" + ",".join(f"{v:.3f}" for v in bbox)
+    return _layouts.get_or_fetch(key, 24 * 3600, lambda: cell_layout(grid.latitude, grid.longitude, bbox))
+
+
+def _read_cells(child: Any, layout: CellLayout) -> np.ndarray:
+    if not layout.runs:
+        return np.full(layout.shape, np.nan, dtype=np.float32)
+    values = np.concatenate([np.asarray(child[0:1, a:b], dtype=np.float32).ravel() for a, b in layout.runs])
+    out = (values[layout.cells] * layout.weights).sum(axis=1)
+    return np.where(layout.inside, out, np.nan).astype(np.float32).reshape(layout.shape)
+
+
 # ----------------------------------------------------------------- reading
 
 _readers_lock = threading.Lock()
@@ -347,6 +473,9 @@ def read(
             if name not in names:
                 continue
             child = reader.get_child_by_name(name)
+            if dataset in CELL_GRIDS:
+                out[name] = _read_cells(child, _layout_for(dataset, bbox, int(child.shape[-1])))[::-1]
+                continue
             grid = grid_of(crs, child.shape, laea)
             lats, lons = target_grid(bbox, grid.step_deg)
             mesh_lat, mesh_lon = np.meshgrid(lats, lons, indexing="ij")

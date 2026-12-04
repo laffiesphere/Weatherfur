@@ -94,6 +94,7 @@
       return;
     }
     card.hidden = false;
+    below(card);
     lines = info.contours !== false && lines;
     own = own || remembered();
     const kinds = FW_MAPPICK.kindsOf(offered(), info.order);
@@ -121,16 +122,20 @@
   }
 
   function picker() {
-    const order = FW_MAPPICK.kindsOf(offered(), info.order);
+    // Every parameter and every model (2026-12-04, the side column), the
+    // ones not here greyed out.
+    const order = info.all_kinds || FW_MAPPICK.kindsOf(offered(), info.order);
     FW_MAPPICK.render(
       $('dm-pick'),
       {
         kinds: order.map((key) => {
           const meta = info.kinds[key] || {};
-          return { key, label: NAMES[key] || key, group: meta.group || 'surface', note: meta.note || '' };
+          const group = meta.group || (info.kind_groups || {})[key] || 'surface';
+          return { key, label: NAMES[key] || key, group, note: meta.note || '', desk: Boolean(meta.desk_only) };
         }),
         kind,
-        models: FW_MAPPICK.modelsFor(offered(), kind),
+        offered: info.models || [],
+        catalogue: info.catalogue || [],
         model,
       },
       {
@@ -146,19 +151,28 @@
           const before = times()[step];
           model = id;
           own = id;
+          // A greyed model (without the parameter on show) brings its first own.
+          const chosen = offered().find((m) => m.id === id);
+          if (chosen) kind = FW_MAPPICK.kindFor(chosen, kind, info.order);
           try { localStorage.setItem('fw.desk.mapModel', id); } catch (e) { /* private mode */ }
           realign(before);
           picker();
           draw();
         },
       },
-      { model: 'Model', what: 'Parameter', groups: GROUPS }
+      {
+        model: 'Model',
+        what: 'Parameter',
+        groups: GROUPS,
+        why: {
+          not_offered: 'not switched on by the admin (Maps tab)',
+          outside: 'does not reach this event',
+          unavailable: 'not available right now',
+          lacks: 'no {what} in this model',
+          needs: 'No model here has it: the admin can switch it on (Maps tab).',
+        },
+      }
     );
-    // Which of them only the desk sees.
-    for (const button of $('dm-pick').querySelectorAll('[data-param]')) {
-      const meta = info.kinds[button.dataset.param] || {};
-      if (meta.desk_only) button.classList.add('is-desk-only');
-    }
   }
 
   function realign(before) {
@@ -325,6 +339,25 @@
     $('dm-play').textContent = on ? '❚❚' : '▶';
     $('dm-play').setAttribute('aria-pressed', String(on));
     if (on) next();
+  }
+
+  /* The quick desk's side column is sticky, and Chrome keeps a sticky box
+     inside its parent, not its grid row: a card as wide as the desk under the
+     form slid under it. So the maps (and the models card after it) move to a
+     block of their own below the desk (2026-12-04). */
+  function below(card) {
+    const main = $('app-view');
+    if (!main || !main.classList.contains('is-quick') || card.parentElement !== main) return;
+    let wrap = $('desk-below');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.id = 'desk-below';
+      wrap.className = 'console-main desk-below';
+      main.after(wrap);
+    }
+    wrap.append(card);
+    const models = $('desk-models');
+    if (models && models.parentElement === main) wrap.append(models);
   }
 
   function boot() {

@@ -202,6 +202,30 @@
             </div>
           </section>
 
+          <!-- The event's own colours (app/look.py), taken from its cover. -->
+          <section class="card ed-sec" id="sec-look">
+            <h2>Colours</h2>
+            <p class="note">How its page and its info kiosk look. The colours of the index (green to pink) always stay the same.</p>
+            <div class="seg-radio look-style" role="radiogroup" aria-label="Style">
+              <label><input type="radio" name="look_style" value=""><span>Weatherfur</span></label>
+              <label><input type="radio" name="look_style" value="accent"><span>Accents</span></label>
+              <label><input type="radio" name="look_style" value="tint"><span>Tinted</span></label>
+              <label><input type="radio" name="look_style" value="glow"><span>Glow</span></label>
+            </div>
+            <div id="look-fields" hidden>
+              <div class="look-row"><span class="look-k">Buttons and links</span><input type="color" name="look_accent" aria-label="Buttons and links: own colour"><span class="look-picks" data-for="look_accent"></span></div>
+              <div class="look-row" id="look-ground-row"><span class="look-k">Background</span><input type="color" name="look_ground" aria-label="Background: own colour"><span class="look-picks" data-for="look_ground"></span></div>
+              <p class="note" id="look-note"></p>
+              <div class="look-preview" id="look-preview">
+                <div class="press-group" role="group" aria-label="Preview by">
+                  <button type="button" data-look-theme="dark" class="active" aria-pressed="true">Dark mode</button>
+                  <button type="button" data-look-theme="light" aria-pressed="false">Light mode</button>
+                </div>
+                <div class="look-stage" id="look-stage"></div>
+              </div>
+            </div>
+          </section>
+
           <section class="card ed-sec" id="sec-place">
             <h2>Place</h2>
             <div class="place-map" id="place-map" role="application" aria-label="Map: click to place the event"></div>
@@ -262,7 +286,13 @@
 
           <section class="card ed-sec" id="sec-kiosk">
             <h2>Info kiosk</h2>
-            <p class="note">How the screens at the event show temperature, wind and time. <span class="info" tabindex="0" data-tip="&quot;Screen's own&quot; leaves it to the browser the kiosk runs in (°C, km/h and 24 h unless set there). A kiosk address with ?units=, ?wind= or ?clock= still wins.">i</span></p>
+            <p class="note">What the screens at the event show, and how they write temperature, wind and time. <span class="info" tabindex="0" data-tip="&quot;Screen's own&quot; leaves it to the browser the kiosk runs in (°C, km/h and 24 h unless set there). A kiosk address with ?view=simple, ?view=detailed, ?units=, ?wind= or ?clock= still wins.">i</span></p>
+            <div class="unit-rows">
+              <div class="unit-row"><span class="unit-k">Layout</span><span class="seg-radio">
+                <label><input type="radio" name="kiosk_view" value=""><span>Detailed</span></label>
+                <label><input type="radio" name="kiosk_view" value="simple"><span>Simple</span></label>
+              </span></div>
+            </div>
             <div class="unit-quick" role="group" aria-label="Quick choice">
               <button type="button" class="press is-small" data-units=",,">Each screen's own</button>
               <button type="button" class="press is-small" data-units="C,kmh,24">Europe <small>°C, km/h, 24 h</small></button>
@@ -319,6 +349,7 @@
               <a href="#sec-name">Name and link</a>
               <a href="#sec-dates">Dates</a>
               <a href="#sec-pictures">Pictures</a>
+              <a href="#sec-look">Colours</a>
               <a href="#sec-place">Place</a>
               <a href="#sec-stations">Weather stations</a>
               <a href="#sec-front">On the front page</a>

@@ -96,7 +96,7 @@
       water: 'Water in the air', waterNote: 'grams per kg of air',
       wet: 'Rainy days', wetNote: '1 mm or more',
       heavy: 'Heavy rain days', heavyNote: '10 mm or more',
-      wettest: 'Wettest hour of a year', wettestNote: 'typical, mm in one hour',
+      wettest: 'Wettest hour of a year', wettestNote: 'typical, in one hour',
       frost: 'Frost nights', frostNote: 'below 0 °C',
       perHundred: '{n} in 100',
       modelRange: 'models {a} to {b}',
@@ -211,7 +211,7 @@
       water: 'Wasser in der Luft', waterNote: 'Gramm pro kg Luft',
       wet: 'Regentage', wetNote: '1 mm oder mehr',
       heavy: 'Starkregentage', heavyNote: '10 mm oder mehr',
-      wettest: 'Nasseste Stunde eines Jahres', wettestNote: 'typisch, mm in einer Stunde',
+      wettest: 'Nasseste Stunde eines Jahres', wettestNote: 'typisch, in einer Stunde',
       frost: 'Frostnächte', frostNote: 'unter 0 °C',
       perHundred: '{n} von 100',
       modelRange: 'Modelle {a} bis {b}',
@@ -850,7 +850,7 @@
     if (kind === 'temp') return temp(v);
     if (kind === 'share') return S('perHundred', { n: pct(v) });
     if (kind === 'amount') return `${dec(num(v))} g/kg`;
-    return `${dec(num(v))} mm`;
+    return EFW_I18N.getRain() === 'in' ? EFW_I18N.rain(num(v)) : `${dec(num(v))} mm`;
   }
 
   function factBars(result) {
@@ -867,7 +867,7 @@
       const max = Math.max.apply(null, values.map((v) => Math.abs(v || 0))) || 1;
       const row = el('div', 'cl-bar-row');
       const name = el('p', 'cl-bar-name', S(fact.name));
-      name.append(el('small', null, S(`${fact.name}Note`)));
+      name.append(el('small', null, EFW_I18N.rainText(S(`${fact.name}Note`))));
       row.append(name);
       order.forEach((k, n) => {
         const line = el('div', `cl-bar is-${k}`);
@@ -946,7 +946,7 @@
       if (fact.optional && values.every((v) => !v || v < 0.005)) continue;
       const tr = el('tr');
       const name = el('td', 'cl-fact-name', S(fact.name));
-      name.append(el('small', null, S(`${fact.name}Note`)));
+      name.append(el('small', null, EFW_I18N.rainText(S(`${fact.name}Note`))));
       tr.append(name);
       order.forEach((key, i) => {
         const td = el('td', `is-${key}`, factValue(fact.kind, values[i]));

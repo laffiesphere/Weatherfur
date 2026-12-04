@@ -1,0 +1,423 @@
+/* Event page, 2026-11-30 (the user): easier to read.
+   - The band's name ("Excellent") and its advice on a plain ground, so they
+     read on any score colour.
+   - "During the event" without its big frame: only the day rows, each on its
+     own glass.
+   - The simple view (app.js, easyView): the hours in one row to slide and
+     day by day as one number with the band's name, nothing else.
+   Loaded last on index.html, so these win over style.css and overview.css. */
+
+/* ---------- The band's name and its advice on one plain ground ---------- */
+
+.fsi-card .fsi-text {
+  padding: 0.55rem 0.85rem 0.65rem;
+  border-radius: 14px;
+  background: var(--card-solid);
+  color: var(--text);
+  border: 1px solid color-mix(in srgb, #000 18%, transparent);
+}
+.fsi-card .fsi-label { color: var(--text-strong); }
+.fsi-card .fsi-advice { opacity: 1; }
+
+/* ---------- The mascot over the card, moving nothing (2026-12-04) ----------
+   It used to push the card down to make room for its ears, so the card's top
+   no longer met the one beside it. */
+
+.fsi-card { margin-top: 0; }
+/* Room for "Back to now" at all times: picking an hour moves nothing. */
+.fsi-head { min-height: 1.75rem; }
+.mascot { top: calc(var(--mascot-size) * -0.2); }
+
+/* ---------- "During the event" without its frame ---------- */
+
+.days-card {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.days-card .card-head { padding: 0 0.25rem; margin-bottom: 0.55rem; }
+.days-card .days { gap: 0.55rem; }
+.days-card .day {
+  background: var(--card);
+  box-shadow: var(--glass-rim), var(--shadow);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+}
+.days-card .day.is-open {
+  background: color-mix(in srgb, var(--tint) 13%, var(--card));
+}
+.days-card > .bring,
+.days-card > .ev-longrange { padding: 0 0.25rem; }
+
+/* ---------- Simple or detailed ---------- */
+
+/* One toolbar, one kind of switch: flat, the same height, nothing shouting. */
+.ev-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem 0.7rem; margin: 0 0 0.9rem; }
+.ev-tools[hidden], body[data-page='radar'] .ev-tools, body[data-page='maps'] .ev-tools { display: none; }
+.ev-tools > .now-switch { margin-right: auto; }
+.no-forecast .now-switch, body[data-page='crystal'] .now-switch { display: none; }
+.now-switch, .view-pair { display: inline-flex; align-items: center; gap: 0.6rem; }
+.tool-k { font-size: 0.85rem; font-weight: 700; color: var(--muted); }
+.ev-tools .suit-bar { margin: 0; flex-wrap: nowrap; gap: 0.35rem; }
+.ev-tools .suit-bar-k { display: none; }
+.ev-tools .press-group,
+.ev-tools .suit-bar .suit-presets,
+.rg-bar .press-group {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 2px;
+  height: 2.2rem;
+  padding: 3px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  box-shadow: none;
+}
+.ev-tools .press-group > button,
+.ev-tools .suit-bar .suit-presets button,
+.ev-tabrow .suit-bar .suit-presets button,
+.rg-bar .press-group > button {
+  border: 0;
+  border-radius: 999px;
+  padding: 0 0.8rem;
+  background: none;
+  box-shadow: none;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+.ev-tools .press-group > button:hover,
+.ev-tools .suit-bar .suit-presets button:hover { color: var(--text-strong); }
+.ev-tools .press-group > button.active,
+.ev-tools .suit-bar .suit-presets button.active,
+.ev-tabrow .suit-bar .suit-presets button.active,
+.rg-bar .press-group > button.active { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
+/* The whole figure, behind its icon. */
+.ev-tools .suit-bar .suit-customise.suit-outfit-btn {
+  width: 2.2rem;
+  height: 2.2rem;
+  padding: 0;
+  justify-content: center;
+  border: 0;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+.ev-tools .suit-customise-label { display: none; }
+.ev-tools > .suit-body, .ev-tools > .suit-figure { flex-basis: 100%; }
+
+/* What the simple view leaves out: the points lost, the readings beyond the
+   sky and the temperature, why the score is what it is. */
+.page.is-easy #fsi-costs,
+.page.is-easy #venue,
+.page.is-easy .fsi-cond .cond-grid,
+.page.is-easy #fsi-why { display: none; }
+.page.is-easy .fsi-cond .conditions { grid-template-columns: 1fr; }
+
+/* The weather of the hour: the sky, the temperature, the rain. */
+.cond-rain { display: none; }
+.page.is-easy .cond-text { display: none; }
+.page.is-easy .cond-lead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.2rem;
+}
+.page.is-easy .cond-icon { font-size: 4rem; }
+.page.is-easy .cond-rain:not([hidden]) {
+  display: inline;
+  font-size: 1.7rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text-strong);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.page.is-easy .cond-lead .source { margin: 0 0 0 auto; }
+
+/* The hours: one row to slide left and right, no boxes. */
+.easy-hours { position: relative; }
+.easy-hours .empty { margin: 0; color: var(--muted); }
+
+.hours-row {
+  display: flex;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  margin-inline: -0.4rem;
+  padding-block: 0.2rem;
+}
+.hours-row::-webkit-scrollbar { display: none; }
+
+.easy-hour {
+  flex: 0 0 4.7rem;
+  scroll-snap-align: start;
+  display: grid;
+  grid-template-rows: 0.8rem 1.1rem 3.2rem 1.5rem 1.5rem auto;
+  justify-items: center;
+  align-items: center;
+  gap: 0.2rem;
+  margin: 0;
+  padding: 0.45rem 0.2rem 0.55rem;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+}
+button.easy-hour { cursor: pointer; }
+button.easy-hour:hover { background: color-mix(in srgb, var(--text) 7%, transparent); }
+button.easy-hour:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.easy-hour.is-selected { box-shadow: inset 0 0 0 2px var(--accent); }
+.easy-hour.is-new-day { margin-left: 0.5rem; }
+.easy-newday {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+  line-height: 1;
+}
+.easy-when { font-size: 0.82rem; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.easy-sky { font-size: 2.7rem; line-height: 1; }
+.easy-temp { font-size: 1.2rem; font-weight: 700; line-height: 1; color: var(--text-strong); font-variant-numeric: tabular-nums; }
+
+/* How far along the row is, and that there is more of it. */
+.slide-bar {
+  position: relative;
+  height: 5px;
+  margin: 0.7rem 0 0.2rem;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+  cursor: pointer;
+}
+.slide-bar i {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  min-width: 2rem;
+  border-radius: inherit;
+  background: var(--accent);
+  cursor: grab;
+  touch-action: none;
+}
+/* Easier to catch than five pixels. */
+.slide-bar::before, .slide-bar i::before { content: ''; position: absolute; inset: -9px 0; }
+.slide-bar.is-whole { visibility: hidden; }
+@media (hover: hover) { .hours-row { cursor: grab; } }
+.hours-row.is-pulled { cursor: grabbing; scroll-snap-type: none; user-select: none; }
+.hours-row.is-pulled * { pointer-events: none; }
+
+.easy-score {
+  display: inline-block;
+  min-width: 2.7em;
+  padding: 0.14rem 0.4rem;
+  border-radius: 8px;
+  background: var(--c);
+  color: var(--ink);
+  font-size: 1.05rem;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.easy-score.is-empty { background: var(--surface-2); color: var(--muted); }
+
+/* The days: one row each, nothing to open. */
+.easy-day {
+  display: grid;
+  grid-template-columns: minmax(6.5rem, 0.7fr) minmax(0, 1.8fr) 5.2rem;
+  grid-template-areas:
+    'when parts temps'
+    'pill pill pill';
+  align-items: center;
+  gap: 0 1rem;
+  padding: 0.75rem 1rem 0.9rem;
+}
+.easy-day .when { align-self: center; }
+.easy-day .when .name { font-size: 1.15rem; }
+.easy-parts { grid-area: parts; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.easy-part { display: grid; justify-items: center; gap: 0.1rem; min-width: 0; }
+.easy-part + .easy-part { border-left: 1px solid var(--glass-edge); }
+.easy-part-sky { font-size: 2.7rem; line-height: 1; min-height: 1.15em; display: grid; place-items: center; }
+.easy-part small { font-size: 0.74rem; color: var(--muted); }
+.easy-part.is-empty, .easy-part.is-over { opacity: 0.4; }
+.easy-day .easy-temps {
+  grid-area: temps;
+  justify-self: end;
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.easy-temps .hi { font-size: 1.5rem; line-height: 1.1; color: var(--text-strong); }
+.easy-temps .lo { font-size: 1.05rem; font-weight: 700; color: var(--muted); }
+.easy-day .day-pill { margin-top: 0.65rem; height: 12px; }
+
+/* One column: the toolbar's right end is over the mascot, which keeps below it. */
+@media (max-width: 1179px) { .mascot { top: -0.4rem; } }
+@media (max-width: 640px) {
+  .easy-hour { flex-basis: 4.2rem; }
+  .page.is-easy .cond-lead { justify-content: space-between; gap: 0.6rem 0.4rem; }
+  .page.is-easy .cond-icon { font-size: 3.2rem; }
+  .page.is-easy .cond-temp { font-size: 2.2rem; }
+  .page.is-easy .cond-rain:not([hidden]) { font-size: 1.3rem; }
+  .easy-day .when .date { font-size: 0.62rem; letter-spacing: 0.02em; }
+  .easy-part .rain-chip { padding-inline: 0.3rem; font-size: 0.68rem; }
+  .page.is-easy .cond-lead .source { margin: 0; }
+  .easy-day { grid-template-columns: 4.7rem minmax(0, 1fr) 2.6rem; gap: 0 0.4rem; padding: 0.65rem 0.75rem 0.8rem; }
+  .easy-day .when .name { font-size: 0.86rem; }
+  .easy-part-sky { font-size: 2.1rem; }
+  .easy-part small { font-size: 0.6rem; }
+  .ev-jump .press { flex-basis: 8rem; padding-inline: 0.5rem; font-size: 0.85rem; }
+  .easy-temps .hi { font-size: 1.25rem; }
+  .easy-day .easy-temps { display: grid; justify-items: end; gap: 0; }
+}
+
+/* ---------- The small maps (minimaps.js, 2026-12-04) ---------- */
+.mini-maps[hidden], .mini-map[hidden] { display: none; }
+#mini-maps { order: 6; margin-bottom: 1rem; }
+.mini-maps-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
+.mini-map {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid var(--glass-edge);
+  background: var(--map-bg, var(--card-solid));
+  color: var(--text-strong);
+  text-decoration: none;
+}
+.mini-map.is-radar,
+.mini-maps-grid > :nth-child(2):last-child { grid-column: 1 / -1; }
+.mini-map-view { height: 10.5rem; background: none; pointer-events: none; }
+.mini-map.is-radar .mini-map-view { height: 12.5rem; }
+a.mini-map:hover { border-color: var(--accent); }
+a.mini-map:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mini-map-name {
+  position: absolute;
+  z-index: 500;
+  left: 0.5rem;
+  bottom: 0.5rem;
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  padding: 0.15rem 0.6rem 0.2rem;
+  border-radius: 8px;
+  background: var(--card-solid);
+  font-size: 0.85rem;
+}
+.mini-map-name small { color: var(--muted); font-variant-numeric: tabular-nums; }
+.mini-station b {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 0.05rem 0.4rem;
+  border-radius: 7px;
+  border: 2px solid var(--c);
+  background: var(--card-solid);
+  color: var(--text-strong);
+  font-size: 0.82rem;
+  line-height: 1.25;
+}
+.mini-maps-credit { margin: 0.4rem 0.2rem 0; font-size: 0.68rem; line-height: 1.35; color: var(--muted); }
+
+/* ---------- Rain, the bluer the likelier (app.js, rainChip) ---------- */
+.rain-chip {
+  padding: 0.12rem 0.42rem;
+  border-radius: 999px;
+  background: var(--r, transparent);
+  font-size: 0.75rem;
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.rain-chip.is-none { visibility: hidden; }
+.rain-chip.is-wet { color: var(--ink-dark); }
+.easy-part .rain-chip { margin-top: 0.15rem; }
+
+/* The day's date, and under it which day of the event it is. */
+.day .when .date .role, .easy-day .when .role { display: block; }
+
+/* ---------- "Right now", above the index card, outside it ---------- */
+.now-switch button:disabled { opacity: 0.4; cursor: not-allowed; }
+/* The drop is the pill's own blue: darker, or it is gone. */
+.rain-chip.is-wet .drop { filter: brightness(0.55) saturate(1.6); }
+/* Room for three lines of advice beside the number, so going from measured to
+   forecast, or picking an hour, moves nothing under the card. */
+@media (min-width: 1180px) {
+  .fsi-card .fsi-text { min-height: 7.7rem; display: grid; align-content: center; box-sizing: border-box; }
+}
+
+/* Phone: both switches on one line. */
+@media (max-width: 759px) {
+  .ev-tools { flex-wrap: nowrap; justify-content: space-between; gap: 0.4rem; }
+  .tool-k { display: none; }
+  .ev-tools .press-group > button { padding-inline: 0.62rem; font-size: 0.8rem; }
+}
+
+/* The badge is a button: to the other of the two, or back to now. */
+button.source { font-family: inherit; color: inherit; cursor: pointer; }
+button.source:disabled { cursor: default; opacity: 1; }
+button.source:not(:disabled):hover { filter: brightness(1.2); }
+button.source:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.source.is-measured { border: 1.5px solid transparent; }
+button.source.is-forecast { background: none; }
+button.source:not(:disabled)::after { content: '⇄'; margin-left: 0.1rem; font-weight: 800; opacity: 0.75; }
+button.source.is-picked::after { content: '✕'; }
+
+/* ---------- What the colours mean ---------- */
+.fsi-info { position: relative; display: inline-flex; }
+.fsi-info-btn {
+  width: 1.35rem;
+  height: 1.35rem;
+  padding: 0;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  font: italic 800 0.85rem/1 Georgia, serif;
+  cursor: pointer;
+}
+.fsi-info-btn:hover, .fsi-info-btn[aria-expanded='true'] { color: var(--accent); }
+.fsi-info-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fsi-info-card {
+  position: absolute;
+  z-index: 600;
+  right: 0;
+  bottom: calc(100% + 0.6rem);
+  width: min(23rem, calc(100vw - 3rem));
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--glass-edge);
+  border-radius: 14px;
+  background: var(--card-solid);
+  color: var(--text);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 45%);
+  font-size: 0.86rem;
+  line-height: 1.4;
+}
+.fsi-info-card[hidden] { display: none; }
+.fsi-info-card > b { font-size: 1rem; color: var(--text-strong); }
+.fsi-info-card p { margin: 0.35rem 0 0.6rem; }
+.fsi-info-card ul { list-style: none; margin: 0 0 0.6rem; padding: 0; display: grid; gap: 0.4rem; }
+.fsi-info-card li { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); gap: 0.6rem; align-items: start; }
+.fsi-info-band { border-radius: 7px; background: var(--c); color: var(--ink); font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
+/* The legend is the card's last line: its card must not be cut off by it. */
+#forecast-card { overflow: visible; }
+@media (max-width: 759px) { .fsi-info { position: static; } .fsi-info-card { right: 1rem; left: 1rem; width: auto; bottom: 3rem; } #forecast-card { position: relative; } }
+.fsi-info-card.is-below { bottom: auto; top: calc(100% + 0.6rem); }
+.page.is-easy .cond-lead { gap: 0.5rem 0.9rem; }
+.page.is-easy .cond-lead .source { font-size: 0.76rem; padding-inline: 0.5rem; }
+/* The open card over the days under it. */
+#forecast-card:has(.fsi-info-card:not([hidden])) { z-index: 5; }
+/* The outfit's figure: a row of its own under the switches. */
+.ev-tools > .suit-body { order: 9; flex: 0 0 100%; }
+.ev-tools:has(> .suit-body:not([hidden])) { flex-wrap: wrap; }
+@media (max-width: 759px) { .ev-tools .press-group > button { padding-inline: 0.5rem; } }

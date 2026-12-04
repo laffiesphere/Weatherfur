@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="/overview.css">
   <link rel="stylesheet" href="/press.css">
   <link rel="stylesheet" href="/longrange.css">
+  <link rel="stylesheet" href="/easy.css">
 </head>
 <body class="event-page">
 <!-- The colour behind everything. Six blobs, coloured in theme.css. -->
@@ -120,11 +121,29 @@
        DWD's, with their name, never mistaken for an official one. -->
   <section id="furcaster-warnings" class="fc-warnings" aria-label="Warnings from the furcasters" hidden></section>
 
-  <!-- Who the scores are for, over the forecast and the crystal ball alike
-       (2026-11-24); "Customise" is a button of its own beside the presets. -->
-  <div class="suit-bar" id="suit-bar" hidden>
-    <span class="suit-bar-k" data-i18n="ev.scoredFor">Scored for</span>
-    <div id="ev-suit-picker"></div>
+  <!-- What shows below and how, in one row of one kind (2026-12-04): the index
+       card's "right now", who the scores are for, simple or detailed. Over the
+       forecast, the crystal ball and the climate alike. On a phone the outfit
+       sits beside the tabs (app.js, initSuit). -->
+  <div class="ev-tools" id="ev-tools" hidden>
+    <span class="now-switch">
+      <span class="tool-k" id="now-label" data-i18n="now.switch">Right now</span>
+      <span class="press-group" id="now-switch" role="radiogroup" aria-labelledby="now-label">
+        <button type="button" role="radio" data-now="measured" data-i18n="now.measured">Measured</button>
+        <button type="button" role="radio" data-now="forecast" data-i18n="now.forecast">Forecast</button>
+      </span>
+    </span>
+    <div class="suit-bar" id="suit-bar" hidden>
+      <span class="suit-bar-k" data-i18n="ev.scoredFor">Scored for</span>
+      <div id="ev-suit-picker"></div>
+    </div>
+    <span class="view-pair">
+      <span class="visually-hidden" id="view-label" data-i18n="view.label">View</span>
+      <span class="press-group" id="view-switch" role="radiogroup" aria-labelledby="view-label">
+        <button type="button" role="radio" data-view="easy" data-i18n="view.easy">Simple</button>
+        <button type="button" role="radio" data-view="full" data-i18n="view.full">Detailed</button>
+      </span>
+    </span>
   </div>
 
   <!-- ================================================== page: forecast -->
@@ -146,7 +165,6 @@
     <section class="card fsi-card" id="fsi-card" aria-labelledby="fsi-heading">
       <div class="fsi-head">
         <h2 id="fsi-heading">Fursuiting Index</h2>
-        <button type="button" class="back-to-now" id="fsi-back" hidden data-i18n="fsi.backToNow">Back to now</button>
       </div>
 
       <div class="fsi-top">
@@ -170,9 +188,10 @@
           <div class="cond-lead">
             <span class="cond-icon" id="cond-icon" aria-hidden="true"></span>
             <span class="cond-temp" id="cond-temp"></span>
+            <span class="cond-rain" id="cond-rain" hidden></span>
             <span class="cond-text" id="cond-text"></span>
             <!-- Measured at, or forecast for: with the readings it is about. -->
-            <span class="source" id="fsi-source"></span>
+            <button type="button" class="source" id="fsi-source"></button>
           </div>
           <dl class="cond-grid" id="now"></dl>
         </div>
@@ -205,7 +224,7 @@
     <!-- A phone (2026-11-30): under the index, the way on to the next hours
          and the event's days (app.js, renderJumps). Hidden on wider screens. -->
     <nav class="ev-jump" id="ev-jump" hidden>
-      <a class="press" href="#forecast-card" data-jump="forecast-card" data-i18n="ev.jumpNext">Next 24 hours</a>
+      <a class="press" href="#forecast-card" data-jump="forecast-card" id="jump-hours">Next 24 hours</a>
       <a class="press" href="#days-card" data-jump="days-card" data-i18n="ev.jumpDays">During the event</a>
     </nav>
     <!-- What to bring, as a card of its own under the index while the "next
@@ -217,6 +236,8 @@
       </div>
       <p class="bring bring-list" id="bring-list"></p>
     </section>
+    <!-- The radar, a model map and the stations around, small (minimaps.js). -->
+    <section class="mini-maps" id="mini-maps" hidden></section>
     </div>
     <div class="ev-col ev-col-main">
     <!-- Says why there is no forecast yet, or no more: too early (the forecast
@@ -231,9 +252,14 @@
          line over the bars is the temperature. -->
     <section class="card forecast-card" id="forecast-card" aria-labelledby="forecast-heading">
       <div class="card-head">
-        <h2 id="forecast-heading" data-i18n="fsi.forecastHeading">Forecast, next 24 hours</h2>
+        <!-- Before the event its first hours, from its start; once it has
+             started the next 24 hours (2026-11-30, app.js hourWindow). -->
+        <h2 id="forecast-heading">Forecast, next 24 hours</h2>
       </div>
       <div class="timeline" id="timeline" role="group" aria-label="Hourly fursuiting index for the next 24 hours"></div>
+      <!-- The simple view: every hour to the event's end in one row, to slide
+           left and right (app.js, renderEasyHours). -->
+      <div class="easy-hours" id="easy-hours" role="group" hidden></div>
       <!-- What made each hour's score: a row per part, in the same columns
            as the bars (app.js, renderParts). -->
       <div class="parts-grid" id="parts-grid" hidden></div>
@@ -277,9 +303,10 @@
   <!-- ===================================================== page: radar -->
   <div class="page" data-page="radar" hidden>
     <section class="card map-card" aria-labelledby="radar-heading">
-      <div class="card-head">
+      <div class="card-head radar-head">
         <h2 id="radar-heading" data-i18n="radar.heading">Rain radar</h2>
         <p class="card-note" id="radar-status"></p>
+        <label id="lightning-switch" hidden><input type="checkbox" id="toggle-lightning"> <svg class="lightning-mark" viewBox="-6 -9 12 18" aria-hidden="true"><path d="M1.5-7-4 1h3.5l-1 6L4-1.5H.5z"/></svg> <span data-i18n="radar.lightning">Lightning</span></label>
       </div>
       <div id="map" class="map"></div>
       <p class="radar-controls">
@@ -292,6 +319,7 @@
           <span data-i18n="radar.heavy">heavy</span>
         </span>
       </p>
+      <p class="card-note lightning-note" id="lightning-note" hidden></p>
       <p class="card-note radar-none" id="radar-none" data-i18n="radar.none" hidden>No rain radar covers this place yet.</p>
     </section>
   </div>
@@ -376,11 +404,18 @@
         <button type="button" data-wind="kn">kn</button>
       </span>
     </span>
+    <span class="pair">
+      <span class="k" data-i18n="footer.rain">Rain</span>
+      <span role="group" id="rain-switch" aria-label="Rain unit">
+        <button type="button" data-rain="mm">mm</button>
+        <button type="button" data-rain="in">in</button>
+      </span>
+    </span>
   </p>
 </div>
   <div class="footer-grid">
     <div class="footer-brand">
-      <p class="footer-name"><span class="brand-mark" aria-hidden="true"></span><span>Weather<b>fur</b></span></p>
+      <p class="footer-name"><span class="brand-mark" aria-hidden="true"></span><span>Powered by Weather<b>fur</b></span></p>
       <p><span data-i18n="footer.builtBy">Built by</span> <strong>Laffie @laffiesphere</strong></p>
       <p class="footer-discord" data-discord-wrap hidden><a data-discord href="#" target="_blank" rel="noopener noreferrer"><svg class="footer-discord-logo" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg><span data-i18n="footer.joinDiscord">Join our Discord</span></a></p>
     </div>
@@ -424,9 +459,12 @@
 <script src="/europe.js"></script>
 <script src="/tips.js"></script>
 <script src="/longrange.js"></script>
+<script src="/regimes.js"></script>
 <script src="/mappick.js"></script>
 <script src="/fieldlayer.js"></script>
 <script src="/mapcredit.js"></script>
+<script src="/lightning.js"></script>
+<script src="/minimaps.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

@@ -747,6 +747,7 @@
     form.kiosk_units.value = String(kiosk.units || '').toUpperCase();
     form.kiosk_wind.value = String(kiosk.wind || '').toLowerCase();
     form.kiosk_clock.value = String(kiosk.clock || '');
+    form.kiosk_view.value = kiosk.view === 'simple' ? 'simple' : '';
     // A value the buttons do not know (a hand edit) shows as unset.
     for (const name of ['kiosk_units', 'kiosk_wind', 'kiosk_clock']) {
       if (!Array.prototype.some.call(form[name], (radio) => radio.checked)) form[name].value = '';
@@ -771,6 +772,7 @@
     form.cover_focus.value = cover.focus !== undefined ? cover.focus : 50;
     form.cover_credit.value = cover.credit || '';
     for (const kind of ['logo', 'cover']) showPic(kind, null);
+    openLook(e.look || {});
 
     const loc = e.location || {};
     form.latitude.value = loc.latitude !== undefined ? loc.latitude : '';
@@ -1040,6 +1042,7 @@
       });
       pics[kind] = result.url;
       showPic(kind, result);
+      if (kind === 'cover') lookSuggest();
       touched();
     } catch (problem) {
       line.textContent = `Not taken: ${problem.message}`;
@@ -1079,6 +1082,7 @@
     box.querySelector('.pic-remove').addEventListener('click', () => {
       pics[kind] = '';
       showPic(kind, null);
+      if (kind === 'cover') lookSuggest();
       touched();
     });
   }
@@ -1151,6 +1155,144 @@
     upload(kind, named);
     $(`pic-${kind}`).scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   });
+
+  /* ---------- its own colours (2026-12-04) ----------
+     A style and two colours, suggested from the cover photo. The preview is
+     the event's real page in a frame, wearing what the server makes of the
+     pick (app/look.py); nothing is saved until Save. */
+
+  const look = { picks: null, asked: 0, drawn: 0, chosen: false, frame: null, theme: 'dark', css: '' };
+  const LOOK_NAMES = { average: 'Average', bright: 'Bright parts', dark: 'Dark parts' };
+
+  function openLook(saved) {
+    form.look_style.value = saved.style || '';
+    if (!Array.prototype.some.call(form.look_style, (radio) => radio.checked)) form.look_style.value = '';
+    look.chosen = Boolean(saved.accent);
+    form.look_accent.value = saved.accent || '#6fa8ff';
+    form.look_ground.value = saved.ground || saved.accent || '#5b7fbf';
+    look.theme = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+    look.frame = null;
+    look.css = '';
+    $('look-stage').replaceChildren();
+    lookTheme(look.theme);
+    lookSuggest();
+    showLook();
+  }
+
+  async function lookSuggest() {
+    const asked = ++look.asked;
+    look.picks = null;
+    let why = 'Add a cover photo under Pictures to get colours from it.';
+    if (pics.cover) {
+      try {
+        const found = await api(`/look/suggest?image=${encodeURIComponent(pics.cover)}`);
+        if (asked !== look.asked) return;
+        look.picks = found;
+        why = 'These colours come from the cover photo. How light or dark they end up is set so the text stays readable.';
+      } catch (problem) {
+        if (asked !== look.asked) return;
+        why = problem.message;
+      }
+    }
+    $('look-note').textContent = why;
+    lookDefaults();
+    lookPicks();
+    showLook();
+  }
+
+  /** Until somebody picks, the colours follow the cover. */
+  function lookDefaults() {
+    if (look.chosen || !look.picks || !look.picks.accent) return;
+    form.look_accent.value = look.picks.accent;
+    form.look_ground.value = look.picks.ground;
+  }
+
+  function lookPicks() {
+    const found = look.picks || {};
+    const list = (found.strong || []).map((colour) => [colour, 'Strong colour']);
+    for (const key of Object.keys(LOOK_NAMES)) if (found[key]) list.push([found[key], LOOK_NAMES[key]]);
+    for (const host of document.querySelectorAll('.look-picks')) {
+      host.replaceChildren(...list.map(([colour, name]) => {
+        const swatch = el('button', 'look-pick');
+        swatch.type = 'button';
+        swatch.style.background = colour;
+        swatch.dataset.colour = colour;
+        swatch.title = `${name} ${colour}`;
+        swatch.setAttribute('aria-label', `${name} ${colour}`);
+        swatch.addEventListener('click', () => {
+          form[host.dataset.for].value = colour;
+          look.chosen = true;
+          showLook();
+          touched();
+        });
+        return swatch;
+      }));
+    }
+  }
+
+  async function showLook() {
+    const style = form.look_style.value;
+    $('look-fields').hidden = !style;
+    $('look-ground-row').hidden = style === 'accent';
+    for (const swatch of document.querySelectorAll('.look-pick')) {
+      const on = form[swatch.parentNode.dataset.for].value === swatch.dataset.colour;
+      swatch.setAttribute('aria-pressed', String(on));
+    }
+    $('look-preview').hidden = !style || state.isNew;
+    if (!style || state.isNew) return;
+    const drawn = ++look.drawn;
+    const query = `style=${style}&accent=${encodeURIComponent(form.look_accent.value)}&ground=${encodeURIComponent(form.look_ground.value)}`;
+    try {
+      const made = await api(`/look/css?${query}`);
+      if (drawn !== look.drawn) return;
+      look.css = made.css;
+    } catch (problem) {
+      return; // the preview keeps the last one
+    }
+    if (!look.frame) {
+      look.frame = el('iframe', 'look-frame');
+      look.frame.title = 'Preview of the event page';
+      look.frame.tabIndex = -1;
+      look.frame.addEventListener('load', dressFrame);
+      look.frame.src = `/e/${encodeURIComponent(state.editing.slug)}`;
+      $('look-stage').append(look.frame);
+    }
+    dressFrame();
+  }
+
+  function dressFrame() {
+    const page = look.frame && look.frame.contentDocument;
+    if (!page || !page.head) return;
+    let sheet = page.getElementById('event-look');
+    if (!sheet) {
+      sheet = page.createElement('style');
+      sheet.id = 'event-look';
+      page.head.append(sheet);
+    }
+    sheet.textContent = look.css;
+    if (look.theme === 'light') page.documentElement.setAttribute('data-theme', 'light');
+    else page.documentElement.removeAttribute('data-theme');
+  }
+
+  function lookTheme(theme) {
+    look.theme = theme;
+    for (const button of document.querySelectorAll('[data-look-theme]')) {
+      const on = button.dataset.lookTheme === theme;
+      button.classList.toggle('active', on);
+      button.setAttribute('aria-pressed', String(on));
+    }
+    dressFrame();
+  }
+  for (const button of document.querySelectorAll('[data-look-theme]')) {
+    button.addEventListener('click', () => lookTheme(button.dataset.lookTheme));
+  }
+  for (const radio of form.look_style) radio.addEventListener('change', showLook);
+  for (const name of ['look_accent', 'look_ground']) {
+    form[name].addEventListener('input', () => {
+      look.chosen = true;
+      showLook();
+    });
+  }
 
   /* ---------- the map ---------- */
 
@@ -1712,6 +1854,7 @@
     setOrDrop(kiosk, 'units', form.kiosk_units.value);
     setOrDrop(kiosk, 'wind', form.kiosk_wind.value);
     setOrDrop(kiosk, 'clock', form.kiosk_clock.value);
+    setOrDrop(kiosk, 'view', form.kiosk_view.value);
     if (Object.keys(kiosk).length) e.kiosk = kiosk;
     else delete e.kiosk;
 
@@ -1736,6 +1879,11 @@
       e.cover = cover;
     } else {
       delete e.cover;
+    }
+    if (form.look_style.value) {
+      e.look = { style: form.look_style.value, accent: form.look_accent.value, ground: form.look_ground.value };
+    } else {
+      delete e.look;
     }
     setOrDrop(e, 'sample', form.sample.checked);
     // A sample previews unless told not to; anything else only when asked.
@@ -1818,6 +1966,7 @@
       $('editor-title').textContent = entry.name || entry.slug;
       state.baseline = JSON.stringify(collect());
       touched();
+      showLook(); // a new event has a page to preview now
       const check = result.checked || {};
       say(message, `Saved. ${check.error ? `Note: ${check.error}` : 'The site shows it from now on.'}`, check.error ? 'warn' : 'ok');
       if (!$('editor-raw').hidden) $('editor-raw').textContent = JSON.stringify(entry, null, 2);

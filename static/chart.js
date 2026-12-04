@@ -163,7 +163,8 @@ window.EFW = (function () {
    *
    * @param options   labelEvery - show the hour under every Nth bar
    *                  markNow    - grey out elapsed hours and draw the now line
-   *                  icons      - draw the weather icon above each bar
+   *                  icons      - draw the weather icon above each bar; 'svg' for
+   *                               the site's own pictures instead of emoji
    *                  onSelect   - called with (entry, index) when a bar is picked
    *                  selected   - ISO time of the bar to show as picked
    *                  emptyLabel - tooltip for an hour with no forecast
@@ -241,7 +242,8 @@ window.EFW = (function () {
       if (icons && entry.icon && index % iconEvery === 0) {
         const glyph = document.createElement('span');
         glyph.className = 'wx';
-        glyph.textContent = entry.icon;
+        if (icons === 'svg') paintSky(glyph, entry.icon);
+        else glyph.textContent = entry.icon;
         column.append(glyph);
       }
 
@@ -757,7 +759,45 @@ window.EFW = (function () {
     }
   }
 
+  /* The server names the sky with an emoji; every system draws those its own
+     way. These are the same picture everywhere (Meteocons by Bas Milius, MIT,
+     static/icons/weather). An emoji without one stays an emoji. */
+  const SKY = {
+    '☀': 'clear-day',
+    '🌙': 'clear-night',
+    '🌤': 'mostly-clear-day',
+    '⛅': 'partly-cloudy-day',
+    '☁': 'overcast',
+    '🌫': 'fog',
+    '🧊': 'sleet',
+    '🌦': 'partly-cloudy-day-rain',
+    '🌧': 'overcast-rain',
+    '🌨': 'overcast-snow',
+    '❄': 'snow',
+    '⛈': 'thunderstorms-overcast-rain',
+  };
+
+  /** Put the sky into ``host``; it is as large as the host's text. */
+  function paintSky(host, icon, text) {
+    if (!host) return host;
+    host.textContent = '';
+    const name = SKY[String(icon || '').replace(/\uFE0F/g, '')];
+    if (!name) {
+      host.textContent = icon || '';
+      return host;
+    }
+    const img = document.createElement('img');
+    img.className = 'sky-img';
+    img.src = `/icons/weather/${name}.svg`;
+    img.alt = text || '';
+    img.draggable = false;
+    if (text) host.title = text;
+    host.append(img);
+    return host;
+  }
+
   return {
+    paintSky,
     scoreColor,
     tempColor,
     rainColor,

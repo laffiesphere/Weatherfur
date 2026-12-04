@@ -233,6 +233,41 @@ class Warnings(BaseModel):
     meta: Meta
 
 
+class FurcasterWarning(BaseModel):
+    id: str = Field(description="Stays the same when the warning is changed")
+    updated: AwareDatetime = Field(description="Moves with every change: notify again when it does")
+    level: str = Field(description="Traffic light: green, yellow or red", examples=["yellow"])
+    level_label: str = Field(examples=["Take care"])
+    color: str
+    kind: str = Field(examples=["thunderstorm", "heat", "gusts"])
+    kind_label: str = Field(examples=["Thunderstorm"])
+    title: str = Field(description="As the furcaster wrote it, in their language")
+    text: str = Field(description="What to do, in their words. Plain text, may be empty")
+    start: AwareDatetime
+    end: AwareDatetime
+    active: bool = Field(description="False while it has not begun yet")
+    author: str
+
+
+class WarnedEvent(BaseModel):
+    slug: str
+    name: str
+    page: str = Field(description="The event's page, to link a notification to")
+    city: str
+    country: str
+    latitude: float
+    longitude: float
+    timezone: str
+
+
+class FurcasterWarnings(BaseModel):
+    event: WarnedEvent
+    warnings: List[FurcasterWarning] = Field(
+        description="What stands now or is still to come. One that is gone from here is over or withdrawn"
+    )
+    count: int
+
+
 class Scale(BaseModel):
     """The index scale, so a client can colour its own charts consistently."""
 

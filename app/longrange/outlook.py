@@ -121,7 +121,20 @@ def _stats(pool: List[Tuple[clim.PastDay, float]], lang: str, profile: SuitProfi
     temps = [(d.temp_max, w) for d, w in pool if d.temp_max is not None]
     lows = [(d.temp_min, w) for d, w in pool if d.temp_min is not None]
     wet = sum(w for d, w in pool if d.rain_mm >= 1.0) / total
+    # The climate view pools days of its own kind, without these two.
+    day_highs = [(d.high, w) for d, w in pool if getattr(d, "high", None) is not None]
+    day_lows = [(d.low, w) for d, w in pool if getattr(d, "low", None) is not None]
+    whole_days = {}
+    if day_highs and day_lows:
+        whole_days = {
+            "high": _weighted_quantile(day_highs, 0.5),
+            "low": _weighted_quantile(day_lows, 0.5),
+            # Eight days in ten lie between these.
+            "high_range": [_weighted_quantile(day_highs, 0.1), _weighted_quantile(day_highs, 0.9)],
+            "low_range": [_weighted_quantile(day_lows, 0.1), _weighted_quantile(day_lows, 0.9)],
+        }
     return {
+        **whole_days,
         "median": median,
         "p10": _weighted_quantile(pairs, 0.1),
         "p25": _weighted_quantile(pairs, 0.25),

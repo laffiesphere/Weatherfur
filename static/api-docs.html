@@ -64,6 +64,7 @@
     <a href="#point">Any place</a>
     <a href="#fsi">The score</a>
     <a href="#warnings">Warnings</a>
+    <a href="#furcaster-warnings">Notifications</a>
     <a href="#limits">Limits</a>
     <a href="#errors">Errors</a>
     <a href="#terms">Attribution</a>
@@ -114,6 +115,7 @@
           <tr><td><a href="/api/v1/forecast"><code>/api/v1/forecast</code></a></td><td>Weather and score, hour by hour</td><td>~7 kB</td></tr>
           <tr><td><a href="/api/v1/daily"><code>/api/v1/daily</code></a></td><td>Per day: score range, best and worst hour, totals</td><td>~3 kB</td></tr>
           <tr><td><a href="/api/v1/warnings"><code>/api/v1/warnings</code></a></td><td>DWD warnings and advance notices in force</td><td>~2 kB</td></tr>
+          <tr><td><code>/api/v1/furcaster-warnings</code></td><td>An event's furcaster warnings, for notifications. Also as RSS (<a href="#furcaster-warnings">below</a>)</td><td>~1 kB</td></tr>
           <tr><td><a href="/api/v1/scale"><code>/api/v1/scale</code></a></td><td>The bands and their colours</td><td>~0.6 kB</td></tr>
           <tr><td><a href="/api/v1/point"><code>/api/v1/point</code></a></td><td>Any place and time range (<a href="#point">below</a>)</td><td>~2–20 kB</td></tr>
           <tr><td><a href="/api/v1/overview"><code>/api/v1/overview</code></a></td><td>All of the above in one call</td><td>~15 kB</td></tr>
@@ -257,6 +259,49 @@
       <code>headline</code>, <code>description</code> and <code>instruction</code>
       are DWD's official text and always German. Only <code>label</code> is
       translated. Use <code>kind</code> and <code>severity</code> for logic.
+    </p>
+  </section>
+
+  <section class="card" id="furcaster-warnings">
+    <h2>Warning notifications <small>(experimental)</small></h2>
+    <p>
+      Furcasters are the weather volunteers at an event. When they post a
+      warning, they can also send it out, so your weather app, bot or feed
+      reader can notify people. Both addresses need an <code>event</code>:
+    </p>
+    <pre><code>https://<span class="host">weatherfur.org</span>/api/v1/furcaster-warnings?event=ef31
+https://<span class="host">weatherfur.org</span>/api/v1/furcaster-warnings.rss?event=ef31</code></pre>
+    <h3>In a feed reader</h3>
+    <p>
+      Add the second address. Anything that reads RSS works, Home Assistant's
+      Feedreader for example. A changed warning arrives as a new item. How fast depends on how often your reader looks.
+    </p>
+    <h3>In your own app</h3>
+    <pre><code>{
+  "event": { "slug": "ef31", "name": "Eurofurence 31", "page": "https://…/e/ef31",
+             "latitude": 53.56, "longitude": 9.98, "timezone": "Europe/Berlin", … },
+  "warnings": [ {
+    "id": "fw3a91c07e52", "updated": "2027-08-20T12:41:07Z",
+    "level": "red", "level_label": "Act now", "kind": "thunderstorm",
+    "title": "Thunderstorm close: suits inside",
+    "text": "Lightning within reach. Take suits and heads inside.",
+    "start": "2027-08-20T12:41:00Z", "end": "2027-08-20T14:41:00Z",
+    "active": true, "author": "Laffie", …
+  } ],
+  "count": 1
+}</code></pre>
+    <ul class="docs-list">
+      <li><strong>Ask once a minute at most.</strong> Answers are cached that long. Nothing is pushed to you.</li>
+      <li><strong>Notify on a new <code>id</code></strong>, and again when its <code>updated</code> changes.</li>
+      <li><strong>Gone from the list</strong> means over or withdrawn: take the notification down. An error is not an empty list, so keep what you have.</li>
+      <li><code>level</code>: <code>green</code> good to know or all clear, <code>yellow</code> take care, <code>red</code> act now.</li>
+      <li><code>title</code> and <code>text</code> are plain text in the furcaster's own words. Escape them before you put them in HTML.</li>
+      <li><code>latitude</code> and <code>longitude</code> are the event's, so an app can tell whether its user is there.</li>
+    </ul>
+    <p class="note">
+      <strong>These are not official warnings.</strong> Name the furcaster, and
+      show the official ones (<a href="#warnings">above</a>) beside them. Not every
+      warning on an event's page is sent out: the furcaster decides for each.
     </p>
   </section>
 

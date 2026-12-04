@@ -26,7 +26,71 @@ window.FW_LONGRANGE = (function () {
     en: {
       'lr.title.long_range': 'Long-range outlook',
       'lr.title.crystal_ball': 'Crystal ball',
-      'lr.title.super_crystal_ball': 'Crystal ball',
+      'lr.title.super_crystal_ball': 'Climate',
+      'lr.climateGate': 'It opens once the forecast reaches the first day of the event. An estimate: each new run reaches a little further. Until then, the climate below.',
+      'lr.climateNote': 'More than 30 days ahead there is nothing to forecast. This is what these days are usually like here.',
+      'lr.climateHead': 'How these days are changing',
+      'lr.climateMore': 'See the climate',
+      'lr.howOften': 'How often, in past years',
+      'lr.sum.head': 'In short',
+      'lr.sum.score': 'A typical day scores {score} ({label}).',
+      'lr.sum.temps': 'It usually gets up to {hi} by day and down to {lo} at night.',
+      'lr.sum.rain': 'Expect rain on about {n} of the {days} days.',
+      'lr.sum.rainOne': 'It is a one-day event, and {p}% of days like it had rain.',
+      'lr.sum.rainFew': 'Most likely none of the {days} days is rainy: rain fell on {p}% of days like these.',
+      'lr.sum.lean': 'ECMWF’s outlook leans {lean} than usual.',
+      'lr.sum.and': '{a} and {b}',
+      'lr.sum.warmer': 'warmer',
+      'lr.sum.cooler': 'cooler',
+      'lr.sum.wetter': 'wetter',
+      'lr.sum.drier': 'drier',
+      'lr.sum.noLean': 'ECMWF’s outlook sees nothing unusual.',
+      'lr.sum.then': 'In {from} to {to} these days were {d} cooler and scored {score}.',
+      'lr.sum.thenSame': 'In {from} to {to} these days scored {score}.',
+      'lr.hiLo': 'Usual high by day and low at night',
+      'lr.rainDays': '{n} of {days} days',
+      'lr.ranges': 'What to expect of a day',
+      'lr.rangeHigh': 'High by day',
+      'lr.rangeLow': 'Low at night',
+      'lr.rangeRain': 'Rainy days',
+      'lr.rangeNote': 'Eight days in ten were between these.',
+      'lr.fromTo': '{a} to {b}',
+      'lr.then.title': 'Then, now and by 2050',
+      'lr.fact.high': 'High by day',
+      'lr.fact.low': 'Low at night',
+      'lr.fact.wet': 'Rainy days',
+      'lr.fact.hot': 'Days of 30 °C or more',
+      'lr.fact.muggy': 'Muggy days',
+      'lr.fact.frost': 'Frosty nights',
+      'lr.map.high': 'H',
+      'lr.map.low': 'L',
+      'lr.map.colder': 'colder than usual',
+      'lr.map.warmer': 'warmer than usual',
+      'lr.map.none': 'no clear pattern: {p}%',
+      'lr.rg.intro': 'The weather over the Atlantic likes to settle into one of four patterns for days. Which one it is decides who gets the rain. This is how likely each is during the event, and what it usually brings.',
+      'lr.rg.nao_plus': 'Strong westerlies: one Atlantic low after another for the north, calm in the south.',
+      'lr.rg.nao_minus': 'Weak westerlies: cold air gets in from the north and east, the lows take the southern way.',
+      'lr.rg.blocking': 'A big high over northern Europe stands in the westerlies’ way. The weather hardly changes for days.',
+      'lr.rg.atlantic_ridge': 'A high over the Atlantic sends the lows round its north side, and cool air comes down behind them.',
+      'lr.eff.warmer': '{d} warmer',
+      'lr.eff.colder': '{d} colder',
+      'lr.eff.tempSame': 'usual temperatures',
+      'lr.eff.muchWetter': 'much wetter',
+      'lr.eff.wetter': 'wetter',
+      'lr.eff.rainSame': 'usual rain',
+      'lr.eff.drier': 'drier',
+      'lr.eff.muchDrier': 'much drier',
+      'lr.rg.method': 'The maps are the real average weather on the days of each pattern in {from} to {to} (NCEP/NCAR reanalysis), for this half of the year.',
+      'lr.qg.title': 'Watch one happen',
+      'lr.qg.block': 'Blocking high',
+      'lr.qg.westerly': 'Westerlies',
+      'lr.qg.day': 'Day {n}',
+      'lr.qg.aria': 'A small weather model in motion: highs, lows and isobars over Europe',
+      'lr.qg.failed': 'The model did not load',
+      'lr.qg.note': 'A small weather model running on your device, not a forecast. A blocking high holds the lows up for about four days, then the westerlies break through.',
+      'lr.era.then': 'Back then',
+      'lr.era.now': 'Today',
+      'lr.era.soon': 'By 2050',
       'lr.intro': 'Beyond the hourly forecast. What past years at this place say about these days, nudged by ECMWF’s outlook.',
       'lr.warn.crystal_ball': '{event} is more than two weeks away, too far ahead for a real forecast. This is not one: what the weather does on any one day cannot be told yet, by anyone.',
       'lr.warn.super_crystal_ball': '{event} is more than a month away. This is really not a forecast: at this range it is mostly climate, what this time of year is usually like here, nudged a little by ECMWF’s outlooks.',
@@ -73,7 +137,7 @@ window.FW_LONGRANGE = (function () {
       'lr.regimeLead.nao_plus': 'Mostly a strong westerly flow: mild, wet and windy in the north-west.',
       'lr.regimeLead.nao_minus': 'Mostly weak westerlies: colder and drier in the north, wetter in the south.',
       'lr.regimeLead.blocking': 'Mostly a blocking high over Scandinavia: settled; cold in winter, hot in summer.',
-      'lr.regimeLead.atlantic_ridge': 'Mostly a ridge over the Atlantic: north-westerly flow, cool and showery in central Europe.',
+      'lr.regimeLead.atlantic_ridge': 'Mostly a ridge over the Atlantic: north-westerly flow, cool and often dry in western and central Europe.',
       'lr.regimeSplit': 'No regime stands out yet: the members disagree.',
       'lr.nao': 'North Atlantic Oscillation',
       'lr.nao.positive': 'Positive',
@@ -87,7 +151,7 @@ window.FW_LONGRANGE = (function () {
       'lr.naoWiki': 'NAO on Wikipedia',
       'lr.how': 'How this is made',
       'lr.method': 'Each bar pools the days around these dates in {from} to {to} (ERA5 reanalysis), scored with your suit, shifted by ECMWF’s temperature anomaly and weighted by its odds of a wetter week. A shift in the odds, never a day’s weather.',
-      'lr.methodClimate': 'Each bar pools the days around these dates in {from} to {to} (ERA5 reanalysis), scored with your suit. ECMWF’s outlooks join in from about seven months ahead.',
+      'lr.methodClimate': 'Each bar pools the days around these dates in {from} to {to} (ERA5 reanalysis), scored with your suit. ECMWF’s outlook joins in 30 days ahead.',
       'lr.naoMethod': 'The NAO here is a station index: the pressure at the Azores minus Iceland, against 1991 to 2020.',
       'lr.previewAsk': 'Curious what it is like there right now?',
       'lr.previewShow': 'Show today’s weather as a preview',
@@ -123,6 +187,11 @@ window.FW_LONGRANGE = (function () {
       'lr.f.wxUsual': 'The usual mix',
       'lr.weather': 'Weather',
       'lr.wetShare': '{p}% of days wet',
+      'lr.weekOne': 'Event week',
+      'lr.weekN': 'Week {n}',
+      'lr.weeksWhy': 'One look per week: what single days bring cannot be known this far ahead.',
+      'lr.weatherOutlook': 'Weather outlook',
+      'lr.f.roughNote': 'A rough guess for the week, not a forecast',
       'lr.opensIn': 'Hourly forecast opens in {t}',
       'lr.opensShortIn': 'Opens in {t}',
       'lr.opensSoon': 'Hourly forecast opens any moment now',
@@ -143,6 +212,7 @@ window.FW_LONGRANGE = (function () {
       'lr.countdownOne': 'Hourly forecast starts tomorrow',
       'lr.countdownBig': 'days until the hourly forecast',
       'lr.legend': 'Crystal ball',
+      'lr.legendOutlook': 'Rough weekly outlook (2 to 4 weeks ahead)',
       'lr.detail': 'Week by week',
       'lr.disclaimer': 'Only an approximation: what this week was like here in past years, nudged a little by ECMWF’s outlook. Nowhere near a real forecast.',
       'lr.slotsNote': 'Point at a day or a tile for more.',
@@ -239,6 +309,7 @@ window.FW_LONGRANGE = (function () {
 
   const fmt = (iso, opts) => EFW_I18N.dayStart(iso).toLocaleDateString(EFW_I18N.locale(), opts);
   const shortDate = (iso) => fmt(iso, { weekday: 'short', day: 'numeric', month: 'short' });
+  const dayMonth = (iso) => fmt(iso, { day: 'numeric', month: 'short' });
 
   function roleLabel(day) {
     if (!day) return '';
@@ -250,6 +321,17 @@ window.FW_LONGRANGE = (function () {
 
   function isCrystal(tier) {
     return tier === 'crystal_ball' || tier === 'super_crystal_ball';
+  }
+
+  /** More than 30 days ahead there is only climate, no outlook (the user's
+      rule, 2026-12-04): orange, and nothing nudged by a model. */
+  function isClimate(event) {
+    return Boolean(event && event.long_range && event.long_range.tier === 'super_crystal_ball');
+  }
+
+  /** What the weeks say: the outlook, or the climate alone that far ahead. */
+  function typical(event, week) {
+    return (isClimate(event) && week.climate) || week.outlook || {};
   }
 
   function shows(lr) {
@@ -353,7 +435,7 @@ window.FW_LONGRANGE = (function () {
       const key = { wetter: 'lr.wetter', drier: 'lr.drier' }[tend.rain] || 'lr.rainNormal';
       row.append(chip(L(key), { icon: 'drop', tone: { wetter: 'wet', drier: 'dry' }[tend.rain] }));
     }
-    if (typeof out.temp_max === 'number') row.append(chip(L('lr.max', { t: EFW_I18N.temp(out.temp_max, 0) }), { icon: 'max' }));
+    if (typeof out.temp_max === 'number') row.append(chip(L('lr.max', { t: EFW_I18N.temp(typeof out.high === 'number' ? out.high : out.temp_max, 0) }), { icon: 'max' }));
     if (typeof out.p_wet_day === 'number') row.title = L('lr.wetDays', { p: Math.round(out.p_wet_day * 100) });
     return row;
   }
@@ -426,29 +508,77 @@ window.FW_LONGRANGE = (function () {
     return box;
   }
 
-  function regimesBlock(regimes) {
+  /** The weather regimes as small maps (static/regimes.js, 2026-12-04). */
+  function regimesBlock(regimes, event, easy) {
     const block = el('div', 'lr-regimes');
     const head = el('div', 'lr-block-head');
     head.append(el('b', null, L('lr.regimes')));
     if (regimes.base_time) head.title = L('lr.regimesRun', { date: fmt(regimes.base_time.slice(0, 10), { day: 'numeric', month: 'short' }) });
-    block.append(head);
-    const order = ['nao_plus', 'nao_minus', 'blocking', 'atlantic_ridge', 'none'];
-    const bar = el('span', 'lr-bar lr-regime-bar');
-    const legend = el('div', 'lr-legend');
-    for (const key of order) {
-      const share = (regimes.shares || {})[key] || 0;
-      const seg = el('span', `lr-seg is-${key}`);
-      seg.style.flexGrow = String(Math.max(share, 0.0001));
-      bar.append(seg);
-      const item = el('span', `lr-key is-${key}`);
-      item.append(el('span', null, L(`lr.regime.${key}`)), el('b', null, `${Math.round(share * 100)}%`));
-      legend.append(item);
-    }
-    bar.setAttribute('role', 'img');
-    bar.setAttribute('aria-label', legend.textContent);
-    block.append(bar, legend);
+    block.append(head, el('p', 'lr-explain', L('lr.rg.intro')));
     block.append(el('p', 'lr-lead', regimes.clear ? L(`lr.regimeLead.${regimes.leading}`) : L('lr.regimeSplit')));
+    if (window.FW_REGIMES) {
+      const maps = el('div', 'rg');
+      block.append(maps);
+      FW_REGIMES.maps(maps, regimes, event);
+      if (!easy) {
+        block.append(el('p', 'lr-note', L('lr.rg.method', { from: 1991, to: 2020 })));
+        const motion = el('div', 'rg-motion-box');
+        block.append(el('b', 'rg-motion-head', L('lr.qg.title')), motion);
+        FW_REGIMES.motion(motion);
+      }
+    }
     return block;
+  }
+
+  /** Far ahead there is only climate, so the detail is the climate's: the same
+      days then, now and by 2050, and where it is from. */
+  function climateDetail(host, event, suit) {
+    host.innerHTML = '';
+    const lr = event.long_range || {};
+    host.classList.remove('is-crystal_ball', 'is-long_range');
+    host.classList.add('is-super_crystal_ball', 'is-climate');
+    const table = el('div', 'lr-eras');
+    host.append(el('h2', null, L('lr.then.title')), table);
+    erasOf(event, suit).then((periods) => {
+      const shown = periods.filter((p) => p.facts);
+      if (shown.length < 2) {
+        table.remove();
+        return;
+      }
+      const share = (v) => `${Math.round(v * 100)}%`;
+      const rows = [
+        ['high', (f) => EFW_I18N.temp(f.tmax_mean, 0)], ['low', (f) => EFW_I18N.temp(f.tmin_mean, 0)],
+        ['wet', (f) => share(f.wet_days)], ['hot', (f) => share(f.hot_days)],
+        ['muggy', (f) => share(f.muggy_days)], ['frost', (f) => share(f.frost_days)],
+      ];
+      const t = el('table');
+      const top = el('tr');
+      top.append(el('td'));
+      for (const p of shown) {
+        const cell = el('th', null, L(`lr.era.${p.key}`));
+        cell.append(el('small', null, `${p.years[0]}–${p.years[1]}`));
+        top.append(cell);
+      }
+      t.append(top);
+      for (const [key, value] of rows) {
+        // A row of nothing but zeros says nothing (frost in August).
+        if (['hot', 'muggy', 'frost'].indexOf(key) !== -1 && shown.every((p) => value(p.facts) === '0%')) continue;
+        const row = el('tr');
+        row.append(el('th', null, L(`lr.fact.${key}`)));
+        for (const p of shown) row.append(el('td', null, value(p.facts)));
+        t.append(row);
+      }
+      table.append(t);
+    });
+    const how = el('div', 'lr-how');
+    how.append(el('b', null, L('lr.how')));
+    const climate = lr.climate || {};
+    if (climate.years) how.append(el('p', null, L('lr.methodClimate', { from: climate.years[0], to: climate.years[1] })));
+    const list = el('ul', 'lr-credits');
+    for (const credit of lr.credits || []) if (credit.indexOf('SEAS5') === -1) list.append(el('li', null, credit));
+    how.append(list);
+    host.append(how);
+    return true;
   }
 
   /** The NAO as a gauge from -2 to +2: where the members' mean sits, and
@@ -509,7 +639,7 @@ window.FW_LONGRANGE = (function () {
     opts = opts || {};
     setBands(bands);
     host.innerHTML = '';
-    host.classList.remove('is-crystal_ball', 'is-super_crystal_ball', 'is-long_range');
+    host.classList.remove('is-crystal_ball', 'is-super_crystal_ball', 'is-long_range', 'is-climate');
     if (!shows(lr)) return false;
     const tier = lr.tier || 'long_range';
     const crystal = isCrystal(tier);
@@ -517,6 +647,13 @@ window.FW_LONGRANGE = (function () {
     const event = opts.event || {};
 
     const head = el('div', 'lr-head');
+    const context0 = lr.context || {};
+    if (crystal && opts.detail && opts.easy) {
+      // Simple: only the big picture, as maps.
+      if (!lr.available || !context0.regimes) return false;
+      host.append(el('h2', null, L('lr.bigPicture')), regimesBlock(context0.regimes, event, true));
+      return true;
+    }
     if (crystal && !opts.detail) head.insertAdjacentHTML('afterbegin', ball(tier));
     const titles = el('div', 'lr-titles');
     // Under the summary card (slots) this is the detail: the weeks, the
@@ -540,8 +677,8 @@ window.FW_LONGRANGE = (function () {
       const list = el('div', 'lr-weeks');
       for (const week of weeks) list.append(weekRow(week, bands || BANDS, crystal));
       host.append(list);
-      const more = el('details', 'lr-fold lr-more');
-      more.append(el('summary', null, L('lr.more')), sources(weeks));
+      const more = el('div', 'lr-more');
+      more.append(sources(weeks));
       const charts = chartLinks(weeks);
       if (charts) more.append(charts);
       host.append(more);
@@ -550,7 +687,7 @@ window.FW_LONGRANGE = (function () {
       if (context.regimes || context.nao) {
         const big = el('div', 'lr-big');
         big.append(el('h3', null, L('lr.bigPicture')));
-        if (context.regimes) big.append(regimesBlock(context.regimes));
+        if (context.regimes) big.append(regimesBlock(context.regimes, event, false));
         if (context.nao) big.append(naoBlock(context.nao));
         host.append(big);
       }
@@ -744,21 +881,18 @@ window.FW_LONGRANGE = (function () {
     return { key: 'weather', value, note: p.note, tone: p.tone ? `wx-${p.tone}` : '' };
   }
 
-  /** Which facts stand in the stack, in order (settled 2026-11-28: the same
-      three for the forecast and the crystal ball, no pressure). */
-  function factKeys() {
-    return ['weather', 'temp', 'rain'];
-  }
-
   /** What the front page needs to draw a con's crystal ball in the forecast's
       layout: the typical FSI, the facts, the band shares, the days. */
   function model(event) {
     const lr = (event && event.long_range) || {};
-    const week = (lr.weeks || [])[0];
-    if (!week) return { ready: false, preparing: Boolean(lr.preparing) };
-    const out = week.outlook || {};
+    const first = (lr.weeks || [])[0];
+    if (!first) return { ready: false, preparing: Boolean(lr.preparing) };
+    const climate = isClimate(event);
+    const out = typical(event, first);
+    const week = climate ? { outlook: out, days: first.days } : first;
     return {
       ready: true,
+      climate,
       score: typeof out.median === 'number' ? out.median : null,
       label: out.label || '',
       color: out.color || null,
@@ -767,48 +901,209 @@ window.FW_LONGRANGE = (function () {
       wetDay: typeof out.p_wet_day === 'number' ? out.p_wet_day : null,
       days: week.days || [],
       years: (lr.climate && lr.climate.years) || null,
-      facts: [weatherFact(week, lr.context), tempFact(week), rainFact(week), pressureFact(week, lr.context)],
+      facts: climate
+        ? [tempFact(week), rainFact(week)]
+        : [weatherFact(week, lr.context), tempFact(week), rainFact(week), pressureFact(week, lr.context)],
       tempMax: typeof out.temp_max === 'number' ? out.temp_max : null,
+      // The whole day's, night included; the scored hours' where there are none.
+      high: typeof out.high === 'number' ? out.high : out.temp_max,
+      low: typeof out.low === 'number' ? out.low : out.temp_min,
+      highRange: out.high_range || null,
+      lowRange: out.low_range || null,
+      conDays: Math.max(1, (lr.weeks || []).reduce((n, w) => n + (w.days || []).filter((d) => d.role === 'day').length, 0)),
+      tendency: climate ? {} : first.tendency || {},
     };
   }
 
-  /* ---------- The con's days, one row each (round 11, 2026-11-28) ----------
-     As in the forecast's "During the event" list: the day, the sky, the
-     index bar, the chance of rain, the temperatures. The crystal ball has
-     one look for the whole week, so every row says the same, hatched; the
-     orb stands where the sky would be. Shared markup: .fw-rows (style.css). */
-  function rows(m, event, opts) {
-    const options = opts || {};
-    const list = el('ol', 'fw-rows is-typical');
-    const wet = m.wetDay;
-    for (const day of m.days) {
-      const row = el('li', `fw-row role-${day.role}`);
-      const when = el('span', 'fw-row-when');
-      when.append(el('b', null, dayName(day.date)), el('small', null, roleLabel(day)));
-      const sky = el('span', 'fw-row-sky');
-      sky.append(el('span', 'lr-orb-mini'));
-      const bar = el('span', 'fw-row-bar is-typical');
-      if (m.color) bar.style.setProperty('--c', m.color);
-      const rain = el('span', 'fw-row-rain');
-      if (typeof wet === 'number') {
-        const p = Math.round(wet * 100);
-        rain.textContent = `💧 ${p}%`;
-        rain.title = L('lr.wetShare', { p });
-        if (window.EFW && EFW.rainColor) {
-          const tintRain = EFW.rainColor(Math.max(10, p));
-          if (tintRain) rain.style.setProperty('--r', tintRain);
+  /* ---------- The weather and the panel beside the score (2026-12-04) ----------
+     The same three things as a forecast's "now": a picture, the temperature,
+     the rain with its drop; here for what these days are usually like. */
+  function skyOf(m, event, suit) {
+    if (m.climate && event) {
+      const first = skyOf(m);
+      erasOf(event, suit).then((periods) => first.replaceWith(skyOf(climateNumbers(m, periods))));
+      return first;
+    }
+    const box = el('div', 'fw-main-facts fw-sky is-typical');
+    const picture = el('span', 'fw-sky-icon');
+    if (m.climate) {
+      const img = el('img', 'sky-img');
+      img.src = '/icons/weather/thermometer-sun.svg';
+      img.alt = '';
+      picture.append(img);
+    } else {
+      picture.append(el('span', 'lr-orb-mini'));
+    }
+    const temp = el('b', 'fw-sky-temp');
+    if (typeof m.high === 'number' && typeof m.low === 'number') {
+      temp.append(document.createTextNode(`${EFW_I18N.tempShort(m.high)} `), el('span', 'fw-sky-low', EFW_I18N.tempShort(m.low)));
+      temp.title = L('lr.hiLo');
+    } else {
+      temp.textContent = '…';
+    }
+    const rain = el('span', 'fw-sky-rain');
+    if (typeof m.wetDay === 'number') {
+      const p = Math.round(m.wetDay * 100);
+      rain.append(
+        document.createTextNode(m.conDays > 1 ? L('lr.rainDays', { n: wetDays(m), days: m.conDays }) : `${p}%`),
+        el('span', 'fw-drop', '💧')
+      );
+      rain.title = L('lr.f.wetDays', { p });
+    }
+    box.append(picture, temp, rain);
+    return box;
+  }
+
+  const wetDays = (m) => Math.round(m.wetDay * m.conDays);
+
+  /** The climate's numbers as the climate view has them, so the tile, the
+      words and the table beside them agree. */
+  function climateNumbers(m, periods) {
+    const now = periods.find((p) => p.key === 'now' && p.facts);
+    return now ? Object.assign({}, m, { high: now.facts.tmax_mean, low: now.facts.tmin_mean, wetDay: now.facts.wet_days }) : m;
+  }
+
+  /** The outlook in a few plain sentences: the score, the temperatures, how
+      many of the con's days are rainy, and which way ECMWF leans. */
+  function summary(event, m, suit) {
+    const box = el('div', 'lr-sum');
+    const text = el('p');
+    box.append(el('b', null, L('lr.sum.head')), text);
+    text.textContent = sentences(m).join(' ');
+    if (m.climate) {
+      erasOf(event, suit).then((periods) => {
+        const then = periods.find((p) => p.key === 'then');
+        const now = periods.find((p) => p.key === 'now');
+        const say = sentences(climateNumbers(m, periods));
+        if (then && now && then.facts && now.facts) {
+          const d = (now.facts.tmax_mean - then.facts.tmax_mean) * (EFW_I18N.getUnit() === 'F' ? 1.8 : 1);
+          say.push(L(d >= 0.5 ? 'lr.sum.then' : 'lr.sum.thenSame', {
+            from: then.years[0], to: then.years[1], d: `${d.toFixed(1)}°`, score: Number(then.stats.median).toFixed(1),
+          }));
         }
-        if (p >= 45) rain.classList.add('is-wet');
-      }
-      const temps = el('span', 'temp-range is-typical');
-      temps.append(el('span', 'lo', ''), el('span', 'track'),
-        el('span', 'hi', typeof m.tempMax === 'number' ? `~${EFW_I18N.tempShort(m.tempMax)}` : ''));
-      if (typeof m.tempMax === 'number') temps.title = L('lr.f.high', { t: EFW_I18N.temp(m.tempMax, 0) });
-      row.append(when, sky, bar, rain, temps);
-      if (options.tip) options.tip(row, day);
+        text.textContent = say.join(' ');
+      });
+    }
+    return box;
+  }
+
+  function sentences(m) {
+    const say = [];
+    const degrees = (t) => EFW_I18N.temp(t, 0).replace(' ', '\u00a0');
+    if (typeof m.score === 'number') say.push(L('lr.sum.score', { score: m.score.toFixed(1), label: m.label }));
+    if (typeof m.high === 'number' && typeof m.low === 'number') say.push(L('lr.sum.temps', { hi: degrees(m.high), lo: degrees(m.low) }));
+    if (typeof m.wetDay === 'number') {
+      const p = Math.round(m.wetDay * 100);
+      if (m.conDays === 1) say.push(L('lr.sum.rainOne', { p }));
+      else if (!wetDays(m)) say.push(L('lr.sum.rainFew', { p, days: m.conDays }));
+      else say.push(L('lr.sum.rain', { n: wetDays(m), days: m.conDays }));
+    }
+    const lean = [m.tendency.temperature, m.tendency.rain].filter((k) => k && k !== 'normal').map((k) => L(`lr.sum.${k}`));
+    if (lean.length) say.push(L('lr.sum.lean', { lean: lean.length > 1 ? L('lr.sum.and', { a: lean[0], b: lean[1] }) : lean[0] }));
+    else if (m.tendency.temperature) say.push(L('lr.sum.noLean'));
+    return say;
+  }
+
+  /** How a day can turn out: the usual range of the high and the low. */
+  function ranges(m) {
+    if (!m.highRange || !m.lowRange) return null;
+    const box = el('div', 'lr-ranges');
+    const line = (name, value) => {
+      const item = el('div');
+      item.append(el('dt', null, name), el('dd', null, value));
+      return item;
+    };
+    const span = (r) => L('lr.fromTo', { a: EFW_I18N.tempShort(r[0]), b: EFW_I18N.tempShort(r[1]) });
+    const list = el('dl');
+    list.append(line(L('lr.rangeHigh'), span(m.highRange)), line(L('lr.rangeLow'), span(m.lowRange)));
+    // The climate has its rainy days in the table below.
+    if (typeof m.wetDay === 'number' && !m.climate) list.append(line(L('lr.rangeRain'), `${Math.round(m.wetDay * 100)}%`));
+    box.append(el('h3', null, L('lr.ranges')), list, el('p', 'lr-note', L('lr.rangeNote')));
+    return box;
+  }
+
+  /** How often past years had each band: a bar each, filling the panel. */
+  function bandRows(shares) {
+    const list = el('ol', 'fw-odds');
+    const most = Math.max(0.01, ...BANDS.map((band) => shares[band.key] || 0));
+    for (const band of BANDS) {
+      const share = shares[band.key] || 0;
+      const row = el('li', 'fw-odd');
+      const track = el('span', 'fw-odd-track');
+      const fill = el('i');
+      fill.style.width = `${(share / most) * 100}%`;
+      fill.style.background = band.color;
+      track.append(fill);
+      row.append(el('b', null, band.label), track, el('span', 'fw-odd-share', `${Math.round(share * 100)}%`));
       list.append(row);
     }
     return list;
+  }
+
+  /** The same days then, now and in a warmer climate: score, bands, high. */
+  function eraRows(periods, m) {
+    const list = el('ol', 'fw-odds is-eras');
+    for (const period of periods) {
+      // Today's row is the same days as the tile beside it, so the same numbers.
+      const today = period.key === 'now' && typeof m.score === 'number';
+      const stats = today ? { median: m.score, label: m.label, color: m.color, bands: m.shares } : period.stats || {};
+      const row = el('li', `fw-era is-${period.key}`);
+      const when = el('span', 'fw-era-when');
+      when.append(el('b', null, L(`lr.era.${period.key}`)), el('small', null, `${period.years[0]}–${period.years[1]}`));
+      const score = el('b', 'fw-era-score', Number(stats.median).toFixed(1));
+      score.title = L('lr.typically', { label: stats.label || '' });
+      if (stats.color) {
+        score.style.setProperty('--c', stats.color);
+        score.style.setProperty('--c-ink', ink(stats.color));
+      }
+      const high = dig(period, 'facts', 'tmax_mean');
+      const low = dig(period, 'facts', 'tmin_mean');
+      const temps = el('span', 'fw-era-temp', typeof high === 'number' ? EFW_I18N.tempShort(high) : '');
+      if (typeof low === 'number') temps.append(el('small', null, EFW_I18N.tempShort(low)));
+      temps.title = L('lr.hiLo');
+      row.append(when, score, bandBar(stats.bands || {}, BANDS), temps);
+      list.append(row);
+    }
+    return list;
+  }
+
+  const dig = (node, a, b) => (node && node[a] ? node[a][b] : undefined);
+  const eras = {}; // the climate of an event for an outfit, asked for once
+
+  function erasOf(event, suit) {
+    const key = `${event.slug}|${suit || ''}|${EFW_I18N.getLang()}`;
+    if (!eras[key]) {
+      const q = `event=${encodeURIComponent(event.slug)}&lang=${EFW_I18N.getLang()}${suit ? `&suit=${encodeURIComponent(suit)}` : ''}`;
+      eras[key] = fetch(`/api/climate?${q}`)
+        .then((response) => (response.ok ? response.json() : null))
+        .then((body) => ((body && body.periods) || []).filter((p) => p.stats && typeof p.stats.median === 'number'))
+        .catch(() => { delete eras[key]; return []; });
+    }
+    return eras[key];
+  }
+
+  /** What stands beside the score where a forecast has its days. Far ahead
+      the climate, in orange; nearer, how often each band came up. */
+  function panel(event, m, suit) {
+    const box = el('div', `fw-panel${m.climate ? ' is-climate' : ''}`);
+    const head = el('div', 'fw-panel-head');
+    const title = el('p', null, L(m.climate ? 'lr.climateHead' : 'lr.howOften'));
+    head.append(title);
+    if (m.years) head.append(el('span', null, `${m.years[0]}–${m.years[1]}`));
+    let list = bandRows(m.shares);
+    box.append(head, list);
+    if (m.climate) {
+      title.textContent = L('lr.howOften');
+      erasOf(event, suit).then((periods) => {
+        if (periods.length < 2) return; // no such data here: how often stays
+        const next = eraRows(periods, m);
+        list.replaceWith(next);
+        list = next;
+        head.textContent = '';
+        head.append(el('p', null, L('lr.climateHead')));
+      });
+    }
+    return box;
   }
 
   /* ---------- The event page's summary (2026-11-24) ----------
@@ -889,7 +1184,7 @@ window.FW_LONGRANGE = (function () {
     const words = el('div', 'fw-gate-words');
     words.append(el('b', 'fw-gate-title', L('lr.gateTitle')));
     words.append(countTo(el('span', 'fw-gate-count'), opensAt(event), 'lr.opensIn', 'lr.opensSoon'));
-    words.append(el('span', 'fw-gate-text', L('lr.gateText')));
+    words.append(el('span', 'fw-gate-text', L(isClimate(event) ? 'lr.climateGate' : 'lr.gateText')));
     box.append(words);
     return box;
   }
@@ -930,8 +1225,9 @@ window.FW_LONGRANGE = (function () {
   let lastSlots = null;
   if (window.FW_AB) FW_AB.onChange(() => { if (lastSlots && !lastSlots[0].hidden) slots.apply(null, lastSlots); });
 
-  function slots(host, event, bands) {
-    lastSlots = [host, event, bands];
+  function slots(host, event, bands, opts) {
+    const options = opts || {};
+    lastSlots = [host, event, bands, opts];
     setBands(bands);
     host.innerHTML = '';
     const m = model(event);
@@ -944,11 +1240,19 @@ window.FW_LONGRANGE = (function () {
     // The forecast is not open yet: say so first, with the countdown.
     if (opensAt(event)) host.append(gate(event));
     const head = el('div', 'lr-s-head');
-    head.append(el('span', 'lr-orb-mini'), el('h2', null, L('lr.title.crystal_ball')));
+    if (!m.climate) head.append(el('span', 'lr-orb-mini'));
+    head.append(el('h2', null, L(m.climate ? 'lr.title.super_crystal_ball' : 'lr.title.crystal_ball')));
+    host.classList.toggle('is-climate', m.climate);
+    if (m.climate && event.slug) {
+      const more = el('a', 'press is-small is-primary is-climate', `${L('lr.climateMore')} →`);
+      more.href = `/climate#${event.slug}`;
+      head.append(more);
+    }
     host.append(head);
 
-    // Round 11 (2026-11-28): the FSI large, the facts stacked in the
-    // middle, the con's days as rows beside them (A/B featlayout).
+    const suit = window.FW_SUIT ? FW_SUIT.token(FW_SUIT.get()) : '';
+    host.append(summary(event, m, suit));
+
     const now = el('div', 'lr-s-now fw-main has-days');
     const tile = el('div', 'lr-s-tile fw-main-score');
     if (m.color) {
@@ -962,30 +1266,14 @@ window.FW_LONGRANGE = (function () {
     );
     tip(tile, null);
     now.append(tile);
-    const facts = el('dl', 'lr-s-facts fw-main-facts');
-    const names = { weather: 'lr.weather', temp: 'lr.temp', rain: 'lr.rain', pressure: 'lr.pressure' };
-    const byKey = {};
-    for (const fact of m.facts) byKey[fact.key] = fact;
-    for (const key of factKeys(true)) {
-      const fact = byKey[key];
-      if (!fact) continue;
-      const item = el('div', `lr-s-fact is-${key}${fact.tone ? ` tone-${fact.tone}` : ''}`);
-      const dd = el('dd');
-      dd.append(el('b', null, fact.value));
-      if (fact.note) dd.append(el('span', null, fact.note));
-      item.append(el('dt', null, L(names[key])), dd);
-      facts.append(item);
-    }
-    now.append(facts);
-
+    now.append(skyOf(m, event, suit));
     const days = el('div', 'lr-s-days fw-main-days');
-    const labels = el('div', 'lr-s-label');
-    labels.append(el('p', null, L('lr.during')));
-    if (m.years) labels.append(el('span', null, L('lr.typicalYears', { from: m.years[0], to: m.years[1] })));
-    days.append(labels, rows(m, event, { tip }));
+    days.append(panel(event, m, suit));
     now.append(days);
     host.append(now);
-    host.append(el('p', 'lr-s-note', `${L('lr.disclaimer')} ${L('lr.slotsNote')}`));
+    host.append(el('p', 'lr-s-note', L(m.climate ? 'lr.climateNote' : 'lr.disclaimer')));
+    const more = options.easy ? null : ranges(m);
+    if (more) host.append(more);
     return true;
   }
 
@@ -998,12 +1286,13 @@ window.FW_LONGRANGE = (function () {
     a.append(el('span', 'lr-orb-mini'));
     const words = el('span', 'lr-pill-words');
     words.append(el('small', null, L(`lr.title.${lr.tier || 'crystal_ball'}`)));
-    const verdict = el('b', null, week ? L('lr.typically', { label: (week.outlook || {}).label || '' }) : '…');
-    if (week && week.outlook && week.outlook.color) verdict.style.setProperty('--band', week.outlook.color);
+    const said = week ? typical(event, week) : {};
+    const verdict = el('b', null, week ? L('lr.typically', { label: said.label || '' }) : '…');
+    if (said.color) verdict.style.setProperty('--band', said.color);
     words.append(verdict);
     a.append(words);
     return a;
   }
 
-  return { render, featured, pill, model, rows, factKeys, slots, opensAt, opensLine, countTo, untilText, gate, bandBar, shows, crystalFirst, isCrystal, setBands, ball, L };
+  return { render, climateDetail, featured, pill, model, skyOf, panel, isClimate, slots, opensAt, opensLine, countTo, untilText, gate, bandBar, shows, crystalFirst, isCrystal, setBands, ball, L };
 })();

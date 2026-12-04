@@ -281,6 +281,9 @@ class PastDay:
     rain_mm: float
     #: The lowest of the scored hours (the day's own hours, not the night).
     temp_min: Optional[float] = None
+    #: The whole calendar day's high and low, night included.
+    high: Optional[float] = None
+    low: Optional[float] = None
 
 
 def past_days(
@@ -312,6 +315,12 @@ def past_days(
                 continue
             scores = [climate.score(h, shift, profile, profile_key) for h in hours]
             temps = [h["t"] + shift for h in hours if h["t"] is not None]
+            whole = [
+                h["t"] + shift
+                for h in climate.window_hours(year, midnight, midnight + timedelta(hours=24))
+                if h["t"] is not None
+            ]
+            whole = whole if len(whole) >= 20 else []
             out.append(
                 PastDay(
                     year=year,
@@ -320,6 +329,8 @@ def past_days(
                     temp_max=round(max(temps), 1) if temps else None,
                     rain_mm=round(sum(h["rain"] for h in hours), 1),
                     temp_min=round(min(temps), 1) if temps else None,
+                    high=round(max(whole), 1) if whole else None,
+                    low=round(min(whole), 1) if whole else None,
                 )
             )
     return out

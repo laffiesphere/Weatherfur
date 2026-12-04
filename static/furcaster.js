@@ -243,6 +243,9 @@
       link.textContent = 'Its page';
       link.title = `${chosen.name}: its public page`;
       remember(EVENT_KEY, chosen.slug);
+      const feed = '/api/v1/furcaster-warnings';
+      $('notify-rss').href = `${feed}.rss?event=${encodeURIComponent(chosen.slug)}`;
+      $('notify-api').href = `${feed}?event=${encodeURIComponent(chosen.slug)}`;
       $('official-note').textContent = chosen.country === 'DE'
         ? 'Beside DWD’s official warnings, never instead of them.'
         : 'Beside the official warnings of the national weather service, never instead of them.';
@@ -670,6 +673,7 @@
     form.title.value = '';
     form.text.value = '';
     $('title-count').textContent = '0';
+    form.notify.checked = true;
     titleAuto = true;
     level = 'yellow';
     kind = 'thunderstorm';
@@ -712,12 +716,14 @@
       start: fromLocal(form.start.value).toISOString(),
       end: fromLocal(form.end.value).toISOString(),
       author,
+      notify: Boolean(session.can_notify && form.notify.checked),
     };
     $('post-button').disabled = true;
     try {
       if (editing) await api(`/warnings/${encodeURIComponent(editing)}`, { method: 'PUT', body });
       else await api('/warnings', { method: 'POST', body });
-      say(message, editing ? 'Changed. The pages show the new version.' : 'Posted. It is on the pages now.', 'ok');
+      const sent = body.notify ? ' Apps and feed readers get it at their next look.' : '';
+      say(message, (editing ? 'Changed. The pages show the new version.' : 'Posted. It is on the pages now.') + sent, 'ok');
       clearForm();
       loadWarnings();
     } catch (problem) {
@@ -744,6 +750,7 @@
     titleAuto = false;
     $('title-count').textContent = String(w.title.length);
     form.text.value = w.text || '';
+    form.notify.checked = Boolean(w.notify);
     form.start.value = local(new Date(w.start));
     form.end.value = local(new Date(w.end));
     if ((session.names || []).indexOf(w.author) !== -1) form.author_pick.value = w.author;
@@ -839,6 +846,7 @@
     $('login-view').hidden = true;
     $('app-view').hidden = false;
     $('logout').hidden = false;
+    $('notify-step').hidden = !session.can_notify;
     try {
       const data = await api('/events');
       events = data.events;

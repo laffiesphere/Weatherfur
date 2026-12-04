@@ -480,6 +480,11 @@ Open from that:
 - Health pushes to the operator (HA / ntfy) when a model in a chain stays
   `failing` or `stale`.
 
+Experiment 2026-12-04: furcaster warnings as notifications, through
+`/api/v1/furcaster-warnings` and an RSS feed per event (docs/ARCHITECTURE.md,
+"Warning notifications"). Open: whether anyone follows them, and then real push
+(Web Push or webhooks) and a feed link on the event pages.
+
 Next in phase 2: the model lab, verification against observations, finding
 DWD warning areas from a place, German for the new pages.
 

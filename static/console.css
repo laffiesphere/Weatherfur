@@ -1012,6 +1012,12 @@ li.drag-ghost::before { content: none; }
 .desk-maps { margin-top: 1.4rem; }
 .desk-maps h2 { margin: 0 0 0.7rem; }
 .desk-maps #dm-map { width: 100%; height: clamp(300px, 72svh, 1000px); aspect-ratio: auto; min-height: 240px; }
+/* The picker is a column on the left of the map (2026-12-04): the card takes
+   the desk's whole width, in a block of its own under the desk (deskmaps.js
+   below()), out of reach of the sticky side column. */
+.desk-below { --column: 1240px; padding-top: 0; }
+.desk-below > .card:first-child { margin-top: 0; }
+#app-view[hidden] + .desk-below { display: none; }
 .desk-maps h2 { margin: 0 0 0.4rem; }
 .desk-maps .dm-step { margin-top: 0.4rem; }
 .desk-maps .dm-lines { margin: 0; font-size: 0.78rem; }
@@ -1400,3 +1406,18 @@ label.switch.hub-switch { display: inline-flex; align-items: center; gap: 0.55re
 .changes-fold[open] > summary { margin-bottom: 0.6rem; }
 .changes-fold .count { padding: 0 0.45rem; border-radius: 999px; background: var(--surface-2); font-size: 0.8rem; color: var(--muted); }
 .changes-fold .count:empty { display: none; }
+
+/* An event's own colours: swatches from its cover, its page as the preview. */
+.look-style { margin-top: 0.7rem; }
+.look-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.7rem; margin-top: 0.8rem; }
+.look-row[hidden] { display: none; }
+.look-k { flex: 0 0 9rem; font-size: 0.85rem; font-weight: 600; }
+.form .look-row input[type='color'] { flex: none; width: 3rem; height: 2rem; min-height: 0; margin: 0; padding: 2px; cursor: pointer; }
+.look-picks { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.look-pick { width: 2rem; height: 2rem; padding: 0; border: 1px solid var(--glass-edge); border-radius: 8px; cursor: pointer; }
+.look-pick[aria-pressed='true'], .look-pick:focus-visible { outline: 2px solid var(--text-strong); outline-offset: 2px; }
+.look-preview { margin-top: 0.9rem; }
+.look-preview[hidden] { display: none; }
+/* The page as a wide window sees it, at half its size. */
+.look-stage { margin-top: 0.6rem; height: 30rem; overflow: hidden; border: 1px solid var(--glass-edge); border-radius: var(--radius-small); }
+.look-frame { display: block; width: 200%; height: 60rem; border: 0; transform: scale(0.5); transform-origin: 0 0; pointer-events: none; }

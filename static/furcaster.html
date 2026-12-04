@@ -112,6 +112,14 @@
       <p class="note" id="span-note"></p>
     </section>
 
+    <!-- An experiment (2026-12-04): the warning also goes out through the
+         public API and its RSS feed, for people's own weather apps. -->
+    <section class="card desk-step" id="notify-step" hidden>
+      <h2><span class="step-n">6</span> Notify</h2>
+      <label class="check"><input type="checkbox" name="notify" checked> Also send it to apps and feed readers</label>
+      <p class="note">For everyone who follows this event: <a id="notify-rss" target="_blank" rel="noopener">RSS feed</a>, <a id="notify-api" target="_blank" rel="noopener">API</a>. <a href="/api-docs#furcaster-warnings" target="_blank" rel="noopener">How to follow it</a></p>
+    </section>
+
     <!-- The weather at the event now and over the next three hours
          (2026-11-24): what the furcaster is warning about, at a glance. -->
     <section class="desk-now" id="desk-now" hidden></section>
