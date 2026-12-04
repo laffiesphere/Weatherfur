@@ -285,6 +285,27 @@
     </section>
     </div>
     </div>
+    <!-- Like or dislike this forecast (feedback.js). -->
+    <section class="feedback" id="feedback" aria-labelledby="feedback-q" hidden>
+      <p class="feedback-q" id="feedback-q" data-i18n="fb.question">Do you like this forecast?</p>
+      <div class="feedback-votes">
+        <button type="button" class="press is-small" data-vote="up" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11v9H3.5v-9ZM7 11l4-8a2.6 2.6 0 0 1 2.6 2.6V9h5.2a2 2 0 0 1 2 2.3l-1.2 7a2 2 0 0 1-2 1.7H7"/></svg>
+          <span data-i18n="fb.like">Like</span>
+        </button>
+        <button type="button" class="press is-small" data-vote="down" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 13V4H3.5v9ZM7 13l4 8a2.6 2.6 0 0 0 2.6-2.6V15h5.2a2 2 0 0 0 2-2.3l-1.2-7A2 2 0 0 0 17.6 4H7"/></svg>
+          <span data-i18n="fb.dislike">Dislike</span>
+        </button>
+      </div>
+      <p id="feedback-thanks" role="status" data-i18n="fb.thanks" hidden>Thank you!</p>
+      <p id="feedback-failed" role="alert" data-i18n="fb.failed" hidden>That did not go through. Please try again.</p>
+      <form id="feedback-form" hidden>
+        <label for="feedback-text" data-i18n="fb.why">What was wrong with it?</label>
+        <textarea id="feedback-text" maxlength="1000" required></textarea>
+        <button type="submit" class="press is-small is-primary" data-i18n="fb.send">Send</button>
+      </form>
+    </section>
   </div>
 
   <!-- =============================================== page: crystal ball -->
@@ -465,6 +486,7 @@
 <script src="/mapcredit.js"></script>
 <script src="/lightning.js"></script>
 <script src="/minimaps.js"></script>
+<script src="/feedback.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

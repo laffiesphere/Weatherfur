@@ -70,6 +70,7 @@
     <button type="button" data-tab="stations">Stations</button>
     <button type="button" data-tab="health">Health</button>
     <button type="button" data-tab="furcasters">Furcasters</button>
+    <button type="button" data-tab="feedback">Feedback</button>
     <button type="button" data-tab="hub" id="hub-tab" hidden>Hub</button>
   </nav>
 
@@ -751,6 +752,20 @@
         <p class="message" id="admin-password-message" hidden></p>
         <div class="actions"><button type="submit" class="press">Change it</button></div>
       </form>
+    </div>
+  </section>
+
+  <!-- ======================================================= feedback -->
+  <section id="tab-feedback" hidden>
+    <div class="card">
+      <h2>Likes and dislikes</h2>
+      <p class="lead">From the buttons under each event's forecast.</p>
+      <p class="message" id="feedback-message" hidden></p>
+      <ul class="rows" id="feedback-events"></ul>
+    </div>
+    <div class="card">
+      <h2>What people did not like</h2>
+      <ul class="rows" id="feedback-texts"></ul>
     </div>
   </section>
 

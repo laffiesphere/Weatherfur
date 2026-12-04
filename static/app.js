@@ -3612,6 +3612,7 @@ function renderEvent(data) {
 
   if (forecast && event.slug) renderEventSummary(data, bringAsCard);
   renderMiniMaps(data, forecast);
+  if (window.FW_FEEDBACK) FW_FEEDBACK.show(forecast && event.slug ? event.slug : null);
   renderJumps();
   return { forecast, live, held };
 }

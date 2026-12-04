@@ -15,6 +15,7 @@ is what it reads and writes:
 * **Health** -- Open-Meteo's free tier against what this instance sends, the
   native worker, the long-range refresher, the database, the logins.
 * **Furcasters** -- their shared password, and their warnings.
+* **Feedback** -- likes and dislikes of the forecasts (``app/feedback.py``).
 
 Only from the home network unless ``admin.lan_only`` is off (``app/auth.py``).
 Until an admin password exists, the first visit from the home network sets
@@ -854,6 +855,20 @@ def end_furcaster_warning(warning_id: str, _role: str = Depends(_admin)) -> Resp
 def delete_furcaster_warning(warning_id: str, _role: str = Depends(_admin)) -> Response:
     furcasters.delete(warning_id)
     return _no_store({"deleted": warning_id})
+
+
+# ---------------------------------------------------------------- feedback
+
+
+@router.get("/feedback")
+def feedback_overview(_role: str = Depends(_admin)) -> Response:
+    return _no_store({"events": content.feedback_counts(), "texts": content.feedback_texts()})
+
+
+@router.delete("/feedback/{vote_id}")
+def delete_feedback(vote_id: str, _role: str = Depends(_admin)) -> Response:
+    content.delete_feedback(vote_id)
+    return _no_store({"deleted": vote_id})
 
 
 # ---------------------------------------------------------------- the hub (phase 3, 2026-11-24)

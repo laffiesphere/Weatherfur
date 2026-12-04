@@ -30,7 +30,7 @@ from fastapi.exception_handlers import http_exception_handler
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app import admin, api_v1, auth, config, content, events, federation, howdemo, look, maps, fsi, furcasters, measurements, observing, point, presence, profiles, ratelimit, schemas, service
+from app import admin, api_v1, auth, config, content, events, federation, feedback, howdemo, look, maps, fsi, furcasters, measurements, observing, point, presence, profiles, ratelimit, schemas, service
 from app.worker import worker
 from app.longrange import state as longrange_state
 from app import climate
@@ -129,6 +129,9 @@ if settings.api.public_api_enabled:
 # public API off should not stop the venue thermometer from reporting.
 if settings.measurements.enabled:
     app.include_router(measurements.router)
+
+# Like or dislike a forecast; the admin reads it.
+app.include_router(feedback.router)
 
 # The admin (home network only) and the furcasters' warnings (anywhere, with
 # their password). See app/auth.py.

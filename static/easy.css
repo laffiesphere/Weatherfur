@@ -421,3 +421,30 @@ button.source.is-picked::after { content: '✕'; }
 .ev-tools > .suit-body { order: 9; flex: 0 0 100%; }
 .ev-tools:has(> .suit-body:not([hidden])) { flex-wrap: wrap; }
 @media (max-width: 759px) { .ev-tools .press-group > button { padding-inline: 0.5rem; } }
+
+/* ---------- Like or dislike the forecast (2026-12-04, feedback.js) ---------- */
+
+.feedback { display: grid; justify-items: center; gap: 0.75rem; margin: 1.6rem 0 0.4rem; }
+.feedback-votes { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
+.feedback[hidden] { display: none; }
+.feedback p { margin: 0; color: var(--muted); font-size: 0.92rem; }
+.feedback .feedback-q { color: var(--text-strong); font-weight: 700; }
+.feedback .press svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.feedback .press[aria-pressed='true'] { --press-bg: var(--accent); --press-ink: var(--accent-ink); }
+.feedback form { width: min(100%, 30rem); display: grid; justify-items: start; gap: 0.5rem; }
+.feedback form[hidden] { display: none; }
+.feedback label { font-size: 0.92rem; font-weight: 700; }
+.feedback textarea {
+  width: 100%;
+  min-height: 5rem;
+  box-sizing: border-box;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--glass-edge);
+  border-radius: 12px;
+  background: var(--card-solid);
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem; /* smaller, and an iPhone zooms in on it */
+  resize: vertical;
+}
+.feedback textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
