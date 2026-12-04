@@ -525,3 +525,19 @@ def test_the_events_list_carries_the_opening(catalogue, forecast):
     con = {e["slug"]: e for e in body["events"]}["later-con"]
     assert con["status"] == "locked"
     assert datetime.fromisoformat(con["hourly_at"]) >= datetime.fromisoformat(con["opens_at"])
+
+
+def test_a_resent_bot_check_form_gets_the_page(catalogue, forecast):
+    # Cloudflare's check submits a form to the page; Safari sends it again on a
+    # reload, which used to end in a bare "Method Not Allowed" (2026-12-04).
+    client = TestClient(app, follow_redirects=False)
+    html = {"accept": "text/html,application/xhtml+xml"}
+    again = client.post("/climate?lang=de&__cf_chl_tk=abc", data={"x": "1"}, headers=html)
+    assert again.status_code == 303 and again.headers["location"] == "/climate?lang=de"
+    assert client.post("/", headers=html).headers["location"] == "/"
+    # Never off the site, whatever the address looks like.
+    off = client.post("http://testserver//elsewhere.example/", headers=html)
+    assert off.status_code != 303 or off.headers["location"].startswith("/elsewhere")
+    # Data keeps its honest 405, with or without a browser's Accept.
+    assert client.post("/api/load", headers=html).status_code == 405
+    assert client.post("/").status_code == 405
