@@ -12,8 +12,8 @@
        amber ring of unsaved work, the accent ring of a chosen tile.
 
    Layout: the site's top bar, then .adm = the sidebar (.adm-nav) and the
-   page (.adm-main) with one .adm-sec shown at a time. A/B adm-nav (ab.js):
-   "side" the sidebar, "top" the same buttons as a row of tabs. */
+   page (.adm-main) with one .adm-sec shown at a time. The sidebar won
+   against a row of tabs on top (A/B adm-nav, settled 2026-12-13). */
 
 /* ================================================================ the shell */
 
@@ -225,6 +225,7 @@ details.fold-card[open] > summary { margin-bottom: 0.7rem; }
 .form small { font-weight: 500; color: var(--muted); font-size: 0.78rem; line-height: 1.35; }
 .admin input[type='text'],
 .admin input[type='password'],
+.admin input[type='search'],
 .admin input[type='number'],
 .admin input[type='url'],
 .admin input[type='date'],
@@ -942,6 +943,53 @@ li.drag-ghost::before { content: none; }
 .fb-3 { --fb: var(--fb-3); }
 .fb-4 { --fb: var(--fb-4); }
 .fb-5 { --fb: var(--fb-5); }
+/* ---------- logs (System, 2026-12-13) ----------
+   One colour per level: Debug grey, Info blue, Warning amber, Error red,
+   Critical dark red (the line itself tinted, the word on its colour). */
+.admin { --lv-debug: var(--muted); --lv-info: var(--link); --lv-warning: #e8a23a; --lv-error: #ff6b6b; --lv-critical: #b3141c; }
+html[data-theme='light'] .admin { --lv-warning: #a86400; --lv-error: #c62f35; --lv-critical: #8e1018; }
+.lv-debug { --lv: var(--lv-debug); }
+.lv-info { --lv: var(--lv-info); }
+.lv-warning { --lv: var(--lv-warning); }
+.lv-error { --lv: var(--lv-error); }
+.lv-critical { --lv: var(--lv-critical); }
+.log-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); gap: 0.5rem; margin: 0.4rem 0 0.9rem; }
+.log-count {
+  display: grid; gap: 0.1rem; justify-items: start; padding: 0.55rem 0.75rem;
+  border: 0; border-radius: var(--radius-small); background: var(--tile); color: var(--text);
+  font: inherit; text-align: left; cursor: pointer;
+}
+.log-count:hover { background: var(--tile-hover); }
+.log-count:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.log-count.is-on { background: var(--tile-on); }
+.log-count b { font-size: 1.3rem; color: var(--text-strong); font-variant-numeric: tabular-nums; }
+.log-count span { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.84rem; font-weight: 650; color: var(--text); }
+.log-count span::before { content: ''; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--lv); }
+.log-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 0.6rem 1rem; margin-bottom: 0.7rem; }
+.admin .log-tools label { display: grid; gap: 0.25rem; font-size: 0.84rem; font-weight: 650; color: var(--muted); }
+.admin .log-tools select { min-width: 9rem; }
+.admin .log-tools .log-search { flex: 1 1 16rem; }
+.log-lines {
+  list-style: none; margin: 0; padding: 0.3rem 0; max-height: min(38rem, 68vh); overflow: auto;
+  border-radius: var(--radius-small); background: var(--inset);
+  font-family: var(--font-mono); font-size: 0.8rem; line-height: 1.45; scrollbar-width: thin;
+}
+.log-line { display: grid; grid-template-columns: auto 4.8rem minmax(6rem, 13rem) minmax(0, 1fr); gap: 0 0.8rem; align-items: baseline; padding: 0.18rem 0.85rem; }
+.log-line:nth-child(even) { background: color-mix(in srgb, var(--text) 3.5%, transparent); }
+.log-line time { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.log-line .lv { color: var(--lv); font-weight: 700; }
+.log-line .lg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.log-line .msg { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+.log-line.lv-debug .msg { color: var(--muted); }
+.log-line.lv-error .msg { color: var(--text-strong); }
+.log-line.lv-critical { background: color-mix(in srgb, var(--lv-critical) 24%, transparent); }
+.log-line.lv-critical .lv { justify-self: start; padding: 0 0.35rem; border-radius: 4px; background: var(--lv-critical); color: #fff; }
+.log-line.lv-critical .msg { color: var(--text-strong); }
+.log-line .exc { grid-column: 2 / -1; }
+.log-line .exc summary { color: var(--muted); cursor: pointer; }
+.log-line .exc pre { margin: 0.2rem 0 0.45rem; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.78rem; color: var(--text); }
+.log-lines > li.note { padding: 0.6rem 0.85rem; font-family: var(--font-body); }
+
 .fb-rows { container-type: inline-size; }
 /* Face, name, score; the bar on a row of its own, beside them once the
    list is wide enough (it follows the card, which may share its row). */
@@ -1022,6 +1070,8 @@ li.drag-ghost::before { content: none; }
   .pics, .editor-grid { grid-template-columns: minmax(0, 1fr); }
   .pic-logo { max-width: 11rem; }
   .rows > li:not(.fb-row) { grid-template-columns: minmax(0, 1fr); }
+  .log-line { grid-template-columns: auto auto minmax(0, 1fr); padding: 0.3rem 0.7rem; }
+  .log-line .msg, .log-line .exc { grid-column: 1 / -1; }
   .rows .do { justify-content: flex-start; }
   .chain li { grid-template-columns: 2.2rem minmax(0, 1fr); }
   .chain .until, .chain .moves { grid-column: 2; }
@@ -1031,21 +1081,4 @@ li.drag-ghost::before { content: none; }
   .save-bar-act .inst-note-label { display: none; }
   .adm .card { padding: 1rem; }
   .ed-bar { top: calc(var(--topbar-h) + 3rem); }
-}
-
-/* ================================================================ A/B: tabs on top (adm-nav=top)
-   The same buttons as one row over the page; the page takes the full width. */
-@media (min-width: 1000px) {
-  [data-ab-adm-nav='top'] .adm { grid-template-columns: minmax(0, 1fr); }
-  [data-ab-adm-nav='top'] .adm-nav {
-    position: static; flex-direction: row; flex-wrap: wrap; gap: 0.25rem; max-height: none; overflow: visible;
-    margin: 0 0 1.25rem; padding: 0.3rem; border-radius: var(--radius); background: var(--surface-1); width: fit-content; max-width: 100%;
-  }
-  [data-ab-adm-nav='top'] .adm-nav button { width: auto; padding: 0.42rem 0.75rem; font-size: 0.9rem; }
-  [data-ab-adm-nav='top'] .adm-nav button.active { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
-  [data-ab-adm-nav='top'] .adm-nav button.active svg { color: var(--accent-ink); }
-  [data-ab-adm-nav='top'] .adm-nav button.active .adm-count { background: color-mix(in srgb, var(--accent-ink) 18%, transparent); color: var(--accent-ink); }
-  [data-ab-adm-nav='top'] .adm-group { display: none; }
-  [data-ab-adm-nav='top'] .adm-gap { flex: 0 0 0.75rem; }
-  [data-ab-adm-nav='top'] .adm-count { margin-left: 0.15rem; }
 }

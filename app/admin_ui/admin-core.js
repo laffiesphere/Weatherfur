@@ -296,9 +296,18 @@ window.FW_ADMIN = (function () {
     button.addEventListener('click', () => go(button.dataset.tab));
   }
 
+  /* Old section names that still open their section: a bookmark keeps working. */
+  const RENAMED = { fanart: 'mascot' };
+
+  /** The section the address asks for ("" when it names none). */
+  function fromAddress() {
+    const name = location.hash.replace('#', '');
+    return RENAMED[name] || name;
+  }
+
   // A link to "#models" or a typed "/admin#feedback" opens that section too.
   window.addEventListener('hashchange', () => {
-    const wanted = location.hash.replace('#', '') || 'events';
+    const wanted = fromAddress() || 'events';
     if (sections[wanted] && !$('app-view').hidden) go(wanted);
   });
 
@@ -410,7 +419,7 @@ window.FW_ADMIN = (function () {
     for (const name of Object.keys(sections)) {
       if (sections[name].counts) sections[name].counts();
     }
-    const wanted = location.hash.replace('#', '');
+    const wanted = fromAddress();
     if (sections[wanted]) {
       show(wanted);
       return;

@@ -37,7 +37,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app import auth, config, content, events, furcasters, hublink, images, instance, look, maps, measurements, observing, service
+from app import auth, config, content, events, furcasters, hublink, images, instance, logbuffer, look, maps, measurements, observing, service
 from app.config import settings
 from app.dwd import stations
 from app.worker import worker as native_worker
@@ -867,6 +867,24 @@ def delete_furcaster_warning(warning_id: str, _role: str = Depends(_admin)) -> R
 
 
 # ---------------------------------------------------------------- feedback
+
+
+# ---------------------------------------------------------------- logs
+
+
+@router.get("/logs")
+def get_logs(
+    level: str = Query("DEBUG", max_length=10),
+    q: str = Query("", max_length=200),
+    logger: str = Query("", max_length=120),
+    after: int = Query(0, ge=0),
+    limit: int = Query(500, ge=1, le=2000),
+    _role: str = Depends(_admin),
+) -> Response:
+    """The server's newest log lines for System (app/logbuffer.py, 2026-12-13):
+    at ``level`` or above, newest first; ``after`` = only lines newer than that
+    id, for following live. Secrets are hidden before a line is kept."""
+    return _no_store(logbuffer.handler.read(level=level, q=q, logger=logger, after=after, limit=limit))
 
 
 @router.get("/feedback")
