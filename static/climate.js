@@ -11,6 +11,13 @@
    own blue, violet and orange, not the warming palette, which read as
    "the forecast gets warmer".
 
+   Clean round 2026-12-13 (the owner: "much easier, many people need to be
+   educated about the risks"): the page is now a short story, see "the
+   story" below; everything above it on the old page (the reasons, the
+   world explorer, the ladder, every con's card, the method) lives on in
+   one fold, "How we know". The climate diagram of the con's place is
+   static/climdiagram.js.
+
    Own strings in both languages (like longrange.js), drawn afresh when the
    language or the suit changes. Charts are plain SVG. ES2018. */
 (function () {
@@ -52,7 +59,7 @@
       warmCol: '°C: how much warmer the country gets',
 
       ladderTitle: 'How far ahead can anyone see?',
-      ladderNote: 'Weather prediction does not stop at ten days, it changes what it can say. Past a month the event page shows a crystal ball. That is a joke about the name, not about the science: sub-seasonal and seasonal prediction are active research, and their skill is real, only small for one place and one week. Climate is the other end: no single day, but odds that are surely moving.',
+      ladderNote: 'Weather prediction does not stop at ten days, it changes what it can say. Past two weeks the event page shows a crystal ball. That is a joke about the name, not about the science: sub-seasonal and seasonal prediction are active research, and their skill is real, only small for one place and one week. Climate is the other end: no single day, but odds that are surely moving.',
       rung1Range: 'Up to 10 days', rung1Title: 'Weather forecast',
       rung1Text: 'Hour by hour: when the rain comes, how hot the afternoon gets.',
       rung1Here: 'On Weatherfur: the forecast on every event page', rung1Skill: 'Skill: high',
@@ -78,6 +85,7 @@
       none: 'No event with real dates yet.',
       stripesLabel: 'The event\'s weeks, every year since {from}: each stripe one year, blue cooler and red warmer than {ref}',
       stripesModels: 'models',
+      wsMeasured: 'Measured', wsProjected: 'Projection, climate models', wsNow: 'Now', wsAbout: 'about {t}, the models\' trend',
       fsiChart: 'Typical {index}',
       headWarm: '{k} warmer by {years}',
       headRange: 'models {lo} to {hi}',
@@ -131,6 +139,101 @@
       mLimit3: 'Country means for the scenarios and the map: fine for this scenario against that one, coarse for one venue.',
       mLimit4: 'ERA5 smooths short showers, so its wettest hour is lower than a rain gauge would measure. Compare the periods with each other, not with a gauge.',
       mSources: 'Sources',
+
+      // The story (clean round 2026-12-13): the page as four short screens.
+      heroHeat: 'Con summers are getting hotter',
+      heroFrost: 'Con winters are getting milder',
+      heroWarm: 'Your con\'s days are getting warmer',
+      leadStripes: 'Each stripe is one year of the weeks around {con} in {city}, {season}: blue cooler, red warmer.',
+      keyWarm: '{t} or more', keyHot: '{t} or more', keyFrost: 'below {t}',
+      gridHot: '{n} of them {t} or more',
+      daysHeat: 'Days reaching {t} in the con\'s weeks: {then} in 100 back then, {now} now, about {soon} soon.',
+      daysFrost: 'Nights below {t} in the con\'s weeks: {then} in 100 back then, {now} now, about {soon} soon.',
+      stripeHigh: 'The average afternoon high in the con\'s weeks.',
+      heroWaves: 'Heat waves have become more frequent and more intense over most land since the 1950s. Human-caused warming is the main driver.',
+      heroWavesFrost: 'Milder winters come from the same warming that makes heat waves more frequent and more intense over most land.',
+      yourCon: 'Your con',
+      heroData: 'Measured since 1961 (ERA5), ahead from seven climate models.',
+      heroNumbers: 'All numbers for {con}',
+      heroNext: 'What this means in a suit',
+      heroWait: 'Fetching the climate of the cons.',
+
+      yearTitle: 'The whole year at a glance',
+      yearLead: 'A climate diagram of the con\'s place. Red: each month\'s average temperature. Blue: its rain. Where the red line rises above a bar, that month is dry. The shaded column is your con.',
+      suitTitle: 'Heat in a suit can make you seriously ill',
+      suitLead: 'A fursuit is like a thick fur coat with a hat over your face. It holds the heat in and keeps sweat from drying, and drying sweat is how your body cools down. A warm day outside or a packed hall inside can be enough.',
+      suitLeadStrong: 'Heatstroke is a medical emergency. It can kill.',
+      signsLabel: 'Signs', doLabel: 'What to do',
+      breakTitle: 'Heat exhaustion: stop now',
+      breakSigns: 'Headache, dizziness, feeling sick, cramps, heavy sweating, very thirsty or very tired.',
+      breakDo: 'Get somewhere cool, like the headless lounge. Head off, drink water, cool your skin with water and a fan. You should feel better within 30 minutes.',
+      strokeTitle: 'Heatstroke: call 112 or 911 now',
+      strokeSigns: 'Confused or clumsy, hot skin that has stopped sweating, fast breathing, a fit, passing out. Or still unwell after 30 minutes of rest in the cool.',
+      strokeDo: 'Call 112 in Europe or 911 in North America, then tell con staff or first aid. Get the suit off and cool them with water and a fan while help comes.',
+      aheadTitle: 'Stay ahead of the heat',
+      ahead1: 'Drink water before you feel thirsty: before, during and after suiting.',
+      ahead2: 'Take a break at least every 45 minutes, head off, in the headless lounge.',
+      ahead3: 'Bring a handler. They carry water, know the way to the lounge and first aid, and see signs you might miss.',
+      ahead4: 'When it is hot outside, suit indoors. A fan in the head or a cooling vest helps, but it does not make a hot day safe.',
+      ahead5: 'Feeling unwell? Take the head off, even in public. Your health comes first.',
+      suitCare: 'Look after each other. If a friend in suit seems off, ask, and walk them to the lounge.',
+
+      hardTitle: 'Who is hit hardest',
+      hardLead: 'In degrees, the Arctic and Europe warm fastest. In what people live through, it is the other way round: where it is already hot and humid, every extra degree adds days a body cannot cool down from.',
+      hardLeast: 'The people hit hardest did the least to cause it.',
+      hardPeople: '3.3 to 3.6 billion people live in places highly vulnerable to climate change.',
+      hardDeaths: 'From 2010 to 2020, floods, droughts and storms killed 15 times as many people in highly vulnerable regions as in the least vulnerable ones.',
+      hardPeriod: '{years} on the path of today\'s policies',
+      hardPairs: 'Days a year, {then} and {later}',
+      mapHeatPlain: 'Extra days a year of dangerous humid heat (heat index above 35 °C) by {years}, on the path of today\'s policies',
+      whyFold: 'Why the extremes grow fastest',
+      mapSourcePlain: 'Country averages from the CMIP6 climate models, World Bank Climate Change Knowledge Portal.',
+
+      nextTitle: 'What comes next is up to us',
+      nextLead: 'Every bit of extra warming makes heat worse. Deep, fast and lasting cuts in emissions would slow warming noticeably within about 20 years.',
+      nextChartHeat: 'Days reaching {t} around {con}',
+      nextChartFrost: 'Nights below {t} around {con}',
+      nextChartWarm: 'Average afternoon high around {con}',
+      in100: '{n} in 100',
+      nextEnd: 'It is not too late. Which of these futures we get is still open, and what is decided in this decade shapes it for a very long time.',
+      nextWait: 'Working out the futures for this con (a few seconds).',
+
+      knowTitle: 'How we know',
+      knowLead: 'This page stands on public science. The main sources, each in short, with links.',
+      knowNote: 'Every con\'s numbers, the world map with all scenarios, how far ahead anyone can see, and the method with its sources.',
+      knowWorld: 'The world map, all scenarios',
+      foldTitle: 'All the numbers and the method',
+      k1Title: 'IPCC, Sixth Assessment Report',
+      k1Text: 'The UN\'s climate science assessment (2021 to 2023): hundreds of scientists summing up thousands of studies, the summaries approved line by line by the world\'s governments. It is unequivocal that humans have warmed the climate. Heat waves have become more frequent and more intense, and every bit of warming makes the hazards worse.',
+      k1a: 'Physical science', k1b: 'Synthesis', k1c: 'Emissions and who caused them',
+      k2Title: 'Copernicus ERA5',
+      k2Text: 'The weather of every hour since 1940, rebuilt from observations around the world with a weather model, by ECMWF for the EU\'s Copernicus programme. The measured stripes, then and now, and the climate diagram come from it, through Open-Meteo.',
+      k2a: 'ERA5 at ECMWF', k2b: 'Open-Meteo archive',
+      k3Title: 'Climate models (CMIP6)',
+      k3Text: 'The world\'s climate models, run on shared scenarios. Soon (2036 to 2050) comes from seven high-resolution models (HighResMIP); the futures and the world map from the World Bank\'s CMIP6 summaries per country.',
+      k3a: 'Open-Meteo climate API', k3b: 'World Bank climate portal',
+      k4Title: 'Climate Action Tracker and UNEP',
+      k4Text: 'Two independent checks of where today\'s policies lead: about 2.7 °C by 2100 (Climate Action Tracker, November 2026) and 2.8 °C (UNEP Emissions Gap Report 2026). The Paris Agreement aims for well below 2 °C, and for 1.5 °C.',
+      k4a: 'Climate Action Tracker', k4b: 'UNEP Emissions Gap Report',
+      k5Title: 'Show Your Stripes',
+      k5Text: 'Ed Hawkins\' warming stripes (University of Reading): one stripe per year, blue cooler, red warmer. The stripes at the top of this page are the same idea for your con\'s weeks.',
+      k5a: 'showyourstripes.info',
+      k6Title: 'Heat and health',
+      k6Text: 'The World Health Organization on heat and health, the NHS on the signs and the first aid of heat exhaustion and heatstroke, Anthrocon\'s guide to suiting in summer, and WikiFur on handlers.',
+      k6a: 'WHO', k6b: 'NHS', k6c: 'Anthrocon', k6d: 'WikiFur',
+
+      leastPeople: 'Share of the world\'s people', leastPeopleValue: '13 %',
+      leastCo2: 'Share of all CO₂ from fossil fuels and industry since 1850', leastCo2Value: 'less than 0.4 %',
+      leastWho: 'The least developed countries on the UN\'s list: 13 % of the world\'s people in 2019, less than 0.4 % of the CO₂ from 1850 to 2019.',
+
+      scenChoose: 'Choose a future',
+      name126: 'Optimistic', name245: 'Today\'s policies', name370: 'Pessimistic', name585: 'Worst case',
+      about126: 'Strong, fast cuts in emissions: about 1.8 °C of global warming by 2100.',
+      about245: 'Where today\'s policies lead: about 2.7 to 2.8 °C by 2100. This path ends near 2.7 °C.',
+      about370: 'Cuts stall and emissions keep rising: about 3.6 °C by 2100.',
+      about585: 'Emissions keep growing fast: about 4.4 °C by 2100, far above where today\'s policies lead.',
+      rowNow: 'Now', row2050: 'Around 2050', row2100: 'Towards 2100',
+      nextSpread: 'Towards 2100: {best} on the optimistic path, {worst} in the worst case.',
     },
     de: {
       eyebrow: 'Klima',
@@ -167,7 +270,7 @@
       warmCol: '°C: so viel wärmer wird das Land',
 
       ladderTitle: 'Wie weit kann man überhaupt vorausschauen?',
-      ladderNote: 'Wettervorhersage hört nicht nach zehn Tagen auf, sie ändert, was sie sagen kann. Ab einem Monat zeigt die Eventseite eine Kristallkugel. Das ist ein Witz über den Namen, nicht über die Wissenschaft: subsaisonale und saisonale Vorhersage sind aktive Forschung, und ihr Können ist echt, nur klein für einen Ort und eine Woche. Klima ist das andere Ende: kein einzelner Tag, aber Wahrscheinlichkeiten, die sich sicher verschieben.',
+      ladderNote: 'Wettervorhersage hört nicht nach zehn Tagen auf, sie ändert, was sie sagen kann. Ab zwei Wochen zeigt die Eventseite eine Kristallkugel. Das ist ein Witz über den Namen, nicht über die Wissenschaft: subsaisonale und saisonale Vorhersage sind aktive Forschung, und ihr Können ist echt, nur klein für einen Ort und eine Woche. Klima ist das andere Ende: kein einzelner Tag, aber Wahrscheinlichkeiten, die sich sicher verschieben.',
       rung1Range: 'Bis 10 Tage', rung1Title: 'Wettervorhersage',
       rung1Text: 'Stunde für Stunde: wann der Regen kommt, wie heiß der Nachmittag wird.',
       rung1Here: 'Auf Weatherfur: die Vorhersage auf jeder Eventseite', rung1Skill: 'Güte: hoch',
@@ -193,6 +296,7 @@
       none: 'Noch kein Event mit echtem Datum.',
       stripesLabel: 'Die Wochen des Events, jedes Jahr seit {from}: jeder Streifen ein Jahr, blau kühler und rot wärmer als {ref}',
       stripesModels: 'Modelle',
+      wsMeasured: 'Gemessen', wsProjected: 'Projektion, Klimamodelle', wsNow: 'Heute', wsAbout: 'etwa {t}, der Trend der Modelle',
       fsiChart: 'Typischer {index}',
       headWarm: '{k} wärmer bis {years}',
       headRange: 'Modelle {lo} bis {hi}',
@@ -246,7 +350,117 @@
       mLimit3: 'Landesmittel für die Szenarien und die Karte: gut für Szenario gegen Szenario, grob für einen einzelnen Ort.',
       mLimit4: 'ERA5 glättet kurze Schauer, daher ist seine nasseste Stunde niedriger als ein Regenmesser messen würde. Vergleiche die Zeiträume miteinander, nicht mit einem Messgerät.',
       mSources: 'Quellen',
+
+      heroHeat: 'Con-Sommer werden heißer',
+      heroFrost: 'Con-Winter werden milder',
+      heroWarm: 'Die Tage deiner Con werden wärmer',
+      leadStripes: 'Jeder Streifen ist ein Jahr der Wochen rund um {con} in {city}, {season}: blau kühler, rot wärmer.',
+      keyWarm: 'ab {t}', keyHot: 'ab {t}', keyFrost: 'unter {t}',
+      gridHot: 'davon {n} ab {t}',
+      daysHeat: 'Tage ab {t} in den Wochen der Con: damals {then} von 100, heute {now}, bald etwa {soon}.',
+      daysFrost: 'Nächte unter {t} in den Wochen der Con: damals {then} von 100, heute {now}, bald etwa {soon}.',
+      stripeHigh: 'Der mittlere Nachmittagshöchstwert in den Wochen der Con.',
+      heroWaves: 'Hitzewellen sind seit den 1950er-Jahren über den meisten Landflächen häufiger und heftiger geworden. Hauptursache ist die vom Menschen verursachte Erwärmung.',
+      heroWavesFrost: 'Mildere Winter kommen von derselben Erwärmung, die Hitzewellen über den meisten Landflächen häufiger und heftiger macht.',
+      yourCon: 'Deine Con',
+      heroData: 'Gemessen seit 1961 (ERA5), voraus aus sieben Klimamodellen.',
+      heroNumbers: 'Alle Zahlen zu {con}',
+      heroNext: 'Was das im Suit bedeutet',
+      heroWait: 'Das Klima der Cons wird geholt.',
+
+      yearTitle: 'Das ganze Jahr auf einen Blick',
+      yearLead: 'Ein Klimadiagramm vom Ort der Con, wie aus der Schule. Rot: die mittlere Temperatur jedes Monats. Blau: der Niederschlag. Wo die rote Linie über einen Balken steigt, ist der Monat trocken. Die schattierte Spalte ist deine Con.',
+      suitTitle: 'Hitze im Suit kann dich ernsthaft krank machen',
+      suitLead: 'Ein Fursuit ist wie ein dicker Pelzmantel mit einer Mütze über dem Gesicht. Er hält die Wärme drin und lässt den Schweiß nicht trocknen, und trocknender Schweiß ist das, womit dein Körper sich abkühlt. Ein warmer Tag draußen oder eine volle Halle drinnen kann reichen.',
+      suitLeadStrong: 'Ein Hitzschlag ist ein medizinischer Notfall. Er kann tödlich sein.',
+      signsLabel: 'Anzeichen', doLabel: 'Was tun',
+      breakTitle: 'Hitzeerschöpfung: sofort aufhören',
+      breakSigns: 'Kopfschmerzen, Schwindel, Übelkeit, Krämpfe, starkes Schwitzen, großer Durst oder große Müdigkeit.',
+      breakDo: 'Geh an einen kühlen Ort, zum Beispiel in die Headless Lounge. Kopf ab, Wasser trinken, die Haut mit Wasser und einem Ventilator kühlen. Nach 30 Minuten sollte es dir besser gehen.',
+      strokeTitle: 'Hitzschlag: sofort 112 oder 911 rufen',
+      strokeSigns: 'Verwirrt oder unsicher auf den Beinen, heiße Haut, die nicht mehr schwitzt, schnelle Atmung, ein Krampfanfall, Bewusstlosigkeit. Oder nach 30 Minuten Ruhe im Kühlen immer noch unwohl.',
+      strokeDo: 'Ruf 112 (in Europa) oder 911 (in Nordamerika) und sag dem Con-Staff oder der Ersten Hilfe Bescheid. Zieh den Suit aus und kühle die Person mit Wasser und einem Ventilator, bis Hilfe kommt.',
+      aheadTitle: 'Der Hitze zuvorkommen',
+      ahead1: 'Trink Wasser, bevor du Durst hast: vor, während und nach dem Suiten.',
+      ahead2: 'Mach spätestens alle 45 Minuten Pause, Kopf ab, in der Headless Lounge.',
+      ahead3: 'Nimm einen Handler mit. Er trägt Wasser, kennt den Weg zur Lounge und zur Ersten Hilfe und sieht Anzeichen, die du übersiehst.',
+      ahead4: 'Wenn es draußen heiß ist, suite drinnen. Ein Lüfter im Kopf oder eine Kühlweste hilft, macht einen heißen Tag aber nicht sicher.',
+      ahead5: 'Fühlst du dich unwohl? Nimm den Kopf ab, auch in der Öffentlichkeit. Deine Gesundheit geht vor.',
+      suitCare: 'Passt aufeinander auf. Wirkt jemand im Suit nicht fit, frag nach und bring die Person zur Lounge.',
+
+      hardTitle: 'Wen es am härtesten trifft',
+      hardLead: 'In Grad gemessen erwärmen sich die Arktis und Europa am schnellsten. Gemessen an dem, was Menschen erleben, ist es umgekehrt: wo es schon heiß und feucht ist, bringt jedes Grad mehr Tage, an denen sich ein Körper nicht mehr abkühlen kann.',
+      hardLeast: 'Wer am härtesten getroffen wird, hat am wenigsten dazu beigetragen.',
+      hardPeople: '3,3 bis 3,6 Milliarden Menschen leben an Orten, die durch den Klimawandel stark verwundbar sind.',
+      hardDeaths: 'Von 2010 bis 2020 starben bei Überschwemmungen, Dürren und Stürmen in stark verwundbaren Regionen 15-mal so viele Menschen wie in den am wenigsten verwundbaren.',
+      hardPeriod: '{years} auf dem Pfad der heutigen Politik',
+      hardPairs: 'Tage im Jahr, {then} und {later}',
+      mapHeatPlain: 'Zusätzliche Tage im Jahr mit gefährlicher feuchter Hitze (Hitzeindex über 35 °C) bis {years}, auf dem Pfad der heutigen Politik',
+      whyFold: 'Warum die Extreme am stärksten wachsen',
+      mapSourcePlain: 'Landesmittel aus den CMIP6-Klimamodellen, Climate Change Knowledge Portal der Weltbank.',
+
+      nextTitle: 'Was kommt, liegt an uns',
+      nextLead: 'Jedes Stück mehr Erwärmung macht die Hitze schlimmer. Tiefe, schnelle und dauerhafte Einsparungen bei den Emissionen würden die Erwärmung innerhalb von etwa 20 Jahren spürbar bremsen.',
+      nextChartHeat: 'Tage ab {t} rund um {con}',
+      nextChartFrost: 'Nächte unter {t} rund um {con}',
+      nextChartWarm: 'Mittlerer Nachmittagshöchstwert rund um {con}',
+      in100: '{n} von 100',
+      nextEnd: 'Es ist nicht zu spät. Welche dieser Zukünfte es wird, ist noch offen, und was in diesem Jahrzehnt entschieden wird, prägt das für sehr lange Zeit.',
+      nextWait: 'Die Zukünfte für diese Con werden berechnet (ein paar Sekunden).',
+
+      knowTitle: 'Woher wir das wissen',
+      knowLead: 'Diese Seite steht auf öffentlicher Wissenschaft. Die wichtigsten Quellen, jede kurz, mit Links.',
+      knowNote: 'Die Zahlen jeder Con, die Weltkarte mit allen Szenarien, wie weit man vorausschauen kann, und die Methode mit ihren Quellen.',
+      knowWorld: 'Die Weltkarte, alle Szenarien',
+      foldTitle: 'Alle Zahlen und die Methode',
+      k1Title: 'IPCC, Sechster Sachstandsbericht',
+      k1Text: 'Die Bewertung der Klimaforschung durch die UN (2021 bis 2023): Hunderte Fachleute fassen Tausende Studien zusammen, die Zusammenfassungen sind Zeile für Zeile von den Regierungen der Welt verabschiedet. Es ist eindeutig, dass der Mensch das Klima erwärmt hat. Hitzewellen sind häufiger und heftiger geworden, und jedes Stück Erwärmung verschärft die Gefahren.',
+      k1a: 'Naturwissenschaft', k1b: 'Synthese', k1c: 'Emissionen und wer sie verursacht',
+      k2Title: 'Copernicus ERA5',
+      k2Text: 'Das Wetter jeder Stunde seit 1940, aus Beobachtungen auf der ganzen Welt mit einem Wettermodell nachgebildet, vom EZMW für das Copernicus-Programm der EU. Die gemessenen Streifen, damals und heute, und das Klimadiagramm kommen daher, über Open-Meteo.',
+      k2a: 'ERA5 beim EZMW', k2b: 'Open-Meteo-Archiv',
+      k3Title: 'Klimamodelle (CMIP6)',
+      k3Text: 'Die Klimamodelle der Welt, gerechnet mit gemeinsamen Szenarien. Bald (2036 bis 2050) kommt aus sieben hoch aufgelösten Modellen (HighResMIP); die Zukünfte und die Weltkarte aus den CMIP6-Zusammenfassungen der Weltbank je Land.',
+      k3a: 'Klima-API von Open-Meteo', k3b: 'Klimaportal der Weltbank',
+      k4Title: 'Climate Action Tracker und UNEP',
+      k4Text: 'Zwei unabhängige Prüfungen, wohin die heutige Politik führt: etwa 2,7 °C bis 2100 (Climate Action Tracker, November 2026) und 2,8 °C (UNEP Emissions Gap Report 2026). Das Pariser Abkommen zielt auf deutlich unter 2 °C, möglichst 1,5 °C.',
+      k4a: 'Climate Action Tracker', k4b: 'UNEP Emissions Gap Report',
+      k5Title: 'Show Your Stripes',
+      k5Text: 'Die Warming Stripes von Ed Hawkins (University of Reading): ein Streifen pro Jahr, blau kühler, rot wärmer. Die Streifen oben auf dieser Seite sind dieselbe Idee für die Wochen deiner Con.',
+      k5a: 'showyourstripes.info',
+      k6Title: 'Hitze und Gesundheit',
+      k6Text: 'Die Weltgesundheitsorganisation zu Hitze und Gesundheit, der NHS zu den Anzeichen und der Ersten Hilfe bei Hitzeerschöpfung und Hitzschlag, der Leitfaden von Anthrocon zum Suiten im Sommer und WikiFur zu Handlern.',
+      k6a: 'WHO', k6b: 'NHS', k6c: 'Anthrocon', k6d: 'WikiFur',
+
+      leastPeople: 'Anteil an der Weltbevölkerung', leastPeopleValue: '13 %',
+      leastCo2: 'Anteil am gesamten CO₂ aus fossilen Brennstoffen und Industrie seit 1850', leastCo2Value: 'weniger als 0,4 %',
+      leastWho: 'Die am wenigsten entwickelten Länder nach der Liste der UN: 13 % der Weltbevölkerung 2019, weniger als 0,4 % des CO₂ von 1850 bis 2019.',
+
+      scenChoose: 'Wähle eine Zukunft',
+      name126: 'Optimistisch', name245: 'Heutige Politik', name370: 'Pessimistisch', name585: 'Schlimmster Fall',
+      about126: 'Starke, schnelle Einsparungen: etwa 1,8 °C globale Erwärmung bis 2100.',
+      about245: 'Wohin die heutige Politik führt: etwa 2,7 bis 2,8 °C bis 2100. Dieser Pfad endet bei etwa 2,7 °C.',
+      about370: 'Die Einsparungen bleiben stecken, die Emissionen steigen weiter: etwa 3,6 °C bis 2100.',
+      about585: 'Die Emissionen wachsen weiter schnell: etwa 4,4 °C bis 2100, weit über dem, wohin die heutige Politik führt.',
+      rowNow: 'Heute', row2050: 'Um 2050', row2100: 'Gegen 2100',
+      nextSpread: 'Gegen 2100: {best} auf dem optimistischen Pfad, {worst} im schlimmsten Fall.',
     },
+  };
+
+  /* Where each fact on the story screens comes from: a short label after
+     the sentence, linking to the source (clean round 2026-12-13). */
+  const SOURCES = {
+    ipccWg1: ['IPCC', 'https://www.ipcc.ch/report/ar6/wg1/chapter/summary-for-policymakers/'],
+    ipccSyr: ['IPCC', 'https://www.ipcc.ch/report/ar6/syr/resources/spm-headline-statements/'],
+    who: ['WHO', 'https://www.who.int/news-room/fact-sheets/detail/climate-change-heat-and-health'],
+    nhs: ['NHS', 'https://www.nhs.uk/conditions/heat-exhaustion-heatstroke/'],
+    cdc: ['CDC', 'https://www.cdc.gov/niosh/heat-stress/about/illnesses.html'],
+    anthrocon: ['Anthrocon', 'https://www.anthrocon.org/guides/fursuiting-in-the-summer/'],
+    handler: ['WikiFur', 'https://en.wikifur.com/wiki/Fursuit_handler'],
+    dwd: ['DWD', 'https://www.dwd.de/DE/service/lexikon/begriffe/S/Sommertag.html'],
+    ipccWg3: ['IPCC', 'https://www.ipcc.ch/report/ar6/wg3/chapter/summary-for-policymakers/'],
+    cat: ['Climate Action Tracker', 'https://climateactiontracker.org/global/temperatures/'],
+    unep: ['UNEP', 'https://www.unep.org/en/publication-series/emissions-gap-report'],
   };
 
   const lang = () => (window.EFW_I18N && EFW_I18N.getLang() === 'de' ? 'de' : 'en');
@@ -399,6 +613,8 @@
     sun: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.8v2.2M12 19v2.2M4.2 12H2.8M21.2 12H19M5.5 5.5l1.5 1.5M17 17l1.5 1.5M5.5 18.5L7 17M17 7l1.5-1.5"/></svg>',
   };
 
+  /** The old head (title, long lead, a ribbon of stripes). Unused since the
+   *  clean round (2026-12-13): screen 1 of the story (drawHero) took its place. */
   function hero() {
     const box = el('header', 'cl-hero');
     const eyebrow = el('p', 'cl-eyebrow');
@@ -480,6 +696,9 @@
   const SOUTH = ['BGD', 'IND', 'PAK', 'NGA', 'GHA', 'IDN', 'PHL', 'BRA'];
   const southState = { metric: 'heat', scenario: 'ssp245', period: '2080-2099' };
 
+  /** The old "Who feels it most" panel. Unused since the clean round
+   *  (2026-12-13): its words are screen 3 (hardestSection), its map and
+   *  controls the explorer in the fold (worldExplorer). */
   function southSection() {
     const box = el('section', 'cl-panel cl-south');
     const h = el('h2', 'cl-section-title', S('southTitle'));
@@ -494,7 +713,7 @@
     wait.append(el('span', 'cl-spinner'));
     slot.append(wait);
     box.append(slot);
-    Promise.all([api('/api/climate/world'), loadShapes()]).then(([world, countries]) => {
+    Promise.all([worldData(), loadShapes()]).then(([world, countries]) => {
       slot.innerHTML = '';
       if (!world || !world.available || !countries) {
         slot.append(el('p', 'cl-check', S('failed')));
@@ -519,16 +738,23 @@
     return row;
   }
 
-  function periodText() {
-    return `${southState.period.replace('-', ` ${to()} `)}, ${S(southState.scenario)}`;
+  /* A view is what the map and the pairs show: which measure, scenario and
+     period. The explorer in "How we know" changes southState; the story's
+     map keeps a fixed, plain one (STORY_VIEW). */
+  function periodText(view) {
+    const years = view.period.replace('-', ` ${to()} `);
+    return view.plain ? S('hardPeriod', { years }) : `${years}, ${S(view.scenario)}`;
   }
 
-  function worldMap(world, countries) {
-    const metric = southState.metric;
+  function worldMap(world, countries, view) {
+    view = view || southState;
+    const metric = view.metric;
     const steps = metric === 'heat' ? HEAT_STEPS : WARM_STEPS;
-    const key = `${southState.scenario}/${southState.period}`;
+    const key = `${view.scenario}/${view.period}`;
     const wrap = el('figure', 'cl-map');
-    const title = S(metric === 'heat' ? 'mapHeat' : 'mapWarm', { period: periodText() });
+    const title = view.plain
+      ? S('mapHeatPlain', { years: view.period.replace('-', ` ${to()} `) })
+      : S(metric === 'heat' ? 'mapHeat' : 'mapWarm', { period: periodText(view) });
     const svg = sv('svg', { viewBox: `0 0 ${MAP_W} ${MAP_H}`, role: 'img', class: 'cl-map-svg', 'aria-label': title });
     svg.append(sv('path', { d: outline(), class: 'cl-map-sea' }));
     for (const country of countries) {
@@ -558,34 +784,44 @@
     });
     legend.append(bar, el('span', 'cl-map-unit', metric === 'heat' ? S('daysUnit') : '°C'));
     const caption = el('figcaption');
-    caption.append(el('b', null, title), legend, el('span', 'cl-map-source', S('mapSource')));
+    caption.append(el('b', null, title), legend, el('span', 'cl-map-source', S(view.plain ? 'mapSourcePlain' : 'mapSource')));
     if (metric === 'warm') caption.append(el('span', 'cl-map-note', S('mapWarmNote')));
     wrap.append(caption);
     return wrap;
   }
 
   /** Then and later, per country: a dot, a bar, a dot. */
-  function dumbbells(world, countries) {
+  function dumbbells(world, countries, view) {
+    view = view || southState;
+    const north = view.north || NORTH;
+    const south = view.south || SOUTH;
     const names = {};
     for (const c of countries) names[c.iso] = lang() === 'de' ? c.de : c.name;
-    const key = `${southState.scenario}/${southState.period}`;
+    // The story's short list: the long official name would be cut off on a phone.
+    if (view.plain) names.USA = 'USA';
+    const key = `${view.scenario}/${view.period}`;
     const rows = [];
     let top = 1;
-    for (const iso of NORTH.concat(SOUTH)) {
+    for (const iso of north.concat(south)) {
       const entry = world.countries[iso];
       if (!entry) continue;
       const then = entry.hi35_then || 0;
       const soon = then + Math.max(0, entry.hi35[key] || 0);
       top = Math.max(top, soon);
-      rows.push({ iso, then, soon, warm: entry.warming[key], south: SOUTH.indexOf(iso) >= 0 });
+      rows.push({ iso, then, soon, warm: entry.warming[key], south: south.indexOf(iso) >= 0 });
     }
-    const box = el('figure', 'cl-dumb');
-    box.append(el('figcaption', null, S('dumbHeat', { period: southState.period.replace('-', ` ${to()} `), scenario: S(southState.scenario) })));
+    const box = el('figure', `cl-dumb${view.plain ? ' is-plain' : ''}`);
+    const later = view.period.replace('-', ` ${to()} `);
+    box.append(el('figcaption', null, view.plain
+      ? S('hardPairs', { then: `1995 ${to()} 2014`, later })
+      : S('dumbHeat', { period: later, scenario: S(view.scenario) })));
     const key2 = el('p', 'cl-dumb-key');
     key2.append(el('i', 'cl-dumb-then is-key'), document.createTextNode(` 1995 ${to()} 2014  `));
-    const later = el('i', 'cl-dumb-soon is-key');
-    later.style.background = SSP[southState.scenario];
-    key2.append(later, document.createTextNode(` ${southState.period.replace('-', ` ${to()} `)}  `), el('span', 'cl-dumb-warm', S('warmCol')));
+    const laterDot = el('i', 'cl-dumb-soon is-key');
+    laterDot.style.background = SSP[view.scenario];
+    key2.append(laterDot, document.createTextNode(` ${later}  `));
+    // The story keeps to days; the degrees column is for the explorer.
+    if (!view.plain) key2.append(el('span', 'cl-dumb-warm', S('warmCol')));
     box.append(key2);
     const max = Math.max(50, Math.ceil(top / 50) * 50);
     for (const south of [false, true]) {
@@ -598,17 +834,19 @@
         const bar = el('i', 'cl-dumb-span');
         bar.style.left = `${(row.then / max) * 100}%`;
         bar.style.width = `${((row.soon - row.then) / max) * 100}%`;
-        bar.style.background = SSP[southState.scenario];
+        bar.style.background = SSP[view.scenario];
         const a = el('i', 'cl-dumb-then');
         a.style.left = `${(row.then / max) * 100}%`;
         const b = el('i', 'cl-dumb-soon');
         b.style.left = `${(row.soon / max) * 100}%`;
-        b.style.background = SSP[southState.scenario];
+        b.style.background = SSP[view.scenario];
         track.append(bar, a, b);
         line.append(track, el('span', 'cl-dumb-value', `${Math.round(row.then)} → ${Math.round(row.soon)}`));
-        const warm = el('span', 'cl-dumb-warm', kelvin(row.warm, true));
-        warm.title = S('warmTag', { k: kelvin(row.warm, true) });
-        line.append(warm);
+        if (!view.plain) {
+          const warm = el('span', 'cl-dumb-warm', kelvin(row.warm, true));
+          warm.title = S('warmTag', { k: kelvin(row.warm, true) });
+          line.append(warm);
+        }
         block.append(line);
       }
       box.append(block);
@@ -709,51 +947,93 @@
     return out;
   }
 
-  let hatchId = 0;
-  /** The event season's own warming stripes, and the models' soon. */
-  function stripesChart(result) {
-    const st = result.stripes;
-    if (!st || !st.years || st.years.length < 10 || st.reference === null) return null;
-    const box = el('figure', 'cl-stripes');
-    const values = st.t;
-    const ref = st.reference;
-    const base = values.filter((v, n) => st.years[n] >= 1961 && st.years[n] <= 1990);
-    const pool = base.length >= 10 ? base : values;
+  /* ---------- warming stripes (owner, 2026-12-13) ----------
+     Real warming stripes, Ed Hawkins' way: one solid stripe per year, its
+     colour that year's temperature over the con's weeks against 1961-1990,
+     blue cooler, red warmer. The measured years run to the last full year;
+     a "now" mark stands after it. The years beyond are a projection and
+     are labelled so: there are no single future years, so each projected
+     stripe is the models' trend for that year, the straight line from the
+     measured "now" (the mean of its years) to the models' "soon" (the mean
+     of theirs). No hatching: the label and the mark say which part is which. */
+
+  /** Mean of the stripes' values for the years from..to. */
+  function meanOver(st, from, to) {
+    const picked = st.t.filter((v, n) => st.years[n] >= from && st.years[n] <= to && v !== null);
+    return picked.length ? picked.reduce((a, b) => a + b, 0) / picked.length : null;
+  }
+
+  /** The projected years: the trend from the measured "now" to "soon". */
+  function projectedYears(st, nowYears) {
+    if (st.soon === null || st.soon === undefined || !st.soon_years || !nowYears) return [];
+    const nowMean = meanOver(st, nowYears[0], nowYears[1]);
+    if (nowMean === null) return [];
+    const nowMid = (nowYears[0] + nowYears[1]) / 2;
+    const soonMid = (st.soon_years[0] + st.soon_years[1]) / 2;
+    const slope = (st.soon - nowMean) / (soonMid - nowMid);
+    const out = [];
+    for (let year = st.years[st.years.length - 1] + 1; year <= st.soon_years[1]; year += 1) {
+      out.push({ year, t: nowMean + slope * (year - nowMid) });
+    }
+    return out;
+  }
+
+  /** Hawkins' scale: the 16 colours span +-2.6 standard deviations of the
+   *  reference years around their mean. */
+  function stripeColour(st) {
+    const base = st.t.filter((v, n) => st.years[n] >= 1961 && st.years[n] <= 1990 && v !== null);
+    const pool = base.length >= 10 ? base : st.t.filter((v) => v !== null);
     const mean = pool.reduce((a, b) => a + b, 0) / pool.length;
     const sd = Math.sqrt(pool.reduce((a, b) => a + (b - mean) * (b - mean), 0) / Math.max(1, pool.length - 1)) || 1;
-    const colour = (t) => {
-      // Hawkins: the 16 colours span +-2.6 standard deviations around the reference.
+    const ref = st.reference === null || st.reference === undefined ? mean : st.reference;
+    return (t) => {
       const z = (t - ref) / (2.6 * sd);
       return STRIPES[Math.max(0, Math.min(15, Math.floor((z + 1) * 8)))];
     };
-    const soonYears = st.soon_years ? st.soon_years[1] - st.soon_years[0] + 1 : 15;
-    const gap = 2;
-    const width = st.years.length + gap + soonYears;
-    const svg = sv('svg', { viewBox: `0 0 ${width} 10`, preserveAspectRatio: 'none', class: 'cl-stripes-svg', role: 'img' });
-    svg.setAttribute('aria-label', S('stripesLabel', { from: st.years[0], ref: yearsText(st.reference_years || [st.years[0], st.years[st.years.length - 1]]) }));
-    hatchId += 1;
-    const id = `cl-hatch-${hatchId}`;
-    const defs = sv('defs');
-    const pattern = sv('pattern', { id, width: 1.6, height: 1.6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' });
-    pattern.append(sv('rect', { width: 0.45, height: 1.6, fill: 'rgba(255,255,255,0.28)' }));
-    defs.append(pattern);
-    svg.append(defs);
+  }
+
+  /** The stripes with their labels: "measured" and "projection" over the
+   *  two parts, the "now" mark between them, the years under them.
+   *  ``big`` for the first screen, small for a con's card. */
+  function stripesChart(result, big) {
+    const st = result.stripes;
+    if (!st || !st.years || st.years.length < 10 || st.reference === null) return null;
+    const periods = byKey(result.periods);
+    const future = projectedYears(st, periods.now && periods.now.years);
+    const colour = stripeColour(st);
+    const count = st.years.length + future.length;
+    const box = el('figure', `cl-ws${big ? ' is-big' : ''}`);
+    const label = S('stripesLabel', { from: st.years[0], ref: yearsText(st.reference_years || [1961, 1990]) });
+    // Measured share of the width: where the "now" mark stands.
+    const split = `${((st.years.length / count) * 100).toFixed(2)}%`;
+    box.style.setProperty('--ws-split', split);
+    const parts = el('div', 'cl-ws-parts');
+    parts.append(el('span', 'is-measured', S('wsMeasured')));
+    if (future.length) parts.append(el('span', 'is-projected', S('wsProjected')));
+    const bars = el('div', 'cl-ws-bars');
+    const svg = sv('svg', { viewBox: `0 0 ${count} 10`, preserveAspectRatio: 'none', class: 'cl-stripes-svg', role: 'img', 'aria-label': label });
     st.years.forEach((year, n) => {
-      svg.append(tip(sv('rect', { x: n, y: 0, width: 1.05, height: 10, fill: colour(values[n]) }), `${year}: ${temp(values[n])}`));
+      if (st.t[n] === null) return;
+      svg.append(tip(sv('rect', { x: n, y: 0, width: 1.04, height: 10, fill: colour(st.t[n]) }), `${year}: ${temp(st.t[n])}`));
     });
-    if (st.soon !== null && st.soon !== undefined) {
-      const x = st.years.length + gap;
-      svg.append(tip(sv('rect', { x, y: 0, width: soonYears, height: 10, fill: colour(st.soon) }), `${yearsText(st.soon_years)}: ${temp(st.soon)} (${S('stripesModels')})`));
-      svg.append(sv('rect', { x, y: 0, width: soonYears, height: 10, fill: `url(#${id})`, 'pointer-events': 'none' }));
+    future.forEach((f, n) => {
+      svg.append(tip(sv('rect', { x: st.years.length + n, y: 0, width: 1.04, height: 10, fill: colour(f.t) }), `${f.year}: ${S('wsAbout', { t: temp(f.t) })}`));
+    });
+    bars.append(svg);
+    if (future.length) {
+      const mark = el('span', 'cl-ws-now');
+      mark.setAttribute('aria-hidden', 'true');
+      bars.append(mark);
     }
-    box.append(svg);
-    const axis = el('div', 'cl-stripes-axis');
-    axis.style.gridTemplateColumns = `${st.years.length}fr ${gap}fr ${soonYears}fr`;
-    const measured = el('span', 'is-measured');
-    measured.append(el('span', null, `${st.years[0]}`), el('span', null, `${st.years[st.years.length - 1]}`));
-    axis.append(measured, el('span'), el('span', 'is-soon', `${st.soon_years ? st.soon_years.join('-') : ''}`));
-    box.append(axis);
-    box.title = S('stripesLabel', { from: st.years[0], ref: yearsText(st.reference_years || [st.years[0], st.years[st.years.length - 1]]) });
+    const axis = el('div', 'cl-ws-axis');
+    axis.append(el('span', 'is-first', `${st.years[0]}`));
+    if (future.length) {
+      axis.append(el('b', 'is-now', S('wsNow')), el('span', 'is-last', `${future[future.length - 1].year}`));
+    } else {
+      axis.append(el('span', 'is-last', `${st.years[st.years.length - 1]}`));
+    }
+    box.append(parts, bars, axis);
+    box.title = label;
     return box;
   }
 
@@ -997,6 +1277,21 @@
 
   const scenCache = {};
 
+  /** A con's four futures, asked for once per con, suit and language: the
+   *  story's last screen and the card's own block share the answer. */
+  function scenarioData(slug) {
+    const key = `${slug}|${suitToken()}|${lang()}`;
+    if (!scenCache[key]) {
+      scenCache[key] = api(`/api/climate?event=${encodeURIComponent(slug)}&scenarios=1&lang=${lang()}&suit=${encodeURIComponent(suitToken())}`)
+        .then((scen) => {
+          // A failed answer is not kept: the next ask tries again.
+          if (!scen || !scen.available) delete scenCache[key];
+          return scen;
+        });
+    }
+    return scenCache[key];
+  }
+
   function scenarioBlock(place, result) {
     const box = el('section', 'cl-scen');
     box.append(el('h4', null, S('scenTitle')));
@@ -1005,17 +1300,12 @@
     wait.append(el('span', 'cl-spinner'), el('span', null, S('scenLoading')));
     slot.append(wait);
     box.append(slot);
-    const key = `${place.slug}|${suitToken()}|${lang()}`;
-    const got = scenCache[key]
-      ? Promise.resolve(scenCache[key])
-      : api(`/api/climate?event=${encodeURIComponent(place.slug)}&scenarios=1&lang=${lang()}&suit=${encodeURIComponent(suitToken())}`);
-    Promise.all([got, loadShapes()]).then(([scen]) => {
+    Promise.all([scenarioData(place.slug), loadShapes()]).then(([scen]) => {
       slot.innerHTML = '';
       if (!scen || !scen.available) {
         slot.append(el('p', 'cl-check', S('scenNone')));
         return;
       }
-      scenCache[key] = scen;
       if (!scen.pick) scen.pick = 'ssp245';
       const draw = () => {
         slot.innerHTML = '';
@@ -1070,7 +1360,9 @@
 
   function placeShell(place) {
     const card = el('article', 'cl-panel cl-place');
-    card.id = place.slug;
+    // con-<slug>, not the bare slug: /climate#<slug> (the event page's
+    // Climate link) opens the story on that con instead (storyHashSlug).
+    card.id = `con-${place.slug}`;
     const head = el('div', 'cl-place-head');
     const titles = el('div');
     const h = el('h3', null, place.name);
@@ -1130,9 +1422,25 @@
 
   /* ---------- method ---------- */
 
+  /** The method as its own fold. Unused since the clean round (2026-12-13):
+   *  the method now sits open inside "How we know" (methodBlock), one fold
+   *  being enough. Kept for a page that wants it folded on its own. */
   function method(spans) {
     const box = el('details', 'cl-panel cl-method');
     box.append(el('summary', null, S('methodTitle')));
+    methodContent(box, spans);
+    return box;
+  }
+
+  /** The method under a plain heading, for inside "How we know". */
+  function methodBlock(spans) {
+    const box = el('section', 'cl-method cl-know-part');
+    box.append(el('h3', 'cl-know-title', S('methodTitle')));
+    methodContent(box, spans);
+    return box;
+  }
+
+  function methodContent(box, spans) {
     box.append(el('h4', null, S('mPeriods')), el('p', null, S('mPeriodsText', spans)));
     box.append(el('h4', null, S('mDelta')));
     const list = el('ul');
@@ -1154,6 +1462,14 @@
       ['Warming stripes: Ed Hawkins, showyourstripes.info', 'https://showyourstripes.info/'],
       ['Equal Earth projection: Šavrič, Patterson, Jenny (2018)', 'https://doi.org/10.1080/13658816.2018.1504949'],
       ['Natural Earth country shapes (public domain)', 'https://www.naturalearthdata.com/'],
+      ['IPCC AR6 WG I, Summary for Policymakers (A.3.1: hot extremes and heatwaves)', 'https://www.ipcc.ch/report/ar6/wg1/chapter/summary-for-policymakers/'],
+      ['IPCC AR6 Synthesis Report, headline statements (A.2, B.1, C.1)', 'https://www.ipcc.ch/report/ar6/syr/resources/spm-headline-statements/'],
+      ['WHO: Climate change, heat and health (fact sheet)', 'https://www.who.int/news-room/fact-sheets/detail/climate-change-heat-and-health'],
+      ['NHS: Heat exhaustion and heatstroke', 'https://www.nhs.uk/conditions/heat-exhaustion-heatstroke/'],
+      ['CDC NIOSH: Heat-related illnesses', 'https://www.cdc.gov/niosh/heat-stress/about/illnesses.html'],
+      ['Anthrocon: Fursuiting in the summer', 'https://www.anthrocon.org/guides/fursuiting-in-the-summer/'],
+      ['WikiFur: Fursuit handler; Headless lounge', 'https://en.wikifur.com/wiki/Fursuit_handler'],
+      ['DWD: Sommertag (25 °C) and heißer Tag (30 °C)', 'https://www.dwd.de/DE/service/lexikon/begriffe/S/Sommertag.html'],
     ];
     for (const [label, href] of refs) {
       const li = el('li');
@@ -1165,7 +1481,617 @@
       sources.append(li);
     }
     box.append(sources);
+  }
+
+  /* ---------- the story (clean round 2026-12-13) ----------
+     The owner: "the climate page could be much easier, many people need to
+     be educated about the risks." So the page now reads in under a minute,
+     one screen per point:
+       1. your con's days then, now and soon (one picture),
+          and under it the con's whole year as a climate diagram (the
+          owner's wish the same day, static/climdiagram.js),
+       2. what heat does in a suit, and what to do,
+       3. who is hit hardest (the world map),
+       4. what comes next is up to us (the con's four futures).
+     Everything technical (each con's charts, the scenario explorer, the
+     ladder, the method) waits in one fold, "How we know". */
+
+  const story = { places: [], results: {}, slug: null, hero: null, year: null, next: null, fold: null, scenario: 'ssp245' };
+  // The map on screen 3: dangerous humid heat late this century on the
+  // middle road, the explorer's own default, with a few countries beside it.
+  const STORY_VIEW = { metric: 'heat', scenario: 'ssp245', period: '2080-2099', plain: true, north: ['DEU', 'USA', 'JPN'], south: ['BGD', 'IND', 'NGA'] };
+  // How many cons the first screen waits for before choosing one to show.
+  const HERO_WAIT = 6;
+
+  /** A short source label after a sentence, as a link. */
+  function source(key) {
+    const [label, href] = SOURCES[key];
+    const a = el('a', 'cl-src', label);
+    a.href = href;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    return a;
+  }
+
+  /** A sentence and the sources it rests on. */
+  function fact(tag, className, text, keys) {
+    const node = el(tag, className, text);
+    for (const key of keys || []) node.append(document.createTextNode(' '), source(key));
+    return node;
+  }
+
+  /** A threshold in the reader's unit, whole degrees: 25 °C or 77 °F. */
+  function wholeTemp(c) {
+    return unitF() ? `${Math.round(c * 1.8 + 32)} °F` : `${c} °C`;
+  }
+
+  /** The con's weeks, no year: "10 to 30 August". */
+  function seasonText(season) {
+    if (!season || !season.from || !season.to) return '';
+    const loc = lang() === 'de' ? 'de-DE' : 'en-GB';
+    const a = new Date(`${season.from}T12:00:00`);
+    const b = new Date(`${season.to}T12:00:00`);
+    const dayMonth = { day: 'numeric', month: 'long' };
+    if (a.getMonth() === b.getMonth()) return `${a.toLocaleDateString(loc, { day: 'numeric' })} ${to()} ${b.toLocaleDateString(loc, dayMonth)}`;
+    return `${a.toLocaleDateString(loc, dayMonth)} ${to()} ${b.toLocaleDateString(loc, dayMonth)}`;
+  }
+
+  /** What the con's story is about. A summer con: days of 25 °C and more.
+   *  A winter con has none of those, so its frost nights tell the change
+   *  instead. Neither: the afternoon highs, as warming stripes. */
+  function storyKind(result) {
+    const periods = byKey(result.periods);
+    const most = (key) => Math.max(0, ...['then', 'now', 'soon'].map((k) => (periods[k] && periods[k].facts && periods[k].facts[key]) || 0));
+    if (most('summer_days') >= 0.02) return 'heat';
+    if (most('frost_days') >= 0.05) return 'frost';
+    return 'warm';
+  }
+
+  /** Days out of a hundred, rounded. */
+  const in100 = (share) => Math.round((share || 0) * 100);
+
+  /** The legend of the futures' bars: what orange, red or blue means. */
+  function heroKey(kind) {
+    const row = el('p', 'cl-key');
+    const item = (cls, text) => {
+      const span = el('span', 'cl-key-item');
+      span.append(el('i', cls), document.createTextNode(text));
+      row.append(span);
+    };
+    if (kind === 'frost') item('is-frost', S('keyFrost', { t: wholeTemp(0) }));
+    else {
+      item('is-warm', S('keyWarm', { t: wholeTemp(25) }));
+      item('is-hot', S('keyHot', { t: wholeTemp(30) }));
+    }
+    return row;
+  }
+
+  /** The line under the stripes that says what the change means in days:
+   *  days reaching 25 °C for a summer con, frost nights for a winter one. */
+  function daysLine(result, kind) {
+    const periods = byKey(result.periods);
+    const share = (key, fact) => in100(periods[key] && periods[key].facts ? periods[key].facts[fact] : 0);
+    if (kind === 'warm' || !periods.then || !periods.now || !periods.soon) return null;
+    const fact = kind === 'frost' ? 'frost_days' : 'summer_days';
+    const vars = { t: wholeTemp(kind === 'frost' ? 0 : 25), then: share('then', fact), now: share('now', fact), soon: share('soon', fact) };
+    return rich('p', 'cl-days-line', S(kind === 'frost' ? 'daysFrost' : 'daysHeat'), vars);
+  }
+
+  /** The first screen's picture: the con's own warming stripes, big, with
+   *  the average afternoon high under then, now and soon (settled
+   *  2026-12-13, cl-hero = stripes; the hundred-day grids went). */
+  function heroStripes(result, kind) {
+    const box = el('div', 'cl-hero-stripes-big');
+    const stripes = stripesChart(result, true);
+    if (stripes) box.append(stripes);
+    const periods = byKey(result.periods);
+    const row = el('div', 'cl-hero-highs');
+    for (const key of ['then', 'now', 'soon']) {
+      const p = periods[key];
+      if (!p) continue;
+      const cell = el('p', `cl-high is-${key}`);
+      // Name and years as two pieces, so a phone can put them on two lines.
+      const when = el('span', 'cl-high-years');
+      when.append(el('span', null, S(key)), el('span', null, yearsText(p.years)));
+      cell.append(when, el('b', null, temp((p.facts || {}).tmax_mean)));
+      row.append(cell);
+    }
+    // What the three numbers are, said once for all three.
+    box.append(row, el('p', 'cl-high-what', S('stripeHigh')));
+    const line = daysLine(result, kind);
+    if (line) box.append(line);
     return box;
+  }
+
+  /** The cons to choose from: buttons for a few, a list for many. */
+  function conPicker() {
+    const box = el('div', 'cl-picker');
+    const label = el('span', 'cl-picker-label', S('yourCon'));
+    box.append(label);
+    const shown = story.places;
+    if (shown.length <= 6) {
+      box.append(pills(shown.map((p) => ({ key: p.slug, label: p.short_name || p.name })), story.slug, pickCon, S('yourCon')));
+      return box;
+    }
+    const select = el('select', 'cl-select');
+    select.setAttribute('aria-label', S('yourCon'));
+    for (const p of shown) {
+      const option = el('option', null, p.short_name || p.name);
+      option.value = p.slug;
+      select.append(option);
+    }
+    select.value = story.slug;
+    select.addEventListener('change', () => pickCon(select.value));
+    box.append(select);
+    return box;
+  }
+
+  /** Screen 1: one message, one picture. */
+  function drawHero() {
+    const box = story.hero;
+    if (!box) return;
+    box.innerHTML = '';
+    const place = story.places.find((p) => p.slug === story.slug);
+    const result = place && story.results[place.slug];
+    if (!place || !result) {
+      const wait = el('div', 'cl-waiting cl-first-wait');
+      wait.append(el('span', 'cl-spinner'), el('span', null, story.failed ? S('failed') : S('heroWait')));
+      box.append(wait);
+      return;
+    }
+    if (!result.available) {
+      const wait = el('div', 'cl-waiting cl-first-wait');
+      wait.append(el('span', 'cl-spinner'), el('span', null, result.preparing ? S('waiting') : S('failed')));
+      box.append(wait, conPicker());
+      return;
+    }
+    const kind = storyKind(result);
+    // Two parts of words around the picture: on a phone the picture sits
+    // between them, right under the title; on a wide screen both parts stand
+    // left of it (climate.css, .cl-first).
+    const words = el('div', 'cl-first-words');
+    const title = { heat: 'heroHeat', frost: 'heroFrost', warm: 'heroWarm' }[kind];
+    words.append(el('h1', null, S(title)));
+    const vars = { con: place.name, city: place.city, season: seasonText(result.season) };
+    words.append(el('p', 'cl-first-lead', S('leadStripes', vars)));
+    const rest = el('div', 'cl-first-rest');
+    rest.append(fact('p', 'cl-first-waves', S(kind === 'frost' ? 'heroWavesFrost' : 'heroWaves'), ['ipccWg1']));
+    rest.append(conPicker());
+    const links = el('p', 'cl-first-links');
+    const down = el('a', 'cl-cue', S('heroNext'));
+    down.href = '#in-a-suit';
+    const numbers = el('a', 'cl-quiet-link', S('heroNumbers', { con: place.short_name || place.name }));
+    numbers.href = `#con-${place.slug}`;
+    numbers.addEventListener('click', (event) => {
+      event.preventDefault();
+      openFoldAt(`con-${place.slug}`);
+    });
+    links.append(down, numbers);
+    rest.append(links);
+    const picture = el('div', 'cl-first-picture');
+    picture.append(heroStripes(result, kind));
+    picture.append(el('p', 'cl-first-data', S('heroData')));
+    box.append(words, picture, rest);
+  }
+
+  /** The con's year as a climate diagram, beside two lines on how to read
+   *  it. The diagram itself is static/climdiagram.js. */
+  function yearSection() {
+    const box = el('section', 'cl-sec cl-year');
+    box.id = 'year';
+    const words = el('div', 'cl-year-words');
+    words.append(el('h2', 'cl-sec-title', S('yearTitle')), el('p', 'cl-sec-lead', S('yearLead')));
+    const slot = el('div', 'cl-year-chart');
+    box.append(words, slot);
+    story.yearSlot = slot;
+    return box;
+  }
+
+  /** Draws the diagram for the con on screen 1, once per con. */
+  function drawYear() {
+    const slot = story.yearSlot;
+    if (!slot || !story.slug || !window.FW_CLIMDIAGRAM) return;
+    if (slot.dataset.cdSlug === story.slug) return;
+    FW_CLIMDIAGRAM.draw(slot, story.slug);
+  }
+
+  /** Screen 2: what heat does in a suit. Needs no data, so it is there
+   *  at once. Worded directly (settled 2026-12-13, cl-risk = direct): the
+   *  owner wants people to take the risk seriously. */
+  function suitSection() {
+    const box = el('section', 'cl-sec cl-suit');
+    box.id = 'in-a-suit';
+    box.append(el('h2', 'cl-sec-title', S('suitTitle')));
+    box.append(fact('p', 'cl-sec-lead', S('suitLead'), ['cdc']));
+    box.append(fact('p', 'cl-sec-lead cl-strong', S('suitLeadStrong'), ['who']));
+    const cards = el('div', 'cl-cards');
+    cards.append(
+      signCard('is-break', S('breakTitle'), S('breakSigns'), S('breakDo'), ['nhs']),
+      signCard('is-stroke', S('strokeTitle'), S('strokeSigns'), S('strokeDo'), ['nhs', 'who']),
+      aheadCard(),
+    );
+    box.append(cards, el('p', 'cl-care', S('suitCare')));
+    return box;
+  }
+
+  /** A card with signs and what to do about them. */
+  function signCard(cls, title, signs, todo, keys) {
+    const card = el('article', `cl-card ${cls}`);
+    card.append(el('h3', null, title));
+    card.append(el('p', 'cl-card-label', S('signsLabel')), el('p', null, signs));
+    card.append(el('p', 'cl-card-label', S('doLabel')), fact('p', null, todo, keys));
+    return card;
+  }
+
+  /** The habits that keep a suiter out of the two cards beside it. */
+  function aheadCard() {
+    const card = el('article', 'cl-card is-ahead');
+    card.append(el('h3', null, S('aheadTitle')));
+    const list = el('ul', 'cl-ahead');
+    const lines = [['ahead1', ['anthrocon']], ['ahead2', ['anthrocon']], ['ahead3', ['handler']], ['ahead4', ['anthrocon']], ['ahead5', []]];
+    for (const [key, keys] of lines) list.append(fact('li', null, S(key), keys));
+    card.append(list);
+    return card;
+  }
+
+  /** Screen 3: who is hit hardest. First the one sentence that matters
+   *  most (the owner, 2026-12-13: make it strong), with the fact under it
+   *  as two bars; then the words and the map. */
+  function hardestSection() {
+    const box = el('section', 'cl-sec cl-hard');
+    box.id = 'hardest';
+    // The statement is the section's heading: a title above it ("Who is
+    // hit hardest", hardTitle, kept unused) only said the same twice.
+    const top = el('div', 'cl-hard-top');
+    top.append(leastBlock());
+    const words = el('div', 'cl-hard-words');
+    words.append(el('p', 'cl-sec-lead', S('hardLead')));
+    const points = el('ul', 'cl-hard-points');
+    points.append(fact('li', null, S('hardPeople'), ['ipccSyr']), fact('li', null, S('hardDeaths'), ['ipccSyr']));
+    words.append(points);
+    // The map, and under it a few countries' days then and later.
+    const picture = el('div', 'cl-hard-map');
+    const wait = el('div', 'cl-waiting');
+    wait.append(el('span', 'cl-spinner'));
+    picture.append(wait);
+    box.append(top, words, picture);
+    Promise.all([worldData(), loadShapes()]).then(([world, countries]) => {
+      picture.innerHTML = '';
+      if (!world || !world.available || !countries) {
+        picture.append(el('p', 'cl-check', S('failed')));
+        return;
+      }
+      const pairs = el('div', 'cl-hard-pairs');
+      pairs.append(dumbbells(world, countries, STORY_VIEW));
+      picture.append(worldMap(world, countries, STORY_VIEW), pairs);
+    });
+    return box;
+  }
+
+  /** "The people hit hardest did the least to cause it", and the fact
+   *  behind it: the least developed countries' share of the world's people
+   *  against their share of all CO2 since 1850 (IPCC AR6 WGIII, SPM B.3.2
+   *  and chapter 2). On a 0 to 100 % axis the second bar is a sliver:
+   *  that is the point. */
+  function leastBlock() {
+    const block = el('div', 'cl-least');
+    block.append(el('h2', 'cl-least-line', S('hardLeast')));
+    const bars = el('div', 'cl-least-bars');
+    const row = (label, share, value, cls) => {
+      const line = el('div', `cl-least-row ${cls}`);
+      const track = el('span', 'cl-least-track');
+      const fill = el('i');
+      fill.style.width = `${share}%`;
+      track.append(fill);
+      line.append(el('span', 'cl-least-label', label), track, el('b', 'cl-least-value', value));
+      bars.append(line);
+    };
+    row(S('leastPeople'), 13, S('leastPeopleValue'), 'is-people');
+    row(S('leastCo2'), 0.4, S('leastCo2Value'), 'is-co2');
+    block.append(bars, fact('p', 'cl-least-who', S('leastWho'), ['ipccWg3']));
+    return block;
+  }
+
+  /** The scenarios in plain words first, the IPCC's name second (the
+   *  owner, 2026-12-13). "Today's policies" is SSP2-4.5 because that is
+   *  where today's policies lead: about 2.7 to 2.8 °C by 2100 (Climate
+   *  Action Tracker 2026, UNEP 2026), and SSP2-4.5 ends near 2.7 °C (IPCC
+   *  AR6 WGI, Table SPM.1). The data has no SSP1-1.9, so no "best case". */
+  const FUTURES = [
+    { key: 'ssp126', sources: ['ipccWg1'] },
+    { key: 'ssp245', sources: ['cat', 'unep', 'ipccWg1'] },
+    { key: 'ssp370', sources: ['ipccWg1'] },
+    { key: 'ssp585', sources: ['ipccWg1'] },
+  ];
+
+  /** The four futures as buttons: the plain name, the IPCC's name small
+   *  beside it, the scenario's colour as a dot. */
+  function futurePicker(current, onPick) {
+    const box = el('div', 'cl-pills cl-futures');
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', S('scenChoose'));
+    for (const future of FUTURES) {
+      const button = el('button', 'cl-pill has-dot', S(`name${future.key.slice(3)}`));
+      button.type = 'button';
+      button.style.setProperty('--pill', SSP[future.key]);
+      button.setAttribute('aria-pressed', future.key === current ? 'true' : 'false');
+      button.append(el('small', 'cl-pill-code', S(future.key)));
+      button.addEventListener('click', () => onPick(future.key));
+      box.append(button);
+    }
+    return box;
+  }
+
+  /** One period's value for the chart: days out of 100 (summer con, winter
+   *  con) or the average afternoon high (neither). */
+  function futureValue(facts, kind) {
+    if (kind === 'warm') return { main: facts.tmax_mean || 0, hot: 0 };
+    if (kind === 'frost') return { main: in100(facts.frost_days), hot: 0 };
+    const warm = in100(facts.summer_days);
+    return { main: warm, hot: Math.min(warm, in100(facts.hot_days)) };
+  }
+
+  const futureText = (value, kind) => (kind === 'warm' ? temp(value.main) : S('in100', { n: value.main }));
+
+  /** The rows for the chosen future: now, around 2050, towards 2100. */
+  function futureRows(result, scen, kind, key) {
+    const periods = byKey(result.periods);
+    const rows = scen.scenarios[key];
+    const at = (period) => rows.find((r) => r.period === period) || rows[rows.length - 1];
+    const list = [
+      { name: S('rowNow'), years: yearsText(periods.now && periods.now.years), facts: (periods.now && periods.now.facts) || {}, cls: 'is-now' },
+      { name: S('row2050'), years: yearsText([2040, 2059]), facts: at('2040-2059').facts, cls: 'is-later' },
+      { name: S('row2100'), years: yearsText([2080, 2099]), facts: at('2080-2099').facts, cls: 'is-later' },
+    ];
+    const values = list.map((row) => futureValue(row.facts, kind));
+    const top = kind === 'warm' ? Math.max(...values.map((v) => v.main)) || 1 : 100;
+    const box = el('div', 'cl-future');
+    list.forEach((row, n) => {
+      const value = values[n];
+      const line = el('div', `cl-future-row ${row.cls}`);
+      const name = el('span', 'cl-future-name', row.name);
+      name.append(el('small', null, row.years));
+      const track = el('span', 'cl-future-track');
+      if (kind === 'heat') {
+        const red = el('i', 'is-hot');
+        red.style.width = `${value.hot}%`;
+        const orange = el('i', 'is-warm');
+        orange.style.width = `${value.main - value.hot}%`;
+        track.append(red, orange);
+        track.title = `${S('in100', { n: value.main })}: ${S('gridHot', { n: value.hot, t: wholeTemp(30) })}`;
+      } else {
+        const bar = el('i', kind === 'frost' ? 'is-frost' : 'is-warm');
+        bar.style.width = `${(value.main / top) * 100}%`;
+        track.append(bar);
+      }
+      line.append(name, track, el('span', 'cl-future-value', futureText(value, kind)));
+      box.append(line);
+    });
+    return box;
+  }
+
+  /** "Towards 2100" on the optimistic path and in the worst case: the
+   *  spread the choice is about. */
+  function futureSpread(scen, kind) {
+    const last = (key) => futureValue(scen.scenarios[key][scen.scenarios[key].length - 1].facts, kind);
+    return el('p', 'cl-future-spread', S('nextSpread', { best: futureText(last('ssp126'), kind), worst: futureText(last('ssp585'), kind) }));
+  }
+
+  /** Screen 4: what comes next, for the con on screen 1, in the future the
+   *  reader chooses (today's policies first). */
+  function drawNext() {
+    const box = story.next;
+    if (!box) return;
+    box.innerHTML = '';
+    const words = el('div', 'cl-next-words');
+    words.append(el('h2', 'cl-sec-title', S('nextTitle')), fact('p', 'cl-sec-lead', S('nextLead'), ['ipccSyr']));
+    words.append(fact('p', 'cl-next-end', S('nextEnd'), ['ipccSyr']));
+    const chart = el('div', 'cl-next-chart');
+    box.append(words, chart);
+    const place = story.places.find((p) => p.slug === story.slug);
+    const result = place && story.results[place.slug];
+    if (!result || !result.available || !result.scenarios_ready) {
+      if (result && result.available) chart.append(el('p', 'cl-check', S('scenNone')));
+      return;
+    }
+    const wait = el('div', 'cl-waiting');
+    wait.append(el('span', 'cl-spinner'), el('span', null, S('nextWait')));
+    chart.append(wait);
+    const slug = place.slug;
+    scenarioData(slug).then((scen) => {
+      if (story.slug !== slug || !box.contains(chart)) return;
+      chart.innerHTML = '';
+      if (!scen || !scen.available) {
+        chart.append(el('p', 'cl-check', S('scenNone')));
+        return;
+      }
+      const kind = storyKind(result);
+      const draw = () => {
+        chart.innerHTML = '';
+        const key = story.scenario;
+        const choose = futurePicker(key, (picked) => {
+          story.scenario = picked;
+          draw();
+        });
+        const about = FUTURES.find((f) => f.key === key);
+        const title = { heat: 'nextChartHeat', frost: 'nextChartFrost', warm: 'nextChartWarm' }[kind];
+        const t = kind === 'frost' ? wholeTemp(0) : wholeTemp(25);
+        chart.append(el('p', 'cl-choose-label', S('scenChoose')), choose, fact('p', 'cl-future-about', S(`about${key.slice(3)}`), about.sources));
+        chart.append(el('h3', 'cl-next-title', S(title, { t, con: place.short_name || place.name })));
+        if (kind !== 'warm') chart.append(heroKey(kind));
+        chart.append(futureRows(result, scen, kind, key), futureSpread(scen, kind));
+      };
+      draw();
+    });
+  }
+
+  /** Choosing a con on screen 1 redraws screens 1 and 4, and remembers it
+   *  in the address (#slug), so a reload or a shared link shows the same. */
+  function pickCon(slug) {
+    if (!slug || slug === story.slug) return;
+    story.slug = slug;
+    try {
+      history.replaceState(null, '', `${location.pathname}${location.search}#${encodeURIComponent(slug)}`);
+    } catch (error) {
+      /* a page in a frame may not touch the address: the choice still shows */
+    }
+    drawHero();
+    drawYear();
+    drawNext();
+  }
+
+  /** The con named in the address: /climate#<slug> from the event page. */
+  function storyHashSlug() {
+    const hash = decodeURIComponent(location.hash.slice(1));
+    return story.places.some((p) => p.slug === hash) ? hash : null;
+  }
+
+  /** The con the story opens with, once enough have arrived: the one in
+   *  the address, else the one with the most warm days now, because the
+   *  story is about heat. Called every time a con's numbers come in. */
+  function storyGot(slug) {
+    if (story.slug) {
+      if (slug === story.slug) {
+        drawHero();
+        drawNext();
+      }
+      return;
+    }
+    const wanted = storyHashSlug();
+    if (wanted) {
+      if (story.results[wanted]) pickCon(wanted);
+      return;
+    }
+    const arrived = story.places.filter((p) => p.slug in story.results);
+    if (arrived.length < Math.min(HERO_WAIT, story.places.length)) return;
+    const ready = arrived.filter((p) => story.results[p.slug] && story.results[p.slug].available);
+    if (!ready.length) {
+      story.failed = arrived.length === story.places.length;
+      drawHero();
+      return;
+    }
+    const warmth = (p) => {
+      const now = byKey(story.results[p.slug].periods).now;
+      return now && now.facts ? (now.facts.summer_days || 0) * 100 + (now.facts.tmax_mean || 0) / 100 : 0;
+    };
+    const warmest = ready.reduce((best, p) => (warmth(p) > warmth(best) ? p : best), ready[0]);
+    // Not through pickCon: the address keeps no slug the reader did not ask for.
+    story.slug = warmest.slug;
+    drawHero();
+    drawYear();
+    drawNext();
+  }
+
+  /** The world's numbers, asked for once: screen 3 and the explorer share them. */
+  let worldAsked = null;
+  function worldData() {
+    if (!worldAsked) worldAsked = api('/api/climate/world').then((world) => {
+      if (!world) worldAsked = null;
+      return world;
+    });
+    return worldAsked;
+  }
+
+  /** The explorer in the fold: the map and the countries with every
+   *  scenario and period to choose. */
+  function worldExplorer() {
+    const box = el('section', 'cl-know-part cl-south');
+    box.append(el('h3', 'cl-know-title', S('knowWorld')));
+    const points = el('ul', 'cl-south-points');
+    points.append(el('li', null, S('southP1')), el('li', null, S('southP3')));
+    box.append(points, el('p', 'cl-check', S('mapWarmNote')));
+    const slot = el('div', 'cl-south-body');
+    const wait = el('div', 'cl-waiting');
+    wait.append(el('span', 'cl-spinner'));
+    slot.append(wait);
+    box.append(slot);
+    Promise.all([worldData(), loadShapes()]).then(([world, countries]) => {
+      slot.innerHTML = '';
+      if (!world || !world.available || !countries) {
+        slot.append(el('p', 'cl-check', S('failed')));
+        return;
+      }
+      const draw = () => {
+        slot.innerHTML = '';
+        const row = el('div', 'cl-south-grid');
+        row.append(worldMap(world, countries), dumbbells(world, countries));
+        slot.append(southControls(draw), row);
+      };
+      draw();
+    });
+    return box;
+  }
+
+  /* "How we know" (the owner, 2026-12-13): a readable section first, the
+     main sources each in two or three sentences with their links, then the
+     one fold with every number and the method. */
+  const KNOWN = [
+    { key: 'k1', links: [['k1a', 'https://www.ipcc.ch/report/ar6/wg1/chapter/summary-for-policymakers/'], ['k1b', 'https://www.ipcc.ch/report/ar6/syr/resources/spm-headline-statements/'], ['k1c', 'https://www.ipcc.ch/report/ar6/wg3/chapter/summary-for-policymakers/']] },
+    { key: 'k2', links: [['k2a', 'https://www.ecmwf.int/en/forecasts/dataset/ecmwf-reanalysis-v5'], ['k2b', 'https://open-meteo.com/en/docs/historical-weather-api']] },
+    { key: 'k3', links: [['k3a', 'https://open-meteo.com/en/docs/climate-api'], ['k3b', 'https://climateknowledgeportal.worldbank.org/']] },
+    { key: 'k4', links: [['k4a', 'https://climateactiontracker.org/global/temperatures/'], ['k4b', 'https://www.unep.org/en/publication-series/emissions-gap-report']] },
+    { key: 'k5', links: [['k5a', 'https://showyourstripes.info/']] },
+    { key: 'k6', links: [['k6a', 'https://www.who.int/news-room/fact-sheets/detail/climate-change-heat-and-health'], ['k6b', 'https://www.nhs.uk/conditions/heat-exhaustion-heatstroke/'], ['k6c', 'https://www.anthrocon.org/guides/fursuiting-in-the-summer/'], ['k6d', 'https://en.wikifur.com/wiki/Fursuit_handler']] },
+  ];
+
+  /** An outside link: a new tab, no access back to this page. */
+  function outLink(text, href) {
+    const a = el('a', null, text);
+    a.href = href;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    return a;
+  }
+
+  /** The sources in brief, as cards. */
+  function knownCards() {
+    const grid = el('div', 'cl-known');
+    for (const item of KNOWN) {
+      const card = el('article', 'cl-known-card');
+      card.append(el('h3', null, S(`${item.key}Title`)), el('p', null, S(`${item.key}Text`)));
+      const links = el('p', 'cl-known-links');
+      for (const [label, href] of item.links) links.append(outLink(S(label), href));
+      card.append(links);
+      grid.append(card);
+    }
+    return grid;
+  }
+
+  /** "How we know": the sources in brief, then the one fold with every
+   *  con's numbers, the world explorer, the ladder and the method. */
+  function howWeKnow(onSuit) {
+    const section = el('section', 'cl-sec cl-know-sec');
+    section.id = 'how-we-know';
+    section.append(el('h2', 'cl-sec-title', S('knowTitle')), el('p', 'cl-sec-lead', S('knowLead')), knownCards());
+    const box = el('details', 'cl-know');
+    box.id = 'how-we-know-more';
+    const summary = el('summary');
+    summary.append(el('span', 'cl-know-head', S('foldTitle')), el('span', 'cl-know-note', S('knowNote')));
+    box.append(summary);
+    const body = el('div', 'cl-know-body');
+    const places = el('section', 'cl-know-part cl-places-wrap');
+    const placesTitle = el('h3', 'cl-know-title', S('placesTitle'));
+    const note = el('p', 'cl-section-note');
+    const list = el('div', 'cl-places');
+    places.append(placesTitle, note, suitBar(onSuit), list);
+    const why = reasons();
+    why.classList.add('cl-know-part');
+    // Inside the fold the cards answer a narrower question than on the old page.
+    why.querySelector('.cl-section-title').textContent = S('whyFold');
+    const ahead = ladder();
+    ahead.classList.add('cl-know-part');
+    const methodSlot = el('div');
+    body.append(places, why, worldExplorer(), ahead, methodSlot);
+    box.append(body);
+    section.append(box);
+    return { box, section, note, list, methodSlot };
+  }
+
+  /** Opens the fold and brings one of its parts (a con's card) into view. */
+  function openFoldAt(id) {
+    if (story.fold) story.fold.open = true;
+    const target = document.getElementById(id);
+    if (target) target.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 
   /* ---------- loading ---------- */
@@ -1182,6 +2108,9 @@
     return api(q).then((result) => {
       if (mine !== generation) return;
       fillPlace(place, body, result);
+      // The story reads the same numbers: no second request.
+      story.results[place.slug] = result;
+      storyGot(place.slug);
       jumpToHash();
       if (result && result.credits) {
         for (const line of result.credits) if (credits.indexOf(line) < 0) credits.unshift(line);
@@ -1192,6 +2121,14 @@
     });
   }
 
+  /** The cons in the order they are fetched: the one in the address first,
+   *  so the first screen does not wait for the others. */
+  function fetchOrder(places) {
+    const wanted = decodeURIComponent(location.hash.slice(1)).replace(/^con-/, '');
+    const first = places.filter((p) => p.slug === wanted);
+    return first.concat(places.filter((p) => p.slug !== wanted));
+  }
+
   function render() {
     generation += 1;
     const mine = generation;
@@ -1200,40 +2137,52 @@
     document.documentElement.lang = lang();
     document.title = `${S('eyebrow')} – Weatherfur`;
     main.innerHTML = '';
-    main.append(hero(), reasons(), southSection(), ladder());
-    const section = el('section', 'cl-places-wrap');
-    const h = el('h2', 'cl-section-title', S('placesTitle'));
-    h.id = 'cl-places';
-    const note = el('p', 'cl-section-note');
-    const list = el('div', 'cl-places');
-    section.append(h, note, suitBar(render), list);
-    const methodSlot = el('div');
-    main.append(section, methodSlot);
+    main.classList.add('is-story');
+    story.places = [];
+    story.results = {};
+    story.slug = null;
+    story.failed = false;
+    // Screen 1 and 4 fill in when the cons' numbers arrive (storyGot);
+    // screens 2 and 3 need nothing from them.
+    story.hero = el('section', 'cl-first');
+    story.hero.id = 'top';
+    story.next = el('section', 'cl-sec cl-next');
+    story.next.id = 'next';
+    const know = howWeKnow(render);
+    story.fold = know.box;
+    // An old link straight to a con's scenarios (?open=) or to the fold.
+    if (new URLSearchParams(location.search).get('open') || /^#(how-we-know-more|con-)/.test(location.hash)) know.box.open = true;
+    const year = window.FW_CLIMDIAGRAM ? yearSection() : el('div');
+    main.append(story.hero, year, suitSection(), hardestSection(), story.next, know.section);
+    drawHero();
 
     Promise.all([api('/api/climate'), api(`/api/scale?lang=${lang()}&suit=${encodeURIComponent(suitToken())}`)]).then(([index, scale]) => {
       if (mine !== generation) return;
       SCALE = (scale && scale.bands) || [];
       const years = (index && index.periods) || { then: [1961, 1980], now: [2006, 2025], soon: [2036, 2050] };
       const spans = { then: yearsText(years.then), now: yearsText(years.now), soon: yearsText(years.soon) };
-      note.textContent = S('placesNote', spans);
-      methodSlot.replaceWith(method(spans));
-      if (!index) {
-        list.append(el('p', 'cl-waiting', S('failed')));
+      know.note.textContent = S('placesNote', spans);
+      know.methodSlot.replaceWith(methodBlock(spans));
+      const list = know.list;
+      let problem = null;
+      if (!index) problem = 'failed';
+      else if (!index.enabled) problem = 'off';
+      else if (!index.places.length) problem = 'none';
+      if (problem) {
+        list.append(el('p', 'cl-waiting', S(problem)));
+        story.hero.innerHTML = '';
+        story.hero.append(el('p', 'cl-waiting cl-first-wait', S(problem)));
+        story.next.hidden = true;
         return;
       }
-      if (!index.enabled) {
-        list.append(el('p', 'cl-waiting', S('off')));
-        return;
-      }
-      if (!index.places.length) {
-        list.append(el('p', 'cl-waiting', S('none')));
-        return;
-      }
-      const shells = index.places.map((place) => {
+      story.places = index.places;
+      const shells = fetchOrder(index.places).map((place) => {
         const shell = placeShell(place);
-        list.append(shell.card);
-        return { place, body: shell.body };
+        return { place, body: shell.body, card: shell.card };
       });
+      // The cards keep the index's order (by date); only the fetching starts
+      // with the con in the address.
+      for (const place of index.places) list.append(shells.find((s) => s.place === place).card);
       // Two at a time: a suit nobody has asked for yet costs the server a
       // few seconds per place.
       let next = 0;
@@ -1249,14 +2198,16 @@
     });
   }
 
-  /* /climate#<slug> (the event page's Climate tab): keep that card in view
-     while the cards above it fill in and grow, until the reader scrolls. */
+  /* /climate#<section> or #con-<slug>: keep that part in view while the
+     parts above it fill in and grow, until the reader scrolls. A bare
+     #<slug> (the event page's Climate link) is the con on screen 1, at the
+     top, so nothing to scroll to. */
   let readerMoved = false;
   for (const name of ['wheel', 'touchstart', 'keydown', 'mousedown']) {
     window.addEventListener(name, () => { readerMoved = true; }, { passive: true, once: true });
   }
   function jumpToHash() {
-    if (readerMoved || !location.hash) return;
+    if (readerMoved || !location.hash || storyHashSlug()) return;
     const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
     if (target) target.scrollIntoView({ block: 'start' });
   }
