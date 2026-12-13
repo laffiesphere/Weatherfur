@@ -19,6 +19,11 @@ rescue an hour nobody should be suited in -- and, from the other side, let a
 mild sunny afternoon carry a wet one. Neither of those two can be averaged away:
 whichever is worse is the number the hour gets.
 
+With an allergy chosen (app/allergy.py) a fifth part, pollen, joins them. It
+has no weight in the mean: like heat and rain it holds the hour down on its
+own, so a strong pollen day cannot be averaged away either. Without one the
+index is exactly what it always was.
+
 Official DWD warnings deliberately do *not* affect the score. They are published
 alongside it -- marked on the hourly bars over the hours they cover -- and left
 for the reader to weigh, rather than folded into a single number.
@@ -26,8 +31,9 @@ for the reader to weigh, rather than folded into a single number.
 
 from __future__ import annotations
 
+from datetime import datetime
 from math import sqrt
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 from app import profiles
 from app.config import settings
@@ -420,13 +426,28 @@ def _stickiness_score(
     return score, f"{t(lang, 'reason.humidity')}: " + ", ".join(reasons)
 
 
+#: The parts that hold an hour down on their own rather than through the mean.
+CAPPING: Tuple[str, ...] = ("thermal_humidity", "precipitation", "pollen")
+
+
+def _pollen_score(pollen: Dict[str, Any], lang: str) -> Tuple[float, str]:
+    """The allergy's part (app/allergy.day_load): the worst chosen species'
+    level that day. Its reason names the species and the level."""
+    score = float(pollen.get("score", 10.0))
+    species = pollen.get("species")
+    if not species or pollen.get("level") == "none":
+        return score, f"{t(lang, 'reason.pollen')}: {t(lang, 'reason.pollen_none')}"
+    level = t(lang, f"pollen.level.{pollen.get('level')}")
+    return score, f"{t(lang, 'reason.pollen')}: " + t(lang, "reason.pollen_level", species=t(lang, f"pollen.{species}"), level=level)
+
+
 def costliest(subscores: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """The part that cost an hour the most points, as the event page's
     "What set each hour" rings it (static/app.js, pointsLost).
 
-    The score is the weighted mean of the parts unless heat or rain is lower
-    on its own (``compute``): then that part decides alone and takes all the
-    lost points. Otherwise each part loses weight x (10 - its score). None
+    The score is the weighted mean of the parts unless heat, rain or (with an
+    allergy) pollen is lower on its own (``compute``): then that part decides
+    alone and takes all the lost points. Otherwise each part loses weight x (10 - its score). None
     when nothing lost a twentieth of a point."""
     def value(key: str) -> float:
         entry = subscores.get(key)
@@ -437,7 +458,7 @@ def costliest(subscores: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         return None
     weights = settings.fsi.weights
     mean = sum(float(weights.get(key, 0.0)) * value(key) for key in subscores)
-    alone = [key for key in ("thermal_humidity", "precipitation") if key in subscores and value(key) < mean - 0.05]
+    alone = [key for key in CAPPING if key in subscores and value(key) < mean - 0.05]
     if alone:
         key = min(alone, key=value)
         cost = {"key": key, "lost": 10.0 - value(key), "alone": True}
@@ -450,10 +471,17 @@ def costliest(subscores: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     return cost
 
 
-def compute(point: WeatherPoint, lang: str = "en", profile: Optional[SuitProfile] = None) -> FSIResult:
+def compute(
+    point: WeatherPoint,
+    lang: str = "en",
+    profile: Optional[SuitProfile] = None,
+    pollen: Optional[Dict[str, Any]] = None,
+) -> FSIResult:
     """Score a single observation or forecast step, for a suit profile.
 
-    No profile is the full suit: the index as it has always been.
+    No profile is the full suit: the index as it has always been. ``pollen``
+    is the reader's allergy on this hour's day (app/allergy.Loads.at); None,
+    with no allergy or no pollen forecast, leaves the score untouched.
     """
     profile = profile or profiles.default()
     temperature = point.temperature
@@ -491,7 +519,11 @@ def compute(point: WeatherPoint, lang: str = "en", profile: Optional[SuitProfile
     # averaged away: the index is the worst of the mean and those two sub-scores.
     # One decimal, not half points: the score is reported to a tenth, which is
     # also what makes the 6.9 / 6.7 easter eggs below reachable at all.
-    total = max(0.0, min(10.0, round(min(weighted, thermal, precipitation), 1)))
+    caps = [thermal, precipitation]
+    if pollen is not None:
+        allergy, allergy_reason = _pollen_score(pollen, lang)
+        caps.append(allergy)
+    total = max(0.0, min(10.0, round(min(weighted, *caps), 1)))
 
     effective_wetbulb = round(effective_heat(wetbulb_c, solar_load, profile)[0], 1)
     label, color, advice = _band(total, lang, profile)
@@ -501,37 +533,48 @@ def compute(point: WeatherPoint, lang: str = "en", profile: Optional[SuitProfile
         advice = f"{advice} {t(lang, 'easter.nice')}"
 
     labels = subscore_labels(lang)
+    subscores = {
+        "thermal_humidity": {
+            "score": round(thermal, 1),
+            "weight": weights["thermal_humidity"],
+            "label": labels["thermal_humidity"],
+            "reason": thermal_reason,
+        },
+        "precipitation": {
+            "score": round(precipitation, 1),
+            "weight": weights["precipitation"],
+            "label": labels["precipitation"],
+            "reason": precipitation_reason,
+        },
+        "wind": {
+            "score": round(wind, 1),
+            "weight": weights["wind"],
+            "label": labels["wind"],
+            "reason": wind_reason,
+        },
+        "stickiness": {
+            "score": round(sticky, 1),
+            "weight": weights["stickiness"],
+            "label": labels["stickiness"],
+            "reason": sticky_reason,
+        },
+    }
+    if pollen is not None:
+        # No weight: it only ever holds the hour down (CAPPING).
+        subscores["pollen"] = {
+            "score": round(allergy, 1),
+            "weight": 0.0,
+            "label": t(lang, "sub.pollen"),
+            "reason": allergy_reason,
+            "species": pollen.get("species"),
+            "level": pollen.get("level"),
+        }
     return FSIResult(
         score=round(total, 1),
         label=label,
         color=color,
         advice=advice,
-        subscores={
-            "thermal_humidity": {
-                "score": round(thermal, 1),
-                "weight": weights["thermal_humidity"],
-                "label": labels["thermal_humidity"],
-                "reason": thermal_reason,
-            },
-            "precipitation": {
-                "score": round(precipitation, 1),
-                "weight": weights["precipitation"],
-                "label": labels["precipitation"],
-                "reason": precipitation_reason,
-            },
-            "wind": {
-                "score": round(wind, 1),
-                "weight": weights["wind"],
-                "label": labels["wind"],
-                "reason": wind_reason,
-            },
-            "stickiness": {
-                "score": round(sticky, 1),
-                "weight": weights["stickiness"],
-                "label": labels["stickiness"],
-                "reason": sticky_reason,
-            },
-        },
+        subscores=subscores,
         easter_egg=easter_egg,
         wetbulb=wetbulb_c,
         effective_wetbulb=effective_wetbulb,
@@ -540,12 +583,16 @@ def compute(point: WeatherPoint, lang: str = "en", profile: Optional[SuitProfile
 
 
 def compute_series(
-    points: Iterable[WeatherPoint], lang: str = "en", profile: Optional[SuitProfile] = None
+    points: Iterable[WeatherPoint],
+    lang: str = "en",
+    profile: Optional[SuitProfile] = None,
+    pollen: Optional[Callable[[datetime], Optional[Dict[str, Any]]]] = None,
 ) -> List[Dict]:
-    """Score a whole forecast so the frontend can plot when to suit up."""
+    """Score a whole forecast so the frontend can plot when to suit up.
+    ``pollen`` gives each hour its allergy load (app/allergy.Loads.at)."""
     series: List[Dict] = []
     for point in points:
-        result = compute(point, lang, profile)
+        result = compute(point, lang, profile, pollen(point.time) if pollen else None)
         entry = {
             "time": point.time.isoformat(),
             "score": result.score,
@@ -565,5 +612,9 @@ def compute_series(
                 for key, sub in result.subscores.items()
             },
         }
+        allergy = result.subscores.get("pollen")
+        if allergy:
+            # Which species and how bad, for the page's own words and marks.
+            entry["subscores"]["pollen"].update(species=allergy["species"], level=allergy["level"])
         series.append(entry)
     return series

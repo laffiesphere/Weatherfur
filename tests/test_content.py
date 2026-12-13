@@ -158,14 +158,17 @@ def test_not_a_picture_is_refused_and_unknown_ones_are_404(catalogue):
 
 
 def test_pictures_strip_exif_and_turn_upright():
-    image = Image.new("RGB", (300, 100), (200, 30, 30))
+    # Stored sideways, as a phone does: 500 wide as stored, 1800 wide once
+    # upright, so it also shows the cover minimum (1600 x 400, 2026-12-13)
+    # is checked on the upright picture.
+    image = Image.new("RGB", (500, 1800), (200, 30, 30))
     exif = Image.Exif()
     exif[0x0112] = 6  # rotated 90 degrees
     exif[0x010F] = "PhoneMaker"
     out = io.BytesIO()
     image.save(out, "JPEG", exif=exif)
     webp, width, height = images.convert(out.getvalue(), "cover")
-    assert (width, height) == (100, 300)
+    assert (width, height) == (1800, 500)
     assert not Image.open(io.BytesIO(webp)).getexif()
 
 

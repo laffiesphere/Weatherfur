@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 from zoneinfo import ZoneInfo
 
-from app import content, fsi, longrange, look, profiles, service
+from app import allergy, content, fsi, longrange, look, profiles, service
 from app.config import resolve_file, settings
 from app.dwd import stations
 from app.models import OBSERVED_SOURCES as MEASURED_SOURCES
@@ -853,9 +853,15 @@ PAST_CONTEXT = timedelta(hours=7)
 NEXT_HOURS = timedelta(hours=26)
 
 
-def page_summary(event: Event, lang: str, profile: SuitProfile) -> Dict[str, Any]:
+def page_summary(
+    event: Event, lang: str, profile: SuitProfile, allergies: Tuple[str, ...] = ()
+) -> Dict[str, Any]:
     """What an event's page draws: the summary for its place, cut down to the
-    next day and the event's own days, with the event itself on top."""
+    next day and the event's own days, with the event itself on top.
+
+    ``allergies`` (app/allergy.py) puts the reader's pollen into every score.
+    The page always gets the ``allergy`` block, chosen or not: its menu offers
+    the species this place has a pollen forecast for."""
     from app.dwd import mosmix  # noqa: PLC0415 - only the page needs the horizon
 
     now = datetime.now(timezone.utc)
@@ -876,11 +882,13 @@ def page_summary(event: Event, lang: str, profile: SuitProfile) -> Dict[str, Any
             timezone=event.timezone,
             station_id=event.station_id,
             station_name=event.station_name,
+            country=event.country.upper(),
         )
         payload = service.empty_summary(lang, place, profile)
         if phase == "locked":
             info["long_range"] = longrange.status(subject, longrange.page_days(subject), profile, lang)
         payload["event"] = info
+        payload["allergy"] = allergy.describe(place, allergies)
         return payload
 
     try:
@@ -896,9 +904,13 @@ def page_summary(event: Event, lang: str, profile: SuitProfile) -> Dict[str, Any
         )
         info["status"] = "unavailable"
         payload["event"] = info
+        payload["allergy"] = allergy.describe(
+            Place(event.city, event.latitude, event.longitude, event.timezone, "", country=event.country.upper()), allergies
+        )
         return payload
 
-    payload = service.build_summary(lang, place, profile, hours=mosmix.FULL_HORIZON_HOURS)
+    payload = service.build_summary(lang, place, profile, hours=mosmix.FULL_HORIZON_HOURS, allergies=allergies)
+    payload.setdefault("allergy", allergy.describe(place, allergies))
     series = payload.get("fsi_series") or []
     days, summary = day_outlook(subject, series, lang, profile, service.hour_now())
     info["days"] = days

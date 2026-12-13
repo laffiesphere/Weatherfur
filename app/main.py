@@ -19,7 +19,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from html import escape
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Tuple
 from urllib.parse import urlencode
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
@@ -33,7 +33,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app import admin, api_v1, auth, config, content, events, federation, feedback, howdemo, look, maps, fsi, furcasters, measurements, observing, point, presence, profiles, ratelimit, schemas, service
 from app.worker import worker
 from app.longrange import state as longrange_state
-from app import climate
+from app import allergy, climate
 from app.climate import data as climate_data
 from app.config import settings
 from app.dwd import icon, pollen, radar
@@ -170,6 +170,14 @@ def _suit(text: Optional[str]) -> profiles.SuitProfile:
 
 
 SuitParam = Query(None, max_length=60, description="Suit profile, see /api/v1 docs")
+AllergyParam = Query(None, max_length=80, description="Pollen allergies, e.g. birch,grasses (app/allergy.py)")
+
+
+def _allergies(text: Optional[str]) -> Tuple[str, ...]:
+    try:
+        return allergy.parse(text)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 SlugParam = Query(None, max_length=48, pattern="^[a-z0-9][a-z0-9-]*$")
 
 
@@ -178,6 +186,7 @@ def get_summary(
     lang: str = Query("en", pattern="^(en|de)$", description="Language for generated text"),
     event: Optional[str] = SlugParam,
     suit: Optional[str] = SuitParam,
+    allergy: Optional[str] = AllergyParam,
 ) -> JSONResponse:
     """This project's own aggregate. Deliberately absent from the schema.
 
@@ -187,20 +196,24 @@ def get_summary(
 
     With ``event`` it is that event's page (app/events.py); without, the venue
     in config.json, which the ConOps board and the API read.
+
+    ``allergy`` (``birch,grasses``) puts the reader's pollen into the scores,
+    the way ``suit`` puts in their outfit (app/allergy.py).
     """
     profile = _suit(suit)
+    allergies = _allergies(allergy)
     if event:
         found = events.get(event)
         if found is None:
             raise HTTPException(status_code=404, detail="No such event")
-        payload = events.page_summary(found, lang, profile)
+        payload = events.page_summary(found, lang, profile, allergies)
         # The furcasters' warnings are added fresh, never cached with the rest.
         payload = {**payload, "furcaster_warnings": furcasters.public(found.slug)}
         # A page with nothing to forecast yet is an answer, not an outage.
         if payload["event"]["status"] in ("locked", "past", "unavailable"):
             return JSONResponse(payload, headers={"Cache-Control": "public, max-age=300"})
     else:
-        payload = service.build_summary(lang, profile=profile)
+        payload = service.build_summary(lang, profile=profile, allergies=allergies)
     if payload["current"] is None and not payload["daily"]:
         raise HTTPException(status_code=503, detail="No DWD data available right now")
     # Let a CDN or reverse proxy hold this briefly; DWD data is not second-fresh.
@@ -230,6 +243,23 @@ def get_climate_world() -> JSONResponse:
 
     payload = cckp.world() if settings.climate.enabled else None
     return JSONResponse({"available": payload is not None, **(payload or {})}, headers={"Cache-Control": "public, max-age=3600"})
+
+
+@app.get("/api/climate/normals", include_in_schema=False)
+def get_climate_normals(event: str = SlugParam) -> JSONResponse:
+    """The climate diagram on /climate: an event's place, month by month,
+    1991-2020 (app/climate/normals.py). The first ask starts a one-off fetch
+    and answers ``preparing``; the page asks again."""
+    from app.climate import normals  # noqa: PLC0415
+
+    if not settings.climate.enabled:
+        return JSONResponse({"available": False}, headers={"Cache-Control": "no-store"})
+    found = next((e for e in climate.places() if e.slug == (event or "").lower()), None)
+    if found is None:
+        raise HTTPException(status_code=404, detail="No such event in the climate view")
+    payload = normals.for_event(found)
+    cache = "public, max-age=3600" if payload.get("available") else "no-store"
+    return JSONResponse(payload, headers={"Cache-Control": cache})
 
 
 @app.get("/api/climate", include_in_schema=False)

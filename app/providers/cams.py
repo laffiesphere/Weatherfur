@@ -64,7 +64,9 @@ def _hourly(lat: float, lon: float) -> Dict[str, Any]:
         return openmeteo._get(URL, {
             "latitude": f"{lat:.3f}", "longitude": f"{lon:.3f}",
             "hourly": ",".join(SPECIES.values()), "domains": DATASET,
-            "timezone": "UTC", "forecast_days": 2,
+            # Four days, all CAMS Europe has: the allergy scores read them
+            # (app/allergy.py); the pollen block only the next 24 hours.
+            "timezone": "UTC", "forecast_days": 4,
         })
 
     return cache.get_or_fetch(f"cams:pollen:{lat:.2f},{lon:.2f}", TTL, fetch)

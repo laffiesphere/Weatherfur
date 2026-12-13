@@ -865,3 +865,98 @@ body[data-page='radar'] .ev-tabrow, body[data-page='maps'] .ev-tabrow { display:
 a.mini-map:hover { border: 0; box-shadow: 0 0 0 2px var(--accent); }
 /* What to bring: each item on a slightly different tone, no outline. */
 .bring-item { border: 0; }
+
+/* ==========================================================================
+   Allergies (2026-12-13, the owner: "the allergy button, put it to the left
+   side, with a selection of the types of allergy"). A menu entry opens a
+   small panel of ticks; the chosen ones show under the entry, in a note
+   beside "Simple | Details", and in the details (app.js initAllergy). The
+   scores themselves come from the server (app/allergy.py).
+   ========================================================================== */
+
+/* The entry while its panel is open looks picked. */
+.ev-menu a[aria-expanded='true'] { background: var(--surface-1); color: var(--text-strong); }
+@media (min-width: 1340px) {
+  .ev-menu a.has-allergy .tab-sub {
+    display: block;
+    grid-column: 2;
+    margin-top: 0.1rem;
+    color: var(--muted);
+    font-size: 0.74rem;
+    font-weight: 600;
+  }
+}
+
+/* The note: which allergies the scores are for, a click away from changing. */
+.allergy-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: auto;
+  padding: 0.35rem 0.8rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-1);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.allergy-note[hidden] { display: none; }
+.allergy-note:hover { background: var(--surface-2); }
+.allergy-note:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.allergy-note .is-quiet { color: var(--muted); font-weight: 500; }
+.ev-tabrow > .allergy-note:not([hidden]) + .view-pair { margin-left: var(--space-2); }
+/* A phone has no room beside the switch: the note takes the next line. */
+@media (max-width: 759px) {
+  .ev-tabrow:has(> .allergy-note:not([hidden])),
+  .view-easy .ev-tabrow:has(> .allergy-note:not([hidden])) { flex-wrap: wrap; }
+  .ev-tabrow > .allergy-note { order: 8; margin-left: 0; }
+  .ev-tabrow > .allergy-note:not([hidden]) + .view-pair { margin-left: auto; }
+}
+
+/* The panel, hung by app.js from whichever opened it. */
+.allergy-panel {
+  position: absolute;
+  z-index: 60;
+  width: min(18rem, calc(100vw - 16px));
+  padding: var(--space-4);
+  border-radius: var(--radius-small);
+  background: var(--surface-2);
+  box-shadow: 0 14px 36px rgb(0 0 0 / 35%);
+  color: var(--text);
+}
+.allergy-panel[hidden] { display: none; }
+.allergy-title { margin: 0 0 0.25rem; color: var(--text-strong); font-weight: 700; }
+.allergy-intro { margin: 0 0 0.6rem; color: var(--muted); font-size: 0.82rem; line-height: 1.35; }
+.allergy-list { display: grid; gap: 0.1rem; }
+.allergy-item {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.35rem 0.45rem;
+  border-radius: var(--radius-small);
+  font-weight: 600;
+  cursor: pointer;
+}
+.allergy-item:hover { background: color-mix(in srgb, var(--text) 7%, transparent); }
+.allergy-item input { width: 1.05rem; height: 1.05rem; margin: 0; accent-color: var(--accent); }
+.allergy-item.is-missing { color: var(--muted); }
+.allergy-item small { margin-left: auto; color: var(--muted); font-size: 0.72rem; font-weight: 500; }
+.allergy-source { margin: 0.6rem 0 0; color: var(--muted); font-size: 0.74rem; line-height: 1.35; }
+
+/* The details: the day's pollen under its date, and the costs line. */
+.day .when .pollen-mark {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.day .when .pollen-mark.is-high, .day .when .pollen-mark.is-very_high { color: var(--text-strong); }
+.fsi-costs { flex-wrap: wrap; }
+.fsi-costs .cost-pollen { font-size: 0.82rem; font-weight: 700; }

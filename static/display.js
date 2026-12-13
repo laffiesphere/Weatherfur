@@ -1258,12 +1258,39 @@ function renderBrand(event) {
   const banner = $('top-banner');
   const cover = event.cover && event.cover.image;
   if (banner) {
+    // Uploads under 1600 x 400 px are refused (app/images.py MIN_SIZE), but
+    // covers stored before that can be small and blur across a kiosk screen.
+    // As on the event page (app.js), such a cover is left out, and the banner
+    // stays hidden until the picture has loaded and passed, so nothing
+    // blurred flashes up first.
+    const show = (yes) => {
+      const was = !banner.hidden;
+      banner.hidden = !yes;
+      document.body.classList.toggle('has-banner', yes);
+      // The board measures itself as it draws: redraw as a resize would.
+      if (was !== yes) window.dispatchEvent(new Event('resize'));
+    };
     if (cover) {
-      banner.style.backgroundImage = `url("${encodeURI(cover)}")`;
       banner.style.backgroundPosition = `center ${Number(event.cover.focus) >= 0 ? Number(event.cover.focus) : 50}%`;
     }
-    banner.hidden = !cover;
-    document.body.classList.toggle('has-banner', Boolean(cover));
+    if (!cover) {
+      banner.dataset.cover = '';
+      show(false);
+    } else if (banner.dataset.cover !== cover) {
+      banner.dataset.cover = cover;
+      show(false);
+      const probe = new Image();
+      probe.onload = () => {
+        if (banner.dataset.cover !== cover) return; // another cover since
+        const big = probe.naturalWidth >= 1600 && probe.naturalHeight >= 400;
+        if (big) banner.style.backgroundImage = `url("${encodeURI(cover)}")`;
+        show(big);
+      };
+      probe.onerror = () => {
+        if (banner.dataset.cover === cover) show(false);
+      };
+      probe.src = cover;
+    }
   }
 }
 

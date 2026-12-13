@@ -15,7 +15,7 @@ from functools import lru_cache
 from typing import Any, Dict, List, Optional, Tuple
 from zoneinfo import ZoneInfo
 
-from app import fsi, measurements, profiles
+from app import allergy, fsi, measurements, profiles
 from app.config import settings
 from app.dwd import mosmix, observations, pollen, radar
 from app import observing
@@ -25,7 +25,7 @@ from app.models import WeatherPoint, Warning
 from app.places import Place, venue
 from app.profiles import SuitProfile
 from app.providers import chain
-from app.i18n import normalise as normalise_lang
+from app.i18n import normalise as normalise_lang, t
 from app.weather_codes import describe
 
 logger = logging.getLogger(__name__)
@@ -296,11 +296,13 @@ def _daily_summary(
     extremes: Dict[str, Dict[str, float]],
     lang: str = "en",
     tz: Optional[ZoneInfo] = None,
+    pollen_at: Optional[Any] = None,
 ) -> List[Dict[str, Any]]:
     """Group the hourly forecast into per-day cards.
 
     Daytime figures (07:00-22:00 local) drive the fursuiting numbers, because
-    that is when anyone is actually outside in suit.
+    that is when anyone is actually outside in suit. With an allergy
+    (``pollen_at``, app/allergy.Loads.at) each day also says its worst pollen.
     """
     tz = tz or _local_tz()
     now = hour_now()
@@ -406,6 +408,12 @@ def _daily_summary(
                 "fsi_avg": _mean([score for _, score in scored]),
             }
         )
+        if pollen_at is not None:
+            loads = [load for load in (pollen_at(p.time) for p in day_points) if load]
+            worst = min(loads, key=lambda load: load["score"], default=None)
+            days[-1]["pollen"] = (
+                {"species": worst["species"], "level": worst["level"]} if worst else None
+            )
     return days
 
 
@@ -642,13 +650,15 @@ def scored_series(
     lang: str = "en",
     profile: Optional[SuitProfile] = None,
     tz: Optional[ZoneInfo] = None,
+    pollen_at: Optional[Any] = None,
 ) -> List[Dict[str, Any]]:
     """Every hour scored, with the conditions behind it -- see _series_detail.
 
     Shared by the summary and the point forecast (app/point.py), so an hour at
     the venue and an hour anywhere else are the same shape and the same maths.
+    ``pollen_at``: the reader's allergy, hour by hour (app/allergy.Loads.at).
     """
-    series = fsi.compute_series(points, lang, profile)
+    series = fsi.compute_series(points, lang, profile, pollen_at)
     detail = {p.time.isoformat(): p for p in points}
     for entry in series:
         point = detail.get(entry["time"])
@@ -783,11 +793,14 @@ def build_summary(
     place: Optional[Place] = None,
     profile: Optional[SuitProfile] = None,
     hours: Optional[int] = None,
+    allergies: Tuple[str, ...] = (),
 ) -> Dict[str, Any]:
     """Everything the page draws, for one place and one suit profile.
 
     Without a place it is the venue in config.json, and without a profile the
     full suit -- which together are the summary this site has always served.
+    ``allergies`` (app/allergy.py) adds the reader's pollen to every score;
+    none leaves the summary exactly as it was.
     """
     lang = normalise_lang(lang)
     place = place or venue()
@@ -840,12 +853,20 @@ def build_summary(
         now = hour_now()
         current_point = next((p for p in points if p.time >= now), points[-1])
 
-    series = scored_series(points, lang, profile, tz)
+    # The reader's allergy, day by day at this place (None: no allergy).
+    loads = allergy.Loads(place, allergies) if allergies else None
+    pollen_at = loads.at if loads else None
+
+    series = scored_series(points, lang, profile, tz, pollen_at)
     scores = {entry["time"]: entry["score"] for entry in series}
 
     # Warnings ride alongside the score, they do not change it: they are marked
     # on the bars and listed for the reader to weigh themselves.
-    current_fsi = fsi.compute(current_point, lang, profile) if current_point else None
+    current_fsi = (
+        fsi.compute(current_point, lang, profile, pollen_at(current_point.time) if pollen_at else None)
+        if current_point
+        else None
+    )
 
     # A station without observations in the POI feed is not a fault worth a
     # notice: most MOSMIX stations have none, and "now" is then the forecast.
@@ -858,7 +879,7 @@ def build_summary(
     # A model of the chain that failed while another covered for it.
     degraded += [p for p in (sources or {}).get("problems") or [] if p not in degraded]
 
-    return {
+    payload = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "language": lang,
         "bands": fsi.band_scale(lang, profile),
@@ -894,7 +915,7 @@ def build_summary(
         # No separate "hourly" list any more: every scored hour carries its own
         # conditions, which the public forecast and the click-a-bar panel both
         # read. The old one stopped at +48 h and repeated 28 kB of it.
-        "daily": _daily_summary(points, scores, forecast.get("extremes", {}), lang, tz),
+        "daily": _daily_summary(points, scores, forecast.get("extremes", {}), lang, tz, pollen_at),
         "warnings": [w.to_dict() for w in warning_list],
         # Which warning areas were watched, or None when there are none to
         # watch -- "no warnings" and "nobody checked" are different answers.
@@ -920,3 +941,8 @@ def build_summary(
         "credits": credits(sources, observed_station),
         "attribution": attribution(sources),
     }
+    if loads is not None:
+        # Only with an allergy, so the summary without one is unchanged.
+        payload["subscore_labels"] = {**payload["subscore_labels"], "pollen": t(lang, "sub.pollen")}
+        payload["allergy"] = allergy.describe(place, allergies, loads)
+    return payload
