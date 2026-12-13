@@ -203,6 +203,8 @@ def test_the_manifest_lists_the_instance_until_the_admin_opts_out():
     body = client.get("/api/v1/manifest").json()
     assert body["listed"] is True and body["venue"]["name"] == "Estrel Berlin"
     assert all("sample" not in e for e in body["events"])
+    # Feedback totals stay home unless the admin shares them (2026-12-13).
+    assert all("feedback" not in e for e in body["events"]) and not instance.hub_shares_feedback()
     instance.save(BERLIN, ["gfs"], {"forecast": ["gfs"]}, furcasters_may_switch=False, hub_listed=False)
     assert client.get("/api/v1/manifest").json() == {"listed": False}
     # Saving again without saying keeps the opt-out.
@@ -244,3 +246,36 @@ def test_the_hub_toggle_keeps_everything_else_and_reads_are_recorded(monkeypatch
     assert hublink.status()["status"] == "ok"
     instance.set_hub_listed(False)
     assert hublink.status()["status"] == "off"
+
+
+def test_sharing_feedback_is_its_own_switch():
+    """Off by default; on, it survives the listing toggle, a save of the
+    area and models, a furcaster's switch and an undo (2026-12-13)."""
+    saved = instance.save(BERLIN, ["gfs"], {"forecast": ["gfs"]}, furcasters_may_switch=True, venue=VENUE)
+    assert saved["hub"]["share_feedback"] is False and not instance.hub_shares_feedback()
+    instance.save(BERLIN, ["gfs", "icon_d2"], {"forecast": ["gfs"]}, furcasters_may_switch=True)
+    # History 0 now puts back a setting saved while sharing was off.
+    assert instance.history()[0]["before"]["hub"]["share_feedback"] is False
+
+    client = admin_client()
+    answer = client.put("/admin/api/hublink", json={"share_feedback": True}, headers=W).json()
+    assert answer["share_feedback"] is True and answer["share_feedback_since"] and answer["listed"] is True
+    assert instance.raw()["hub"]["share_feedback_by"] == "admin"
+
+    client.put("/admin/api/hublink", json={"listed": False}, headers=W)
+    assert instance.hub_shares_feedback() and not instance.hub_listed()
+    client.put("/admin/api/hublink", json={"listed": True}, headers=W)
+    instance.undo(0, by="admin")  # an undo brings back models, not consent
+    assert instance.raw()["allowed"] == ["gfs"] and instance.hub_shares_feedback()
+    instance.switch_chain({"forecast": ["gfs"]}, by="furcaster Laffie")
+    assert instance.hub_shares_feedback()
+    assert client.get("/admin/api/instance").json()["current"]["hub"]["share_feedback"] is True
+
+    # The area-and-models form may say so too; left out, it keeps the choice.
+    body = {"areas": [list(BERLIN)], "allowed": ["gfs"], "sources": {"forecast": ["gfs"]}}
+    assert client.put("/admin/api/instance", json={**body, "share_feedback": False}, headers=W).status_code == 200
+    assert not instance.hub_shares_feedback()
+    client.put("/admin/api/instance", json=body, headers=W)
+    assert not instance.hub_shares_feedback()
+    assert client.get("/admin/api/feedback").json()["share_feedback"] is False
+

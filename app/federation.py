@@ -23,6 +23,10 @@ federation", gives the reasons; in short:
 * **New things wait for the admin.** A new event, and a changed logo or
   website on an approved one, wait until the admin accepts them. Dates,
   place and words update by themselves.
+* **Feedback is totals only** (2026-12-13). An instance whose admin shares
+  feedback gives, per event, how many answered and how happy they were, from
+  five answers on. The hub keeps the last good totals with the event, for its
+  admin's Feedback tab, and forgets them when the instance stops sending them.
 
 Kept in the admin database (app/content.py): ``hub_instances`` and
 ``hub_events``.
@@ -48,7 +52,7 @@ from zoneinfo import ZoneInfo
 import certifi
 import urllib3
 
-from app import content, events, images
+from app import content, events, feedback, images
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -60,6 +64,11 @@ MAX_EVENTS = 50
 MAX_INSTANCES = 100
 #: A logo from another instance is a WebP of at most this many pixels.
 MAX_LOGO_PIXELS = 16_000_000
+#: A bound on an event's feedback count, far above what an instance keeps
+#: (content.KEEP_FEEDBACK): it refuses absurd numbers, it guesses no size.
+MAX_FEEDBACK_COUNT = 1_000_000
+#: The feedback scale, as the keys of a distribution.
+SCORES = tuple(str(n) for n in range(content.HAPPY_MIN, content.HAPPY_MAX + 1))
 
 SLUG = events.SLUG
 TIMEZONE = re.compile(r"^[A-Za-z][A-Za-z0-9_+\-]*(?:/[A-Za-z0-9_+\-]+){0,2}$")
@@ -75,9 +84,16 @@ CREATE TABLE IF NOT EXISTS hub_events (
     instance TEXT NOT NULL, slug TEXT NOT NULL, status TEXT NOT NULL,
     entry TEXT NOT NULL, approved TEXT NOT NULL DEFAULT '{}',
     declined TEXT NOT NULL DEFAULT '{}', first_seen REAL NOT NULL,
-    updated REAL NOT NULL, PRIMARY KEY (instance, slug)
+    updated REAL NOT NULL, feedback TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (instance, slug)
 );
 """
+
+#: Columns that came after their table: (table, column, declaration). A hub
+#: database from before one gets it when it is opened, its rows kept.
+ADDED_COLUMNS = (
+    ("hub_events", "feedback", "TEXT NOT NULL DEFAULT ''"),  # feedback totals, 2026-12-13
+)
 
 #: The fields of an event that point away from the hub: a change to one of
 #: them waits for the admin, the event keeping the approved one meanwhile.
@@ -400,9 +416,55 @@ def clean_event(raw: Any, base: str, now: Optional[datetime] = None) -> Dict[str
     }
 
 
+def _count(value: Any, low: int, high: int) -> Optional[int]:
+    """A whole number within bounds, or None (true is not a 1, 2.0 not a 2)."""
+    if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
+        return None
+    return value
+
+
+def clean_feedback(raw: Any, today: Optional[date] = None) -> Optional[Dict[str, Any]]:
+    """An event's feedback totals as the hub keeps them, or None when the
+    instance sends none. A block that is not exactly right is a
+    ManifestError: the block is left out, the event stays.
+
+    Every number is checked against the others, so an instance cannot make
+    the hub show an average its answers do not give, nor a count under the
+    floor (small counts can point at people)."""
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise ManifestError("feedback is not an object")
+    count = _count(raw.get("count"), feedback.SHARE_FLOOR, MAX_FEEDBACK_COUNT)
+    if count is None:
+        raise ManifestError(f"feedback count must be a whole number from {feedback.SHARE_FLOOR}")
+    spread = raw.get("distribution")
+    if not isinstance(spread, dict) or set(spread) != set(SCORES):
+        raise ManifestError(f"feedback distribution must give {SCORES[0]} to {SCORES[-1]}, nothing else")
+    counts = {score: _count(spread[score], 0, count) for score in SCORES}
+    if any(n is None for n in counts.values()):
+        raise ManifestError("feedback distribution must be whole numbers")
+    if sum(counts.values()) != count:
+        raise ManifestError("feedback distribution does not add up to its count")
+    exact = sum(int(score) * n for score, n in counts.items()) / count
+    average = _number(raw.get("average"), content.HAPPY_MIN, content.HAPPY_MAX)
+    # The instance rounds to one decimal: it may be 0.05 off, never more.
+    if average is None or abs(average - exact) > 0.05 + 1e-6:
+        raise ManifestError("feedback average does not match its distribution")
+    today = today or datetime.now(timezone.utc).date()
+    updated = _day(raw.get("updated"))
+    if updated is None or not today - timedelta(days=3 * 366) <= updated <= today + timedelta(days=1):
+        raise ManifestError("feedback updated must be a recent day, YYYY-MM-DD")
+    # Built from the checked numbers only: whatever else the block carried
+    # is not kept, and the average is the hub's own.
+    return {"count": count, "average": round(exact, 1), "distribution": counts, "updated": updated.isoformat()}
+
+
 def parse_manifest(body: bytes, base: str) -> Dict[str, Any]:
     """The manifest as the hub keeps it: ``listed``, ``name``, ``events``
-    (clean entries), ``problems`` (events left out, and why)."""
+    (clean entries), ``problems`` (events left out, and why), ``feedback``
+    (per slug, the totals that passed) and ``feedback_refused`` (slugs whose
+    totals did not: the hub keeps their last good ones)."""
     try:
         data = json.loads(body.decode("utf-8"))
     except (UnicodeDecodeError, ValueError, RecursionError) as exc:
@@ -410,7 +472,7 @@ def parse_manifest(body: bytes, base: str) -> Dict[str, Any]:
     if not isinstance(data, dict):
         raise ManifestError("not a JSON object")
     if data.get("listed") is not True:
-        return {"listed": False, "name": "", "events": [], "problems": []}
+        return {"listed": False, "name": "", "events": [], "problems": [], "feedback": {}, "feedback_refused": []}
     name = clean_text(data.get("name"), 80)
     if not name:
         raise ManifestError("no name")
@@ -427,6 +489,8 @@ def parse_manifest(body: bytes, base: str) -> Dict[str, Any]:
         problems.append(f"{len(raw_events)} events: only the first {MAX_EVENTS} read")
     cleaned: List[Dict[str, Any]] = []
     seen: Set[str] = set()
+    totals: Dict[str, Dict[str, Any]] = {}
+    refused: List[str] = []
     for raw in raw_events[:MAX_EVENTS]:
         try:
             entry = clean_event(raw, base)
@@ -438,7 +502,18 @@ def parse_manifest(body: bytes, base: str) -> Dict[str, Any]:
             continue
         seen.add(entry["slug"])
         cleaned.append(entry)
-    return {"listed": True, "name": name, "events": cleaned, "problems": problems[:40]}
+        try:
+            block = clean_feedback(raw.get("feedback"))
+        except ManifestError as exc:
+            problems.append(f"{entry['slug']}: feedback left out: {exc}")
+            refused.append(entry["slug"])
+            continue
+        if block:
+            totals[entry["slug"]] = block
+    return {
+        "listed": True, "name": name, "events": cleaned, "problems": problems[:40],
+        "feedback": totals, "feedback_refused": refused,
+    }
 
 
 # ---------------------------------------------------------------- the database
@@ -452,8 +527,19 @@ def _db():
         db = content._db()  # noqa: SLF001
         if _ready["db"] is not db:
             db.executescript(SCHEMA)
+            _add_missing_columns(db)
             _ready["db"] = db
         return db
+
+
+def _add_missing_columns(db) -> None:
+    """Bring a hub database from before ADDED_COLUMNS up to date. Adding a
+    column keeps every row, so the hub forgets no instance or approval."""
+    for table, column, declaration in ADDED_COLUMNS:
+        have = {row[1] for row in db.execute(f"PRAGMA table_info({table})")}
+        if column not in have:
+            db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {declaration}")  # noqa: S608 - fixed names
+    db.commit()
 
 
 def _bump() -> None:
@@ -523,7 +609,7 @@ def remove_instance(instance_id: str) -> bool:
 
 
 def event_rows(instance_id: Optional[str] = None) -> List[Dict[str, Any]]:
-    query = "SELECT instance, slug, status, entry, approved, declined, first_seen, updated FROM hub_events"
+    query = "SELECT instance, slug, status, entry, approved, declined, first_seen, updated, feedback FROM hub_events"
     args: Tuple[Any, ...] = ()
     if instance_id:
         query += " WHERE instance = ?"
@@ -534,7 +620,7 @@ def event_rows(instance_id: Optional[str] = None) -> List[Dict[str, Any]]:
         {
             "instance": r[0], "slug": r[1], "status": r[2], "entry": json.loads(r[3]),
             "approved": json.loads(r[4] or "{}"), "declined": json.loads(r[5] or "{}"),
-            "first_seen": r[6], "updated": r[7],
+            "first_seen": r[6], "updated": r[7], "feedback": json.loads(r[8]) if r[8] else None,
         }
         for r in rows
     ]
@@ -552,6 +638,17 @@ def _waiting(row: Dict[str, Any]) -> Dict[str, str]:
     return out
 
 
+def _feedback_kept(slug: str, manifest: Dict[str, Any], row: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """An event's feedback after this read: the new totals; the last good
+    ones if the new were refused; none if the instance sent none (it stopped
+    sharing, or the event fell under the floor)."""
+    if slug in manifest.get("feedback", {}):
+        return manifest["feedback"][slug]
+    if slug in manifest.get("feedback_refused", []) and row is not None:
+        return row["feedback"]
+    return None
+
+
 def _apply(instance_id: str, manifest: Dict[str, Any]) -> Dict[str, int]:
     """Bring an instance's events in line with what it published."""
     counts = {"new": 0, "updated": 0, "gone": 0}
@@ -566,18 +663,28 @@ def _apply(instance_id: str, manifest: Dict[str, Any]) -> Dict[str, int]:
                 counts["gone"] += 1
         for slug, entry in wanted.items():
             row = current.get(slug)
+            totals = _feedback_kept(slug, manifest, row)
+            stored = json.dumps(totals) if totals else ""
             if row is None:
                 db.execute(
-                    "INSERT INTO hub_events (instance, slug, status, entry, first_seen, updated) VALUES (?, ?, 'pending', ?, ?, ?)",
-                    (instance_id, slug, json.dumps(entry), now, now),
+                    "INSERT INTO hub_events (instance, slug, status, entry, first_seen, updated, feedback) VALUES (?, ?, 'pending', ?, ?, ?, ?)",
+                    (instance_id, slug, json.dumps(entry), now, now, stored),
                 )
                 counts["new"] += 1
-            elif row["entry"] != entry:
+                continue
+            if row["entry"] != entry:
                 db.execute(
                     "UPDATE hub_events SET entry = ?, updated = ? WHERE instance = ? AND slug = ?",
                     (json.dumps(entry), now, instance_id, slug),
                 )
                 counts["updated"] += 1
+            # Feedback is not a change to the event: it is not counted, and
+            # nothing on the overview depends on it.
+            if row["feedback"] != totals:
+                db.execute(
+                    "UPDATE hub_events SET feedback = ? WHERE instance = ? AND slug = ?",
+                    (stored, instance_id, slug),
+                )
         db.commit()
     if any(counts.values()):
         _bump()
@@ -858,6 +965,31 @@ def overview_for_admin(own_slugs: Iterable[str]) -> Dict[str, Any]:
         "testing": {"allow_private": settings.hub.allow_private, "allow_http": settings.hub.allow_http},
         "instances": out,
     }
+
+
+def feedback_for_admin() -> List[Dict[str, Any]]:
+    """The feedback totals the instances share, one row per event, for the
+    admin's Feedback tab beside the own events'; the newest first."""
+    by_id = {found["id"]: found for found in instances()}
+    out = []
+    for row in event_rows():
+        found = by_id.get(row["instance"])
+        totals = row["feedback"]
+        if found is None or not totals:
+            continue
+        out.append({
+            "instance": found["id"],
+            "instance_name": found["state"].get("name", "") or found["id"],
+            "base_url": found["base_url"],
+            "slug": row["slug"],
+            "name": row["entry"].get("name"),
+            "status": row["status"],
+            "count": totals["count"],
+            "average": totals["average"],
+            "distribution": dict(totals["distribution"]),
+            "updated": totals["updated"],
+        })
+    return sorted(out, key=lambda r: (r["updated"], r["count"]), reverse=True)
 
 
 # ---------------------------------------------------------------- in the background

@@ -109,7 +109,8 @@ def status(force: bool = False) -> Dict[str, Any]:
     ``quiet`` (no read for hours) or ``problem`` (the hub does not answer)."""
     listed = instance.hub_listed()
     raw = instance.raw() or {}
-    since = (raw.get("hub") or {}).get("since")
+    hub = raw.get("hub") or {}
+    since = hub.get("since")
     read = last_read()
     reach = probe(force)
     age = None
@@ -133,6 +134,9 @@ def status(force: bool = False) -> Dict[str, Any]:
         "hub_url": HUB_URL,
         "listed": listed,
         "since": since,
+        # Feedback totals in the manifest (2026-12-13, off by default).
+        "share_feedback": instance.hub_shares_feedback(),
+        "share_feedback_since": hub.get("share_feedback_since"),
         "status": verdict,
         "reach": reach,
         "last_read": read,

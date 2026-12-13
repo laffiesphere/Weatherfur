@@ -635,13 +635,17 @@ def get_point(
         "What the Weatherfur hub reads to list this instance: its name, venue, "
         "picture, address and upcoming events. Every instance is listed unless "
         "its admin opted out; then `listed` is false and nothing else is given. "
-        "The hub's operator still decides whom to list."
+        "The hub's operator still decides whom to list. If the admin also shares "
+        "feedback (off by default), an event with at least 5 answers carries "
+        "`feedback`: `count`, `average` (1 to 5, one decimal), `distribution` "
+        "(how many gave \"1\" to \"5\") and `updated` (the day of the newest "
+        "answer). Totals only: never what anyone wrote, nor when."
     ),
 )
 def manifest(request: Request) -> Dict[str, Any]:
     from datetime import timezone  # noqa: PLC0415
 
-    from app import hublink, instance  # noqa: PLC0415
+    from app import feedback, hublink, instance  # noqa: PLC0415
     from app.config import settings  # noqa: PLC0415
 
     listed = instance.hub_listed()
@@ -655,13 +659,15 @@ def manifest(request: Request) -> Dict[str, Any]:
     base = (settings.site.public_url or str(request.base_url)).rstrip("/")
     place = instance.venue() or {}
     now = datetime.now(timezone.utc)
+    # Feedback totals only if the admin said so (off by default, 2026-12-13).
+    totals = feedback.hub_totals() if instance.hub_shares_feedback() else {}
     upcoming = []
     # Only this instance's own events: a hub lists what it read from others,
     # and passing those on would let two hubs feed each other's lists.
     for event in events.listed(now):
         if event.sample or event.remote:
             continue
-        upcoming.append(_manifest_event(event, base))
+        upcoming.append(_manifest_event(event, base, totals.get(event.slug)))
     return {
         "listed": True,
         "manifest_version": MANIFEST_VERSION,
@@ -679,18 +685,21 @@ def manifest(request: Request) -> Dict[str, Any]:
     }
 
 
-#: Raised when a field changes meaning; a new field alone needs no new number.
+#: Raised when a field changes meaning; a new field alone needs no new number
+#: (an event's ``feedback`` came within version 1, 2026-12-13).
 MANIFEST_VERSION = 1
 
 
-def _manifest_event(event: "events.Event", base: str) -> Dict[str, Any]:
+def _manifest_event(event: "events.Event", base: str, totals: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """One event as the hub reads it (app/federation.py checks every field
     again on its side). Times are local, with their offset; an event of whole
-    days says so and gives its first and last day."""
+    days says so and gives its first and last day. ``totals``, the event's
+    feedback (app/feedback.py hub_totals), only when shared: no ``feedback``
+    key tells the hub there is none to show."""
     tz = event.tz
     dates = event.local_dates()
     logo = event.partner.logo
-    return {
+    entry = {
         "slug": event.slug,
         "name": event.name,
         "short_name": event.short_name,
@@ -717,3 +726,6 @@ def _manifest_event(event: "events.Event", base: str) -> Dict[str, Any]:
         },
         "url": f"{base}/e/{event.slug}",
     }
+    if totals:
+        entry["feedback"] = totals
+    return entry
