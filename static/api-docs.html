@@ -113,7 +113,7 @@
           <tr><td><a href="/api/v1/current"><code>/api/v1/current</code></a></td><td>The latest station reading</td><td>~0.7 kB</td></tr>
           <tr><td><a href="/api/v1/forecast"><code>/api/v1/forecast</code></a></td><td>Weather and score, hour by hour</td><td>~7 kB</td></tr>
           <tr><td><a href="/api/v1/daily"><code>/api/v1/daily</code></a></td><td>Per day: score range, best and worst hour, totals</td><td>~3 kB</td></tr>
-          <tr><td><a href="/api/v1/warnings"><code>/api/v1/warnings</code></a></td><td>DWD warnings and advance notices in force</td><td>~2 kB</td></tr>
+          <tr><td><a href="/api/v1/warnings"><code>/api/v1/warnings</code></a></td><td>Official warnings and advance notices in force (Germany, DWD)</td><td>~2 kB</td></tr>
           <tr><td><code>/api/v1/furcaster-warnings</code></td><td>An event's furcaster warnings, for notifications. Also as RSS (<a href="#furcaster-warnings">below</a>)</td><td>~1 kB</td></tr>
           <tr><td><a href="/api/v1/scale"><code>/api/v1/scale</code></a></td><td>The bands and their colours</td><td>~0.6 kB</td></tr>
           <tr><td><a href="/api/v1/point"><code>/api/v1/point</code></a></td><td>Any place and time range (<a href="#point">below</a>)</td><td>~2–20 kB</td></tr>
@@ -250,6 +250,7 @@
   <section class="card" id="warnings">
     <h2>Warnings</h2>
     <ul class="docs-list">
+      <li><strong>Germany only, for now.</strong> Official warnings come from the national weather service there, DWD, for the venue's district. Anywhere else the list is empty.</li>
       <li><strong>They don't change the score.</strong> They sit beside it; combine them yourself if you need to.</li>
       <li><code>hazard: false</code>: official, but no danger in suit. That is fog, which DWD warns about for traffic. Don't raise an alarm for it.</li>
       <li><code>advance: true</code>: a DWD advance notice (<em>Vorabinformation</em>). Severe weather is possible but not certain, so don't show it as a warning in force.</li>
