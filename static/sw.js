@@ -18,7 +18,7 @@
    the redesign, whose shell has new files an old copy would be missing; v4 the
    EF31 look, so nobody's offline copy is a mix of two themes; v5 Weatherfur,
    with the overview and the event pages under /e/. */
-const CACHE = 'efw-v87';
+const CACHE = 'efw-v88';
 
 /* Enough to draw the page and say something true. Radar frames, model images
    and the video are left out on purpose: they are large, they change
@@ -31,6 +31,8 @@ const SHELL = [
   '/longrange.css',
   '/easy.css',
   '/longrange.js',
+  '/climdiagram.js',
+  '/climdiagram.css',
   '/home.css',
   '/press.css',
   '/ab.js',

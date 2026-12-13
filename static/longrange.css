@@ -628,3 +628,8 @@
 .lr-card.is-climate::before, .lr-card.is-climate::after { display: none; }
 .lr-card.is-climate h2 { background: none; color: #fb923c; -webkit-text-fill-color: currentColor; }
 :root[data-theme='light'] .lr-card.is-climate h2 { color: #c2410c; }
+
+/* The climate diagram in the event page's climate part (2026-12-13). The
+   event page now uses the full window, and a diagram stretched to 1600 px
+   is all bars: kept to a size the eye takes in at once. */
+.lr-climdiagram { max-width: 52rem; margin: 1rem 0; }

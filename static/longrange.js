@@ -570,6 +570,13 @@ window.FW_LONGRANGE = (function () {
       }
       table.append(t);
     });
+    // The climate diagram of the con's place (climdiagram.js, the same one
+    // as on /climate): twelve months at a glance, the con's month shaded.
+    if (window.FW_CLIMDIAGRAM && event.slug) {
+      const diagram = el('div', 'lr-climdiagram');
+      host.append(diagram);
+      FW_CLIMDIAGRAM.draw(diagram, event.slug);
+    }
     const how = el('div', 'lr-how');
     how.append(el('b', null, L('lr.how')));
     const climate = lr.climate || {};
