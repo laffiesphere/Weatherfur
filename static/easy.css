@@ -960,3 +960,187 @@ a.mini-map:hover { border: 0; box-shadow: 0 0 0 2px var(--accent); }
 .day .when .pollen-mark.is-high, .day .when .pollen-mark.is-very_high { color: var(--text-strong); }
 .fsi-costs { flex-wrap: wrap; }
 .fsi-costs .cost-pollen { font-size: 0.82rem; font-weight: 700; }
+
+/* ==========================================================================
+   Round 4 (2026-12-13, the owner, docs/CLEAN-ROUND.md): each part of a day
+   with its temperature and its index, a clock for the con's own time with
+   the forecast's hour beside it, the card's words from the weather, and a
+   bigger mascot.
+   ========================================================================== */
+
+/* ---------- The con's clock, the forecast's hour beside it ---------- */
+
+.ev-clock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.8rem;
+  margin-top: 0.45rem;
+}
+.ev-clock[hidden] { display: none; }
+.ev-clock-now {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ev-clock-icon {
+  align-self: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ev-clock-time { color: var(--text-strong); font-size: 1.2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* The card's badge out of the card: the page's ink, not the score colour's. */
+.ev-clock .source { margin: 0; color: var(--text); }
+.ev-clock .source.is-measured { background: var(--surface-1); }
+/* It dates the forecast card, so it goes where that card does. */
+body:not([data-page='home']) .ev-clock .source,
+.no-forecast .ev-clock .source,
+body:has(#fsi-card[hidden]) .ev-clock .source { display: none; }
+
+/* Wider than a phone: at the end of the name's row. A grid of named areas,
+   so a cover photo or a notice above or below moves nothing. */
+@media (min-width: 760px) {
+  .ev-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'cover cover' 'name clock' 'note note';
+    align-items: center;
+    column-gap: var(--space-4);
+  }
+  .ev-header > .ev-cover { grid-area: cover; }
+  .ev-header > .ev-title-row { grid-area: name; }
+  .ev-header > .ev-clock { grid-area: clock; justify-content: flex-end; margin-top: 0; }
+  .ev-header > .subtitle { grid-area: note; }
+}
+
+/* ---------- Morning, afternoon, evening: the sky, and beside it the
+   temperature over the index ---------- */
+
+.easy-part {
+  grid-template-columns: auto auto;
+  grid-template-areas: 'sky facts' 'foot foot';
+  justify-content: center;
+  align-items: center;
+  column-gap: 0.4rem;
+}
+.easy-part-sky { grid-area: sky; }
+.easy-part-facts { grid-area: facts; display: grid; justify-items: start; gap: 0.2rem; }
+.easy-part-foot { grid-area: foot; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.1rem 0.35rem; }
+.easy-part .rain-chip { margin: 0; }
+.easy-part-temp { font-size: 1.15rem; line-height: 1; color: var(--text-strong); font-variant-numeric: tabular-nums; }
+.easy-part .easy-score { min-width: 2.4em; padding: 0.06rem 0.3rem; border-radius: 7px; font-size: 0.8rem; }
+.easy-part.is-empty .easy-part-facts { visibility: hidden; }
+
+/* A phone: the day and its high and low on one line, then the three parts
+   across the whole width, where each has room for its sky and its numbers. */
+@media (max-width: 640px) {
+  .easy-day {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'when temps' 'parts parts' 'pill pill';
+    gap: 0.35rem 0.6rem;
+  }
+  .easy-day .when { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.5rem; }
+  .easy-day .when .name { font-size: 1rem; }
+  .easy-day .when .date { font-size: 0.74rem; }
+  .easy-day .when .date .role { display: inline; margin-left: 0.35rem; }
+  .easy-day .easy-temps { display: flex; align-items: baseline; gap: 0.4rem; }
+  .easy-temps .hi { font-size: 1.15rem; }
+  .easy-temps .lo { font-size: 0.95rem; }
+  .easy-part-sky { font-size: 2.2rem; }
+  .easy-part-temp { font-size: 1.05rem; }
+  .easy-part .easy-score { font-size: 0.76rem; }
+  .easy-part small { font-size: 0.68rem; }
+}
+
+/* The tall tiles of the one-screen view: everything follows the tile's
+   room (cqh, cqw: the tile's height and width), the sky now sharing its
+   width with the numbers. */
+@media (min-width: 1340px) {
+  .view-easy .ev-cols.is-live .easy-part { column-gap: clamp(0.3rem, 4cqw, 0.9rem); row-gap: clamp(0.1rem, 0.6cqh, 0.35rem); }
+  .view-easy .ev-cols.is-live .easy-part-sky { font-size: clamp(1.8rem, min(11cqh, 36cqw), 7rem); }
+  .view-easy .ev-cols.is-live .easy-part-temp { font-size: clamp(1rem, min(4.4cqh, 15cqw), 2.4rem); }
+  .view-easy .ev-cols.is-live .easy-part .easy-score { font-size: clamp(0.72rem, min(2.4cqh, 8.5cqw), 1.3rem); }
+}
+
+/* ---------- The card's words (app.js, renderCardWords) ----------
+   A headline that fits the weather is a few words, not one band name: it
+   may take two lines, so it is a little smaller than the name was.
+   Words about safety (thunder, storm, heat, freezing rain, bitter cold) can
+   go with a good score, as wind weighs little in it: they take the warning
+   cards' red tint and sign (warncard.css), so the warning wins over the
+   score's colour around it. */
+.fsi-card .fsi-text.is-safety {
+  --c: #e53935;
+  background: color-mix(in srgb, var(--c) 22%, var(--card-solid));
+}
+.fsi-card .fsi-text.is-safety .fsi-label::before {
+  content: '';
+  display: inline-block;
+  width: 0.85em;
+  height: 0.85em;
+  margin-right: 0.3em;
+  vertical-align: -0.08em;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3 1.8 20.6h20.4Z' fill='%23e53935' stroke='%23fff' stroke-width='2' stroke-linejoin='round' paint-order='stroke'/%3E%3Cpath d='M12 9.2v5.2' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3Ccircle cx='12' cy='17.6' r='1.35' fill='%23fff'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.fsi-card .fsi-text.is-safety .fsi-advice { font-weight: 800; }
+@media (min-width: 1340px) {
+  .view-easy .ev-cols.is-live .fsi-label { font-size: clamp(1.5rem, 4.8cqh, 2.6rem); line-height: 1.12; }
+}
+
+/* ---------- The mascot, about a third bigger ---------- */
+
+body.event-page { --mascot-size: clamp(140px, 36vw, 230px); }
+@media (min-width: 1340px) {
+  /* A third bigger in a window 1040 px high or more; a shorter one has no
+     room to spare in the card under it, so there it grows less (at 768 px
+     high it keeps its old size). */
+  body.event-page { --mascot-size: min(14.3rem, 22dvh); }
+}
+
+/* The words under the number, across the card, in both views and at every
+   width: a headline is a few words now, too many for the strip that was
+   left beside the number and the mascot. The number's row keeps the
+   mascot's room, so no words run under it. */
+.event-page .fsi-top { flex-wrap: wrap; min-height: 0; }
+.event-page .fsi-text { flex-basis: 100%; margin-right: 0; }
+/* The mascot hangs 0.4rem over the card's top here (.mascot above), so
+   nearly all of it is inside; 3.4rem is that, the card's padding and its
+   heading, less a small gap. */
+.event-page .fsi-score { min-height: calc(var(--mascot-size) - 3.4rem); }
+@media (min-width: 1180px) {
+  /* A fifth of it over the card's top, the rest inside. */
+  .event-page .fsi-score { min-height: calc(var(--mascot-size) * 0.8 - 2.9rem); }
+}
+
+/* ---------- One screen, with a floor ----------
+   The card and the day tiles need about 34rem to say everything without
+   overlapping (the bigger mascot, a two-line headline, three parts a day).
+   A shorter window, or one where a warning takes the room, scrolls a
+   little instead: words under words are worse than a scroll. */
+@media (min-width: 1340px) {
+  .view-easy[data-page='home'] .ev-cols.is-live {
+    height: max(34rem, calc(100dvh - var(--ev-fit-top, 13rem) - var(--gutter)));
+  }
+}
+/* A short window (1366 x 768): tighter paddings in the side column, so the
+   card still has room for a headline and a line of two lines each. */
+@media (min-width: 1340px) and (max-height: 860px) {
+  .view-easy .ev-cols.is-live #fsi-card { padding-block: 0.8rem; }
+  .view-easy .ev-cols.is-live .fsi-text { padding: 0.4rem 0.8rem 0.5rem; }
+  .view-easy .ev-cols.is-live .fsi-cond { padding-block: 0.6rem; }
+  .view-easy .ev-cols.is-live #bring-card { padding-block: 0.8rem; }
+}
+/* A narrow tile (five days or more side by side): the part's name and its
+   rain one above the other in every part, rather than wrapping in some. */
+@container (max-width: 9.5rem) {
+  .view-easy .easy-part-foot { flex-direction: column; }
+}

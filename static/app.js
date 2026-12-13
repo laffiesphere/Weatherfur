@@ -264,10 +264,7 @@ function renderIndexPanel() {
   card.classList.toggle('is-forecast', Boolean(hour));
 
   text(dig($('fsi-score'), (el) => el.querySelector('.value')), source.score.toFixed(1));
-  text($('fsi-label'), source.label || band.label);
-  // A forecast hour carries only its score; the advice for its band comes with
-  // the scale the API publishes.
-  text($('fsi-advice'), hour ? band.advice || '' : source.advice);
+  renderCardWords(source, hour, band);
 
   const badge = $('fsi-source');
   if (badge) {
@@ -300,6 +297,32 @@ function renderIndexPanel() {
     const mood = danger ? 'danger' : band.key;
     mascot.show(mascotImage(mood), mood);
   }
+}
+
+/**
+ * The card's words: a headline and one line.
+ *
+ * Since round 4 (2026-12-13) the server writes them to fit the weather of
+ * the hour (`verdict`, app/verdict.py: "Bright and mild", "A great day for
+ * the fursuit parade."), for "now" and for every forecast hour, so an
+ * excellent hour in fog no longer reads like one in sunshine. The band's
+ * name ("Excellent") then stays on the number as its tooltip: the colour
+ * says it already. A payload without a verdict gets the band's name and its
+ * fixed advice, as before.
+ */
+function renderCardWords(source, hour, band) {
+  const verdict = source.verdict && source.verdict.headline ? source.verdict : null;
+  const bandName = source.label || band.label;
+  // A forecast hour carries no advice of its own: its band's comes with the
+  // scale the API publishes.
+  const advice = hour ? band.advice || '' : source.advice;
+  text($('fsi-label'), verdict ? verdict.headline : bandName);
+  text($('fsi-advice'), verdict ? verdict.line || '' : advice);
+  const score = $('fsi-score');
+  if (score) score.title = verdict ? bandName : '';
+  // Heat, storm or thunder: the line is advice to follow, so it reads stronger.
+  const words = document.querySelector('#fsi-card .fsi-text');
+  if (words) words.classList.toggle('is-safety', Boolean(verdict && verdict.safety));
 }
 
 /**
@@ -1406,6 +1429,7 @@ function syncViewSwitch() {
   const page = document.querySelector('.page[data-page="home"]');
   if (page) page.classList.toggle('is-easy', easyView);
   document.body.classList.toggle('view-easy', easyView);
+  placeSourceBadge();
   for (const button of document.querySelectorAll('#view-switch [data-view]')) {
     const on = (button.dataset.view === 'easy') === easyView;
     button.classList.toggle('active', on);
@@ -1618,20 +1642,76 @@ function skyFor(hours) {
   return best;
 }
 
-/** A row per day (2026-12-04): its morning, afternoon and evening sky, each
-    with its highest chance of rain, the high and the low, and its hours as the
-    index bar.
+/** A new element with a class and, when given, its text. */
+function make(tag, className, content) {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (content !== undefined) node.textContent = content;
+  return node;
+}
+
+/**
+ * A part of a day summed up: its index (the mean of its hours), the band's
+ * colour, its warmest hour and its words.
+ *
+ * The server sends this as the day's `day_parts` (app/verdict.py), made from
+ * the same hours as the score. A payload from before that field gets the
+ * index and the temperature from the hours themselves, so the tile still
+ * says them (just without words).
+ */
+function partSummary(day, key, hours) {
+  const own = (day.day_parts || []).find((part) => part.key === key);
+  if (own) return { score: own.score, color: own.color, temp: own.temp_max, verdict: own.verdict || null };
+  const scored = hours.map(hourEntry).filter((entry) => isNum(entry.score));
+  const temps = scored.map((entry) => entry.temperature).filter(isNum);
+  const mean = scored.reduce((sum, entry) => sum + entry.score, 0) / scored.length;
+  return {
+    score: scored.length ? Math.round(mean * 10) / 10 : null,
+    color: null, // scoreTile takes the band's colour
+    temp: temps.length ? Math.max(...temps) : null,
+    verdict: null,
+  };
+}
+
+/**
+ * One part of a day (round 4, the owner: "morning, afternoon, evening, each
+ * with its temperature and its FSI"): the sky, and beside it the
+ * temperature over the index on its band's colour; under them its name and
+ * its highest chance of rain. The warmest hour stands for the part, as that
+ * is the one to plan a suit for. Its words, when the server has them, are
+ * the tooltip.
+ */
+function easyPart(day, key, hours) {
+  const sky = skyFor(hours);
+  const summary = partSummary(day, key, hours);
+  const part = make('span', `easy-part${sky ? '' : ' is-empty'}`);
+
+  const facts = make('span', 'easy-part-facts');
+  facts.append(
+    make('b', 'easy-part-temp', isNum(summary.temp) ? EFW_I18N.tempShort(summary.temp) : ''),
+    scoreTile(summary.score, summary.color)
+  );
+  // The name and the rain share one line under them: a short tile has no
+  // room for a line each.
+  const foot = make('span', 'easy-part-foot');
+  const rain = Math.max(...hours.map((entry) => hourEntry(entry).precipitation_prob).filter(isNum));
+  foot.append(make('small', 'easy-part-name', T(`easy.${key}`)), rainChip(make('span', 'rain-chip'), rain));
+  part.append(EFW.paintSky(make('span', 'easy-part-sky'), sky || '–'), facts, foot);
+
+  const verdict = summary.verdict;
+  if (verdict && verdict.headline) part.title = [verdict.headline, verdict.line].filter(Boolean).join('. ');
+  const last = hours[hours.length - 1];
+  part.classList.toggle('is-over', Boolean(last) && EFW.hourStart(last.time) + 3600 * 1000 <= Date.now());
+  return part;
+}
+
+/** A row per day (2026-12-04): its morning, afternoon and evening (easyPart),
+    the high and the low, and its hours as the index bar.
     Nothing to open. */
 function renderEasyDays(days, roles) {
   const host = $('days');
   host.innerHTML = '';
   const locale = EFW_I18N.locale();
-  const make = (tag, className, content) => {
-    const node = document.createElement(tag);
-    node.className = className;
-    if (content !== undefined) node.textContent = content;
-    return node;
-  };
   for (const day of days) {
     const row = make('article', 'day easy-day');
     const { when, names, role } = dayWhen(day, roles, locale);
@@ -1644,12 +1724,7 @@ function renderEasyDays(days, roles) {
         const hour = EFW_I18N.hourOf(new Date(entry.time));
         return hour >= from && hour < to;
       });
-      const sky = skyFor(hours);
-      const part = make('span', `easy-part${sky ? '' : ' is-empty'}`);
-      part.append(EFW.paintSky(make('span', 'easy-part-sky'), sky || '–'), make('small', '', T(`easy.${key}`)),
-        rainChip(make('span', 'rain-chip'), Math.max(...hours.map((entry) => hourEntry(entry).precipitation_prob).filter(isNum))));
-      part.classList.toggle('is-over', hours.length > 0 && EFW.hourStart(hours[hours.length - 1].time) + 3600 * 1000 <= Date.now());
-      parts.append(part);
+      parts.append(easyPart(day, key, hours));
     }
 
     const temps = make('span', 'easy-temps');
@@ -4120,6 +4195,7 @@ function render(data) {
   subLabels = labelsFor(data);
 
   renderHeader(data);
+  startClock(); // after setZone above: the con's time, not the reader's
   const phase = renderEvent(data);
   renderAllergy(data);
   attachMascot(data);
@@ -4276,6 +4352,57 @@ function renderHeader(data) {
   // Operator-written HTML from config.json, like the credit Leaflet shows.
   const credit = $('map-credit');
   if (credit) credit.innerHTML = groundFor(data).tiles.attribution || '';
+}
+
+/* ---------- The con's clock (round 4, 2026-12-13, the owner) ----------
+   The time where the con is, ticking, so "Forecast for 16:00" has a "now"
+   beside it and a reader in another time zone need not work it out. */
+
+let clockTimer = null;
+
+/** The place the clock names: the con's city, else the forecast's place. */
+function clockPlace(data) {
+  return dig(data, 'event', 'location', 'city') || dig(data, 'location', 'name') || '';
+}
+
+/** The clock, once: the time on the page's clock (render sets the con's zone,
+    EFW_I18N.setZone) in the reader's 12 or 24 hours, and where that is. */
+function renderClock() {
+  const host = $('ev-clock');
+  if (!host || !latest) return;
+  const now = new Date();
+  const time = $('ev-clock-time');
+  time.textContent = EFW_I18N.time(now);
+  time.dateTime = now.toISOString();
+  const place = clockPlace(latest);
+  text($('ev-clock-place'), place ? T('ev.clockPlace', { place }) : '');
+  $('ev-clock-now').title = T('ev.clockTitle');
+  host.hidden = false;
+}
+
+/** Keeps the clock right: it is redrawn as each minute turns, not every
+    second (whole minutes are all it shows). */
+function startClock() {
+  clearTimeout(clockTimer);
+  renderClock();
+  clockTimer = setTimeout(startClock, 60000 - (Date.now() % 60000) + 50);
+}
+
+/**
+ * Where the card's badge ("Forecast for Sun 16:00") sits. In the simple view
+ * it stands beside the clock in the header (round 4, the owner), so the hour
+ * the forecast is for reads next to the time it is now. In the detailed view
+ * it stays in the card, by the readings it dates and where a picked hour's
+ * way back to now belongs. One element, moved, so renderIndexPanel keeps
+ * writing to it wherever it is.
+ */
+function placeSourceBadge() {
+  const badge = $('fsi-source');
+  const clock = $('ev-clock');
+  const lead = document.querySelector('#fsi-card .cond-lead');
+  if (!badge || !clock || !lead) return;
+  const home = easyView ? clock : lead;
+  if (badge.parentElement !== home) home.append(badge);
 }
 
 /** The mascot, once, on the index panel -- unless config.json switched it off. */

@@ -1,0 +1,159 @@
+/* The happiness slider (2026-12-13, feedback.js).
+
+   The card itself (where it sits, how it slides in, the close button) is
+   still the one in easy.css, "Like or dislike the forecast"; this file only
+   draws what is inside it now: a face with its word, the slider from sad to
+   happy, an optional few words, the thank-you. Loaded after easy.css.
+
+   Only theme.css tokens. One colour per step, from the temperature scale's
+   red to green, always mixed well into the surface: the index colours stay
+   the only loud ones on the page. No lines: the face, the track and the
+   thumb stand out by tone. */
+
+.feedback {
+  --fb-1: var(--temp-hot);
+  --fb-2: var(--temp-warm);
+  --fb-3: var(--notice);
+  --fb-4: var(--temp-mild);
+  --fb-5: var(--good-text);
+  --fb-tint: var(--muted); /* untouched: no colour yet */
+  --fb-thumb: 1.75rem;
+  gap: var(--space-2);
+  padding-bottom: var(--space-4);
+}
+.feedback[data-happy='1'] { --fb-tint: var(--fb-1); }
+.feedback[data-happy='2'] { --fb-tint: var(--fb-2); }
+.feedback[data-happy='3'] { --fb-tint: var(--fb-3); }
+.feedback[data-happy='4'] { --fb-tint: var(--fb-4); }
+.feedback[data-happy='5'] { --fb-tint: var(--fb-5); }
+
+/* The question is the slider's label: tapping it focuses the slider. */
+.feedback .feedback-q { font-size: 1rem; line-height: 1.3; cursor: default; }
+
+/* ---------- the face and its word ---------- */
+
+.fb-now { display: flex; align-items: center; justify-content: center; gap: var(--space-3); min-height: 3.25rem; }
+.fb-face svg { display: block; width: 3.25rem; height: 3.25rem; }
+.fb-word { min-width: 7.5rem; color: var(--text-strong); font-size: 1.1rem; font-weight: 800; }
+.feedback:not([data-happy]) .fb-word,
+.feedback[data-happy=''] .fb-word { color: var(--muted); font-weight: 600; font-size: 0.95rem; }
+
+.fb-face svg .fb-skin { fill: color-mix(in srgb, var(--fb-tint) 38%, var(--surface-2)); transition: fill 0.15s ease; }
+:is(.fb-face, .fb-end) svg :is(circle, path) { fill: var(--text-strong); }
+:is(.fb-face, .fb-end) svg .fb-line { fill: none; stroke: var(--text-strong); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+/* The small faces at the ends say which way is happy; they keep their own colour. */
+.fb-end { display: grid; place-items: center; opacity: 0.8; }
+.fb-end svg { width: 1.5rem; height: 1.5rem; }
+.fb-end:first-child svg .fb-skin { fill: color-mix(in srgb, var(--fb-1) 38%, var(--surface-2)); }
+.fb-end:nth-child(3) svg .fb-skin { fill: color-mix(in srgb, var(--fb-5) 38%, var(--surface-2)); }
+
+/* ---------- the slider ----------
+   The native control, so a keyboard (arrows, Home, End), a screen reader
+   and a thumb all work as they always do; only its look is ours. Tall, so
+   a finger hits it; the track thin inside it. */
+
+.fb-scale {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  column-gap: var(--space-2);
+}
+.fb-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 2.75rem;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.fb-range:focus { outline: none; }
+.fb-range::-webkit-slider-runnable-track {
+  height: 0.5rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--fb-1) 45%, var(--surface-2)),
+    color-mix(in srgb, var(--fb-2) 45%, var(--surface-2)),
+    color-mix(in srgb, var(--fb-3) 45%, var(--surface-2)),
+    color-mix(in srgb, var(--fb-4) 45%, var(--surface-2)),
+    color-mix(in srgb, var(--fb-5) 45%, var(--surface-2)));
+}
+.fb-range::-moz-range-track {
+  height: 0.5rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--fb-1) 45%, var(--surface-2)),
+    color-mix(in srgb, var(--fb-2) 45%, var(--surface-2)),
+    color-mix(in srgb, var(--fb-3) 45%, var(--surface-2)),
+    color-mix(in srgb, var(--fb-4) 45%, var(--surface-2)),
+    color-mix(in srgb, var(--fb-5) 45%, var(--surface-2)));
+}
+/* The thumb: a disc in the step's colour, set off from the track by a ring
+   the colour of the card (a gap, not a line). */
+.fb-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: var(--fb-thumb);
+  height: var(--fb-thumb);
+  margin-top: calc((0.5rem - var(--fb-thumb)) / 2);
+  border: 0;
+  border-radius: 50%;
+  background: var(--fb-tint);
+  box-shadow: 0 0 0 3px var(--card-solid), 0 2px 6px rgb(0 0 0 / 30%);
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+.fb-range::-moz-range-thumb {
+  width: var(--fb-thumb);
+  height: var(--fb-thumb);
+  border: 0;
+  border-radius: 50%;
+  background: var(--fb-tint);
+  box-shadow: 0 0 0 3px var(--card-solid), 0 2px 6px rgb(0 0 0 / 30%);
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+.fb-range:active::-webkit-slider-thumb { transform: scale(1.1); }
+.fb-range:active::-moz-range-thumb { transform: scale(1.1); }
+.fb-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--card-solid), 0 0 0 5px var(--focus); }
+.fb-range:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(--card-solid), 0 0 0 5px var(--focus); }
+
+/* Five dots under the track, one per step, centred under where the thumb
+   stops (half a thumb in from each end). */
+.fb-stops {
+  grid-column: 2;
+  display: flex;
+  justify-content: space-between;
+  padding: 0 calc(var(--fb-thumb) / 2 - 2.5px);
+  margin-top: -0.55rem;
+  pointer-events: none;
+}
+.fb-stops i { width: 5px; height: 5px; border-radius: 50%; background: var(--muted); opacity: 0.55; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fb-range::-webkit-slider-thumb, .fb-face svg .fb-skin { transition: none; }
+  .fb-range::-moz-range-thumb { transition: none; }
+}
+
+/* ---------- a few words, then thanks ---------- */
+
+.feedback .fb-more { width: 100%; justify-items: stretch; gap: var(--space-2); margin-top: var(--space-1); }
+.feedback .fb-more label { color: var(--text); font-weight: 600; }
+.feedback .fb-more textarea {
+  min-height: 3.6rem;
+  background: var(--surface-2);
+  border-radius: var(--radius-small);
+}
+.feedback .fb-more button { justify-self: end; }
+
+/* The note is a live region: it stays in the page while empty (hidden, a
+   screen reader might not announce it when it fills), its gap taken back. */
+.feedback .fb-note:empty { margin-top: calc(var(--space-2) * -1); }
+.feedback .fb-note { text-align: center; }
+/* Thanked: the face and the note are all that stay. */
+.feedback.is-thanked :is(.fb-scale, .fb-more, .feedback-q) { display: none; }
+.feedback.is-thanked .fb-note { color: var(--text-strong); font-size: 1rem; font-weight: 700; }
+
+@media (max-width: 759px) {
+  .fb-face svg { width: 2.75rem; height: 2.75rem; }
+  .fb-now { min-height: 2.75rem; }
+}
