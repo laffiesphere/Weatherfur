@@ -37,7 +37,7 @@ from app import allergy, climate
 from app.climate import data as climate_data
 from app.config import settings
 from app.dwd import icon, pollen, radar
-from app import opera
+from app import fanart, opera
 from app.dwd.client import cache
 
 logging.basicConfig(
@@ -132,6 +132,7 @@ if settings.measurements.enabled:
 
 # Like or dislike a forecast; the admin reads it.
 app.include_router(feedback.router)
+app.include_router(fanart.router)  # /fanart: reference sheets, shared art, the team's check
 
 # The admin (home network only) and the furcasters' warnings (anywhere, with
 # their password). See app/auth.py.

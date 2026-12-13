@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fanart – Weatherfur</title>
+  <meta name="description" content="Weatherfur's reference sheet, and fanart from the community. Drew something? Share it here.">
+  <meta name="theme-color" content="#0e1116">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <script src="/ab.js"></script>
+  <script src="/theme.js"></script>
+  <script src="/nav.js" defer></script>
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/press.css">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/overview.css">
+  <link rel="stylesheet" href="/fanart.css">
+</head>
+<body class="fanart-page">
+<div class="backdrop" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">Weather<b>fur</b></span>
+    </a>
+    <nav class="site-nav" aria-label="Pages">
+      <a href="/" data-i18n="nav.events">All events</a>
+      <a href="/fanart" class="active" aria-current="page">Fanart</a>
+      <a href="/api-docs" data-i18n="nav.api">API</a>
+    </nav>
+    <div class="topbar-end">
+      <!-- Light or dark (static/theme.js): the device's own setting until clicked. -->
+      <button type="button" class="theme-btn" id="theme-toggle" aria-label="Switch to light mode">
+        <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M4.6 4.6l1.7 1.7M17.7 17.7l1.7 1.7M2.5 12h2.4M19.1 12h2.4M4.6 19.4l1.7-1.7M17.7 6.3l1.7-1.7"/></svg>
+        <svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
+      </button>
+      <div class="lang-switch" role="group" id="lang-switch" aria-label="Language">
+        <button type="button" data-lang="en" aria-label="English" title="English"><svg class="flag" viewBox="0 0 60 30" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><clipPath id="uj-a"><path d="M0 0v30h60V0z"/></clipPath><clipPath id="uj-b"><path d="M30 15h30v15zv15H0zH0V0zV0h30z"/></clipPath><g clip-path="url(#uj-a)"><path d="M0 0v30h60V0z" fill="#012169"/><path d="M0 0l60 30m0-30L0 30" stroke="#fff" stroke-width="6"/><path d="M0 0l60 30m0-30L0 30" clip-path="url(#uj-b)" stroke="#c8102e" stroke-width="4"/><path d="M30 0v30M0 15h60" stroke="#fff" stroke-width="10"/><path d="M30 0v30M0 15h60" stroke="#c8102e" stroke-width="6"/></g></svg></button>
+        <button type="button" data-lang="de" aria-label="Deutsch" title="Deutsch"><svg class="flag" viewBox="0 0 5 3" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M0 0h5v1H0z" fill="#000"/><path d="M0 1h5v1H0z" fill="#dd0000"/><path d="M0 2h5v1H0z" fill="#ffce00"/></svg></button>
+      </div>
+    </div>
+  </div>
+</header>
+
+
+<!-- Fanart (clean round 2026-12-13): the owner's reference sheet(s) on top,
+     the form to share a piece, the approved pieces under it. /fanart/edit is
+     the same page in its other mode: change or withdraw a piece with its
+     token. The API and the rules are in app/fanart.py; the words are in
+     fanart.js (English and German), set on every data-t element. -->
+
+<main class="fa" id="fa">
+
+  <!-- ===================================================== /fanart -->
+  <div class="fa-view" data-view="gallery" hidden>
+    <header class="fa-head">
+      <div>
+        <h1 data-t="title">Fanart</h1>
+        <p class="fa-intro" data-t="intro"></p>
+      </div>
+      <a class="press is-primary" href="#share" data-t="shareJump">Share your art</a>
+    </header>
+
+    <section class="fa-refs" id="fa-refs" aria-label="Reference sheets" hidden>
+      <figure class="fa-ref">
+        <a class="fa-ref-open" id="fa-ref-open" target="_blank" rel="noopener"><img id="fa-ref-img" alt=""></a>
+        <figcaption id="fa-ref-caption"></figcaption>
+      </figure>
+      <div class="fa-ref-picks" id="fa-ref-picks" role="tablist" hidden></div>
+    </section>
+    <p class="fa-empty" id="fa-refs-none" data-t="refsNone" hidden></p>
+
+    <section class="fa-card fa-share" id="share" aria-labelledby="fa-share-title">
+      <h2 id="fa-share-title" data-t="shareTitle">Share your art</h2>
+      <form id="fa-form" novalidate>
+        <div class="fa-slot" data-fields="new"></div>
+        <label class="fa-consent">
+          <input type="checkbox" name="consent" required>
+          <span data-t="consent"></span>
+        </label>
+        <div class="fa-actions">
+          <button type="submit" class="press is-primary" data-t="send">Send for a check</button>
+          <a class="fa-quiet" href="/fanart/edit" data-t="editLink">Already shared? Change your entry</a>
+        </div>
+        <p class="fa-message" id="fa-form-message" role="alert" hidden></p>
+      </form>
+
+      <!-- Shown once, after sending: the token. -->
+      <div class="fa-done" id="fa-done" hidden>
+        <p class="fa-done-head" data-t="doneHead"></p>
+        <p class="fa-muted" data-t="doneNext"></p>
+        <div class="fa-token-row">
+          <code class="fa-token" id="fa-token"></code>
+          <button type="button" class="press" id="fa-copy" data-t="copy">Copy token</button>
+        </div>
+        <p class="fa-keep"><strong data-t="keep"></strong>
+          <span data-discord-wrap hidden><span data-t="lost"></span> <a data-discord href="#" target="_blank" rel="noopener noreferrer" data-t="discord">Discord</a>.</span></p>
+        <div class="fa-actions">
+          <a class="press" href="/fanart/edit" data-t="openEdit">Edit page</a>
+          <button type="button" class="fa-quiet" id="fa-again" data-t="again">Share another piece</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="fa-gallery" id="fa-gallery" aria-labelledby="fa-gallery-title" hidden>
+      <h2 id="fa-gallery-title" data-t="galleryTitle">From the community</h2>
+      <div class="fa-grid" id="fa-grid"></div>
+    </section>
+  </div>
+
+  <!-- ===================================================== /fanart/edit -->
+  <div class="fa-view" data-view="edit" hidden>
+    <header class="fa-head">
+      <div>
+        <h1 data-t="editTitle">Change your fanart</h1>
+        <p class="fa-intro" data-t="editIntro"></p>
+      </div>
+      <a class="fa-quiet" href="/fanart" data-t="back">Back to the gallery</a>
+    </header>
+
+    <section class="fa-card fa-open" id="fa-open-card">
+      <form id="fa-open" autocomplete="off" novalidate>
+        <label class="fa-field">
+          <span data-t="tokenLabel">Your token</span>
+          <input type="text" name="token" id="fa-token-in" spellcheck="false" autocapitalize="characters" autocomplete="off" maxlength="80" required>
+        </label>
+        <div class="fa-actions">
+          <button type="submit" class="press is-primary" data-t="open">Open</button>
+        </div>
+        <p class="fa-message" id="fa-open-message" role="alert" hidden></p>
+        <p class="fa-muted" data-discord-wrap hidden><span data-t="lost"></span> <a data-discord href="#" target="_blank" rel="noopener noreferrer" data-t="discord">Discord</a>.</p>
+      </form>
+    </section>
+
+    <section class="fa-card fa-edit" id="fa-edit-card" hidden>
+      <p class="fa-status" id="fa-status"></p>
+      <form id="fa-edit" novalidate>
+        <div class="fa-slot" data-fields="edit"></div>
+        <div class="fa-actions">
+          <button type="submit" class="press is-primary" data-t="save">Save</button>
+          <button type="button" class="fa-quiet is-danger" id="fa-withdraw" data-t="withdraw">Take it down</button>
+        </div>
+        <p class="fa-message" id="fa-edit-message" role="alert" hidden></p>
+      </form>
+    </section>
+
+    <section class="fa-card" id="fa-gone" hidden>
+      <p class="fa-done-head" data-t="goneHead"></p>
+      <a class="press" href="/fanart" data-t="back">Back to the gallery</a>
+    </section>
+  </div>
+</main>
+
+<!-- The fields both forms share: the picture beside the words. -->
+<template id="fa-fields">
+  <div class="fa-fields">
+    <label class="fa-drop">
+      <input type="file" name="image" accept="image/png,image/jpeg,image/webp,image/gif">
+      <img class="fa-preview" alt="" hidden>
+      <span class="fa-drop-text">
+        <strong data-t="pick">Pick your picture</strong>
+        <span class="fa-muted" data-t="pickHint"></span>
+      </span>
+    </label>
+    <div class="fa-words">
+      <label class="fa-field">
+        <span data-t="artist">Artist name</span>
+        <input type="text" name="artist" maxlength="60" autocomplete="nickname" required>
+      </label>
+      <fieldset class="fa-field fa-links">
+        <legend data-t="links">Where to find you</legend>
+        <div class="fa-link-list"></div>
+        <button type="button" class="fa-quiet fa-add-link" data-t="addLink">Add a link</button>
+      </fieldset>
+      <label class="fa-field">
+        <span><span data-t="note">A short note</span> <span class="fa-muted" data-t="optional">(optional)</span></span>
+        <textarea name="note" rows="3" maxlength="300"></textarea>
+        <span class="fa-count fa-muted" aria-live="polite"></span>
+      </label>
+    </div>
+  </div>
+</template>
+
+<footer class="site-footer">
+  <div class="footer-grid">
+    <div class="footer-brand">
+      <p class="footer-name"><span class="brand-mark" aria-hidden="true"></span><span>Powered by Weather<b>fur</b></span></p>
+      <p><span data-i18n="footer.builtBy">Built by</span> <strong>Laffie @laffiesphere</strong></p>
+      <p class="footer-discord" data-discord-wrap hidden><a data-discord href="#" target="_blank" rel="noopener noreferrer"><svg class="footer-discord-logo" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg><span data-i18n="footer.joinDiscord">Join our Discord</span></a></p>
+    </div>
+    <ul class="footer-links">
+      <li><a href="/" data-i18n="nav.events">All events</a></li>
+      <li><a href="/api-docs" data-i18n="footer.api">Weather API</a></li>
+      <li><a href="/privacy" rel="noopener" data-i18n="footer.privacy">Privacy</a></li>
+      <li><a data-discord href="https://discord.gg/v3QyV8sGsu" target="_blank" rel="noopener noreferrer" data-i18n="footer.feedback">Feedback</a></li>
+      <li><a href="/attributions" data-i18n="footer.attributions">Attributions</a></li>
+    </ul>
+  </div>
+  <p class="disclaimer"><span data-i18n="footer.disclaimer"></span></p>
+</footer>
+
+<script src="/i18n.js"></script>
+<script src="/fanart.js"></script>
+</body>
+</html>
