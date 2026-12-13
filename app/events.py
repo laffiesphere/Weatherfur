@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 from zoneinfo import ZoneInfo
 
-from app import allergy, content, fsi, longrange, look, profiles, service
+from app import allergy, content, fsi, longrange, look, profiles, service, verdict
 from app.config import resolve_file, settings
 from app.dwd import stations
 from app.models import OBSERVED_SOURCES as MEASURED_SOURCES
@@ -699,10 +699,15 @@ def day_outlook(
     lang: str,
     profile: SuitProfile,
     now: Optional[datetime] = None,
+    verdicts: bool = True,
 ) -> Tuple[List[Dict[str, Any]], Optional[Dict[str, Any]]]:
     """Every day of the event scored over its own core hours, and the event as
-    a whole over the event days (travel days are context, not the event)."""
+    a whole over the event days (travel days are context, not the event).
+
+    Each summary also says it in words (``verdict``, app/verdict.py) unless
+    ``verdicts`` is off: the front page's suit comparison only needs numbers."""
     now = now or service.hour_now()
+    seed = verdict.seed_of(event.latitude, event.longitude)
     by_hour = {datetime.fromisoformat(e["time"]).astimezone(timezone.utc): e for e in series}
     days, event_hours = [], []
     for day in event.days():
@@ -717,6 +722,8 @@ def day_outlook(
         # of it, unless nothing is.
         ahead = [h for h in hours if datetime.fromisoformat(h["time"]) >= now] or hours
         stats = _stats(ahead, lang, profile)
+        if stats and verdicts:
+            stats["verdict"] = verdict.for_hours(ahead, lang, profile, event.tz, seed, "day")
         expected = int((hi - lo) / HOUR)
         entry = {
             "date": day["date"].isoformat(),
@@ -736,7 +743,10 @@ def day_outlook(
         days.append(entry)
         if day["role"] == "day":
             event_hours.extend(ahead)
-    return days, _stats(event_hours, lang, profile)
+    overall = _stats(event_hours, lang, profile)
+    if overall and verdicts:
+        overall["verdict"] = verdict.for_hours(event_hours, lang, profile, event.tz, seed, "event")
+    return days, overall
 
 
 def _day_icon(hours: List[Dict[str, Any]]) -> Optional[str]:
@@ -950,6 +960,11 @@ def page_summary(
         )
 
     payload["fsi_series"] = [entry for entry in series if wanted(entry)]
+    # Each hour in words, for the index card when a bar is picked
+    # (app/verdict.py); only on this page, which keeps its hours few.
+    seed = verdict.seed_of(place.latitude, place.longitude)
+    for entry in payload["fsi_series"]:
+        entry["verdict"] = verdict.for_hour(entry, lang, profile, tz, seed)
     # Only the days the forecast really reaches: the last day of the MOSMIX
     # run is a stub of an hour or two, and it belongs to the long-range list.
     covered = {day["date"] for day in days if day["source"] == "forecast"}
@@ -1088,6 +1103,8 @@ def featured(
             "label": current_fsi.get("label"),
             "color": current_fsi.get("color"),
             "advice": current_fsi.get("advice"),
+            # The same hour in words that fit its weather (app/verdict.py).
+            "verdict": current_fsi.get("verdict"),
         }
     upcoming = [
         entry
@@ -1135,7 +1152,7 @@ def featured(
         for key, suit in outfits:
             if has_days:
                 series = service.scored_series(points, lang, suit, place.tz)
-                _days, stats = day_outlook(event, series, lang, suit, now)
+                _days, stats = day_outlook(event, series, lang, suit, now, verdicts=False)
                 result = stats and {k: stats[k] for k in ("score", "label", "color", "band_key")}
             else:
                 point = next((p for p in points if p.time >= now), None)
