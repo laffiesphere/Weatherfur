@@ -73,8 +73,9 @@ def test_new_kinds_are_off_by_default():
     defaults = maps.defaults()["kinds"]
     for key in ("feels", "dewpoint", "sun", "fog", "layers", "freezing", "snowdepth", "t850", "upper", "jet"):
         assert defaults[key] == "off"
-    # What the instance always showed stays as it was.
-    assert [k for k, v in defaults.items() if v == "public"] == ["clouds", "temperature", "wind"]
+    # What the instance always showed stays as it was, and the overview
+    # chart (2026-12-13) is public from the start.
+    assert [k for k, v in defaults.items() if v == "public"] == ["overview", "clouds", "temperature", "wind"]
 
 
 @pytest.mark.parametrize("key", sorted(maps.KINDS))
@@ -177,13 +178,17 @@ def test_every_kind_as_data(fake_fields, key):
     model = catalogue.get("icon_eu")
     body = maps.field_data(model, key, WHEN, maps.widen(BOX, maps.KINDS[key].wide))["body"]
     header, layers = _decode(body)
-    assert header["kind"] == key and header["paint"]["type"] in ("bands", "clouds", "layers")
+    assert header["kind"] == key and header["paint"]["type"] in ("bands", "clouds", "layers", "overview")
     if key in ("wind", "jet"):
         assert set(layers) >= {"u", "v"} and "value" not in layers  # the page works out the speed
     elif key == "clouds":
         assert set(layers) == {"cloud", "rain"}
     elif key == "layers":
         assert set(layers) == {"low", "mid", "high"}
+    elif key == "overview":
+        assert set(layers) == {"t2m", "cloud", "precip", "snow", "pmsl", "z500"}
+        assert [line["layer"] for line in header["isolines"]] == ["pmsl", "z500"]
+        return
     else:
         assert "value" in layers
     if maps.KINDS[key].contours:

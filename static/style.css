@@ -1536,6 +1536,7 @@ a { color: var(--link); }
   .map-card.mp-has-side .model-step .hours { grid-template-columns: repeat(auto-fill, minmax(1.75rem, max-content)); gap: 2px; }
   .map-card.mp-has-side .model-step .hours button { font-size: 0.68rem; line-height: 1.2; padding: 0.12rem 0.1rem; border-radius: 3px; }
   .map-card.mp-has-side .model-step .play { width: 1.7rem; height: 1.7rem; font-size: 0.74rem; }
+  .map-card.mp-has-side .model-step .speed { min-width: 1.7rem; height: 1.7rem; font-size: 0.68rem; padding: 0 0.2rem; }
   .map-card.mp-has-side > .card-head { grid-column: 1 / -1; grid-row: 1; }
   .map-card.mp-has-side > .mp-side { grid-column: 1; grid-row: 2 / span 6; margin: 0; }
   .map-card.mp-has-side.is-full { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto auto auto; }
@@ -1674,6 +1675,31 @@ a { color: var(--link); }
 }
 .model-step .play:hover { border-color: var(--accent); }
 .model-step .play.is-playing { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+
+/* The hours load one by one behind the first (2026-12-13, app.js
+   loadModelSteps): grey until its field is in, dashed if it did not load. */
+.model-step .hours button.is-waiting { opacity: 0.35; cursor: default; }
+.model-step .hours button.is-waiting:hover { color: var(--muted); border-color: var(--glass-edge); }
+.model-step .hours button.is-failed { border-style: dashed; }
+.model-step .speed {
+  flex: 0 0 auto;
+  min-width: 2.1rem;
+  height: 2.1rem;
+  padding: 0 0.35rem;
+  border: 1px solid var(--glass-edge);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-2) 60%, transparent);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.model-step .speed:hover { border-color: var(--accent); }
+/* The desk's hour slider: which hours have loaded, a strip under it. */
+.dm-step .dm-track { flex: 1; min-width: 8rem; position: relative; display: flex; flex-direction: column; }
+.dm-step .dm-track input[type="range"] { width: 100%; accent-color: var(--accent); }
+.dm-step .dm-loaded { height: 3px; margin: 0 8px; border-radius: 2px; background: var(--glass-edge); }
 
 /* ---------- Model: the key ---------- */
 
