@@ -94,7 +94,8 @@
 .no-color-mix .load-notice.crowded { background: #44374a; }
 
 .no-color-mix .warn-track .range.hatched { background-color: rgba(229, 57, 53, 0.28); }
-.no-color-mix .warnings-summary .advance-tag { background-color: rgba(229, 57, 53, 0.3); }
+/* The warning card's tint (warncard.css) is mixed: a plain surface instead. */
+.no-color-mix .wcard { background: var(--surface-2, var(--card)); }
 
 /* ---- ConOps board ---- */
 .no-color-mix .score-tile { border-color: rgba(0, 0, 0, 0.3); }
@@ -130,7 +131,6 @@
 .no-flex-gap .model-legend .row > * + * { margin-left: 0.6rem; }
 .no-flex-gap .hour-detail .head > * + * { margin-left: 0.7rem; }
 .no-flex-gap .weights-body > * + * { margin-left: 1.1rem; }
-.no-flex-gap .warnings-summary > summary > * + * { margin-left: 0.5rem; }
 
 /* The hourly bars: the one gap on the page that carries meaning rather than
    polish. Without it 24 columns read as a single block and the chart stops

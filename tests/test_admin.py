@@ -241,6 +241,9 @@ def test_a_furcaster_posts_from_anywhere_and_it_shows(catalogue):
     shown = furcasters.public("test-meet")
     assert len(shown) == 1 and shown[0]["author"] == "Laffie" and shown[0]["source"] == "furcaster"
     assert shown[0]["active"] is True and shown[0]["color"]
+    # With their picture, and their place on the furcasters' page.
+    assert client.get(shown[0]["author_icon"]).status_code == 200
+    assert shown[0]["author_page"] == "/furcasters#laffie" and client.get("/furcasters").status_code == 200
     # Not for another event, and gone once it is over.
     assert furcasters.public("other-event") == []
     furcasters.end_now(shown[0]["id"])
@@ -255,6 +258,8 @@ def test_furcaster_warnings_are_checked(catalogue):
         _warning(kind="meteor"),
         _warning(end=(now - timedelta(hours=1)).isoformat()),
         _warning(end=(now + timedelta(days=5)).isoformat()),
+        # A pre-warning is at most six hours ahead.
+        _warning(start=(now + timedelta(hours=7)).isoformat(), end=(now + timedelta(hours=8)).isoformat()),
         _warning(title=""),
     ):
         assert client.post("/furcaster/api/warnings", json=bad, headers=W).status_code == 422, bad

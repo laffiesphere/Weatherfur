@@ -87,3 +87,7 @@ static/ab.js with a dated line in the "Settled" comment above it (see the earlie
 6. Admin panel and staff panel (furcaster desk): rework entirely, in the clean style.
 7. Feedback: a slider for how happy they were.
 Before 6: the warnings worktree (~/Weatherfur-warnings, furcaster warning cards + /furcasters page) is merged into clean.
+Done 2026-12-13: one warning card everywhere (static/warncard.js/.css: event page, front page,
+kiosk, widget, furcaster desk), no outline, a pre-warning (up to 6 h ahead) hatched; /furcasters
+(static/furcasters.*, furcards.*) is the menu's Furcasters link, the guide's #en-furcasters stays
+linked from it; the event page shows its warnings as one row of cards (style.css .ev-alerts).

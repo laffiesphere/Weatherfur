@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="/press.css">
   <link rel="stylesheet" href="/longrange.css">
   <link rel="stylesheet" href="/climdiagram.css">
+  <link rel="stylesheet" href="/warncard.css">
   <link rel="stylesheet" href="/easy.css">
 </head>
 <body class="event-page">
@@ -180,11 +181,15 @@
 </div>
 
 <main id="main" hidden>
-  <!-- On every page: a warning matters whichever page you are reading. -->
-  <section id="warnings" class="warnings" aria-label="Weather warnings"></section>
-  <!-- The furcasters' own warnings (app.js, renderFurcasterWarnings): beside
-       DWD's, with their name, never mistaken for an official one. -->
-  <section id="furcaster-warnings" class="fc-warnings" aria-label="Warnings from the furcasters" hidden></section>
+  <!-- On every page: a warning matters whichever page you are reading.
+       Official and furcaster warnings share one row of cards on a wide
+       screen (style.css .ev-alerts), so the forecast keeps the first screen. -->
+  <div class="ev-alerts">
+    <section id="warnings" class="warnings" aria-label="Official warnings"></section>
+    <!-- The furcasters' own warnings (app.js, renderFurcasterWarnings): the
+         same card (warncard.js), with the furcaster's name and picture. -->
+    <section id="furcaster-warnings" class="fc-warnings" aria-label="Furcaster warnings" hidden></section>
+  </div>
 
   <!-- The index card's "right now", measured or forecast (detailed view
        only). Who the scores are for left this row for the one over the page
@@ -554,6 +559,7 @@
 <script src="/lightning.js"></script>
 <script src="/minimaps.js"></script>
 <script src="/feedback.js"></script>
+<script src="/warncard.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

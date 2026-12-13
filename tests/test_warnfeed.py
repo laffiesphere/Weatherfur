@@ -60,6 +60,17 @@ def test_one_ended_is_gone_even_before_it_began(catalogue):  # noqa: F811
         assert _items() == [] and furcasters.public("test-meet") == []
 
 
+def test_a_pre_warning_is_announced_again_when_it_begins(catalogue, monkeypatch):  # noqa: F811
+    start = datetime.now(timezone.utc) + timedelta(hours=2)
+    _post(furcaster_client(), notify=True, start=start.isoformat(), end=(start + timedelta(hours=1)).isoformat())
+    before = _items()[0]
+    assert before.findtext("title") == "Pre-warning: Storm over the park"
+    real = furcasters.notices
+    monkeypatch.setattr(furcasters, "notices", lambda slug: real(slug, start + timedelta(minutes=1)))
+    begun = _items()[0]
+    assert begun.findtext("title") == "Act now: Storm over the park" and begun.findtext("guid") != before.findtext("guid")
+
+
 def test_what_people_write_cannot_break_the_feed(catalogue):  # noqa: F811
     _post(furcaster_client(), notify=True, title="Wind > 60 & rain", text="<script>x</script>\x0b\nInside 🐾")
     item = _items()[0]

@@ -226,14 +226,6 @@
   function applySite(info) {
     if (!info) return;
     site = info;
-    const link = $('nav-home-event');
-    const home = info.home_event;
-    link.hidden = !home;
-    if (home) {
-      link.href = home.page;
-      link.textContent = `${home.short_name || home.name} page`;
-      link.title = `This instance's home event: ${home.name}`;
-    }
   }
 
   const publicBase = () => (site.public_url || location.origin).replace(/\/+$/, '');

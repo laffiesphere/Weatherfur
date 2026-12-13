@@ -131,7 +131,7 @@
   /** One tap fills the form: level, kind, headline, what to do, how long. */
   const TEMPLATES = [
     { level: 'red', kind: 'thunderstorm', hours: 2, title: 'Thunderstorm close: suits inside', text: 'Lightning within reach. Take suits and heads inside, the outdoor programme pauses.' },
-    { level: 'yellow', kind: 'thunderstorm', hours: 6, title: 'Thunderstorms possible later today', text: 'Keep an eye on the sky and a way inside close by.' },
+    { level: 'yellow', kind: 'thunderstorm', ahead: 2, hours: 4, title: 'Thunderstorms possible later', text: 'Keep an eye on the sky and a way inside close by.' },
     { level: 'yellow', kind: 'heavy_rain', hours: 3, title: 'Heavy showers: covers ready', text: 'Rain covers for suits and props. Paths get slippery.' },
     { level: 'yellow', kind: 'gusts', hours: 3, title: 'Storm gusts: hold on to heads and props', text: 'Signs and light props can fly. Take care on open ground.' },
     { level: 'yellow', kind: 'heat', hours: 6, title: 'Heat: short suit rounds', text: 'Suit in short rounds, drink often, use the headless lounge.' },
@@ -140,14 +140,6 @@
     { level: 'green', kind: 'other', hours: 2, title: 'All clear again', text: 'The weather has settled. Enjoy the con.' },
   ];
   let titleAuto = true; // the headline is ours until someone types in it
-
-  /* A traffic light, its lamps in a dark housing, one lit. */
-  function light(lit, big) {
-    const box = el('span', `tl${big ? ' tl-big' : ''} tl-${lit}`);
-    box.setAttribute('aria-hidden', 'true');
-    for (const lamp of ['red', 'yellow', 'green']) box.append(el('i', `is-${lamp}${lamp === lit ? ' on' : ''}`));
-    return box;
-  }
 
   const levelInfo = (name) => (session.levels || {})[name] || { color: '#f2b705', label: name, hint: '' };
   function kindLabel(id) {
@@ -362,9 +354,12 @@
     } else if (until.getTime() <= Date.now()) {
       note.textContent = 'That time is already over.';
       note.classList.add('is-bad');
+    } else if (from.getTime() - Date.now() > 6 * 3600000) {
+      note.textContent = 'A pre-warning is at most 6 hours ahead.';
+      note.classList.add('is-bad');
     } else {
       const length = hours < 1 ? `${Math.round(hours * 60)} min` : `${Math.round(hours * 10) / 10} h`;
-      note.textContent = `${length}: ${whenTime.format(from)} to ${from.toDateString() === until.toDateString() ? clock.format(until) : whenTime.format(until)}`;
+      note.textContent = `${from.getTime() > Date.now() ? 'Pre-warning, ' : ''}${length}: ${whenTime.format(from)} to ${from.toDateString() === until.toDateString() ? clock.format(until) : whenTime.format(until)}`;
     }
   }
   for (const name of ['start', 'end']) form[name].addEventListener('input', () => {
@@ -372,10 +367,10 @@
     preview();
   });
 
-  for (const button of document.querySelectorAll('#quick button')) {
+  for (const button of document.querySelectorAll('#starts button, #quick button')) {
     button.addEventListener('click', () => {
-      if (button.dataset.fromNow) {
-        const now = new Date();
+      if (button.dataset.ahead) {
+        const now = new Date(Date.now() + Number(button.dataset.ahead) * 3600000);
         now.setSeconds(0, 0);
         const length = form.start.value && form.end.value ? fromLocal(form.end.value) - fromLocal(form.start.value) : 3 * 3600000;
         form.start.value = local(now);
@@ -405,23 +400,13 @@
 
   function card(w, options) {
     const opts = options || {};
-    const info = levelInfo(w.level);
-    const article = el('article', `fc-warning is-${w.level}${w.active ? ' is-active' : ''}`);
-    article.style.setProperty('--c', info.color);
-    const head = el('div', 'fc-head');
-    head.append(light(w.level), el('span', 'fc-level', `${info.label}: ${kindLabel(w.kind)}`));
-    head.append(el('span', 'fc-from', `${w.author || 'you'}, furcaster`));
-    article.append(head);
-    article.append(el('p', 'fc-title', w.title || (opts.preview ? 'Your headline' : '')));
-    if (w.text) article.append(el('p', 'fc-text', w.text));
-    if (w.start && w.end) {
-      const from = new Date(w.start);
-      const until = new Date(w.end);
-      if (!Number.isNaN(from.getTime()) && !Number.isNaN(until.getTime())) {
-        article.append(el('p', 'fc-when', `${w.active ? 'Now:' : 'Expected:'} ${whenTime.format(from)} to ${from.toDateString() === until.toDateString() ? clock.format(until) : whenTime.format(until)}`));
-      }
-    }
-    return article;
+    const face = (session.profiles || []).find((p) => p.name === w.author) || {};
+    return FW_WARN.card(Object.assign({}, w, {
+      color: levelInfo(w.level).color,
+      title: w.title || (opts.preview ? 'Your headline' : ''),
+      author: w.author || 'you',
+      author_icon: face.icon,
+    }), { lang: 'en', keep: true, plain: true });
   }
 
   /** A headline from the kind and the time, until the furcaster writes one. */
@@ -434,8 +419,8 @@
     $('title-count').textContent = String(form.title.value.length);
   }
 
-  function setDuration(hours) {
-    const now = new Date();
+  function setDuration(hours, ahead) {
+    const now = new Date(Date.now() + (ahead || 0) * 3600000);
     now.setSeconds(0, 0);
     form.start.value = local(now);
     form.end.value = local(new Date(now.getTime() + hours * 3600000));
@@ -461,7 +446,7 @@
       button.style.setProperty('--c', info.color);
       button.append(kindIcon(t.kind));
       const words = el('span', 'desk-tpl-words');
-      words.append(el('b', null, t.title), el('small', null, `${info.label}, ${t.hours} h`));
+      words.append(el('b', null, t.title), el('small', null, `${info.label}, ${t.ahead ? `in ${t.ahead} h for ` : ''}${t.hours} h`));
       button.append(words);
       button.addEventListener('click', () => {
         level = t.level;
@@ -472,7 +457,7 @@
         titleAuto = false;
         $('title-count').textContent = String(t.title.length);
         form.text.value = t.text;
-        setDuration(t.hours);
+        setDuration(t.hours, t.ahead);
         preview();
         $('post-button').focus();
         for (const b of document.querySelectorAll('.desk-tpl')) b.classList.toggle('on', b === button);

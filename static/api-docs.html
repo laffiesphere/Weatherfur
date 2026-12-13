@@ -274,7 +274,7 @@ https://<span class="host">weatherfur.org</span>/api/v1/furcaster-warnings.rss?e
     <h3>In a feed reader</h3>
     <p>
       Add the second address. Anything that reads RSS works, Home Assistant's
-      Feedreader for example. A changed warning arrives as a new item. How fast depends on how often your reader looks.
+      Feedreader for example. A changed warning arrives as a new item, and so does a pre-warning that begins. How fast depends on how often your reader looks.
     </p>
     <h3>In your own app</h3>
     <pre><code>{
@@ -292,7 +292,8 @@ https://<span class="host">weatherfur.org</span>/api/v1/furcaster-warnings.rss?e
 }</code></pre>
     <ul class="docs-list">
       <li><strong>Ask once a minute at most.</strong> Answers are cached that long. Nothing is pushed to you.</li>
-      <li><strong>Notify on a new <code>id</code></strong>, and again when its <code>updated</code> changes.</li>
+      <li><strong>Notify on a new <code>id</code></strong>, again when its <code>updated</code> changes, and when a pre-warning begins.</li>
+      <li><code>active: false</code> is a pre-warning: it has not begun yet, and starts within 6 hours.</li>
       <li><strong>Gone from the list</strong> means over or withdrawn: take the notification down. An error is not an empty list, so keep what you have.</li>
       <li><code>level</code>: <code>green</code> good to know or all clear, <code>yellow</code> take care, <code>red</code> act now.</li>
       <li><code>title</code> and <code>text</code> are plain text in the furcaster's own words. Escape them before you put them in HTML.</li>

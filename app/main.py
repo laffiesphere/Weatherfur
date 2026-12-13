@@ -383,6 +383,10 @@ def get_events(
     featured = payload.get("featured")
     if featured and featured.get("slug"):
         payload = {**payload, "featured": {**featured, "furcaster_warnings": furcasters.public(featured["slug"])}}
+    if payload.get("rotation"):
+        payload = {**payload, "rotation": [
+            {**block, "furcaster_warnings": furcasters.public(block["slug"])} for block in payload["rotation"]
+        ]}
     return JSONResponse(payload, headers={"Cache-Control": "public, max-age=120"})
 
 
@@ -918,6 +922,13 @@ def upload(name: str) -> Response:
         media_type="image/webp",
         headers={"Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff"},
     )
+
+
+@app.get("/furcasters", include_in_schema=False)
+def furcasters_page() -> FileResponse:
+    """Who the furcasters are: their cards, in their own words, their links
+    (static/furcasters.js)."""
+    return FileResponse(STATIC_DIR / "furcasters.html", headers={"Cache-Control": REVALIDATE})
 
 
 @app.get("/furcaster", include_in_schema=False)

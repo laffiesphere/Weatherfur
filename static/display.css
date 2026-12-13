@@ -217,31 +217,19 @@ body {
 }
 .alert-detail span:first-child { color: var(--text); }
 
-/* The furcaster's own words: two lines at most. */
-.alert-text {
-  margin: 0;
-  font-size: 1.95vmin;
-  font-weight: 600;
-  line-height: 1.3;
-  color: var(--text);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-/* A Vorabinformation is not a warning in force: the stripe is hatched, as it
-   is on the bars, so it does not read as the real thing. */
-.alert.is-advance {
-  border-left-color: transparent;
-  background:
-    repeating-linear-gradient(-45deg, var(--tone) 0 0.6vmin, transparent 0.6vmin 1.2vmin) left / 0.9vmin 100% no-repeat,
-    color-mix(in srgb, var(--tone) 10%, transparent);
-}
-/* A furcaster's warning: theirs, not DWD's. A dashed stripe. */
-.alert.is-furcaster { border-left-style: dashed; }
+/* A warning: the card every page shows, at the board's size
+   (warncard.css). */
+.alerts .wcard { font-size: 2vmin; padding: 0.5em 0.9em; border-radius: 1.3vmin; }
+.alerts .wcard[hidden] { display: none; }
+.alerts .wcard-title { font-size: 1.25em; }
+.alerts .wcard-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 /* A little short of room: the furcaster's words on one line. */
-.alerts.is-brief .alert-text { -webkit-line-clamp: 1; }
+.alerts.is-brief .wcard-text { -webkit-line-clamp: 1; }
+.alerts.is-compact .wcard { align-items: center; padding: 0.15em 0.8em; }
+.alerts.is-compact .wcard-icon { width: 2.2em; height: 2.2em; padding: 0.15em; }
+.alerts.is-compact .wcard-body { display: flex; align-items: baseline; gap: 1em; }
+.alerts.is-compact .wcard-title { flex: 1; order: -1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 1.1em; }
+.alerts.is-compact .wcard-text, .alerts.is-compact .wcard-who, .alerts.is-compact .wcard-time > span { display: none; }
 
 /* More than fit: one line each -- what it is, and when -- the place, the
    furcaster's name and words left for the site. */
@@ -255,7 +243,6 @@ body {
 .alerts.is-compact .alert-head { flex: 1; align-items: center; }
 .alerts.is-compact .alert-badge { transform: none; }
 .alerts.is-compact .alert-title { display: block; white-space: nowrap; text-overflow: ellipsis; font-size: 2.2vmin; }
-.alerts.is-compact .alert-text,
 .alerts.is-compact .alert-detail span + span { display: none; }
 .alerts.is-compact .alert-detail { flex: none; font-size: 1.85vmin; }
 

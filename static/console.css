@@ -718,8 +718,8 @@ li.drag-ghost::before { content: none; }
 /* The length first; the exact times behind a toggle. */
 .times-exact.is-folded { display: none; }
 .quick.is-primary { margin-top: 0; }
-.quick.is-primary [data-from-now] { display: none; }
-.quick.is-primary button { padding: 0.45rem 0.9rem; font-size: 0.9rem; }
+.is-quick .quick.is-starts { margin: 0 0 0.5rem; }
+.quick.is-primary button, .is-quick .quick.is-starts button { padding: 0.45rem 0.9rem; font-size: 0.9rem; }
 
 /* Templates: one tap fills the form. */
 .desk-tpls { grid-column: 1 / -1; margin: 0.6rem 0 0.4rem; }

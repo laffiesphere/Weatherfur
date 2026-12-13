@@ -1,0 +1,60 @@
+/* The warning card (static/warncard.js): a picture of the weather, a warning
+   sign when there is danger, the time left, the title, what to do, and who
+   says so. --c is the warning's colour, --c-ink what reads on it. */
+.wcard {
+  display: flex;
+  gap: 0.9em;
+  align-items: flex-start;
+  padding: 0.8em 1em;
+  border-radius: var(--radius, 14px);
+  /* Clean round (2026-12-13): no outline. The warning's colour tints the
+     card instead, enough to tell red from yellow at a glance. */
+  background: color-mix(in srgb, var(--c) 16%, var(--card-solid, var(--card, #fff)));
+  color: var(--text);
+  text-align: left;
+}
+/* Not yet: a pre-warning is hatched until it begins, as a range that is not
+   in force yet is on the hourly bars. */
+.wcard.is-pre {
+  background:
+    repeating-linear-gradient(-45deg, color-mix(in srgb, var(--c) 9%, transparent) 0 0.45em, transparent 0.45em 0.9em),
+    color-mix(in srgb, var(--c) 6%, var(--card-solid, var(--card, #fff)));
+}
+
+.wcard-icon {
+  position: relative;
+  flex: none;
+  width: 3.6em;
+  height: 3.6em;
+  padding: 0.3em;
+  border-radius: 0.8em;
+  /* The pictures have pale clouds and grey wind: they need a sky. */
+  background: linear-gradient(#5d7cab, #86a3cb);
+}
+.wcard-icon > img { display: block; width: 100%; height: 100%; }
+.wcard-sign { position: absolute; right: -0.5em; bottom: -0.45em; width: 1.75em; height: 1.75em; }
+.wcard-sign svg { display: block; width: 100%; height: 100%; }
+
+.wcard-body { display: grid; gap: 0.2em; min-width: 0; flex: 1; }
+.wcard-time { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.6em; font-size: 0.9em; color: var(--muted); font-variant-numeric: tabular-nums; }
+.wcard-time b { color: var(--text-strong); font-weight: 800; }
+.wcard-title { color: var(--text-strong); font-size: 1.1em; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+.wcard-text { font-size: 0.95em; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; }
+.wcard-who { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 0.4em; margin-top: 0.15em; font-size: 0.85em; color: var(--muted); }
+.wcard-name { display: inline-flex; align-items: center; gap: 0.35em; color: var(--text-strong); font-weight: 700; }
+a.wcard-name { text-decoration: none; }
+a.wcard-name:hover { text-decoration: underline; }
+.wcard-face { width: 1.9em; height: 1.9em; border-radius: 50%; object-fit: cover; background: #fff; }
+
+/* One line of it: front page and widget. */
+.wline { display: inline-flex; align-items: center; gap: 0.8em; font-size: 0.9rem; text-align: left; }
+.wline-words { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.6em; min-width: 0; }
+.wline .wcard-icon { width: 2.3em; height: 2.3em; padding: 0.2em; border-radius: 0.6em; }
+.wline .wcard-sign { width: 1.3em; height: 1.3em; right: -0.35em; bottom: -0.1em; }
+.wline .wcard-time, .wline .wcard-title, .wline .wcard-who { font-size: inherit; margin: 0; }
+.wline .wcard-time > span { display: none; }
+
+@media (max-width: 480px) {
+  .wcard { gap: 0.8em; padding: 0.75em 0.8em; }
+  .wcard-icon { width: 3em; height: 3em; }
+}
