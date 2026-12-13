@@ -360,38 +360,80 @@ function partName(key) {
   return subLabels[key] || (weights[key] && weights[key].label) || key;
 }
 
+/* How many causes the list beside the number names; the rest fold into
+   "+n more", with their points in its tooltip. */
+const COSTS_SHOWN = 3;
+
+/** One cause as the list says it: "Rain −1.6". An allergy names its pollen
+    ("🤧 birch high −8.0"), as that is what to act on. */
+function costWords(cost, subscores) {
+  const pollen = subscores && subscores.pollen;
+  const name = cost.key === 'pollen' && pollen && pollen.species ? `🤧 ${pollenWords(pollen)}` : partName(cost.key);
+  return { name, points: `−${cost.lost.toFixed(1)}` };
+}
+
+/**
+ * The points the hour on show lost, beside the big number (round 5,
+ * 2026-12-13, the owner: "the points lost can go directly next to the
+ * index"), in both views: one short line per cause, the largest first, at
+ * most three, the rest as "+n more". Nothing at all when none were lost.
+ * It follows a picked hour like the number does (renderIndexPanel).
+ */
 function renderCosts(host, subscores, score) {
   if (!host) return;
   host.innerHTML = '';
-  const costs = pointsLost(subscores, score);
-  host.hidden = !costs;
+  const costs = pointsLost(subscores, score) || [];
+  host.hidden = !costs.length;
   if (host.hidden) return;
 
-  // One number and an arrow, as the ring in "How it works" shows its change
-  // (2026-11-24): the points this hour is below 10. Which parts took them
-  // is in the hover text.
-  const head = document.createElement('span');
-  head.className = 'k';
-  head.textContent = T('fsi.costs');
-  host.append(head);
-  const lost = Math.max(0, Math.round((10 - score) * 10) / 10);
-  const total = document.createElement('span');
-  total.className = `cost-total${lost > 0 ? ' is-down' : ' is-flat'}`;
-  total.textContent = lost > 0 ? `▼ ${lost.toFixed(1)}` : '±0';
-  host.append(total);
-  host.title = costs.length
-    ? costs.map((cost) => `${partName(cost.key)} −${cost.lost.toFixed(1)}${cost.alone ? ` (${T('fsi.decidesAlone')})` : ''}`).join(', ')
-    : T('fsi.costsNone');
-  // An allergy that decided the hour is said out loud (2026-12-13):
-  // "Pollen (birch high) −8.0".
-  const top = costs[0];
-  const pollen = subscores && subscores.pollen;
-  if (top && top.key === 'pollen' && pollen && pollen.species) {
-    const line = document.createElement('span');
-    line.className = 'cost-pollen';
-    line.textContent = `🤧 ${partName('pollen')} (${pollenWords(pollen)}) −${top.lost.toFixed(1)}`;
+  for (const cost of costs.slice(0, COSTS_SHOWN)) {
+    const words = costWords(cost, subscores);
+    const line = make('li', 'cost');
+    line.append(make('span', 'cost-name', words.name), make('b', 'cost-points', words.points));
+    // A part that decides the hour on its own says so on hover.
+    if (cost.alone) line.title = T('fsi.decidesAlone');
     host.append(line);
   }
+  const rest = costs.slice(COSTS_SHOWN);
+  if (rest.length) {
+    host.append(make('li', 'cost cost-more', T('fsi.costsMore', { n: rest.length })));
+  }
+  host.setAttribute('aria-label', T('fsi.costs'));
+  // Every cause on hover, the folded ones too.
+  host.title = costs.map((cost) => { const words = costWords(cost, subscores); return `${words.name} ${words.points}`; }).join(', ');
+  placeCosts();
+}
+
+/**
+ * Beside the number, or under it. Beside when the list ends before the
+ * mascot's drawing; else under the number, as one line that keeps left of
+ * the drawing. Measured rather than guessed: the number's width follows the
+ * card's height in the one-screen view, and the mascot's drawing can have
+ * any shape. Run again whenever the card's size can have changed.
+ */
+function placeCosts() {
+  const list = $('fsi-costs');
+  if (!list || list.hidden) return;
+  list.classList.remove('is-under');
+  list.style.paddingRight = '';
+  const edge = mascotLeftEdge();
+  if (edge === null) return;
+  if (list.getBoundingClientRect().right + 8 <= edge) return;
+  // Under: a line of its own across the row, its end kept clear of the
+  // mascot by padding (a narrower list would still fit beside the number).
+  list.classList.add('is-under');
+  list.style.paddingRight = `${Math.max(0, list.getBoundingClientRect().right - edge + 8)}px`;
+}
+
+/** Where the mascot's drawing begins on the left, on screen, or null when
+    there is none. Its box is wider than tall and the picture sits at its
+    right end (style.css .mascot), as wide as its own shape makes it. */
+function mascotLeftEdge() {
+  const img = document.querySelector('#fsi-card .mascot img');
+  if (!img || !img.offsetParent) return null;
+  const box = img.getBoundingClientRect();
+  const shape = img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 1;
+  return box.right - Math.min(box.width, box.height * shape);
 }
 
 /**
@@ -1076,6 +1118,7 @@ function fitToScreen() {
   if (!cols || !cols.offsetParent) return; // not on show: nothing to fit
   const top = cols.getBoundingClientRect().top + window.scrollY;
   document.body.style.setProperty('--ev-fit-top', `${Math.round(top)}px`);
+  placeCosts(); // the card's new size moves the number and the mascot
 }
 
 /** Once per frame at most: resizing a window fires many events. */
