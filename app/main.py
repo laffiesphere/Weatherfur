@@ -37,12 +37,15 @@ from app import allergy, climate
 from app.climate import data as climate_data
 from app.config import settings
 from app.dwd import icon, pollen, radar
-from app import fanart, opera
+from app import fanart, logbuffer, opera
 from app.dwd.client import cache
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s"
 )
+# The last 2000 lines, DEBUG up, for the admin's System page (2026-12-13);
+# stdout and docker logs keep showing INFO up, as before.
+logbuffer.install()
 logger = logging.getLogger(__name__)
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"

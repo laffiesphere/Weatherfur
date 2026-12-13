@@ -5,6 +5,9 @@
    model's health, the line to the Weatherfur hub (listed or not, last read),
    the rest (worker, long range, database, logins), your admin password.
    Read again every 30 seconds while the page is open (/admin/api/health).
+   The server's log (2026-12-13, /admin/api/logs, app/logbuffer.py): the
+   newest lines first, from a chosen level up, searched, by part; new lines
+   come in every 4 seconds while "Follow live" is on.
 
    Hub: only on a hub (hub.enabled): the other cons' instances it reads,
    and their events waiting for a yes (/admin/api/hub, app/federation.py).
@@ -366,16 +369,157 @@
     setTimeout(() => A.showLogin({ password_set: true }), 1500);
   });
 
+  /* ------------------------------------------------------------ logs (2026-12-13) */
+
+  /* Python's standard levels, lowest first. The filter is a minimum: Info
+     shows Info, Warning, Error and Critical. Colours in admin.css (.lv-*). */
+  const LEVELS = ['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'];
+  const LEVEL_WORD = { DEBUG: 'Debug', INFO: 'Info', WARNING: 'Warning', ERROR: 'Error', CRITICAL: 'Critical' };
+  const SHOWN = 500; // lines on screen at most
+  const FOLLOW_EVERY = 4000;
+  const logs = { last: 0, timer: 0, typing: 0 };
+  const clock = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+  const dayClock = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+
+  /** The address for the lines the filters ask for; only newer than `after`. */
+  function logQuery(after) {
+    const query = new URLSearchParams({
+      level: $('logs-level').value,
+      q: $('logs-q').value.trim(),
+      logger: $('logs-logger').value,
+      limit: String(SHOWN),
+    });
+    if (after) query.set('after', String(after));
+    return `/logs?${query}`;
+  }
+
+  /** One line: time, level, the part of the server, the words; a traceback folded. */
+  function logLine(entry) {
+    const line = el('li', `log-line lv-${String(entry.level).toLowerCase()}`);
+    const at = new Date(entry.time * 1000);
+    const today = at.toDateString() === new Date().toDateString();
+    const time = el('time', null, (today ? clock : dayClock).format(at));
+    time.dateTime = at.toISOString();
+    const part = el('span', 'lg', entry.logger);
+    part.title = entry.logger; // cut short when long
+    line.append(time, el('span', 'lv', LEVEL_WORD[entry.level] || entry.level), part, el('span', 'msg', entry.message));
+    if (entry.exc) {
+      const more = el('details', 'exc');
+      more.append(el('summary', null, 'Traceback'), el('pre', null, entry.exc));
+      line.append(more);
+    }
+    return line;
+  }
+
+  /** Lines per level in the last 24 hours; a click shows that level and up. */
+  function showCounts(counts) {
+    const host = $('log-counts');
+    host.innerHTML = '';
+    const floor = $('logs-level').value;
+    for (const level of LEVELS) {
+      const on = level === floor;
+      const button = el('button', `log-count lv-${level.toLowerCase()}${on ? ' is-on' : ''}`);
+      button.type = 'button';
+      button.append(el('b', null, number.format(counts[level] || 0)), el('span', null, LEVEL_WORD[level]));
+      button.title = `Show ${LEVEL_WORD[level]} and up`;
+      button.setAttribute('aria-pressed', String(on));
+      button.addEventListener('click', () => {
+        $('logs-level').value = level;
+        loadLogs();
+      });
+      host.append(button);
+    }
+  }
+
+  /** The parts of the server that wrote something, with their parents
+      ("app.dwd" for "app.dwd.client"): choosing one shows it and below. */
+  function showLoggers(names) {
+    const all = new Set();
+    for (const name of names) {
+      const parts = name.split('.');
+      for (let n = 1; n <= parts.length; n++) all.add(parts.slice(0, n).join('.'));
+    }
+    const sorted = Array.from(all).sort();
+    const select = $('logs-logger');
+    const have = Array.from(select.options).slice(1).map((option) => option.value);
+    if (have.join('|') === sorted.join('|')) return;
+    const chosen = select.value;
+    select.innerHTML = '';
+    select.append(new Option('Every part', ''));
+    for (const name of sorted) select.append(new Option(name, name));
+    select.value = all.has(chosen) ? chosen : '';
+  }
+
+  function afterLogs(data) {
+    logs.last = data.last;
+    showCounts(data.counts || {});
+    showLoggers(data.loggers || []);
+    const list = $('log-lines');
+    const empty = list.querySelector('li.note');
+    if (list.children.length > 1 && empty) empty.remove();
+    if (!list.children.length) list.append(el('li', 'note', 'No lines like that yet.'));
+    $('logs-note').textContent = `The newest ${number.format(data.size)} lines since ${whenTime.format(new Date(data.started * 1000))}, kept in memory (a restart empties them); the counts are for the last 24 hours. Passwords, tokens and cookies are hidden.`;
+  }
+
+  /** A fresh list: the page opened or a filter changed. */
+  async function loadLogs() {
+    try {
+      const data = await api(logQuery(0));
+      say($('logs-message'), '');
+      const list = $('log-lines');
+      list.innerHTML = '';
+      for (const entry of data.entries) list.append(logLine(entry));
+      list.scrollTop = 0;
+      afterLogs(data);
+    } catch (problem) {
+      say($('logs-message'), problem.message, 'error');
+    }
+  }
+
+  /** Following live: only the lines since the last look go on top. Someone
+      reading further down keeps their place. */
+  async function followLogs() {
+    if (!$('logs-follow').checked || document.hidden) return;
+    try {
+      const data = await api(logQuery(logs.last));
+      const list = $('log-lines');
+      if (data.entries.length) {
+        const fresh = document.createDocumentFragment();
+        for (const entry of data.entries) fresh.append(logLine(entry));
+        const before = list.scrollHeight;
+        list.prepend(fresh);
+        if (list.scrollTop > 0) list.scrollTop += list.scrollHeight - before;
+        while (list.children.length > SHOWN) list.lastElementChild.remove();
+      }
+      say($('logs-message'), '');
+      afterLogs(data);
+    } catch (problem) {
+      say($('logs-message'), problem.message, 'error');
+    }
+  }
+
+  $('logs-level').addEventListener('change', loadLogs);
+  $('logs-logger').addEventListener('change', loadLogs);
+  $('logs-q').addEventListener('input', () => {
+    clearTimeout(logs.typing);
+    logs.typing = setTimeout(loadLogs, 350);
+  });
+  $('logs-follow').addEventListener('change', followLogs);
+
   let healthTimer = 0;
   A.section('health', {
     show() {
       loadHealth();
       loadHubLink(false);
+      loadLogs();
       clearInterval(healthTimer);
+      clearInterval(logs.timer);
       healthTimer = setInterval(loadHealth, 30000);
+      logs.timer = setInterval(followLogs, FOLLOW_EVERY);
     },
     hide() {
       clearInterval(healthTimer);
+      clearInterval(logs.timer);
     },
   });
 
