@@ -6,6 +6,22 @@
 (function () {
   const $ = (id) => document.getElementById(id);
 
+  // The line under the title is a taste call, so it is an A/B choice
+  // (ab.js "tagline", docs/COPY-AUDIT.md). The first one is in the HTML.
+  const TAGLINES = {
+    suit: { en: 'Weather for your con, in suit or out.', de: 'Wetter für deine Con, mit Suit oder ohne.' },
+    ask: { en: 'Can I go out in this? Every hour, for every outfit.', de: 'Kann ich so raus? Jede Stunde, für jedes Outfit.' },
+  };
+  function showTagline(lang) {
+    const pick = window.FW_AB && TAGLINES[FW_AB.get('tagline')];
+    for (const line of document.querySelectorAll('article[data-lang] .ov-tagline')) {
+      if (!line.dataset.plain) line.dataset.plain = line.textContent;
+      const mine = line.closest('article').dataset.lang;
+      line.textContent = pick ? pick[mine] : line.dataset.plain;
+    }
+  }
+  if (window.FW_AB) FW_AB.onChange(() => showTagline(EFW_I18N.getLang()));
+
   function showLanguage() {
     const lang = EFW_I18N.getLang();
     for (const article of document.querySelectorAll('article[data-lang]')) {
@@ -15,6 +31,7 @@
       button.classList.toggle('active', button.dataset.lang === lang);
     }
     document.title = `${EFW_I18N.T('guide.title')} – Weatherfur`;
+    showTagline(lang);
     EFW_I18N.apply();
   }
 

@@ -608,11 +608,73 @@
       days.append(strip);
       row.append(days);
     } else if ((event.days || []).length) {
-      days.append(featRows(event, block.day_hours));
+      // Clean round (2026-12-13): the con's days as a compact timeline;
+      // the old rows stay as the "rows" variant (ab.js, front-days).
+      const look = ab('front-days', 'tiles');
+      if (look === 'rows') days.append(featRows(event, block.day_hours));
+      else {
+        labelRow.remove();
+        days.append(conDays(event, look));
+      }
       row.append(days);
     }
     row.classList.toggle('has-days', row.contains(days));
     host.append(row, side);
+  }
+
+  /* ---------- The con at a glance (clean round, 2026-12-13) ----------
+     One small tile per con day: weekday, sky, high/low and how friendly
+     the day is to a suit (the day's index as a coloured chip). Today is
+     lit. Before the con a short count leads in, so the eye reads "this
+     many days, then these". Two looks for the A/B: 'tiles' and 'bar'. */
+  function conDays(event, look) {
+    const today = todayIn(event.timezone);
+    const all = event.days || [];
+    const wrap = el('div', `con-days is-${look}`);
+    wrap.setAttribute('role', 'group');
+    wrap.setAttribute('aria-label', T('ev.daysHeading'));
+    const lead = leadIn(all, today);
+    if (lead) wrap.append(lead);
+    const list = el('ol', 'con-days-list');
+    for (const day of all) list.append(conDay(day, today, look));
+    wrap.append(list);
+    return wrap;
+  }
+
+  /** "in 12 days" before the first day; nothing once the con has begun. */
+  function leadIn(days, today) {
+    const first = days[0];
+    if (!first || first.date <= today) return null;
+    const n = Math.round((Date.parse(first.date) - Date.parse(today)) / DAY_MS);
+    return el('p', 'con-days-lead', n === 1 ? T('home.startsTomorrow') : T('home.startsIn', { n }));
+  }
+
+  /** One day: a tile (or a bar segment with its label under it). */
+  function conDay(day, today, look) {
+    const sm = day.summary;
+    // Only a real forecast gets numbers; a day too far ahead or over stays blank.
+    const live = day.source === 'forecast' && sm && typeof sm.score === 'number';
+    const item = el('li', `con-day role-${day.role}`);
+    if (day.date === today) item.classList.add('is-today');
+    if (day.date < today) item.classList.add('is-over');
+    if (!live) item.classList.add('is-blank');
+    const name = day.date === today ? T('days.today') : dayLabel(day.date);
+    const sky = EFW.paintSky(el('span', 'con-day-sky'), live && day.icon ? day.icon : '');
+    sky.setAttribute('aria-hidden', 'true');
+    const temps = el('span', 'con-day-temp');
+    if (live && typeof sm.temp_max === 'number') {
+      temps.append(el('b', null, EFW_I18N.tempShort(sm.temp_max)), el('small', null, EFW_I18N.tempShort(sm.temp_min)));
+    }
+    const suit = el('span', 'con-day-suit', live ? Number(sm.score).toFixed(1) : '–');
+    if (live && sm.color) {
+      suit.style.setProperty('--c', sm.color);
+      suit.style.setProperty('--c-ink', EFW.contrastText(sm.color));
+    }
+    if (look === 'bar') item.append(suit, el('span', 'con-day-name', name), sky, temps);
+    else item.append(el('span', 'con-day-name', name), sky, temps, suit);
+    item.title = `${roleName(day)}, ${dayLabel(day.date, { day: 'numeric', month: 'short' })}${live ? `: ${sm.label}` : ''}`;
+    setTip(item, forecastTip(day));
+    return item;
   }
 
   function daysToShow(event, today) {
@@ -3392,6 +3454,8 @@
     initTips();
     // A variant picked on the test site redraws what it changes.
     if (window.FW_AB) FW_AB.onChange(() => {
+      // "Below the fold" shows or hides whole parts: the rail follows.
+      initRail();
       if (!latest) return;
       // A layout switch may make the card shorter: let it measure afresh.
       const stage = document.querySelector('#featured .feat-stage');

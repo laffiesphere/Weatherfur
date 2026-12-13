@@ -14,6 +14,9 @@
   <link rel="stylesheet" href="/press.css">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/overview.css">
+  <style>/* Rare detail folded behind one control (clean round 2026-12-13). */
+  .guide-more > summary { cursor: pointer; font-weight: 700; margin-top: 0.6rem; }
+  .guide-more[open] > summary { margin-bottom: 0.4rem; }</style>
 </head>
 <body class="guide-page">
 <div class="backdrop" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
@@ -54,7 +57,7 @@
 <article class="guide" data-lang="en">
   <header class="site-header">
     <h1 class="title">Description of the site</h1>
-    <p class="ov-tagline">What Weatherfur is, how it works and what it does for your event. Below that, every number on the site in plain words.</p>
+    <p class="ov-tagline">For organisers, and every number on the site in plain words.</p>
   </header>
 
   <nav class="card guide-toc" aria-label="Contents">
@@ -79,22 +82,14 @@
 
   <section class="card" id="en-what">
     <h2>What Weatherfur is</h2>
-    <p>
-      Weather for furry conventions and events, <strong>in suit or out</strong>.
-      It answers the question everybody at a con asks: can I go outside in what
-      I am wearing, and when? Fursuiters, partial suiters and people in ordinary
-      clothes each get their own score for every hour of your event.
-    </p>
-    <p>
-      It is a volunteer project: free, open source (MIT) and not run for profit.
-      Your attendees need no app and no account. It is a website that works on
-      any phone, and it keeps showing the last forecast it loaded when the con
-      Wi-Fi is overloaded, with how old it is.
-    </p>
+    <p>A free, open-source weather page for your con: an hourly score for fursuiters, partials and everyone else, on any phone, no app or account.</p>
   </section>
 
   <section class="card" id="en-how">
     <h2>How it works</h2>
+    <p>Forecasts for your venue from DWD, ECMWF, NOAA and others, fetched several times a day and scored per outfit.</p>
+    <details class="guide-more">
+    <summary>Show the details</summary>
     <dl class="guide-kv">
       <dt>Your event</dt>
       <dd>
@@ -147,6 +142,7 @@
         con; the info kiosk runs all day on its own.
       </dd>
     </dl>
+    </details>
   </section>
 
   <section class="card" id="en-get">
@@ -248,6 +244,9 @@
 
   <section class="card" id="en-selfhost">
     <h2>Running your own instance</h2>
+    <p>One Docker container and one folder of data; a small server or a Raspberry Pi will do.</p>
+    <details class="guide-more">
+    <summary>Show the setup steps</summary>
     <p>
       An instance is <strong>one Docker container and one folder of data</strong>.
       It runs on any machine with Docker and Docker Compose, x86 or ARM: a small
@@ -338,6 +337,7 @@ docker compose logs -f    # what it is doing; Ctrl+C leaves it running</code></p
         go into every setting. Questions and ideas are welcome on Discord.
       </dd>
     </dl>
+    </details>
   </section>
 
   <h2 class="guide-part" id="en-numbers">Reading the numbers</h2>
@@ -469,7 +469,7 @@ docker compose logs -f    # what it is doing; Ctrl+C leaves it running</code></p
 <article class="guide" data-lang="de" hidden>
   <header class="site-header">
     <h1 class="title">Beschreibung der Seite</h1>
-    <p class="ov-tagline">Was Weatherfur ist, wie es funktioniert und was es für dein Event tut. Darunter jede Zahl der Seite in einfachen Worten.</p>
+    <p class="ov-tagline">Für Veranstalter, und jede Zahl der Seite in einfachen Worten.</p>
   </header>
 
   <nav class="card guide-toc" aria-label="Inhalt">
@@ -494,23 +494,14 @@ docker compose logs -f    # what it is doing; Ctrl+C leaves it running</code></p
 
   <section class="card" id="de-what">
     <h2>Was Weatherfur ist</h2>
-    <p>
-      Wetter für Furry-Conventions und -Events, <strong>mit Suit oder
-      ohne</strong>. Es beantwortet die Frage, die auf jeder Con gestellt wird:
-      Kann ich in dem, was ich trage, raus, und wann? Fursuiter, Partial-Suiter
-      und Leute in normaler Kleidung bekommen jeweils ihre eigene Bewertung für
-      jede Stunde eures Events.
-    </p>
-    <p>
-      Es ist ein ehrenamtliches Projekt: kostenlos, Open Source (MIT) und ohne
-      Gewinnabsicht. Eure Gäste brauchen keine App und kein Konto. Es ist eine
-      Website, die auf jedem Handy läuft, und wenn das Con-WLAN überlastet ist,
-      zeigt sie weiter die zuletzt geladene Vorhersage an, mit ihrem Alter.
-    </p>
+    <p>Eine kostenlose Open-Source-Wetterseite für eure Con: eine Bewertung pro Stunde für Fursuiter, Partials und alle anderen, auf jedem Handy, ohne App oder Konto.</p>
   </section>
 
   <section class="card" id="de-how">
     <h2>Wie es funktioniert</h2>
+    <p>Vorhersagen für euren Veranstaltungsort von DWD, ECMWF, NOAA und anderen, mehrmals täglich geholt und pro Outfit bewertet.</p>
+    <details class="guide-more">
+    <summary>Details zeigen</summary>
     <dl class="guide-kv">
       <dt>Euer Event</dt>
       <dd>
@@ -565,6 +556,7 @@ docker compose logs -f    # what it is doing; Ctrl+C leaves it running</code></p
         drücken; der Info-Kiosk läuft den ganzen Tag von allein.
       </dd>
     </dl>
+    </details>
   </section>
 
   <section class="card" id="de-get">
@@ -668,6 +660,9 @@ docker compose logs -f    # what it is doing; Ctrl+C leaves it running</code></p
 
   <section class="card" id="de-selfhost">
     <h2>Eine eigene Instanz betreiben</h2>
+    <p>Ein Docker-Container und ein Datenordner; ein kleiner Server oder ein Raspberry Pi reicht.</p>
+    <details class="guide-more">
+    <summary>Einrichtung zeigen</summary>
     <p>
       Eine Instanz ist <strong>ein Docker-Container und ein Datenordner</strong>.
       Sie läuft auf jedem Rechner mit Docker und Docker Compose, x86 oder ARM:
@@ -758,6 +753,7 @@ docker compose logs -f    # was er tut; Strg+C lässt ihn weiterlaufen</code></p
         erklären jede Einstellung. Fragen und Ideen gern auf Discord.
       </dd>
     </dl>
+    </details>
   </section>
 
   <h2 class="guide-part" id="de-numbers">Die Zahlen lesen</h2>
