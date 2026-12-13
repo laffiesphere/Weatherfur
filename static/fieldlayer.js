@@ -8,8 +8,11 @@
 
    - the colours per screen pixel, in the same steps and shades as the PNG,
      projected properly (the PNG was a lat/lon picture on a Mercator map);
+     every colour in steps with one-pixel smooth edges (2026-12-13);
    - the contours traced from the numbers, on a finer grid the closer you
-     zoom (level of detail), labelled along the line;
+     zoom (level of detail), labelled along the line; the overview chart
+     (2026-12-13) has several sets, each with its own ink, and its highs
+     and lows as letters (painterFor, drawIsolines, drawPressureCentres);
    - wind arrows every 56 pixels of screen, so more of them as you zoom in;
    - coastlines, borders, states, lakes and rivers from Natural Earth ON TOP
      of the colours, in three levels of detail (110m, 50m, 10m tiles, see
@@ -23,6 +26,8 @@
      lines(on) / unitF(on) / ground(on)   switches
      field()                              the field on show, or null
    FW_FIELD.decode(arrayBuffer) -> field
+   FW_FIELD.steps(urls, options)        the other hours in the background,
+                                        nearest first (see steps below)
 
    No libraries beyond Leaflet. ES2018. */
 (function () {
@@ -86,6 +91,7 @@
 
   const cache = new Map(); // url -> Promise<field>
   const CACHE_MOST = 90;
+  const decoded = new Set(); // the urls in the cache whose field has arrived
 
   function load(url, options) {
     if (cache.has(url)) {
@@ -99,11 +105,97 @@
         if (!response.ok) throw new Error(`field ${response.status}`);
         return response.arrayBuffer();
       })
-      .then(decode);
+      .then(decode)
+      .then((field) => {
+        if (cache.get(url) === pending) decoded.add(url);
+        return field;
+      });
     pending.catch(() => cache.delete(url));
     cache.set(url, pending);
-    while (cache.size > CACHE_MOST) cache.delete(cache.keys().next().value);
+    while (cache.size > CACHE_MOST) {
+      const oldest = cache.keys().next().value;
+      cache.delete(oldest);
+      decoded.delete(oldest);
+    }
     return pending;
+  }
+
+  /** Fetched and decoded, waiting in the cache: showing it is only painting. */
+  const isReady = (url) => decoded.has(url) && cache.has(url);
+
+  /**
+   * The hours of one map, loaded in the background (2026-12-13), so the page
+   * comes up on one field and the others follow while the reader looks.
+   *
+   * The order: the hour on show first (the caller's show() asks for it; the
+   * cache shares the one request), then the others nearest to it first, the
+   * later before the earlier at the same distance, since playing goes
+   * forward. Two at a time: the server makes the hours of a run from one
+   * model download, so two keep it busy without queueing in front of an hour
+   * the reader clicks. from(i) moves the centre (a step picked, a frame
+   * played): what is near it comes next.
+   *
+   * An hour is 'ready' once fetched AND decoded (its numbers sit in typed
+   * arrays in the cache), so showing it is only the painting. cancel() when
+   * the model or the parameter changes: nothing new starts; the one or two
+   * under way finish into the cache.
+   *
+   * steps(urls, { first, fetchOptions, onChange(index), concurrency })
+   *   -> { state(i): 'waiting' | 'loading' | 'ready' | 'failed', from(i), cancel() }
+   */
+  function steps(urls, options) {
+    const o = Object.assign({ first: 0, concurrency: 2, fetchOptions: undefined, onChange() {} }, options || {});
+    const states = urls.map(() => 'waiting');
+    let centre = Math.max(0, Math.min(urls.length - 1, o.first));
+    let running = 0;
+    let stopped = false;
+
+    function nearestWaiting() {
+      for (let d = 0; d < urls.length; d++) {
+        for (const i of d ? [centre + d, centre - d] : [centre]) {
+          if (i < 0 || i >= urls.length || states[i] !== 'waiting') continue;
+          if (isReady(urls[i])) states[i] = 'ready'; // in the cache already (an earlier visit)
+          else return i;
+        }
+      }
+      return -1;
+    }
+
+    function settle(i, state) {
+      states[i] = state;
+      running -= 1;
+      if (stopped) return;
+      o.onChange(i);
+      pump();
+    }
+
+    function pump() {
+      while (!stopped && running < o.concurrency) {
+        const i = nearestWaiting();
+        if (i < 0) return;
+        states[i] = 'loading';
+        running += 1;
+        load(urls[i], o.fetchOptions).then(() => settle(i, 'ready'), () => settle(i, 'failed'));
+      }
+    }
+
+    pump();
+    return {
+      // Whoever loaded it (this queue, or show() for the hour picked) and as
+      // long as the cache holds it (the last 90 fields).
+      state(i) {
+        if (i < 0 || i >= urls.length) return 'failed';
+        if (isReady(urls[i])) return 'ready';
+        return states[i] === 'ready' ? 'waiting' : states[i];
+      },
+      from(i) {
+        centre = Math.max(0, Math.min(urls.length - 1, i));
+        // Pushed out of the cache since: back in the queue.
+        states.forEach((s, k) => { if (s === 'ready' && !isReady(urls[k])) states[k] = 'waiting'; });
+        pump();
+      },
+      cancel() { stopped = true; },
+    };
   }
 
   /* ------------------------------------------------------------ geometry */
@@ -164,28 +256,271 @@
 
   const pack = (r, g, b, a) => ((a << 24) | (b << 16) | (g << 8) | r) >>> 0; // little-endian RGBA
 
-  function bandPainter(paint) {
-    const edges = paint.edges;
-    const lo = edges[0];
-    const hi = edges[edges.length - 1];
-    const STEPS = 4096;
-    const lut = new Uint32Array(STEPS);
-    const colors = paint.colors.map((c) => pack(c[0], c[1], c[2], c[3]));
-    let band = 0;
-    for (let s = 0; s < STEPS; s++) {
-      const v = lo + ((s + 0.5) / STEPS) * (hi - lo);
-      while (band < colors.length - 1 && v >= edges[band + 1]) band++;
-      lut[s] = colors[band];
+  /* Colours in steps with clean edges (2026-12-13, round 2).
+
+     Every field is painted in steps, each step a colour the key under the
+     map names: a band set {edges, colors: [[r, g, b, a 0..255]],
+     clear_below, clear_above}, step k from edges[k] to edges[k + 1]
+     (app/maps.py band_paint). Round 1 painted clouds and rain as smooth
+     fades; the owner found that washed out and asked for clear lines of
+     definition, as on a forecaster's chart.
+
+     The one softening is at the edge between two steps, and only by a
+     pixel, as a line is anti-aliased: the value is known at every screen
+     pixel, so is how much it changes from one pixel to the next (the
+     gradient); the distance to the edge in pixels is the distance in value
+     over the gradient, and a pixel within half a pixel of the edge is mixed
+     from the two colours by how much of it lies on each side. */
+
+  const CLEAR = { r: 0, g: 0, b: 0, a: 0 };
+
+  /** A band set ready to paint: colour(k) for k from -1 (below the first
+      edge) to n (at or above the last). */
+  function bandSet(spec) {
+    const edges = spec.edges;
+    const n = edges.length - 1;
+    const colours = spec.colors.map((c) => ({ r: c[0], g: c[1], b: c[2], a: c[3] / 255 }));
+    const below = spec.clear_below ? CLEAR : colours[0];
+    const above = spec.clear_above ? CLEAR : colours[colours.length - 1];
+    return { edges, n, colour: (k) => (k < 0 ? below : k >= n ? above : colours[k]) };
+  }
+
+  /** Which step v is in: -1 below the first edge, n at or above the last. */
+  function bandOf(edges, v) {
+    if (v < edges[0]) return -1;
+    let lo = 0;
+    let hi = edges.length - 1;
+    if (v >= edges[hi]) return hi;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (v >= edges[mid]) lo = mid;
+      else hi = mid;
     }
-    const below = paint.clear_below ? 0 : colors[0];
-    const above = paint.clear_above ? 0 : colors[colors.length - 1];
-    const scale = STEPS / (hi - lo);
-    return (v) => {
-      if (v !== v) return 0;
-      if (v < lo) return below;
-      if (v >= hi) return above;
-      return lut[Math.min(STEPS - 1, ((v - lo) * scale) | 0)];
+    return lo;
+  }
+
+  /** a and b mixed, a share t of b, into out. Premultiplied, so a clear
+      side thins the colour out rather than darkening it. */
+  function mix(a, b, t, out) {
+    const wa = a.a * (1 - t);
+    const wb = b.a * t;
+    out.a = wa + wb;
+    if (out.a > 0) {
+      out.r = (a.r * wa + b.r * wb) / out.a;
+      out.g = (a.g * wa + b.g * wb) / out.a;
+      out.b = (a.b * wa + b.b * wb) / out.a;
+    }
+    return out;
+  }
+
+  /** How much V changes per screen pixel at i (from its four neighbours;
+      one with no value, or off the screen, counts as v itself). It runs for
+      every pixel of every layer, so no Math.hypot (slow) and no closures:
+      w - w === 0 is false for NaN and for undefined alike. */
+  function gradientAt(V, i, width) {
+    const v = V[i];
+    let e = V[i + 1];
+    let w = V[i - 1];
+    let s = V[i + width];
+    let n = V[i - width];
+    if (!(e - e === 0)) e = v;
+    if (!(w - w === 0)) w = v;
+    if (!(s - s === 0)) s = v;
+    if (!(n - n === 0)) n = v;
+    const gx = (e - w) / 2;
+    const gy = (s - n) / 2;
+    return Math.sqrt(gx * gx + gy * gy) || 1e-12;
+  }
+
+  /** The band set's colour at screen pixel i of the values V (their steps
+      in K, screenBands), its edge anti-aliased (see above); null where there
+      is no value. */
+  function steppedColour(V, K, i, width, set, out) {
+    const k = K[i];
+    if (k === NO_VALUE) return null;
+    const own = set.colour(k);
+    // All four neighbours in its own step (or without a value): no edge
+    // within half a pixel, so no gradient needed. (Were one within half a
+    // pixel, the neighbour across it along the steeper axis, at least 0.71
+    // pixel off along the gradient, would be in the next step.) Most pixels
+    // end here: it is what keeps playing quick.
+    const e = K[i + 1];
+    const w = K[i - 1];
+    const s = K[i + width];
+    const n = K[i - width];
+    if ((e === k || !(e > NO_VALUE)) && (w === k || !(w > NO_VALUE)) && (s === k || !(s > NO_VALUE)) && (n === k || !(n > NO_VALUE))) {
+      return own;
+    }
+    const v = V[i];
+    const g = gradientAt(V, i, width);
+    const down = k >= 0 ? (v - set.edges[k]) / g : Infinity; // pixels to the edge below
+    const up = k < set.n ? (set.edges[k + 1] - v) / g : Infinity; // and above
+    if (down < 0.5 && down <= up) return mix(set.colour(k - 1), own, 0.5 + down, out);
+    if (up < 0.5) return mix(set.colour(k + 1), own, 0.5 + up, out);
+    return own;
+  }
+
+  /** Lay colour c over the colour so far (px; straight alpha 0..1). */
+  function over(px, c) {
+    if (!c || !(c.a > 0)) return;
+    const total = c.a + px.a * (1 - c.a);
+    const keep = (px.a * (1 - c.a)) / total;
+    const add = c.a / total;
+    px.r = c.r * add + px.r * keep;
+    px.g = c.g * add + px.g * keep;
+    px.b = c.b * add + px.b * keep;
+    px.a = total;
+  }
+
+  const packed = (px) => (px.a > 0.002 ? pack(px.r | 0, px.g | 0, px.b | 0, Math.min(255, (px.a * 255) | 0)) : 0);
+
+  /** By day the map is light: white cloud would vanish on it. */
+  const isDay = () => document.documentElement.getAttribute('data-theme') === 'light';
+
+  // One buffer per role, kept between paints: a value per screen pixel.
+  const buffers = new Map();
+
+  /** A layer's value at every screen pixel the field covers (NaN elsewhere). */
+  function screenValues(field, name, screen, slot) {
+    const size = screen.width * screen.height;
+    let V = buffers.get(slot);
+    if (!V || V.length !== size) {
+      V = new Float32Array(size);
+      buffers.set(slot, V);
+    }
+    V.fill(NaN);
+    // sampler() inlined, with each column's grid cell and fraction worked
+    // out once per paint (screen.c0, screen.tc), not once per pixel and layer.
+    const data = field.layers[name];
+    const nx = field.nx;
+    const ny = field.ny;
+    const { c0: cells, tc: fracs } = screen;
+    for (let y = screen.y0; y <= screen.y1; y++) {
+      const fr = screen.rows[y];
+      const r0 = Math.min(ny - 2, Math.floor(fr));
+      const tr = fr - r0;
+      const base = r0 * nx;
+      const line = y * screen.width;
+      for (let x = screen.x0; x <= screen.x1; x++) {
+        const tc = fracs[x];
+        const i = base + cells[x];
+        const v00 = data[i];
+        const v01 = data[i + 1];
+        const v10 = data[i + nx];
+        const v11 = data[i + nx + 1];
+        const w00 = (1 - tr) * (1 - tc);
+        const w01 = (1 - tr) * tc;
+        const w10 = tr * (1 - tc);
+        const w11 = tr * tc;
+        if (v00 === v00 && v01 === v01 && v10 === v10 && v11 === v11) {
+          V[line + x] = v00 * w00 + v01 * w01 + v10 * w10 + v11 * w11;
+          continue;
+        }
+        let sum = 0;
+        let weight = 0;
+        if (v00 === v00) { sum += v00 * w00; weight += w00; }
+        if (v01 === v01) { sum += v01 * w01; weight += w01; }
+        if (v10 === v10) { sum += v10 * w10; weight += w10; }
+        if (v11 === v11) { sum += v11 * w11; weight += w11; }
+        V[line + x] = weight > 0.5 ? sum / weight : NaN;
+      }
+    }
+    return V;
+  }
+
+  const NO_VALUE = -32768; // a pixel without a value, in a step buffer
+
+  /** Every pixel's step in the band set (bandOf), NO_VALUE where there is
+      no value: worked out once, read by the pixel and its four neighbours. */
+  function screenBands(V, set, screen, slot) {
+    let K = buffers.get(slot);
+    if (!K || K.length !== V.length) {
+      K = new Int16Array(V.length);
+      buffers.set(slot, K);
+    }
+    K.fill(NO_VALUE);
+    for (let y = screen.y0; y <= screen.y1; y++) {
+      const line = y * screen.width;
+      for (let x = screen.x0; x <= screen.x1; x++) {
+        const v = V[line + x];
+        if (v === v) K[line + x] = bandOf(set.edges, v);
+      }
+    }
+    return K;
+  }
+
+  /** One field in steps: (px, i) lays its colour at pixel i over px. */
+  function steppedPainter(field, name, spec, screen, slot) {
+    const V = screenValues(field, name, screen, slot);
+    const set = bandSet(spec);
+    const K = screenBands(V, set, screen, `${slot}:steps`);
+    const out = { r: 0, g: 0, b: 0, a: 0 };
+    return (px, i) => over(px, steppedColour(V, K, i, screen.width, set, out));
+  }
+
+  /** The overview's ground: the 2 m temperature in 2 °C steps, saturated,
+      no lines (850 hPa lost the A/B "ov-temp", 2026-12-13). */
+  function paintTemperature(field, spec, screen) {
+    return steppedPainter(field, spec.layer, spec, screen, 'temperature');
+  }
+
+  /** Clouds in steps from 3/8 (overview) or 1/8 (the clouds map). */
+  function paintClouds(field, name, spec, screen) {
+    return steppedPainter(field, name, spec, screen, 'cloud');
+  }
+
+  /** Rain in its steps, snow in its own (white to purple) where at least
+      half of it is snow (app/maps.py snow_part). The line between the two
+      is anti-aliased like any edge: across the snow's share passing 0.5. */
+  function paintPrecip(field, spec, screen) {
+    const P = screenValues(field, spec.layer, screen, 'precip');
+    const share = screenValues(field, spec.snow, screen, 'share');
+    for (let i = 0; i < share.length; i++) share[i] = P[i] > 0.02 ? share[i] / P[i] : 0;
+    const rain = bandSet(spec.rain);
+    const snow = bandSet(spec.snow_bands);
+    const rainSteps = screenBands(P, rain, screen, 'precip:rain');
+    const snowSteps = screenBands(P, snow, screen, 'precip:snow');
+    const width = screen.width;
+    const outRain = { r: 0, g: 0, b: 0, a: 0 };
+    const outSnow = { r: 0, g: 0, b: 0, a: 0 };
+    const out = { r: 0, g: 0, b: 0, a: 0 };
+    return (px, i) => {
+      const wet = steppedColour(P, rainSteps, i, width, rain, outRain);
+      // Dry (rain and snow start at the same edge): nothing more to do here.
+      if (!wet || !(wet.a > 0)) return;
+      // All rain or all snow: no rain/snow line within a pixel (the share
+      // changes by at most 0.71 a pixel, so 0 and 1 are never on it).
+      const s = share[i];
+      if (s <= 0) return over(px, wet);
+      const white = steppedColour(P, snowSteps, i, width, snow, outSnow);
+      if (s >= 1) return over(px, white);
+      const t = Math.max(0, Math.min(1, 0.5 + (s - 0.5) / gradientAt(share, i, width)));
+      over(px, t <= 0 ? wet : t >= 1 ? white : mix(wet, white, t, out));
     };
+  }
+
+  /** The painters of a field's colours, bottom first. */
+  function paintersFor(field, screen) {
+    const paint = field.header.paint;
+    if (paint.type === 'bands') return [steppedPainter(field, 'value', paint, screen, 'value')];
+    if (paint.type === 'clouds') {
+      return [
+        paintClouds(field, 'cloud', isDay() ? paint.cloud.day : paint.cloud.night, screen),
+        steppedPainter(field, 'rain', paint.rain, screen, 'rain'),
+      ];
+    }
+    if (paint.type === 'layers') {
+      // High first, so the lowest is on top.
+      return paint.layers.map((l) => steppedPainter(field, l.layer, l, screen, l.layer));
+    }
+    if (paint.type === 'overview') {
+      return [
+        paintTemperature(field, paint.temperature, screen),
+        paintClouds(field, paint.clouds.layer, paint.clouds, screen),
+        paintPrecip(field, paint.precip, screen),
+      ];
+    }
+    return [];
   }
 
   /** Paint the colours into an ImageData of the container's size. */
@@ -209,85 +544,44 @@
     let y1 = height - 1;
     while (y1 >= 0 && rows[y1] > ny - 1) y1--;
     if (x1 < x0 || y1 < y0) return;
-    const paint = field.header.paint;
-
-    if (paint.type === 'bands') {
-      const colour = bandPainter(paint);
-      const at = sampler(field, 'value');
-      for (let y = y0; y <= y1; y++) {
-        const fr = rows[y];
-        const line = y * width;
-        for (let x = x0; x <= x1; x++) out[line + x] = colour(at(fr, cols[x]));
-      }
-      return;
+    // Each screen column's grid cell and its fraction across it (screenValues).
+    const c0 = new Int32Array(width);
+    const tc = new Float32Array(width);
+    for (let x = x0; x <= x1; x++) {
+      c0[x] = Math.min(nx - 2, Math.floor(cols[x]));
+      tc[x] = cols[x] - c0[x];
     }
-
-    if (paint.type === 'clouds') {
-      const cloud = sampler(field, 'cloud');
-      const rain = sampler(field, 'rain');
-      const oktas = paint.oktas;
-      const lut = paint.rain.lut;
-      const rmin = paint.rain.min;
-      const rtop = Math.sqrt(paint.rain.max);
-      for (let y = y0; y <= y1; y++) {
-        const fr = rows[y];
-        const line = y * width;
-        for (let x = x0; x <= x1; x++) {
-          const fc = cols[x];
-          const c = cloud(fr, fc);
-          const o = c === c ? Math.max(0, Math.min(8, Math.ceil(c / paint.okta_step - 1e-9))) : 0;
-          let [r, g, b, a] = oktas[o];
-          const mm = rain(fr, fc);
-          if (mm === mm && mm >= rmin) {
-            const tone = lut[Math.min(255, ((Math.sqrt(mm) / rtop) * 255) | 0)];
-            const ar = Math.max(0.25, Math.min(1, (mm - rmin) / 1.2)) * 245 / 255;
-            const ac = a / 255;
-            const total = ar + ac * (1 - ar);
-            r = (tone[0] * ar + r * ac * (1 - ar)) / total;
-            g = (tone[1] * ar + g * ac * (1 - ar)) / total;
-            b = (tone[2] * ar + b * ac * (1 - ar)) / total;
-            a = total * 255;
-          }
-          out[line + x] = a ? pack(r | 0, g | 0, b | 0, a | 0) : 0;
-        }
-      }
-      return;
-    }
-
-    if (paint.type === 'layers') {
-      const layers = paint.layers.map((l) => ({ at: sampler(field, l.layer), rgb: l.rgb, most: l.most }));
-      for (let y = y0; y <= y1; y++) {
-        const fr = rows[y];
-        const line = y * width;
-        for (let x = x0; x <= x1; x++) {
-          const fc = cols[x];
-          let r = 0;
-          let g = 0;
-          let b = 0;
-          let a = 0;
-          for (const l of layers) {
-            const cover = l.at(fr, fc);
-            if (!(cover >= 12.5)) continue;
-            const al = Math.min(1, cover / 100) * l.most;
-            const total = al + a * (1 - al);
-            r = (l.rgb[0] * al + r * a * (1 - al)) / total;
-            g = (l.rgb[1] * al + g * a * (1 - al)) / total;
-            b = (l.rgb[2] * al + b * a * (1 - al)) / total;
-            a = total;
-          }
-          out[line + x] = a ? pack(r | 0, g | 0, b | 0, (a * 255) | 0) : 0;
-        }
+    const screen = { rows, cols, c0, tc, x0, x1, y0, y1, width, height };
+    const painters = paintersFor(field, screen);
+    // A chart on paper (the overview): the whole view white first, by day
+    // and by night, the layers over it; coasts and borders come on top.
+    const paper = paperColour(field.header.paint.paper);
+    if (paper) out.fill(pack(paper.r, paper.g, paper.b, 255));
+    const px = { r: 0, g: 0, b: 0, a: 0 };
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const i = y * width + x;
+        if (paper) { px.r = paper.r; px.g = paper.g; px.b = paper.b; px.a = 1; } else { px.r = 0; px.g = 0; px.b = 0; px.a = 0; }
+        for (const paintOne of painters) paintOne(px, i);
+        out[i] = packed(px);
       }
     }
   }
 
+  /** "#rrggbb" -> {r, g, b}, or null for no paper. */
+  function paperColour(hex) {
+    if (!hex || !/^#[0-9a-f]{6}$/i.test(hex)) return null;
+    const n = parseInt(hex.slice(1), 16);
+    return { r: n >> 16, g: (n >> 8) & 255, b: n & 255 };
+  }
+
   /* ------------------------------------------------------------ contours */
 
-  /** Marching squares over the visible part of the line field, on a grid
-      `fine` times the model's: segments in screen pixels, per level index. */
-  function traceContours(field, project, width, height) {
-    const spec = field.header.contours;
-    if (!spec || !field.layers.lines) return [];
+  /** Marching squares over the visible part of a field's layer (the old
+      single set: 'lines'), on a grid `fine` times the model's: segments in
+      screen pixels, per level index. */
+  function traceContours(field, project, width, height, layer, levels) {
+    if (!levels || !field.layers[layer]) return [];
     const [south, west, north, east] = field.bbox;
     const ny = field.ny;
     const nx = field.nx;
@@ -305,7 +599,7 @@
     const gw = (c1 - c0) * fine + 1;
     const gh = (r1 - r0) * fine + 1;
     if (gw * gh > 1.6e6) return [];
-    const at = sampler(field, 'lines');
+    const at = sampler(field, layer);
     const grid = new Float32Array(gw * gh);
     for (let j = 0; j < gh; j++) {
       const fr = r0 + j / fine;
@@ -327,7 +621,6 @@
       }
     }
     const out = [];
-    const levels = spec.levels;
     for (let li = 0; li < levels.length; li++) {
       const level = levels[li];
       if (level < lo || level > hi) continue;
@@ -374,6 +667,47 @@
     return out;
   }
 
+  /** Marching squares gives a line as loose pieces, one per grid cell.
+      Joined where they meet (two neighbouring cells compute the same
+      crossing on their shared side), the line is drawn as one: a dash
+      pattern runs along it instead of restarting on every short piece, and
+      its bends are joins, not overlapping caps. -> [[x, y], ...] lists. */
+  function chain(segs) {
+    const key = (p) => `${Math.round(p[0] * 16)},${Math.round(p[1] * 16)}`;
+    const count = segs.length / 2;
+    const ends = new Map(); // point -> the pieces that end there
+    for (let s = 0; s < count; s++) {
+      for (const p of [segs[2 * s], segs[2 * s + 1]]) {
+        const k = key(p);
+        if (!ends.has(k)) ends.set(k, []);
+        ends.get(k).push(s);
+      }
+    }
+    const used = new Uint8Array(count);
+    // From a tip, take the unused piece that ends there and step to its far end.
+    const grow = (tip, out) => {
+      for (;;) {
+        const next = (ends.get(key(tip)) || []).find((t) => !used[t]);
+        if (next === undefined) return;
+        used[next] = 1;
+        const a = segs[2 * next];
+        tip = key(a) === key(tip) ? segs[2 * next + 1] : a;
+        out.push(tip);
+      }
+    };
+    const lines = [];
+    for (let s = 0; s < count; s++) {
+      if (used[s]) continue;
+      used[s] = 1;
+      const ahead = [segs[2 * s], segs[2 * s + 1]];
+      const behind = [];
+      grow(ahead[1], ahead);
+      grow(ahead[0], behind);
+      lines.push(behind.reverse().concat(ahead));
+    }
+    return lines;
+  }
+
   function labelText(level, spec, unitF) {
     let value = level;
     if (spec.temperature && unitF) value = (value * 9) / 5 + 32;
@@ -381,31 +715,10 @@
     return Math.abs(value - rounded) < 0.05 ? String(rounded) : value.toFixed(1).replace(/\.0$/, '');
   }
 
-  function drawContours(ctx, traced, spec, unitF, width, height) {
-    const every = Math.max(1, spec.label_every || 2);
-    const emphasise = spec.emphasise;
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-    for (const line of traced) {
-      const major = line.index % every === 0;
-      const strong = emphasise !== null && emphasise !== undefined && Math.abs(line.level - emphasise) < 1e-9;
-      ctx.beginPath();
-      const s = line.segs;
-      for (let k = 0; k < s.length; k += 2) {
-        ctx.moveTo(s[k][0], s[k][1]);
-        ctx.lineTo(s[k + 1][0], s[k + 1][1]);
-      }
-      ctx.strokeStyle = 'rgba(24, 28, 38, 0.82)';
-      ctx.lineWidth = strong ? 2.6 : major ? 1.5 : 0.8;
-      ctx.stroke();
-    }
-    // Labels along the labelled lines: one per 170-pixel cell, the point
-    // nearest the cell's middle, never the same value twice side by side.
-    const cell = 170;
-    const taken = [];
-    ctx.font = '700 12px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
+  /** Where the labels go: along the labelled lines (every `every`-th
+      level), one per `cell`-pixel square, the point nearest the square's
+      middle, never the same value twice side by side. */
+  function labelSpots(traced, every, cell, width, height) {
     const best = new Map(); // cell -> {d, x, y, angle, line}
     for (const line of traced) {
       if (line.index % every !== 0) continue;
@@ -427,19 +740,113 @@
         }
       }
     }
+    const taken = [];
     for (const spot of best.values()) {
-      if (taken.some((t) => t.level === spot.line.level && (t.x - spot.x) ** 2 + (t.y - spot.y) ** 2 < (cell * 0.9) ** 2)) continue;
-      taken.push({ x: spot.x, y: spot.y, level: spot.line.level });
-      const text = labelText(spot.line.level, spec, unitF);
-      ctx.save();
-      ctx.translate(spot.x, spot.y);
-      ctx.rotate(spot.angle);
+      if (taken.some((t) => t.line.level === spot.line.level && (t.x - spot.x) ** 2 + (t.y - spot.y) ** 2 < (cell * 0.9) ** 2)) continue;
+      taken.push(spot);
+    }
+    return taken;
+  }
+
+  /** A label written along its line, with a halo so it reads on any colour. */
+  function labelAt(ctx, spot, text, ink, halo, haloWidth) {
+    ctx.save();
+    ctx.translate(spot.x, spot.y);
+    ctx.rotate(spot.angle);
+    ctx.lineWidth = haloWidth;
+    ctx.strokeStyle = halo;
+    ctx.strokeText(text, 0, 0);
+    ctx.fillStyle = ink;
+    ctx.fillText(text, 0, 0);
+    ctx.restore();
+  }
+
+  /** The single set of lines of most maps: dark, thicker every few. */
+  function drawContours(ctx, traced, spec, unitF, width, height) {
+    const every = Math.max(1, spec.label_every || 2);
+    const emphasise = spec.emphasise;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    for (const line of traced) {
+      const major = line.index % every === 0;
+      const strong = emphasise !== null && emphasise !== undefined && Math.abs(line.level - emphasise) < 1e-9;
+      ctx.beginPath();
+      for (const points of chain(line.segs)) {
+        ctx.moveTo(points[0][0], points[0][1]);
+        for (let k = 1; k < points.length; k++) ctx.lineTo(points[k][0], points[k][1]);
+      }
+      ctx.strokeStyle = 'rgba(24, 28, 38, 0.82)';
+      ctx.lineWidth = strong ? 2.6 : major ? 1.5 : 0.8;
+      ctx.stroke();
+    }
+    ctx.font = '700 12px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const spot of labelSpots(traced, every, 170, width, height)) {
+      labelAt(ctx, spot, labelText(spot.line.level, spec, unitF), 'rgb(24, 28, 38)', 'rgba(255, 255, 255, 0.92)', 3.5);
+    }
+  }
+
+  /** One of several sets of lines (2026-12-13, the overview): its own ink,
+      width, dashes and halo, every level the same, labels along the line,
+      set.label_cell pixels apart. set: {layer, levels, label_every,
+      label_cell, ink, halo, halo_width, width, dash, text, text_halo}
+      (app/maps.py OVERVIEW_LINES). */
+  function drawIsolines(ctx, traced, set, width, height) {
+    if (!traced.length) return;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = set.dash ? 'butt' : 'round';
+    ctx.beginPath();
+    for (const line of traced) {
+      for (const points of chain(line.segs)) {
+        ctx.moveTo(points[0][0], points[0][1]);
+        for (let k = 1; k < points.length; k++) ctx.lineTo(points[k][0], points[k][1]);
+      }
+    }
+    ctx.setLineDash(set.dash || []);
+    if (set.halo) {
+      ctx.strokeStyle = set.halo;
+      ctx.lineWidth = set.width + (set.halo_width || 1.6);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = set.ink;
+    ctx.lineWidth = set.width;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.font = '700 11px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const spot of labelSpots(traced, Math.max(1, set.label_every || 1), set.label_cell || 300, width, height)) {
+      labelAt(ctx, spot, String(Math.round(spot.line.level)), set.text, set.text_halo, 3);
+    }
+  }
+
+  /** The highs and lows (app/maps.py pressure_centres finds them): a big
+      letter on the centre, its pressure under it. H blue, L red; a reader in
+      German gets T (Tief) for a low, as German charts write it. */
+  function drawPressureCentres(ctx, field, project, width, height) {
+    const centres = field.header.centres || [];
+    if (!centres.length) return;
+    const colours = field.header.centre_colours || {};
+    const german = window.EFW_I18N && EFW_I18N.getLang && EFW_I18N.getLang() === 'de';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+    for (const centre of centres) {
+      const x = project.x(centre.lon);
+      const y = project.y(centre.lat);
+      if (x < -30 || y < -30 || x > width + 30 || y > height + 30) continue;
+      ctx.fillStyle = colours[centre.type] || '#000';
+      ctx.font = '800 34px system-ui, sans-serif';
+      ctx.lineWidth = 5;
+      const letter = centre.type === 'L' && german ? 'T' : centre.type;
+      ctx.strokeText(letter, x, y);
+      ctx.fillText(letter, x, y);
+      ctx.font = '700 12px system-ui, sans-serif';
       ctx.lineWidth = 3.5;
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
-      ctx.strokeText(text, 0, 0);
-      ctx.fillStyle = 'rgb(24, 28, 38)';
-      ctx.fillText(text, 0, 0);
-      ctx.restore();
+      ctx.strokeText(String(centre.hpa), x, y + 23);
+      ctx.fillText(String(centre.hpa), x, y + 23);
     }
   }
 
@@ -743,8 +1150,15 @@
       }
       if (opts.ground) drawGround(ctx, sets, project, zoom);
       if (field) {
-        if (opts.lines && field.header.contours) {
-          drawContours(ctx, traceContours(field, project, width, height), field.header.contours, opts.unitF, width, height);
+        const spec = field.header.contours;
+        if (opts.lines && spec) {
+          drawContours(ctx, traceContours(field, project, width, height, 'lines', spec.levels), spec, opts.unitF, width, height);
+        }
+        if (opts.lines && field.header.isolines) {
+          for (const set of field.header.isolines) {
+            drawIsolines(ctx, traceContours(field, project, width, height, set.layer, set.levels), set, width, height);
+          }
+          drawPressureCentres(ctx, field, project, width, height);
         }
         drawArrows(ctx, field, project, width, height);
       }
@@ -781,6 +1195,8 @@
       schedule();
     });
     map.on('zoomend resize viewreset', schedule);
+    // Day and night paint clouds in different tones (2026-12-13).
+    window.addEventListener('fw-theme', schedule);
     map.on('zoom', follow);
     if (map.options.zoomAnimation && L.Browser.any3d) map.on('zoomanim', zoomAnim);
 
@@ -800,6 +1216,7 @@
         if (c !== c) return '';
         return `${Math.round(c)} %, ${Math.ceil(Math.max(0, c) / 12.5 - 1e-9)}/8${r === r && r >= 0.05 ? `, ${window.EFW_I18N ? EFW_I18N.rain(r) : `${r.toFixed(1)} mm`}/h` : ''}`;
       }
+      if (kind === 'overview') return overviewText(field, fr, fc);
       if (kind === 'layers') {
         const parts = ['low', 'mid', 'high'].map((n) => sampler(field, n)(fr, fc));
         if (parts[0] !== parts[0]) return '';
@@ -817,6 +1234,29 @@
       }
       return text;
     }
+    /** "6 °C, 7/8, 0.4 mm/h snow, 1013 hPa": what the overview shows there. */
+    function overviewText(field, fr, fc) {
+      const paint = field.header.paint;
+      const words = (key, fallback) => {
+        const text = window.EFW_I18N ? EFW_I18N.T(key) : key;
+        return text === key ? fallback : text;
+      };
+      const t = sampler(field, 't2m')(fr, fc);
+      if (t !== t) return '';
+      const parts = [opts.unitF ? `${Math.round((t * 9) / 5 + 32)} °F` : `${Math.round(t)} °C`];
+      const cloud = sampler(field, 'cloud')(fr, fc);
+      if (cloud === cloud) parts.push(`${Math.ceil(Math.max(0, cloud) / 12.5 - 1e-9)}/8`);
+      const mm = sampler(field, 'precip')(fr, fc);
+      if (mm === mm && mm >= paint.precip.rain.edges[0]) {
+        const snowy = sampler(field, 'snow')(fr, fc) / mm > 0.5;
+        const amount = window.EFW_I18N ? `${EFW_I18N.rain(mm)}/h` : `${mm.toFixed(1)} mm/h`;
+        parts.push(`${amount} ${snowy ? words('maps.readout.snow', 'snow') : words('maps.readout.rain', 'rain')}`);
+      }
+      const p = sampler(field, 'pmsl')(fr, fc);
+      if (p === p) parts.push(`${Math.round(p)} hPa`);
+      return parts.join(', ');
+    }
+
     function showTip(latlng, point) {
       const value = valueAt(latlng);
       if (!value) {
@@ -986,5 +1426,5 @@
     }).addTo(map);
   }
 
-  window.FW_FIELD = { create, decode, load, fullScreen, watermark, place };
+  window.FW_FIELD = { create, decode, load, steps, fullScreen, watermark, place };
 })();

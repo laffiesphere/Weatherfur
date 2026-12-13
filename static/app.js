@@ -2316,6 +2316,8 @@ const MODEL_FRAME_MS = 750;
 /* If an image neither loads nor errors -- a request lost somewhere upstream --
    the animation must not simply stop dead with the button still on "pause". */
 const MODEL_FRAME_TIMEOUT_MS = 12000;
+/* Playing has caught up with the hours loaded so far: look again this soon. */
+const MODEL_WAIT_MS = 250;
 
 let modelInfo = null; // /api/maps
 let mapsOffer = null; // the same, fetched early for the tabs
@@ -2331,6 +2333,9 @@ let modelTimer = null;
 let modelFailedStep = null; // retried once, not in a loop
 let modelBounds = null; // which rectangle the overlay is currently hung on
 let modelField = null; // the field drawn by the page (fieldlayer.js, 2026-11-28)
+let modelSteps = null; // the hours loading in the background (FW_FIELD.steps, 2026-12-13)
+let modelSpeed = 1; // playing at 1× or 2×
+let modelFrameAt = 0; // when playing last moved on (performance.now)
 
 /** Drawn by the page (sharp at any zoom); the server's picture only for
     pollen and a browser without fieldlayer.js. Settled 2026-11-28 (round 2). */
@@ -3061,6 +3066,7 @@ function setUpModel() {
   if (ensureModelControls()) {
     buildModelHours();
     $('model-play').addEventListener('click', toggleModelPlay);
+    addModelSpeed();
     // Nobody is watching a hidden tab, and every frame is a GRIB file the
     // server may have to fetch. Stop rather than animate into the void.
     document.addEventListener('visibilitychange', () => {
@@ -3126,13 +3132,53 @@ function syncModelHours() {
   for (const button of host.children) {
     const step = Number(button.dataset.step);
     const on = step === modelStep;
+    const state = modelStepState(step);
     // Relabelled here rather than only at build time, so a language switch
     // reaches "now" without tearing the grid down and rebuilding it.
     button.textContent = stepLabel(step);
-    button.title = stepTitle(step);
+    button.title = state === 'failed' ? `${stepTitle(step)}: ${T('model.stepFailed')}` : stepTitle(step);
     button.classList.toggle('active', on);
     button.setAttribute('aria-pressed', String(on));
+    // Grey, and not to be picked, until its field is in (2026-12-13); one
+    // that did not load can be clicked to try again.
+    const waiting = !on && (state === 'waiting' || state === 'loading');
+    button.disabled = waiting;
+    button.classList.toggle('is-waiting', waiting);
+    button.classList.toggle('is-failed', state === 'failed');
   }
+}
+
+/** Where a step's field is: 'waiting', 'loading', 'ready' or 'failed'.
+    Pollen pictures (and a page without fieldlayer.js) load as they are
+    asked for, so every step counts as ready there. */
+function modelStepState(step) {
+  return drawsField() && modelSteps ? modelSteps.state(step) : 'ready';
+}
+
+/* The hours load in the background (2026-12-13), in this order:
+     1. the hour on show (updateModel asks for it first and paints it);
+     2. the others, nearest to it first, the later one first at the same
+        distance (playing goes forward), two at a time (FW_FIELD.steps);
+     3. each step's button un-greys as its field arrives.
+   Picking or playing a step moves the centre; a new model, parameter or run
+   (a different set of addresses) cancels the queue and starts a new one. */
+function loadModelSteps(step) {
+  const urls = [];
+  for (let s = 0; s <= modelMaxStep(); s++) urls.push(modelFieldUrl(s));
+  const key = urls.join(' ');
+  if (modelSteps && modelSteps.key === key) {
+    modelSteps.from(step);
+    return;
+  }
+  if (modelSteps) modelSteps.cancel();
+  modelSteps = FW_FIELD.steps(urls, { first: step, onChange: syncModelHours });
+  modelSteps.key = key;
+  syncModelHours();
+}
+
+function stopModelSteps() {
+  if (modelSteps) modelSteps.cancel();
+  modelSteps = null;
 }
 
 function toggleModelPlay() {
@@ -3155,15 +3201,40 @@ function stopModelPlay() {
 }
 
 function advanceModel() {
-  modelStep = modelStep >= modelMaxStep() ? 0 : modelStep + 1; // loops
+  const next = nextModelStep(modelStep);
+  if (next === null) {
+    // Caught up with what has loaded: wait at the edge, then go on.
+    clearTimeout(modelTimer);
+    if (modelPlaying) modelTimer = setTimeout(advanceModel, MODEL_WAIT_MS);
+    return;
+  }
+  modelStep = next;
+  modelFrameAt = performance.now();
   updateModel();
+}
+
+/** The step after `from` that playing shows next: the next one loaded,
+    passing over any that failed, round to the start after the last (it
+    loops). null while the next one is still loading. */
+function nextModelStep(from) {
+  const count = modelMaxStep() + 1;
+  for (let n = 1; n <= count; n++) {
+    const step = (from + n) % count;
+    const state = modelStepState(step);
+    if (state === 'ready') return step;
+    if (state !== 'failed') return null;
+  }
+  return null;
 }
 
 /** Called when a frame has arrived (or given up): queue the next one. */
 function scheduleModelFrame() {
   if (!modelPlaying) return;
   clearTimeout(modelTimer);
-  modelTimer = setTimeout(advanceModel, MODEL_FRAME_MS);
+  // Counted from when the step was asked for, so the painting is inside the
+  // frame's time, not added to it: 2× is twice as quick, not a bit quicker.
+  const left = MODEL_FRAME_MS / modelSpeed - (performance.now() - modelFrameAt);
+  modelTimer = setTimeout(advanceModel, Math.max(0, left));
 }
 
 function onModelFrame() {
@@ -3199,6 +3270,27 @@ function syncModelPlay() {
   button.setAttribute('aria-pressed', String(modelPlaying));
   button.setAttribute('aria-label', T(modelPlaying ? 'model.pause' : 'model.play'));
   button.title = T(modelPlaying ? 'model.pause' : 'model.play');
+  const speed = $('model-speed');
+  if (speed) {
+    speed.textContent = `${modelSpeed}\u00d7`;
+    speed.setAttribute('aria-label', T('model.speed', { n: modelSpeed }));
+    speed.title = T('model.speed', { n: modelSpeed });
+  }
+}
+
+/** 1× / 2× beside the play button (2026-12-13): it changes the pace of
+    playing, now or the next time. Built here, so the markup stays as it is. */
+function addModelSpeed() {
+  if ($('model-speed') || !$('model-play')) return;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'speed';
+  button.id = 'model-speed';
+  button.addEventListener('click', () => {
+    modelSpeed = modelSpeed === 1 ? 2 : 1;
+    syncModelPlay();
+  });
+  $('model-play').after(button);
 }
 
 /* No maps switched on (2026-11-29): say so, and who to ask, instead of
@@ -3278,10 +3370,10 @@ function updateModel() {
     modelBounds = bounds;
     if (modelMeter) modelMeter.expect();
     modelField.show(modelFieldUrl(step)).then(onModelFrame, onModelFrameFailed);
-    // The next hours, so playing does not wait on each one.
-    const ahead = [1, 2, 3].map((n) => step + n).filter((n) => n <= modelMaxStep()).map(modelFieldUrl);
-    modelField.prefetch(ahead);
+    // Then the other hours behind it, nearest first (loadModelSteps).
+    loadModelSteps(step);
   } else if (modelField) {
+    stopModelSteps();
     modelField.clear();
   }
 

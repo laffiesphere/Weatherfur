@@ -13,15 +13,17 @@
   const $ = (id) => document.getElementById(id);
   const API = '/furcaster/api';
   const FRAME_MS = 800;
+  const WAIT_MS = 250; // playing caught up with the hours loaded: look again
   // The technical names (2026-11-28, round 2: "a tool for meteorologists").
   const NAMES = {
+    overview: 'Overview: T, clouds, precipitation, MSLP + 500 hPa',
     temperature: '2 m temperature', dewpoint: '2 m dew point', feels: 'Apparent temperature',
     humidity: '2 m relative humidity', pressure: 'MSL pressure', wind: '10 m wind', gusts: '10 m gusts',
     sun: 'Global radiation', fog: 'Visibility', clouds: 'Total cloud amount', layers: 'Low, mid, high cloud',
     rain: 'Precipitation', snow: 'Snowfall', snowdepth: 'Snow depth', upper: '500 hPa geopotential + MSLP',
     t850: '850 hPa temperature + MSLP', jet: '300 hPa wind (jet)', freezing: 'Freezing level', cape: 'CAPE',
   };
-  const GROUPS = { surface: 'Surface', precip: 'Clouds and precipitation', upper: 'Upper air', convection: 'Convection' };
+  const GROUPS = { overview: 'Overview', surface: 'Surface', precip: 'Clouds and precipitation', upper: 'Upper air', convection: 'Convection' };
   const when = new Intl.DateTimeFormat('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
   const runFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
@@ -38,6 +40,9 @@
   let playing = false;
   let timer = null;
   let field = null; // FW_FIELD: the page paints the numbers (2026-11-28)
+  let steps = null; // the hours loading in the background (FW_FIELD.steps, 2026-12-13)
+  let speed = 1; // playing at 1× or 2×
+  let frameAt = 0; // when playing last moved on (performance.now)
 
   // Settled 2026-11-28: drawn by the page, borders on top.
   const drawsField = () => Boolean(window.FW_FIELD);
@@ -226,7 +231,69 @@
   function frameDone(ok) {
     $('dm-status').classList.toggle('is-error', !ok);
     if (!ok) $('dm-status').textContent = 'This hour did not load. The model may not have it yet.';
-    if (playing) timer = setTimeout(next, FRAME_MS);
+    if (playing) timer = setTimeout(next, frameLeft());
+  }
+
+  /** The frame's time counted from when the hour was asked for: the painting is inside it. */
+  const frameLeft = () => Math.max(0, FRAME_MS / speed - (performance.now() - frameAt));
+
+  /* The hours load in the background (2026-12-13), as on the event page
+     (app.js loadModelSteps): the hour on show first, then the others nearest
+     to it, two at a time. The slider only goes to hours that are in, the
+     strip under it shows which, and playing waits at the edge of them. A new
+     model, parameter or run starts the queue afresh. */
+  function loadSteps() {
+    const urls = times().map((t, i) => fieldUrl(i));
+    const key = urls.join(' ');
+    if (steps && steps.key === key) {
+      steps.from(step);
+      return;
+    }
+    if (steps) steps.cancel();
+    steps = FW_FIELD.steps(urls, { first: step, fetchOptions: HEADERS, onChange: showLoaded });
+    steps.key = key;
+    showLoaded();
+  }
+
+  function stopSteps() {
+    if (steps) steps.cancel();
+    steps = null;
+    showLoaded();
+  }
+
+  /** 'waiting', 'loading', 'ready' or 'failed'; the server's picture loads as asked. */
+  function stateOf(at) {
+    return steps && field && drawsField() ? steps.state(at) : 'ready';
+  }
+
+  /** The loaded hour nearest to the one asked for. */
+  function nearestReady(want) {
+    const count = times().length;
+    for (let d = 0; d < count; d++) {
+      for (const at of d ? [want + d, want - d] : [want]) {
+        if (at >= 0 && at < count && stateOf(at) === 'ready') return at;
+      }
+    }
+    return want;
+  }
+
+  /** The strip under the slider: the hours in, in the accent colour. */
+  function showLoaded() {
+    const strip = $('dm-loaded');
+    if (!strip) return;
+    const count = times().length;
+    if (!steps || count < 2) {
+      strip.style.background = '';
+      return;
+    }
+    // Hour i sits at i / (count - 1) along the slider: its cell is centred there.
+    const at = (x) => `${(Math.max(0, Math.min(1, x / (count - 1))) * 100).toFixed(2)}%`;
+    const stops = [];
+    for (let i = 0; i < count; i++) {
+      const colour = stateOf(i) === 'ready' ? 'var(--accent)' : 'transparent';
+      stops.push(`${colour} ${at(i - 0.5)} ${at(i + 0.5)}`);
+    }
+    strip.style.background = `linear-gradient(to right, ${stops.join(', ')}), var(--glass-edge)`;
   }
 
   function url() {
@@ -258,11 +325,13 @@
           overlay = null;
         }
         field.show(fieldUrl(step), HEADERS).then(() => frameDone(true), () => frameDone(false));
-        field.prefetch([1, 2, 3].map((n) => step + n).filter((n) => n < list.length).map(fieldUrl), HEADERS);
+        loadSteps(); // then the other hours behind it
       } else if (overlay) {
+        stopSteps();
         if (field) field.clear();
         overlay.setUrl(url());
       } else {
+        stopSteps();
         if (field) field.clear();
         overlay = L.imageOverlay(url(), bounds, {
           opacity: 0.78,
@@ -271,12 +340,12 @@
         }).addTo(map);
         overlay.on('load', () => {
           $('dm-status').classList.remove('is-error');
-          if (playing) timer = setTimeout(next, FRAME_MS);
+          if (playing) timer = setTimeout(next, frameLeft());
         });
         overlay.on('error', () => {
           $('dm-status').classList.add('is-error');
           $('dm-status').textContent = 'This hour did not load. The model may not have it yet.';
-          if (playing) timer = setTimeout(next, FRAME_MS);
+          if (playing) timer = setTimeout(next, frameLeft());
         });
       }
     }
@@ -327,10 +396,23 @@
     host.append(note);
   }
 
+  /** The next hour in, passing over any that failed, round to the start
+      after the last; at the edge of what has loaded, wait for it. */
   function next() {
-    const last = times().length - 1;
-    step = step >= last ? 0 : step + 1;
-    draw();
+    const count = times().length;
+    for (let n = 1; n <= count; n++) {
+      const at = (step + n) % count;
+      const state = stateOf(at);
+      if (state === 'ready') {
+        step = at;
+        frameAt = performance.now();
+        draw();
+        return;
+      }
+      if (state !== 'failed') break;
+    }
+    clearTimeout(timer);
+    if (playing) timer = setTimeout(next, WAIT_MS);
   }
 
   function play(on) {
@@ -360,11 +442,46 @@
     if (models && models.parentElement === main) wrap.append(models);
   }
 
+  /** The slider in a box with the loaded strip under it, and 1× / 2×
+      beside play: built here, so the desk's markup stays as it is. */
+  function addControls() {
+    const range = $('dm-hour');
+    if (!$('dm-loaded')) {
+      const track = document.createElement('span');
+      track.className = 'dm-track';
+      range.before(track);
+      const strip = document.createElement('span');
+      strip.className = 'dm-loaded';
+      strip.id = 'dm-loaded';
+      strip.setAttribute('aria-hidden', 'true');
+      track.append(range, strip);
+    }
+    if (!$('dm-speed')) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'press is-small';
+      button.id = 'dm-speed';
+      const label = () => {
+        button.textContent = `${speed}\u00d7`;
+        button.title = `Playback speed ${speed}× (click to change)`;
+        button.setAttribute('aria-label', button.title);
+      };
+      button.addEventListener('click', () => {
+        speed = speed === 1 ? 2 : 1;
+        label();
+      });
+      label();
+      $('dm-play').after(button);
+    }
+  }
+
   function boot() {
     if (!$('desk-maps') || !window.FW_MAPPICK || !window.L) return;
+    addControls();
     $('dm-hour').addEventListener('input', () => {
       play(false);
-      step = Number($('dm-hour').value) || 0;
+      // Only to an hour that has loaded: the nearest one to where it was put.
+      step = nearestReady(Number($('dm-hour').value) || 0);
       draw();
     });
     $('dm-play').addEventListener('click', () => play(!playing));
