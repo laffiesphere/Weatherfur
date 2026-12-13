@@ -10,7 +10,7 @@
    chart; the squeezed part is darker.
 
    The con's own month(s) get a shaded column. A faint dashed line is the
-   same year about 2050 on the middle road (the country's CMIP6 warming per
+   same year about 2050 on the path of today's policies (SSP2-4.5) (the country's CMIP6 warming per
    month, added to each month; approximate, and said so).
 
    Data: /api/climate/normals?event=<slug> (app/climate/normals.py), ERA5
@@ -31,10 +31,10 @@ window.FW_CLIMDIAGRAM = (function () {
       temp: 'Temperature',
       rain: 'Rain',
       dry: 'Dry month',
-      future: 'About 2050, middle road',
+      future: 'About 2050, today\'s policies',
       con: 'Your con',
       period: 'ERA5, {from} to {to}',
-      futureNote: 'The dashed line adds the country\'s warming by 2040 to 2059 on the middle road (CMIP6, World Bank) to each month: approximate.',
+      futureNote: 'The dashed line adds the country\'s warming by 2040 to 2059 on the path of today\'s policies (SSP2-4.5; CMIP6, World Bank) to each month: approximate.',
       wait: 'Fetching this place\'s year. That happens once and takes a moment; the diagram draws itself.',
       failed: 'The year for this place could not be fetched right now.',
       label: 'Climate diagram of {place}: monthly mean temperature and rain, {from} to {to}.',
@@ -46,10 +46,10 @@ window.FW_CLIMDIAGRAM = (function () {
       temp: 'Temperatur',
       rain: 'Niederschlag',
       dry: 'Trockener Monat',
-      future: 'Etwa 2050, Mittelweg',
+      future: 'Etwa 2050, heutige Politik',
       con: 'Deine Con',
       period: 'ERA5, {from} bis {to}',
-      futureNote: 'Die gestrichelte Linie addiert die Erwärmung des Landes bis 2040 bis 2059 auf dem Mittelweg (CMIP6, Weltbank) zu jedem Monat: ungefähr.',
+      futureNote: 'Die gestrichelte Linie addiert die Erwärmung des Landes von 2040 bis 2059 auf dem Pfad der heutigen Politik (SSP2-4.5; CMIP6, Weltbank) zu jedem Monat: ungefähr.',
       wait: 'Das Jahr dieses Orts wird geholt. Das passiert einmal und dauert einen Moment; das Diagramm zeichnet sich dann selbst.',
       failed: 'Das Jahr für diesen Ort lässt sich gerade nicht holen.',
       label: 'Klimadiagramm von {place}: Monatsmittel der Temperatur und Niederschlag, {from} bis {to}.',
