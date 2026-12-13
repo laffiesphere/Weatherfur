@@ -62,21 +62,15 @@ window.FW_AB = (function () {
   // Settled 2026-12-13 (clean round 2, event page, easy.css): ev-menu = list,
   // on a wide screen the event's menu is a column with each icon beside its
   // label (the slim rail with the icon over it went).
+  // Settled 2026-12-13 (clean round 2, model maps): ov-temp = t2m, the
+  // overview chart's ground is the 2 m temperature (fieldlayer.js
+  // paintTemperature); the 850 hPa variant and its field went.
+  // Settled 2026-12-13 (clean round 2, climate page, climate.js): cl-hero =
+  // stripes, the first screen shows the con's own warming stripes with the
+  // afternoon high under then, now and soon (the hundred-day grids went);
+  // cl-risk = direct, "Heat in a suit can make you seriously ill",
+  // "Heatstroke is a medical emergency. It can kill." (the calm words went).
   const EXPERIMENTS = [
-    // Clean round 2026-12-13, climate page (climate.js, "the story"): the
-    // first screen's picture. "days": three grids of a hundred squares, one
-    // per day around the con, orange from 25 °C and red from 30 °C, then,
-    // now and soon. "stripes": the con's own warming stripes, big, with the
-    // average afternoon high under then, now and soon.
-    { key: 'cl-hero', group: 'Climate page', label: 'First picture', pages: ['/climate'],
-      options: [['days', '100-day grids'], ['stripes', 'Warming stripes']] },
-    // The same page, "In a suit": how strongly the risk is worded. "calm":
-    // "In a suit, heat is a health risk", "Heatstroke: call for help".
-    // "direct": "Heat in a suit can make you seriously ill", "Heatstroke is
-    // a medical emergency. It can kill.", "Heatstroke: call 112 or 911 now".
-    // The facts and advice are the same in both.
-    { key: 'cl-risk', group: 'Climate page', label: 'Risk wording', pages: ['/climate'],
-      options: [['calm', 'Calm'], ['direct', 'Direct']] },
   ];
   const PANEL_KEY = 'fw.ab';
   const root = document.documentElement;

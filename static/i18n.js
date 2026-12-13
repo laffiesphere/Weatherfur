@@ -15,6 +15,14 @@ window.EFW_I18N = (function () {
       'nav.display': 'Info kiosk',
       'nav.climate': 'Climate',
       'ev.menu': 'This event',
+      'ev.allergies': 'Allergies',
+      'allergy.title': 'Pollen allergies',
+      'allergy.intro': 'Tick what you react to. Days with it in the air score lower.',
+      'allergy.noData': 'no pollen data here',
+      'allergy.noDataLong': 'There is no open pollen forecast for this place, so the scores are the weather alone.',
+      'allergy.source.dwd': 'Pollen forecast: DWD ICON-ART (daily mean).',
+      'allergy.source.cams': 'Pollen forecast: CAMS Europe, Copernicus (daily mean).',
+      'allergy.day': 'Pollen: {what}',
       'nav.api': 'API',
       'app.error': 'Could not load weather data',
       'app.retry': 'Retrying shortly…',
@@ -203,7 +211,7 @@ window.EFW_I18N = (function () {
       'maps.note.t850': 'Colours: temperature at 850 hPa, about 1.5 km up, the air mass without the daily cycle. Lines: pressure at sea level every 4 hPa.',
       'maps.note.upper': 'Colours: height of the 500 hPa level in decametres, about 5.5 km up: troughs low and violet, ridges high and red. Lines: pressure at sea level every 4 hPa.',
       'maps.note.jet': 'Wind at 300 hPa, about 9 km up, from 100 km/h. Arrows downwind.',
-      'maps.note.overview': 'Colours: temperature, faded, blue cold to red warm. Pale veil: clouds. Blue: rain, violet: snow, from 0.1 mm an hour. White lines: pressure at sea level every 4 hPa, H high and L low with the central pressure. Black lines: height of the 500 hPa level every 4 gpdm, about 5.5 km up.',
+      'maps.note.overview': 'Colours: temperature at 2 m in 2 °C steps. Grey-white: cloud from 3/8. Blue to red: rain, white to purple: snow, from 0.1 mm an hour. White lines: pressure at sea level every 4 hPa, H high and L low with the central pressure. Black dashes: height of the 500 hPa level every 4 gpdm, about 5.5 km up.',
       'maps.readout.rain': 'rain',
       'maps.readout.snow': 'snow',
       'maps.model': 'Model',
@@ -709,6 +717,14 @@ window.EFW_I18N = (function () {
       'nav.display': 'Info-Kiosk',
       'nav.climate': 'Klima',
       'ev.menu': 'Dieses Event',
+      'ev.allergies': 'Allergien',
+      'allergy.title': 'Pollenallergien',
+      'allergy.intro': 'Hake an, worauf du reagierst. Tage mit diesen Pollen in der Luft bekommen weniger Punkte.',
+      'allergy.noData': 'hier keine Pollendaten',
+      'allergy.noDataLong': 'Für diesen Ort gibt es keine offene Pollenvorhersage, die Werte zeigen nur das Wetter.',
+      'allergy.source.dwd': 'Pollenvorhersage: DWD ICON-ART (Tagesmittel).',
+      'allergy.source.cams': 'Pollenvorhersage: CAMS Europe, Copernicus (Tagesmittel).',
+      'allergy.day': 'Pollen: {what}',
       'nav.api': 'API',
       'app.error': 'Wetterdaten konnten nicht geladen werden',
       'app.retry': 'Neuer Versuch in Kürze…',
@@ -882,7 +898,7 @@ window.EFW_I18N = (function () {
       'maps.note.t850': 'Farben: Temperatur in 850 hPa, etwa 1,5 km hoch, die Luftmasse ohne Tagesgang. Linien: Bodendruck alle 4 hPa.',
       'maps.note.upper': 'Farben: Höhe der 500-hPa-Fläche in Dekametern, etwa 5,5 km hoch: Tröge tief und violett, Rücken hoch und rot. Linien: Bodendruck alle 4 hPa.',
       'maps.note.jet': 'Wind in 300 hPa, etwa 9 km hoch, ab 100 km/h. Pfeile mit dem Wind.',
-      'maps.note.overview': 'Farben: Temperatur, blass, blau kalt bis rot warm. Heller Schleier: Wolken. Blau: Regen, violett: Schnee, ab 0,1 mm pro Stunde. Weiße Linien: Bodendruck alle 4 hPa, H Hoch und T Tief mit Kerndruck. Schwarze Linien: Höhe der 500-hPa-Fläche alle 4 gpdm, etwa 5,5 km hoch.',
+      'maps.note.overview': 'Farben: Temperatur in 2 m in Stufen von 2 °C. Grauweiß: Wolken ab 3/8. Blau bis Rot: Regen, Weiß bis Violett: Schnee, ab 0,1 mm pro Stunde. Weiße Linien: Bodendruck alle 4 hPa, H Hoch und T Tief mit Kerndruck. Schwarz gestrichelt: Höhe der 500-hPa-Fläche alle 4 gpdm, etwa 5,5 km hoch.',
       'maps.readout.rain': 'Regen',
       'maps.readout.snow': 'Schnee',
       'maps.model': 'Modell',
@@ -1424,6 +1440,10 @@ window.EFW_I18N = (function () {
   const ALLERGY_KEY = 'efw.allergy';
 
   const ALLERGIES = ['hazel', 'alder', 'birch', 'grasses', 'ragweed'];
+  /* Every species an allergy can name (2026-12-13, app/allergy.py): DWD's
+     five and CAMS's mugwort and olive. Several at once, kept as a list. */
+  const ALL_ALLERGIES = ['hazel', 'alder', 'birch', 'grasses', 'mugwort', 'olive', 'ragweed'];
+  const ALLERGIES_KEY = 'efw.allergies';
 
   /* Wind arrives in km/h and stays that way in the payload; this is only how it
      is written down. mph for the Americans, knots because a fair number of
@@ -1524,17 +1544,42 @@ window.EFW_I18N = (function () {
     localStorage.setItem(CLOCK_KEY, clock === '12' ? '12' : '24');
   }
 
+  /** The chosen allergies, in the page's order: ?allergy=birch,grasses in
+      the address, then the stored list, then the old single choice. */
+  function getAllergies() {
+    const pick = (text) => {
+      const words = String(text || '').toLowerCase().split(/[\s,]+/);
+      return ALL_ALLERGIES.filter((key) => words.includes(key));
+    };
+    if (params.has('allergy')) return pick(params.get('allergy'));
+    const stored = localStorage.getItem(ALLERGIES_KEY);
+    if (stored !== null) return pick(stored);
+    return pick(localStorage.getItem(ALLERGY_KEY));
+  }
+
+  function setAllergies(list) {
+    const chosen = ALL_ALLERGIES.filter((key) => (list || []).includes(key));
+    localStorage.setItem(ALLERGIES_KEY, chosen.join(','));
+    // The old single choice follows, for anything still reading it.
+    const first = chosen.find((key) => ALLERGIES.includes(key));
+    if (first) localStorage.setItem(ALLERGY_KEY, first);
+    else localStorage.removeItem(ALLERGY_KEY);
+    if (params.has('allergy')) {
+      params.delete('allergy');
+      const query = params.toString();
+      history.replaceState(null, '', `${location.pathname}${query ? `?${query}` : ''}`);
+    }
+  }
+
+  /** One species for the pollen map (DWD's five): the first chosen it has. */
   function getAllergy() {
-    const asked = (params.get('allergy') || '').toLowerCase();
-    if (ALLERGIES.includes(asked)) return asked;
-    if (asked === 'none') return '';
-    const stored = localStorage.getItem(ALLERGY_KEY);
-    return ALLERGIES.includes(stored) ? stored : '';
+    return getAllergies().find((key) => ALLERGIES.includes(key)) || '';
   }
 
   function setAllergy(allergy) {
     if (ALLERGIES.includes(allergy)) localStorage.setItem(ALLERGY_KEY, allergy);
     else localStorage.removeItem(ALLERGY_KEY); // "none" is the absence of a setting
+    localStorage.setItem(ALLERGIES_KEY, ALLERGIES.includes(allergy) ? allergy : '');
 
     if (params.has('allergy')) {
       params.delete('allergy');
@@ -1745,7 +1790,10 @@ window.EFW_I18N = (function () {
     rainText,
     getAllergy,
     setAllergy,
+    getAllergies,
+    setAllergies,
     ALLERGIES,
+    ALL_ALLERGIES,
     temp,
     wind,
     windUnit,

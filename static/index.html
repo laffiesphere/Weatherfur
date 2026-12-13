@@ -119,6 +119,13 @@
     <svg class="ev-menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.5 9 4.5l6 2 5.5-2v13l-5.5 2-6-2-5.5 2Z"/><path d="M9 4.5v13M15 6.5v13"/></svg>
     <span class="tab-name" data-i18n="nav.maps">Model maps</span><span class="tab-sub"></span>
   </a>
+  <!-- The reader's pollen allergies (2026-12-13): not a page but a small
+       panel of the species this place has a forecast for (app.js
+       initAllergy). Chosen ones lower the scores, on the server. -->
+  <a href="#allergies" role="button" id="ev-menu-allergy" aria-haspopup="dialog" aria-expanded="false" aria-controls="allergy-panel">
+    <svg class="ev-menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-9"/><path d="M12 17.5c-2.4 0-3.9-1.3-4.4-3.3 2.2 0 3.7 1.1 4.4 3.3Z"/><circle cx="12" cy="7.5" r="2.2"/><path d="M12 3.2V2M16.3 7.5h1.2M7.7 7.5H6.5M15 4.5l.9-.9M9 4.5l-.9-.9M15 10.5l.9.9M9 10.5l-.9.9"/></svg>
+    <span class="tab-name" data-i18n="ev.allergies">Allergies</span><span class="tab-sub" id="allergy-sub"></span>
+  </a>
   <!-- Pages of their own, a little apart: they leave this page. -->
   <a href="/climate" id="ev-menu-climate" class="is-climate is-away">
     <svg class="ev-menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13.5V5a2 2 0 0 1 4 0v8.5a4 4 0 1 1-4 0Z"/><path d="M12 9.5v7"/></svg>
@@ -130,10 +137,23 @@
   </a>
 </nav>
 
+<!-- Which pollen the reader reacts to, opened from the menu entry or the
+     note beside "Simple | Details"; app.js moves it under <body> and hangs it
+     by whichever opened it. -->
+<div class="allergy-panel" id="allergy-panel" role="dialog" aria-labelledby="allergy-title" hidden>
+  <p class="allergy-title" id="allergy-title" data-i18n="allergy.title">Pollen allergies</p>
+  <p class="allergy-intro" data-i18n="allergy.intro">Tick what you react to. Days with it in the air score lower.</p>
+  <div class="allergy-list" id="allergy-list"></div>
+  <p class="allergy-source" id="allergy-source"></p>
+</div>
+
 <div class="ev-body">
 <!-- Who the scores are for (app.js initSuit puts the suit here) and, at the
      row's end, simple or detailed. Nothing else: the menu has the rest. -->
 <div class="ev-tabrow" id="ev-tabrow">
+  <!-- The allergies the scores are for, when any (app.js renderAllergy);
+       a click opens the same panel as the menu entry. -->
+  <button type="button" class="allergy-note" id="allergy-note" aria-haspopup="dialog" aria-expanded="false" aria-controls="allergy-panel" hidden></button>
   <span class="view-pair">
     <span class="visually-hidden" id="view-label" data-i18n="view.label">View</span>
     <span class="press-group" id="view-switch" role="radiogroup" aria-labelledby="view-label">

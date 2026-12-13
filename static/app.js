@@ -11,6 +11,11 @@ const EVENT_SLUG = EVENT_MATCH ? EVENT_MATCH[1] : null;
 const EVENT_BASE = EVENT_SLUG ? `/e/${EVENT_SLUG}` : '';
 /* What the event page puts in front of every API call that is about it. */
 const eventQuery = () => (EVENT_SLUG ? `&event=${EVENT_SLUG}` : '');
+/** The reader's allergies, scored by the server (app/allergy.py, 2026-12-13). */
+const allergyQuery = () => {
+  const list = EFW_I18N.getAllergies ? EFW_I18N.getAllergies() : [];
+  return list.length ? `&allergy=${list.join(',')}` : '';
+};
 const DWD_WMS = 'https://maps.dwd.de/geoserver/dwd/wms';
 
 const $ = (id) => document.getElementById(id);
@@ -383,7 +388,8 @@ function pointsLost(subscores, score) {
   for (const key of keys) mean += ((weights[key] && weights[key].weight) || 0) * valueOf(key);
 
   let costs;
-  const alone = ['thermal_humidity', 'precipitation'].filter((key) => keys.indexOf(key) !== -1 && valueOf(key) < mean - 0.05);
+  // Heat, rain and (with an allergy) pollen hold an hour down on their own.
+  const alone = ['thermal_humidity', 'precipitation', 'pollen'].filter((key) => keys.indexOf(key) !== -1 && valueOf(key) < mean - 0.05);
   if (alone.length) {
     const key = alone.sort((a, b) => valueOf(a) - valueOf(b))[0];
     costs = [{ key, lost: 10 - valueOf(key), alone: true }];
@@ -421,6 +427,16 @@ function renderCosts(host, subscores, score) {
   host.title = costs.length
     ? costs.map((cost) => `${partName(cost.key)} −${cost.lost.toFixed(1)}${cost.alone ? ` (${T('fsi.decidesAlone')})` : ''}`).join(', ')
     : T('fsi.costsNone');
+  // An allergy that decided the hour is said out loud (2026-12-13):
+  // "Pollen (birch high) −8.0".
+  const top = costs[0];
+  const pollen = subscores && subscores.pollen;
+  if (top && top.key === 'pollen' && pollen && pollen.species) {
+    const line = document.createElement('span');
+    line.className = 'cost-pollen';
+    line.textContent = `🤧 ${partName('pollen')} (${pollenWords(pollen)}) −${top.lost.toFixed(1)}`;
+    host.append(line);
+  }
 }
 
 /**
@@ -488,7 +504,8 @@ function renderParts(host, series, strip) {
     const name = document.createElement('span');
     name.textContent = partName(part);
     const share = document.createElement('small');
-    share.textContent = ` ${Math.round((weights[part].weight || 0) * 100)} %`;
+    // Pollen has no weight in the mean: it only caps (app/fsi.CAPPING).
+    share.textContent = weights[part].weight ? ` ${Math.round(weights[part].weight * 100)} %` : '';
     name.append(share);
     const hours = worst.filter((cost, index) => cost && cost.key === part && ahead(index)).length;
     const count = document.createElement('span');
@@ -700,6 +717,8 @@ function renderLegend(host, withTemperature) {
     item.append(line, document.createTextNode(T('chart.temperature')));
     host.append(item);
   }
+  // No line about the allergy here (cut 2026-12-13, the owner): the note
+  // beside "Simple | Details" and the points lost say it.
   if (host.id === 'legend-strip') host.append(fsiInfo());
 }
 
@@ -1762,6 +1781,14 @@ function renderDays(days, roles) {
       row.classList.add(`role-${role.role}`);
     }
     when.append(name, small);
+    // With an allergy: the day's worst chosen pollen, when there is any.
+    if (day.pollen && day.pollen.level && day.pollen.level !== 'none') {
+      const mark = document.createElement('span');
+      mark.className = `pollen-mark is-${day.pollen.level}`;
+      mark.textContent = `🤧 ${pollenWords(day.pollen)}`;
+      mark.title = T('allergy.day', { what: pollenWords(day.pollen) });
+      when.append(mark);
+    }
 
     const sky = document.createElement('span');
     sky.className = 'sky';
@@ -2474,10 +2501,13 @@ function buildMapSwitches() {
   host.hidden = !host.children.length;
 }
 
-/** The allergy picker beside the language buttons. */
+/** The allergy picker beside the language buttons. Unused since
+    2026-12-13: the allergies are in the menu now (initAllergy), several at
+    once, and the pollen map shows the first of them it has. */
 function buildAllergySwitch() {
   const host = $('allergy-switch');
   const select = $('allergy-select');
+  if (host && $('ev-menu-allergy')) return;
   if (!host || !select || !modelInfo || !modelInfo.pollen) return;
 
   const chosen = EFW_I18N.getAllergy();
@@ -2519,6 +2549,203 @@ function onAllergyChange() {
   buildModelTabs();
   buildModelHours();
   updateModel();
+}
+
+/* ------------------------------------------------ allergies (2026-12-13) */
+
+/* The reader's pollen allergies, from the menu (the owner: "put it to the
+   left side, with a selection of the types of allergy"). Several at once,
+   kept by EFW_I18N.getAllergies. The server folds the worst of them into
+   every score (app/allergy.py, ?allergy= beside ?suit=), so the card, the
+   bars and the days agree; the page only says which are on: under the menu
+   entry, in a note beside "Simple | Details", and in the details. */
+let allergyAnchor = null; // the entry or the note the panel hangs from
+let allergyReload = null;
+
+const allergyName = (key) => T(`pollen.${key}`);
+
+/** "Birch, grasses" (English writes the later ones small; German nouns stay capitalised). */
+function allergyNames(list) {
+  const small = EFW_I18N.getLang() === 'en';
+  return list.map((key, index) => (index && small ? allergyName(key).toLowerCase() : allergyName(key))).join(', ');
+}
+
+/** "birch high", "Birke hoch": a pollen part's species and level. */
+function pollenWords(load) {
+  const species = load.species ? allergyName(load.species) : '';
+  const level = T(`pollen.level.${load.level}`).toLowerCase();
+  return `${EFW_I18N.getLang() === 'en' ? species.toLowerCase() : species} ${level}`.trim();
+}
+
+/** Whether the scores on show lack the allergy: no pollen forecast here, or
+    none for the days on show. Only said once the scores are for this choice. */
+function allergyMissing(info, chosen) {
+  if (!info) return false;
+  if (!info.source) return true;
+  return (info.chosen || []).join() === chosen.join() && !info.applied;
+}
+
+/** The menu entry's line and the note beside "Simple | Details". */
+function renderAllergyNote(info, chosen) {
+  const entry = $('ev-menu-allergy');
+  if (entry) {
+    // The venue page, or a server from before allergies: no entry. Before
+    // the first answer (undefined) it stays, so the menu does not jump.
+    if (info !== undefined) entry.hidden = !info;
+    entry.classList.toggle('has-allergy', chosen.length > 0);
+  }
+  text($('allergy-sub'), chosen.length ? allergyNames(chosen) : '');
+  const note = $('allergy-note');
+  if (!note) return;
+  note.hidden = !info || !chosen.length;
+  if (note.hidden) return;
+  note.innerHTML = '';
+  const icon = document.createElement('span');
+  icon.setAttribute('aria-hidden', 'true');
+  icon.textContent = '🤧';
+  const names = document.createElement('span');
+  names.textContent = allergyNames(chosen);
+  note.append(icon, names);
+  if (allergyMissing(info, chosen)) {
+    const quiet = document.createElement('span');
+    quiet.className = 'is-quiet';
+    quiet.textContent = T('allergy.noData');
+    note.append(quiet);
+  }
+  note.setAttribute('aria-label', `${T('allergy.title')}: ${note.textContent.replace('🤧', '').trim()}`);
+}
+
+/** The panel's ticks: the species this place has a pollen forecast for, and
+    any chosen elsewhere it has none of, so they can still be unticked. */
+function buildAllergyPanel(info, chosen) {
+  const list = $('allergy-list');
+  if (!list) return;
+  const offered = (info && info.species) || [];
+  const keys = EFW_I18N.ALL_ALLERGIES.filter((key) => offered.includes(key) || chosen.includes(key));
+  const shape = `${EFW_I18N.getLang()}:${keys.join()}:${offered.join()}`;
+  if (list.dataset.shape === shape) {
+    // Only the ticks: rebuilding under the reader's finger would lose the focus.
+    for (const box of list.querySelectorAll('input')) box.checked = chosen.includes(box.value);
+  } else {
+    list.dataset.shape = shape;
+    list.innerHTML = '';
+    for (const key of keys) {
+      const label = document.createElement('label');
+      label.className = 'allergy-item';
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.value = key;
+      box.checked = chosen.includes(key);
+      box.addEventListener('change', onAllergyPick);
+      const name = document.createElement('span');
+      name.textContent = allergyName(key);
+      label.append(box, name);
+      if (!offered.includes(key)) {
+        label.classList.add('is-missing');
+        const why = document.createElement('small');
+        why.textContent = T('allergy.noData');
+        label.append(why);
+      }
+      list.append(label);
+    }
+  }
+  const from = info && info.source;
+  text($('allergy-source'), from ? T(`allergy.source.${from}`) : T('allergy.noDataLong'));
+}
+
+function renderAllergy(data) {
+  const info = (data && data.allergy) || null;
+  const chosen = EFW_I18N.getAllergies();
+  renderAllergyNote(info, chosen);
+  buildAllergyPanel(info, chosen);
+  placeAllergyPanel();
+}
+
+/** A tick: kept at once, the note follows at once, the scores a moment
+    later (one request for several quick ticks). */
+function onAllergyPick() {
+  const picked = Array.from(document.querySelectorAll('#allergy-list input:checked')).map((box) => box.value);
+  EFW_I18N.setAllergies(picked);
+  renderAllergyNote(latest && latest.allergy, EFW_I18N.getAllergies());
+  clearTimeout(allergyReload);
+  allergyReload = setTimeout(load, 500);
+  // The pollen map shows the first chosen species it has, or goes.
+  if (modelInfo && page === 'maps') {
+    if (isPollen() && !pollenSpecies()) modelParam = modelParams()[0] || 'clouds';
+    buildModelTabs();
+    buildModelHours();
+    updateModel();
+  }
+}
+
+/** Beside the menu's column on a wide screen, else under whatever opened
+    it, inside the window. */
+function placeAllergyPanel() {
+  const panel = $('allergy-panel');
+  if (!panel || panel.hidden || !allergyAnchor) return;
+  const rect = allergyAnchor.getBoundingClientRect();
+  const room = document.documentElement.clientWidth;
+  const width = panel.offsetWidth;
+  const beside = allergyAnchor.id === 'ev-menu-allergy' && window.matchMedia('(min-width: 1340px)').matches;
+  let left = beside ? rect.right + 8 : allergyAnchor.id === 'allergy-note' ? rect.right - width : rect.left;
+  left = Math.max(8, Math.min(left, room - width - 8));
+  const top = beside ? rect.top : rect.bottom + 6;
+  panel.style.left = `${Math.round(left + window.scrollX)}px`;
+  panel.style.top = `${Math.round(top + window.scrollY)}px`;
+}
+
+function openAllergyPanel(anchor) {
+  const panel = $('allergy-panel');
+  if (!panel) return;
+  if (!panel.hidden && allergyAnchor === anchor) {
+    closeAllergyPanel(false);
+    return;
+  }
+  allergyAnchor = anchor;
+  panel.hidden = false;
+  for (const el of [$('ev-menu-allergy'), $('allergy-note')]) if (el) el.setAttribute('aria-expanded', String(el === anchor));
+  placeAllergyPanel();
+  const first = panel.querySelector('input');
+  if (first) first.focus({ preventScroll: true });
+}
+
+function closeAllergyPanel(refocus) {
+  const panel = $('allergy-panel');
+  if (!panel || panel.hidden) return;
+  panel.hidden = true;
+  for (const el of [$('ev-menu-allergy'), $('allergy-note')]) if (el) el.setAttribute('aria-expanded', 'false');
+  if (refocus && allergyAnchor) allergyAnchor.focus();
+  allergyAnchor = null;
+}
+
+/** The entry and the note open the panel; a click elsewhere or Escape
+    closes it, as the map picker's do (mappick.js). */
+function initAllergy() {
+  const panel = $('allergy-panel');
+  if (!panel) return;
+  document.body.append(panel); // hung by page coordinates, from the body
+  const entry = $('ev-menu-allergy');
+  if (entry) {
+    entry.addEventListener('click', (event) => {
+      event.preventDefault();
+      openAllergyPanel(entry);
+    });
+  }
+  const note = $('allergy-note');
+  if (note) note.addEventListener('click', () => openAllergyPanel(note));
+  document.addEventListener('click', (event) => {
+    if (panel.hidden) return;
+    const inside = (el) => el && el.contains(event.target);
+    if (!inside(panel) && !inside(entry) && !inside(note)) closeAllergyPanel(false);
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !panel.hidden) closeAllergyPanel(panel.contains(document.activeElement));
+  });
+  window.addEventListener('resize', placeAllergyPanel);
+  // The phone's menu row slides: the panel follows its entry.
+  const menu = $('ev-menu');
+  if (menu) menu.addEventListener('scroll', placeAllergyPanel, { passive: true });
+  renderAllergyNote(undefined, EFW_I18N.getAllergies());
 }
 
 /**
@@ -2746,7 +2973,7 @@ function pickMapModel(id) {
 
 function mapGroupWords() {
   const out = {};
-  for (const g of ['surface', 'precip', 'upper', 'convection', 'pollen']) out[g] = T(`maps.group.${g}`);
+  for (const g of ['overview', 'surface', 'precip', 'upper', 'convection', 'pollen']) out[g] = T(`maps.group.${g}`);
   return out;
 }
 
@@ -3870,6 +4097,7 @@ function render(data) {
 
   renderHeader(data);
   const phase = renderEvent(data);
+  renderAllergy(data);
   attachMascot(data);
   renderWarnings(phase.held ? [] : data.warnings);
   renderFurcasterWarnings(data.furcaster_warnings || []);
@@ -4041,7 +4269,7 @@ async function load() {
   try {
     const response = await EFW_LOADING.track(
       fetch(
-        `/api/summary?lang=${EFW_I18N.getLang()}${eventQuery()}&suit=${encodeURIComponent(FW_SUIT.token(FW_SUIT.get()))}`,
+        `/api/summary?lang=${EFW_I18N.getLang()}${eventQuery()}&suit=${encodeURIComponent(FW_SUIT.token(FW_SUIT.get()))}${allergyQuery()}`,
         { cache: 'no-store' }
       )
     );
@@ -4267,6 +4495,7 @@ initViewSwitch();
 initNowSwitch();
 initPages();
 initSuit();
+initAllergy();
 initOffline();
 load();
 setInterval(refreshIfDue, REFRESH_MS);
