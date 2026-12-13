@@ -3,16 +3,13 @@
 (function () {
   'use strict';
   // "Something went wrong" was wrong for a missing page (copy round
-  // 2026-12-13). How furry it may sound is an A/B choice (ab.js "tone").
-  const PLAIN = {
-    en: { title: 'This page is not here.', home: 'To the front page' },
-    de: { title: 'Diese Seite gibt es nicht.', home: 'Zur Startseite' },
-  };
-  const FURRY = {
+  // 2026-12-13). The owner picked the furry line over a plain "This page is
+  // not here." (A/B "tone", settled 2026-12-13): a light word fits a page
+  // that is no emergency.
+  const WORDS = {
     en: { title: 'This page wandered off to the headless lounge.', home: 'Back to the front page' },
     de: { title: 'Diese Seite ist in die Headless Lounge verschwunden.', home: 'Zurück zur Startseite' },
   };
-  const WORDS = window.FW_AB && FW_AB.get('tone') === 'furry' ? FURRY : PLAIN;
   const lang = window.EFW_I18N && EFW_I18N.getLang && EFW_I18N.getLang() === 'de' ? 'de' : 'en';
   document.documentElement.lang = lang;
   for (const node of document.querySelectorAll('[data-nf]')) node.textContent = WORDS[lang][node.dataset.nf];

@@ -39,13 +39,10 @@
       <span class="brand-mark" aria-hidden="true"></span>
       <span class="brand-name">Weather<b>fur</b></span>
     </a>
+    <!-- The site's own pages (nav.js rebuilds this bar). The event's own
+         parts are not here: they are the menu beside the page (.ev-menu). -->
     <nav class="site-nav" id="site-nav" aria-label="Pages">
       <a href="/" data-i18n="nav.events">All events</a>
-      <a href="/" data-page-link="home" data-i18n="nav.home">Forecast</a>
-      <a href="/" data-page-link="crystal" data-i18n="nav.crystal">Crystal ball</a>
-      <a href="/" data-page-link="radar" data-i18n="nav.radar">Rain radar</a>
-      <a href="/" data-page-link="maps" data-i18n="nav.maps">Model maps</a>
-      <a href="/display" id="display-link" data-i18n="nav.display">Info kiosk</a>
       <a href="/api-docs" data-i18n="nav.api">API</a>
     </nav>
     <!-- The way to support the project, then the language as flags. -->
@@ -91,23 +88,60 @@
     <span class="ov-badges" id="ev-badges" hidden></span>
   </div>
   <p class="subtitle" id="subtitle" hidden></p>
-  <!-- Simple or detailed, over the tabs (2026-12-07, the user): it decides
-       which tabs there are. The simple view keeps the forecast, the crystal
-       ball and the kiosk; the radar, the model maps and the climate are the
-       detailed view's (the small maps under the index lead to the first two). -->
-  <div class="ev-viewrow" id="ev-viewrow">
-    <span class="view-pair">
-      <span class="visually-hidden" id="view-label" data-i18n="view.label">View</span>
-      <span class="press-group" id="view-switch" role="radiogroup" aria-labelledby="view-label">
-        <button type="button" role="radio" data-view="easy" data-i18n="view.easy">Simple</button>
-        <button type="button" role="radio" data-view="full" data-i18n="view.full">Details</button>
-      </span>
-    </span>
-  </div>
-  <!-- The tabs (moved here by static/nav.js) and, right of them, the outfit
-       (app.js, initSuit). -->
-  <div class="ev-tabrow" id="ev-tabrow"></div>
 </header>
+
+<!-- Under the event's name: its menu on the left, the page on the right
+     (clean round 2026-12-13, the owner: the crystal ball, the kiosk and the
+     rest must not hide behind "Details"). On a phone the menu is a row to
+     slide, between the name and the page (easy.css, "The event's menu"). -->
+<div class="ev-frame">
+<!-- Every part of the event, in both views. The first four are pages of this
+     document (app.js showPage, data-page-link); climate and the kiosk are
+     pages of their own. A part with nothing to show is greyed out, with why
+     in .tab-sub (app.js syncTabs). -->
+<nav class="ev-menu" id="ev-menu" aria-label="This event">
+  <a href="/" data-page-link="home">
+    <svg class="ev-menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2.4v1.4M2.4 9h1.4M4.3 4.3l1 1M13.7 4.3l-1 1M7.6 12.3A3.6 3.6 0 1 1 12.6 9.5"/><path d="M8 20h8.5a3.5 3.5 0 0 0 .4-6.98A5 5 0 0 0 7.3 13.2 3.4 3.4 0 0 0 8 20Z"/></svg>
+    <span class="tab-name" data-i18n="nav.home">Forecast</span><span class="tab-sub"></span>
+  </a>
+  <!-- More than a month ahead this one is the climate (app.js syncTabs): the
+       thermometer then stands in for the ball. -->
+  <a href="/" data-page-link="crystal">
+    <svg class="ev-menu-icon icon-ball" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="10.5" r="6.5"/><path d="M9.3 8.6a3.2 3.2 0 0 1 2.3-1.9M8.6 17.6h6.8l1.6 3.4H7Z"/></svg>
+    <svg class="ev-menu-icon icon-climate" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13.5V5a2 2 0 0 1 4 0v8.5a4 4 0 1 1-4 0Z"/><path d="M12 9.5v7"/></svg>
+    <span class="tab-name" data-i18n="nav.crystal">Crystal ball</span><span class="tab-sub"></span>
+  </a>
+  <a href="/" data-page-link="radar">
+    <svg class="ev-menu-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6-6"/></svg>
+    <span class="tab-name" data-i18n="nav.radar">Rain radar</span><span class="tab-sub"></span>
+  </a>
+  <a href="/" data-page-link="maps">
+    <svg class="ev-menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.5 9 4.5l6 2 5.5-2v13l-5.5 2-6-2-5.5 2Z"/><path d="M9 4.5v13M15 6.5v13"/></svg>
+    <span class="tab-name" data-i18n="nav.maps">Model maps</span><span class="tab-sub"></span>
+  </a>
+  <!-- Pages of their own, a little apart: they leave this page. -->
+  <a href="/climate" id="ev-menu-climate" class="is-climate is-away">
+    <svg class="ev-menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13.5V5a2 2 0 0 1 4 0v8.5a4 4 0 1 1-4 0Z"/><path d="M12 9.5v7"/></svg>
+    <span class="tab-name" data-i18n="nav.climate">Climate</span>
+  </a>
+  <a href="/display" id="display-link" class="is-away">
+    <svg class="ev-menu-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/></svg>
+    <span class="tab-name" data-i18n="nav.display">Info kiosk</span>
+  </a>
+</nav>
+
+<div class="ev-body">
+<!-- Who the scores are for (app.js initSuit puts the suit here) and, at the
+     row's end, simple or detailed. Nothing else: the menu has the rest. -->
+<div class="ev-tabrow" id="ev-tabrow">
+  <span class="view-pair">
+    <span class="visually-hidden" id="view-label" data-i18n="view.label">View</span>
+    <span class="press-group" id="view-switch" role="radiogroup" aria-labelledby="view-label">
+      <button type="button" role="radio" data-view="easy" data-i18n="view.easy">Simple</button>
+      <button type="button" role="radio" data-view="full" data-i18n="view.full">Details</button>
+    </span>
+  </span>
+</div>
 
 <!-- Raised when the machine behind the site is carrying more people than it
      comfortably can. Above the skeleton, so it explains a slow first load
@@ -131,11 +165,9 @@
        DWD's, with their name, never mistaken for an official one. -->
   <section id="furcaster-warnings" class="fc-warnings" aria-label="Warnings from the furcasters" hidden></section>
 
-  <!-- What shows below and how, in one row of one kind (2026-12-04): the index
-       card's "right now" (detailed view only) and who the scores are for. Over
-       the forecast, the crystal ball and the climate alike. On a phone the
-       outfit sits beside the tabs (app.js, initSuit); simple or detailed moved
-       over the tabs (2026-12-07). -->
+  <!-- The index card's "right now", measured or forecast (detailed view
+       only). Who the scores are for left this row for the one over the page
+       (app.js, initSuit). -->
   <div class="ev-tools" id="ev-tools" hidden>
     <span class="now-switch">
       <span class="tool-k" id="now-label" data-i18n="now.switch">Right now</span>
@@ -240,8 +272,6 @@
       </div>
       <p class="bring bring-list" id="bring-list"></p>
     </section>
-    <!-- The radar, a model map and the stations around, small (minimaps.js). -->
-    <section class="mini-maps" id="mini-maps" hidden></section>
     </div>
     <div class="ev-col ev-col-main">
     <!-- Says why there is no forecast yet, or no more: too early (the forecast
@@ -287,6 +317,10 @@
       <h2>6.7</h2>
       <video id="egg-video" src="/media/ravi_67.mp4" autoplay muted loop playsinline></video>
     </section>
+    <!-- The radar, a model map and the stations around, small (minimaps.js),
+         under the days. The detailed view's only: they lead to the radar and
+         the maps, which the menu has (clean round 2026-12-13). -->
+    <section class="mini-maps" id="mini-maps" hidden></section>
     </div>
     </div>
   </div>
@@ -397,6 +431,8 @@
     </form>
   </section>
 </main>
+</div><!-- .ev-body -->
+</div><!-- .ev-frame -->
 
 <p id="error" class="error" hidden></p>
 

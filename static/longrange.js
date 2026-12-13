@@ -4,7 +4,7 @@
    Three tiers, by how far away the event's first day is:
 
      long_range          up to 14 days: the days past the hourly forecast
-     crystal_ball        15-30 days: not a forecast any more, and said so
+     crystal_ball        15-30 days: an early look, still uncertain, and said so
      super_crystal_ball  beyond a month: hardly more than climate
 
    Never a row per day: nothing on the scale of a day's weather can be told
@@ -28,7 +28,7 @@ window.FW_LONGRANGE = (function () {
       'lr.title.crystal_ball': 'Crystal ball',
       'lr.title.super_crystal_ball': 'Climate',
       'lr.climateGate': 'It opens once the forecast reaches the first day of the event. An estimate: each new run reaches a little further. Until then, the climate below.',
-      'lr.climateNote': 'More than 30 days ahead there is nothing to forecast. This is what these days are usually like here.',
+      'lr.climateNote': 'This far ahead, the best guide is what these days are usually like here.',
       'lr.climateHead': 'How these days are changing',
       'lr.climateMore': 'See the climate',
       'lr.howOften': 'How often, in past years',
@@ -87,15 +87,15 @@ window.FW_LONGRANGE = (function () {
       'lr.qg.day': 'Day {n}',
       'lr.qg.aria': 'A small weather model in motion: highs, lows and isobars over Europe',
       'lr.qg.failed': 'The model did not load',
-      'lr.qg.note': 'A small weather model running on your device, not a forecast. A blocking high holds the lows up for about four days, then the westerlies break through.',
+      'lr.qg.note': 'A small demo model running on your device: a blocking high holds the lows up for about four days, then the westerlies break through.',
       'lr.era.then': 'Back then',
       'lr.era.now': 'Today',
       'lr.era.soon': 'By 2050',
       'lr.intro': 'Beyond the hourly forecast. What past years at this place say about these days, nudged by ECMWF’s outlook.',
-      'lr.warn.crystal_ball': '{event} is more than two weeks away, too far ahead for a real forecast. This is not one: what the weather does on any one day cannot be told yet, by anyone.',
-      'lr.warn.super_crystal_ball': '{event} is more than a month away. This is really not a forecast: at this range it is mostly climate, what this time of year is usually like here, nudged a little by ECMWF’s outlooks.',
-      'lr.but.crystal_ball': 'But if you are interested in looking into a crystal ball:',
-      'lr.but.super_crystal_ball': 'But if you are interested in looking into a very foggy crystal ball:',
+      'lr.warn.crystal_ball': '{event} is more than two weeks away: an early look, still uncertain this far ahead.',
+      'lr.warn.super_crystal_ball': '{event} is more than a month away: mostly what this time of year is usually like here, nudged a little by ECMWF’s outlooks.',
+      'lr.but.crystal_ball': 'A look into the crystal ball:',
+      'lr.but.super_crystal_ball': 'A look into a very foggy crystal ball:',
       'lr.opens': 'Forecast opens {date}',
       'lr.preparing': 'Still being prepared. Check back in a few minutes.',
       'lr.likely': 'Likely {label}',
@@ -159,11 +159,11 @@ window.FW_LONGRANGE = (function () {
       'lr.previewBack.super_crystal_ball': 'Back to the crystal ball',
       'lr.previewBack.long_range': 'Back to the outlook',
       'lr.open': 'Open the crystal ball',
-      'lr.feat.crystal_ball': 'Too far ahead for a real forecast, so this is not one. But a look into the crystal ball:',
-      'lr.feat.super_crystal_ball': 'Far too far ahead for a forecast, so this is really not one. But a look into the crystal ball:',
+      'lr.feat.crystal_ball': 'An early look into the crystal ball, still uncertain this far ahead:',
+      'lr.feat.super_crystal_ball': 'A look into a very foggy crystal ball, mostly climate this far ahead:',
       'lr.pill': 'Crystal ball',
       'lr.opensShort': 'Forecast opens {date}',
-      'lr.featShort': 'Too far ahead for a forecast. Past years here, nudged by ECMWF.',
+      'lr.featShort': 'An early look. Still uncertain this far ahead.',
       'lr.today': 'Today’s weather',
       'lr.featTypical': 'TYPICAL FSI',
       'lr.featHigh': 'typical high',
@@ -189,9 +189,9 @@ window.FW_LONGRANGE = (function () {
       'lr.wetShare': '{p}% of days wet',
       'lr.weekOne': 'Event week',
       'lr.weekN': 'Week {n}',
-      'lr.weeksWhy': 'One look per week: what single days bring cannot be known this far ahead.',
+      'lr.weeksWhy': 'An early look, a week at a time. Still uncertain this far ahead.',
       'lr.weatherOutlook': 'Weather outlook',
-      'lr.f.roughNote': 'A rough guess for the week, not a forecast',
+      'lr.f.roughNote': 'An early look at the week, still uncertain',
       'lr.opensIn': 'Hourly forecast opens in {t}',
       'lr.opensShortIn': 'Opens in {t}',
       'lr.opensSoon': 'Hourly forecast opens any moment now',
@@ -214,7 +214,7 @@ window.FW_LONGRANGE = (function () {
       'lr.legend': 'Crystal ball',
       'lr.legendOutlook': 'Rough weekly outlook (2 to 4 weeks ahead)',
       'lr.detail': 'Week by week',
-      'lr.disclaimer': 'Only an approximation: what this week was like here in past years, nudged a little by ECMWF’s outlook. Nowhere near a real forecast.',
+      'lr.disclaimer': 'An early look. Still uncertain this far ahead.',
       'lr.slotsNote': 'Point at a day or a tile for more.',
       'lr.fsiTypical': 'FSI typical',
       'lr.temp': 'Temperature',
@@ -223,8 +223,8 @@ window.FW_LONGRANGE = (function () {
       'lr.during': 'During the event',
       'lr.index': 'Index',
       'lr.rainRow': 'Rain',
-      'lr.tipTitle': 'Only an approximation.',
-      'lr.tipText': 'This is what this week was like here in past years, nudged a little by ECMWF’s outlook. Nowhere near a real forecast: the hourly forecast starts in {n} days.',
+      'lr.tipTitle': 'Still uncertain.',
+      'lr.tipText': 'The hourly forecast starts in {n} days.',
       'lr.status': 'Crystal ball',
       'lr.typicalYears': 'typical, {from} to {to}',
     },
@@ -667,7 +667,8 @@ window.FW_LONGRANGE = (function () {
     host.append(head);
 
     if (crystal && !opts.detail) host.append(el('p', 'lr-warn', L(`lr.warn.${tier}`, { event: event.short_name || event.name || '' })));
-    if (crystal && opts.detail) host.append(el('p', 'lr-disclaimer', L('lr.disclaimer')));
+    // Under the summary (slots) the uncertainty is said once, in its note;
+    // the detail below it does not say it again (2026-12-13).
 
     if (!lr.available) {
       host.append(el('p', 'lr-intro', L('lr.preparing')));
@@ -1109,7 +1110,7 @@ window.FW_LONGRANGE = (function () {
   /* ---------- The event page's summary (2026-11-24) ----------
      The front page's slots on the Crystal ball tab: the typical FSI, the
      three facts, the countdown, the con's days; hover cards (static/tips.js)
-     say what each is and that it is no forecast. */
+     say what each is and when the hourly forecast starts. */
   function dayName(iso, extra) {
     return EFW_I18N.dayStart(iso).toLocaleDateString(EFW_I18N.locale(), Object.assign({ weekday: 'short' }, extra || {}));
   }

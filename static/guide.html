@@ -16,7 +16,16 @@
   <link rel="stylesheet" href="/overview.css">
   <style>/* Rare detail folded behind one control (clean round 2026-12-13). */
   .guide-more > summary { cursor: pointer; font-weight: 700; margin-top: 0.6rem; }
-  .guide-more[open] > summary { margin-bottom: 0.4rem; }</style>
+  .guide-more[open] > summary { margin-bottom: 0.4rem; }
+  /* "How it works" as three steps, an icon and one line each (2026-12-13):
+     readable in seconds without knowing anything about weather. */
+  .guide-steps { list-style: none; margin: 0.2rem 0 0.4rem; padding: 0; display: grid; gap: 0.7rem; }
+  .guide-steps li { display: flex; align-items: center; gap: 0.85rem; font-size: 1.02rem; color: var(--text-strong); }
+  .guide-step-icon { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 2.7rem; height: 2.7rem; border-radius: 12px; background: var(--surface-2); font-size: 1.4rem; line-height: 1; }
+  img.guide-step-icon { padding: 0.3rem; }
+  .guide-step-icon .outfit-icon { width: 1.55rem; height: 1.55rem; }
+  /* A jump from the menu (/guide#en-how) lands below the sticky top bar. */
+  .guide .card[id], .guide-part { scroll-margin-top: 4.5rem; }</style>
 </head>
 <body class="guide-page">
 <div class="backdrop" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
@@ -87,7 +96,13 @@
 
   <section class="card" id="en-how">
     <h2>How it works</h2>
-    <p>Forecasts for your venue from DWD, ECMWF, NOAA and others, fetched several times a day and scored per outfit.</p>
+    <!-- Three steps anyone gets in seconds (the top menu's "How it works"
+         lands here); sources and timing stay folded in the details. -->
+    <ol class="guide-steps">
+      <li><img class="guide-step-icon" src="/icons/weather/partly-cloudy-day.svg" alt=""><span>We get the weather forecast for your con from weather services.</span></li>
+      <li><span class="guide-step-icon" aria-hidden="true"><span class="outfit-icon"></span></span><span>We turn it into a score for your outfit: 10 is perfect, 0 means stay in.</span></li>
+      <li><span class="guide-step-icon" aria-hidden="true">☂️</span><span>You see what to expect, day by day, and what to bring.</span></li>
+    </ol>
     <details class="guide-more">
     <summary>Show the details</summary>
     <dl class="guide-kv">
@@ -118,10 +133,9 @@
       <dd>
         More than two weeks before your first day, your page shows the
         <strong>Crystal ball</strong>: one look per week at what your dates were
-        like over the past 20 years, nudged by ECMWF's long-range outlook. The
-        page says plainly that this is not a forecast. <strong>14 days
-        before</strong> your first day the forecast opens, day by day and hour by
-        hour. Hourly forecasts reach about ten days; the days beyond keep the
+        like over the past 20 years, nudged by ECMWF's long-range outlook.
+        <strong>14 days before</strong> your first day the forecast opens, day by
+        day and hour by hour. Hourly forecasts reach about ten days; the days beyond keep the
         weekly outlook until the forecast reaches them.
       </dd>
       <dt>Right now</dt>
@@ -399,8 +413,8 @@ docker compose logs -f    # what it is doing; Ctrl+C leaves it running</code></p
       <dd>
         The hourly forecast reaches about ten days and opens two weeks before an
         event's first day. Before that, and for the days it does not reach yet,
-        the Crystal ball gives one look per week; it is not a forecast. Check
-        again the day before.
+        the Crystal ball gives an early look, a week at a time, still uncertain
+        this far ahead. Check again the day before.
       </dd>
       <dt>Where</dt>
       <dd>A weather station near the event, named on its page. Town centres are often 1–2 °C warmer.</dd>
@@ -499,7 +513,11 @@ docker compose logs -f    # what it is doing; Ctrl+C leaves it running</code></p
 
   <section class="card" id="de-how">
     <h2>Wie es funktioniert</h2>
-    <p>Vorhersagen für euren Veranstaltungsort von DWD, ECMWF, NOAA und anderen, mehrmals täglich geholt und pro Outfit bewertet.</p>
+    <ol class="guide-steps">
+      <li><img class="guide-step-icon" src="/icons/weather/partly-cloudy-day.svg" alt=""><span>Wir holen die Wettervorhersage für deine Con von Wetterdiensten.</span></li>
+      <li><span class="guide-step-icon" aria-hidden="true"><span class="outfit-icon"></span></span><span>Daraus wird eine Zahl für dein Outfit: 10 ist perfekt, 0 heißt drinnen bleiben.</span></li>
+      <li><span class="guide-step-icon" aria-hidden="true">☂️</span><span>Du siehst, was dich erwartet, Tag für Tag, und was du mitnehmen solltest.</span></li>
+    </ol>
     <details class="guide-more">
     <summary>Details zeigen</summary>
     <dl class="guide-kv">
@@ -531,9 +549,8 @@ docker compose logs -f    # what it is doing; Ctrl+C leaves it running</code></p
         Mehr als zwei Wochen vor eurem ersten Tag zeigt eure Seite die
         <strong>Kristallkugel</strong>: ein Blick pro Woche darauf, wie eure Tage
         in den letzten 20 Jahren waren, angepasst an den Langfrist-Ausblick des
-        ECMWF. Die Seite sagt klar, dass das keine Vorhersage ist. <strong>14
-        Tage vorher</strong> öffnet die Vorhersage, Tag für Tag und Stunde für
-        Stunde. Stündliche Vorhersagen reichen etwa zehn Tage; die Tage danach
+        ECMWF. <strong>14 Tage vorher</strong> öffnet die Vorhersage, Tag für
+        Tag und Stunde für Stunde. Stündliche Vorhersagen reichen etwa zehn Tage; die Tage danach
         behalten den Wochenausblick, bis die Vorhersage sie erreicht.
       </dd>
       <dt>Gerade jetzt</dt>
@@ -834,11 +851,10 @@ docker compose logs -f    # was er tut; Strg+C lässt ihn weiterlaufen</code></p
       </dd>
       <dt>Wie weit voraus</dt>
       <dd>
-        Je weiter voraus, desto unsicherer. Die stündliche Vorhersage reicht
-        etwa zehn Tage und öffnet zwei Wochen vor dem ersten Tag eines Events.
-        Davor, und für die Tage, die sie noch nicht erreicht, gibt die
-        Kristallkugel einen Blick pro Woche; eine Vorhersage ist das nicht. Am
-        Vortag noch einmal nachsehen.
+        Die stündliche Vorhersage reicht etwa zehn Tage und öffnet zwei Wochen
+        vor dem ersten Tag eines Events. Davor, und für die Tage, die sie noch
+        nicht erreicht, gibt die Kristallkugel einen frühen Blick, Woche für
+        Woche, so weit voraus noch unsicher. Am Vortag noch einmal nachsehen.
       </dd>
       <dt>Wo genau</dt>
       <dd>
