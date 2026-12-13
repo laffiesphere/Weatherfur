@@ -54,16 +54,31 @@
 
 /* ---------- Simple or detailed ---------- */
 
+/* Simple or detailed, over the tabs (2026-12-07): it decides which tabs
+   there are. The radar, the model maps and the climate are the detailed
+   view's; a tab stays while its page is open (a small map leads there). */
+.ev-viewrow { display: flex; align-items: center; margin-top: 1rem; }
+.ev-viewrow + .ev-tabrow { margin-top: 0.55rem; }
+.view-easy .ev-tabs a[data-page-link='radar']:not(.active),
+.view-easy .ev-tabs a[data-page-link='maps']:not(.active),
+.view-easy .ev-tabs a.is-climate { display: none; }
+/* Its buttons down to the hours and the days are the detailed view's too. */
+.view-easy .ev-jump { display: none !important; }
+
 /* One toolbar, one kind of switch: flat, the same height, nothing shouting. */
 .ev-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem 0.7rem; margin: 0 0 0.9rem; }
 .ev-tools[hidden], body[data-page='radar'] .ev-tools, body[data-page='maps'] .ev-tools { display: none; }
+/* Only "Right now" is left in it (2026-12-07), so it goes where that does. */
+.view-easy .ev-tools, .no-forecast .ev-tools, body[data-page='crystal'] .ev-tools { display: none; }
 .ev-tools > .now-switch { margin-right: auto; }
-.no-forecast .now-switch, body[data-page='crystal'] .now-switch { display: none; }
+/* Measurements are the detailed view's. */
+.view-easy .now-switch, .no-forecast .now-switch, body[data-page='crystal'] .now-switch { display: none; }
 .now-switch, .view-pair { display: inline-flex; align-items: center; gap: 0.6rem; }
 .tool-k { font-size: 0.85rem; font-weight: 700; color: var(--muted); }
 .ev-tools .suit-bar { margin: 0; flex-wrap: nowrap; gap: 0.35rem; }
 .ev-tools .suit-bar-k { display: none; }
 .ev-tools .press-group,
+.ev-viewrow .press-group,
 .ev-tools .suit-bar .suit-presets,
 .rg-bar .press-group {
   display: inline-flex;
@@ -78,6 +93,7 @@
   box-shadow: none;
 }
 .ev-tools .press-group > button,
+.ev-viewrow .press-group > button,
 .ev-tools .suit-bar .suit-presets button,
 .ev-tabrow .suit-bar .suit-presets button,
 .rg-bar .press-group > button {
@@ -93,8 +109,10 @@
   white-space: nowrap;
 }
 .ev-tools .press-group > button:hover,
+.ev-viewrow .press-group > button:hover,
 .ev-tools .suit-bar .suit-presets button:hover { color: var(--text-strong); }
 .ev-tools .press-group > button.active,
+.ev-viewrow .press-group > button.active,
 .ev-tools .suit-bar .suit-presets button.active,
 .ev-tabrow .suit-bar .suit-presets button.active,
 .rg-bar .press-group > button.active { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
@@ -109,6 +127,46 @@
 }
 .ev-tools .suit-customise-label { display: none; }
 .ev-tools > .suit-body, .ev-tools > .suit-figure { flex-basis: 100%; }
+/* Beside the tabs (2026-12-07): on a wide screen the toolbar's flat look. */
+.ev-tabrow > .suit-body { order: 9; flex: 0 0 100%; margin-top: 0.2rem; }
+.ev-tabrow:has(> .suit-body:not([hidden])) { flex-wrap: wrap; }
+@media (min-width: 760px) {
+  .ev-tabrow .suit-bar { gap: 0.35rem; margin-left: auto; }
+  .ev-tabrow .suit-bar .suit-presets {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    gap: 2px;
+    height: 2.2rem;
+    padding: 3px;
+    box-sizing: border-box;
+    border: 0;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+    box-shadow: none;
+  }
+  .ev-tabrow .suit-bar .suit-presets button {
+    border: 0;
+    border-radius: 999px;
+    padding: 0 0.8rem;
+    background: none;
+    box-shadow: none;
+    color: var(--muted);
+    font-size: 0.85rem;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .ev-tabrow .suit-bar .suit-presets button:hover { color: var(--text-strong); }
+  .ev-tabrow .suit-bar .suit-customise.suit-outfit-btn {
+    width: 2.2rem;
+    height: 2.2rem;
+    padding: 0;
+    justify-content: center;
+    border: 0;
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+  }
+  .ev-tabrow .suit-customise-label { display: none; }
+}
 
 /* What the simple view leaves out: the points lost, the readings beyond the
    sky and the temperature, why the score is what it is. */
@@ -315,17 +373,36 @@ a.mini-map:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px
   font-size: 0.85rem;
 }
 .mini-map-name small { color: var(--muted); font-variant-numeric: tabular-nums; }
-.mini-station b {
+/* A station's card (minimaps.js cardHtml, 2026-12-07): the temperature on its
+   colour, then wind, dew point and the last hour's rain, two to a line. */
+.mini-station .ms-card {
   position: absolute;
   transform: translate(-50%, -50%);
-  padding: 0.05rem 0.4rem;
-  border-radius: 7px;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 0.05rem 0.45rem;
+  padding: 0.12rem 0.45rem 0.16rem;
+  border-radius: 8px;
   border: 2px solid var(--c);
   background: var(--card-solid);
   color: var(--text-strong);
-  font-size: 0.82rem;
-  line-height: 1.25;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
+.mini-station .ms-temp { font-size: 0.9rem; font-weight: 800; }
+.mini-station .ms-wind { display: inline-flex; align-items: center; gap: 0.15rem; }
+.mini-station .ms-arrow { width: 0.8rem; height: 0.8rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.mini-station .ms-dew, .mini-station .ms-rain { color: var(--muted); font-weight: 600; }
+.mini-station .ms-rain.is-wet { color: var(--link); font-weight: 800; }
+/* A lone card part keeps its column: dew under the temperature, rain under the wind. */
+.mini-station .ms-temp { grid-column: 1; }
+.mini-station .ms-wind { grid-column: 2; }
+.mini-station .ms-dew { grid-column: 1; }
+.mini-station .ms-rain { grid-column: 2; }
 .mini-maps-credit { margin: 0.4rem 0.2rem 0; font-size: 0.68rem; line-height: 1.35; color: var(--muted); }
 
 /* ---------- Rain, the bluer the likelier (app.js, rainChip) ---------- */
@@ -356,22 +433,24 @@ a.mini-map:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px
   .fsi-card .fsi-text { min-height: 7.7rem; display: grid; align-content: center; box-sizing: border-box; }
 }
 
-/* Phone: both switches on one line. */
+/* Phone: smaller switches. */
 @media (max-width: 759px) {
   .ev-tools { flex-wrap: nowrap; justify-content: space-between; gap: 0.4rem; }
+  .ev-viewrow { margin-top: 0.7rem; }
+  .ev-viewrow + .ev-tabrow { margin-top: 0.45rem; }
+  .ev-viewrow .press-group > button { padding-inline: 0.62rem; font-size: 0.8rem; }
   .tool-k { display: none; }
   .ev-tools .press-group > button { padding-inline: 0.62rem; font-size: 0.8rem; }
 }
 
-/* The badge is a button: to the other of the two, or back to now. */
+/* The badge is a tag; for a picked hour, a button back to now. */
 button.source { font-family: inherit; color: inherit; cursor: pointer; }
 button.source:disabled { cursor: default; opacity: 1; }
 button.source:not(:disabled):hover { filter: brightness(1.2); }
 button.source:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 button.source.is-measured { border: 1.5px solid transparent; }
 button.source.is-forecast { background: none; }
-button.source:not(:disabled)::after { content: '⇄'; margin-left: 0.1rem; font-weight: 800; opacity: 0.75; }
-button.source.is-picked::after { content: '✕'; }
+button.source.is-picked::after { content: '✕'; margin-left: 0.1rem; font-weight: 800; opacity: 0.75; }
 
 /* ---------- What the colours mean ---------- */
 .fsi-info { position: relative; display: inline-flex; }
@@ -422,9 +501,55 @@ button.source.is-picked::after { content: '✕'; }
 .ev-tools:has(> .suit-body:not([hidden])) { flex-wrap: wrap; }
 @media (max-width: 759px) { .ev-tools .press-group > button { padding-inline: 0.5rem; } }
 
-/* ---------- Like or dislike the forecast (2026-12-04, feedback.js) ---------- */
+/* ---------- Like or dislike the forecast (2026-12-04, feedback.js) ----------
+   Since 2026-12-07 a small card that comes up in the corner after 20 seconds
+   on the event (at the foot of the screen on a phone), with a way to close it. */
 
-.feedback { display: grid; justify-items: center; gap: 0.75rem; margin: 1.6rem 0 0.4rem; }
+.feedback {
+  position: fixed;
+  right: max(1rem, env(safe-area-inset-right, 0px));
+  bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+  z-index: 1400; /* under the top bar (1500) and its menus */
+  width: min(22rem, calc(100vw - 2rem));
+  box-sizing: border-box;
+  display: grid;
+  justify-items: center;
+  gap: 0.7rem;
+  margin: 0;
+  padding: 1rem 1.1rem 1.05rem;
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius);
+  background: var(--card-solid);
+  box-shadow: var(--glass-rim), 0 10px 30px rgb(0 0 0 / 22%);
+  opacity: 0;
+  transform: translateY(1.2rem);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.feedback.is-in { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .feedback { transform: none; transition: opacity 0.2s linear; }
+}
+.feedback .feedback-q { padding: 0 1.6rem; text-align: center; }
+.feedback-close {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.45rem;
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.feedback-close:hover, .feedback-close:focus-visible { background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text-strong); outline: none; }
+.feedback-close svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+@media (max-width: 759px) {
+  .feedback { left: 0.75rem; right: 0.75rem; bottom: max(0.75rem, env(safe-area-inset-bottom, 0px)); width: auto; }
+}
 .feedback-votes { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
 .feedback[hidden] { display: none; }
 .feedback p { margin: 0; color: var(--muted); font-size: 0.92rem; }

@@ -280,3 +280,26 @@ def test_a_kind_with_digits_reaches_the_map_endpoints():
 
     answer = TestClient(app).get("/api/map.field?model=nosuchmodel&kind=t850&time=2026-12-04T1800")
     assert answer.status_code != 422 or "pattern" not in answer.text
+
+
+def test_a_model_that_misses_the_con_is_not_on_its_page(monkeypatch):
+    """2026-12-05: hidden, not greyed. One the admin has not switched on stays."""
+    models = ["icon_eu", "icon_d2", "gfs"]
+    view = {"models": models, "kinds": ["temperature"], "states": {}, "default_model": "icon_eu", "contours": True, "radar": True, "pollen": False}
+    monkeypatch.setattr(maps, "visible", lambda level: view)
+    monkeypatch.setattr(maps, "kinds_of", lambda model: {"temperature": ("temperature_2m",)})
+    monkeypatch.setattr(maps, "times_of", lambda model: {"run": WHEN, "times": [WHEN]})
+
+    chicago = (41.98, -87.86)
+    info = maps.describe("public", maps.box_around(*chicago), chicago)
+    assert [m["id"] for m in info["models"]] == ["gfs"]
+    listed = {m["id"]: m["why"] for m in info["catalogue"]}
+    assert "icon_d2" not in listed and "ukmo_ukv" not in listed
+    assert listed["ecmwf_ifs"] == "not_offered"
+    assert info["place"] == {"latitude": 41.98, "longitude": -87.86}
+
+    # ICON-D2 reaches part of the box around Warsaw, but not Warsaw.
+    warsaw = (52.23, 21.0)
+    box = maps.box_around(*warsaw)
+    assert maps._covers_box(catalogue.get("icon_d2"), box) == "part"  # noqa: SLF001
+    assert [m["id"] for m in maps.describe("public", box, warsaw)["models"]] == ["icon_eu", "gfs"]

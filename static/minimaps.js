@@ -122,19 +122,101 @@ window.FW_MINIMAPS = (function () {
 
   /* ---------- what the stations measure ---------- */
 
-  /** The stations whose numbers fit beside each other, the nearest first, off
-      the map's name in the corner. */
-  function apart(map, list) {
+  /* Each station as a small card (2026-12-07, the user): the temperature on
+     its colour, the wind as an arrow blowing the way it blows with its speed,
+     the dew point, the last hour's rain. Only as many as fit the frame whole,
+     the nearest first: a card cut by the edge or lying on another is left
+     out rather than squeezed. */
+  const CARD = { w: 120, h: 40, gap: 6 }; // a card's size, measured again before each layout (fit)
+  const CALM_KMH = 1;
+
+  const ARROW = '<svg class="ms-arrow" viewBox="-6 -7 12 14" aria-hidden="true" style="transform:rotate({deg}deg)"><path d="M0 6.5V-4M-3.6-1.6 0-5.6l3.6 4"/></svg>';
+
+  function cardHtml(s) {
+    const parts = [`<b class="ms-temp">${EFW_I18N.tempShort(s.temperature)}</b>`];
+    const speed = s.wind_speed_kmh;
+    if (speed !== null && speed !== undefined) {
+      if (speed < CALM_KMH) parts.push(`<span class="ms-wind">${T('mini.calm')}</span>`);
+      else {
+        // The weather's "from" turned round: the arrow points where it blows.
+        const turn = s.wind_direction === null || s.wind_direction === undefined ? '' : ARROW.replace('{deg}', String((s.wind_direction + 180) % 360));
+        parts.push(`<span class="ms-wind">${turn}${EFW_I18N.wind(speed)}</span>`);
+      }
+    }
+    if (s.dewpoint !== null && s.dewpoint !== undefined) parts.push(`<span class="ms-dew">${T('mini.dew', { t: EFW_I18N.tempShort(s.dewpoint) })}</span>`);
+    if (s.rain_1h !== null && s.rain_1h !== undefined) parts.push(`<span class="ms-rain${s.rain_1h > 0 ? ' is-wet' : ''}">${EFW_I18N.rain(s.rain_1h)}</span>`);
+    return `<span class="ms-card" style="--c:${EFW.tempColor(s.temperature)}">${parts.join('')}</span>`;
+  }
+
+  /** How many cards the tile has room for. */
+  function room(map) {
     const size = map.getSize();
-    const taken = [];
-    return list.filter((s) => {
+    return Math.max(1, Math.min(6, Math.floor((size.x * size.y) / (CARD.w * CARD.h * 2.4))));
+  }
+
+  /** The stations whose cards fit whole, apart from each other, off the
+      event's dot and off the map's name in the corner; the nearest first. */
+  function apart(map, list, label) {
+    const size = map.getSize();
+    const where = state.given.data.location;
+    const dot = map.latLngToContainerPoint([where.latitude, where.longitude]);
+    const hits = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+    const taken = [{ x0: dot.x - 8, y0: dot.y - 8, x1: dot.x + 8, y1: dot.y + 8 }];
+    const most = room(map);
+    const out = [];
+    for (const s of list) {
+      if (out.length >= most) break;
       const p = map.latLngToContainerPoint([s.lat, s.lon]);
-      if (p.x < 20 || p.y < 14 || p.x > size.x - 20 || p.y > size.y - 14) return false;
-      if (p.y > size.y - 52 && p.x < 205) return false;
-      if (taken.some((q) => Math.abs(p.x - q.x) < 42 && Math.abs(p.y - q.y) < 25)) return false;
-      taken.push(p);
-      return true;
-    });
+      const box = { x0: p.x - CARD.w / 2, y0: p.y - CARD.h / 2, x1: p.x + CARD.w / 2, y1: p.y + CARD.h / 2 };
+      if (box.x0 < 4 || box.y0 < 4 || box.x1 > size.x - 4 || box.y1 > size.y - 4) continue;
+      const grown = { x0: box.x0 - CARD.gap, y0: box.y0 - CARD.gap, x1: box.x1 + CARD.gap, y1: box.y1 + CARD.gap };
+      if (hits(grown, label) || taken.some((t) => hits(grown, t))) continue;
+      taken.push(box);
+      out.push(s);
+    }
+    return out;
+  }
+
+  /** The size of the largest of these cards as the page draws them (units
+      and language change it): drawn out of sight in the tile, then gone. */
+  function fit(part, list) {
+    const probe = el('div', 'mini-station');
+    probe.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;pointer-events:none';
+    probe.innerHTML = list.slice(0, 8).map(cardHtml).join('');
+    part.view.append(probe);
+    let w = 0;
+    let h = 0;
+    for (const card of probe.children) {
+      w = Math.max(w, card.offsetWidth);
+      h = Math.max(h, card.offsetHeight);
+    }
+    probe.remove();
+    if (w && h) {
+      CARD.w = w;
+      CARD.h = h;
+    }
+  }
+
+  /** Around the event, as close as still lets the most cards stand apart:
+      stations a few kilometres from each other need a wider view. */
+  function frame(part, list) {
+    const map = part.map;
+    fit(part, list);
+    const where = state.given.data.location;
+    const centre = [where.latitude, where.longitude];
+    const view = map.getContainer().getBoundingClientRect();
+    const name = part.node.querySelector('.mini-map-name').getBoundingClientRect();
+    const label = { x0: name.left - view.left - 4, y0: name.top - view.top - 4, x1: name.right - view.left + 4, y1: name.bottom - view.top + 4 };
+    const want = Math.min(room(map), list.length);
+    let best = null;
+    for (let zoom = 10; zoom >= 5.5; zoom -= 0.5) {
+      map.setView(centre, zoom, { animate: false });
+      const shown = apart(map, list, label);
+      if (!best || shown.length > best.shown.length) best = { zoom, shown };
+      if (shown.length >= want) break;
+    }
+    map.setView(centre, best.zoom, { animate: false });
+    return best.shown;
   }
 
   function stations(part) {
@@ -142,23 +224,19 @@ window.FW_MINIMAPS = (function () {
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`stations ${r.status}`))))
       .then((body) => {
         const list = body.stations || [];
-        part.node.hidden = list.length < 2; // one number is not a map
+        part.node.hidden = !list.length;
         if (part.node.hidden) return;
         if (!part.map) base(part, 8);
         if (part.marks) part.marks.remove();
-        part.map.fitBounds(L.latLngBounds(list.slice(0, 8).map((s) => [s.lat, s.lon])), { padding: [30, 34], maxZoom: 10, animate: false });
-        part.marks = L.layerGroup(apart(part.map, list).map((s) => L.marker([s.lat, s.lon], {
+        const shown = frame(part, list);
+        part.marks = L.layerGroup(shown.map((s) => L.marker([s.lat, s.lon], {
           interactive: false,
-          icon: L.divIcon({
-            className: 'mini-station',
-            iconSize: null,
-            html: `<b style="--c:${EFW.tempColor(s.temperature)}">${EFW_I18N.tempShort(s.temperature)}</b>`,
-          }),
+          icon: L.divIcon({ className: 'mini-station', iconSize: null, html: cardHtml(s) }),
         }))).addTo(part.map);
-        const newest = Math.max(...list.map((s) => Date.parse(s.time)));
+        const newest = Math.max(...(shown.length ? shown : list).map((s) => Date.parse(s.time)));
         part.time.textContent = EFW_I18N.time(new Date(newest));
         const names = { dwd: 'Deutscher Wetterdienst', noaa: 'NOAA aviationweather.gov' };
-        part.credit = Object.keys(names).filter((k) => list.some((s) => s.source === k)).map((k) => names[k]).join(', ');
+        part.credit = Object.keys(names).filter((k) => shown.some((s) => s.source === k)).map((k) => names[k]).join(', ');
       });
   }
 

@@ -166,7 +166,6 @@
         groups: GROUPS,
         why: {
           not_offered: 'not switched on by the admin (Maps tab)',
-          outside: 'does not reach this event',
           unavailable: 'not available right now',
           lacks: 'no {what} in this model',
           needs: 'No model here has it: the admin can switch it on (Maps tab).',
@@ -196,6 +195,7 @@
       map.attributionControl.addAttribution(FW_EUROPE.ATTRIBUTION);
     }
     if (window.FW_FIELD) FW_FIELD.watermark(map);
+    if (info.place && window.FW_FIELD && FW_FIELD.place) FW_FIELD.place(map, info.place.latitude, info.place.longitude);
     if (window.FW_MAPCREDIT) FW_MAPCREDIT.below(map, host);
     if (window.FW_FIELD) {
       field = FW_FIELD.create(map, {

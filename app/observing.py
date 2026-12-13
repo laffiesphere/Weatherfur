@@ -679,6 +679,13 @@ AROUND_MOST = 14
 AROUND_APART_KM = 5
 
 
+def _reading(value: Optional[float], digits: int) -> Optional[float]:
+    """A number for the station map, or None when there is none."""
+    if value is None or math.isnan(value):
+        return None
+    return round(value, digits) if digits else float(round(value))
+
+
 def around(lat: float, lon: float) -> List[Dict[str, Any]]:
     """What the stations near a place measure now, nearest first, for the event
     page's small map. Asked for at most every ten minutes per place, and only
@@ -713,6 +720,15 @@ def around(lat: float, lon: float) -> List[Dict[str, Any]]:
                 "name": station["name"], "source": station["source"], "km": station["km"],
                 "lat": round(station["lat"], 4), "lon": round(station["lon"], 4),
                 "temperature": round(point.temperature, 1), "time": point.time.isoformat(),
+                # What the small map writes beside it (2026-12-07): the dew
+                # point, the wind and where it comes from, the last hour's
+                # rain. None where the station does not say (a METAR outside
+                # the US has no rain gauge reading, a variable wind no
+                # direction).
+                "dewpoint": _reading(point.dewpoint, 1),
+                "wind_speed_kmh": _reading(None if point.wind_speed is None else point.wind_speed * 3.6, 0),
+                "wind_direction": _reading(point.wind_direction, 0),
+                "rain_1h": _reading(point.precipitation, 1),
             })
         return out[:AROUND_MOST]
 
