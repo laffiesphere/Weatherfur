@@ -147,8 +147,9 @@
       </dd>
       <dt>Warnings</dt>
       <dd>
-        Official DWD warnings for the venue's district (in Germany), and your
-        furcasters' warnings, each marked as what it is.
+        Official warnings from the national weather service (so far in
+        Germany only) and your furcasters' notes, each marked as what it is
+        (<a href="#en-warnings">warnings</a>).
       </dd>
       <dt>Keeping up</dt>
       <dd>
@@ -215,7 +216,7 @@
     <p>
       A warning shows at once on the event page, the info kiosk, the widget
       and the front page, with the furcaster's name. It never looks like an
-      official DWD warning. The desk has one password per instance, set by the
+      official warning. The desk has one password per instance, set by the
       instance's admin; who becomes a furcaster is up to your con.
     </p>
     <p>
@@ -446,21 +447,51 @@ docker compose logs -f    # what it is doing; Ctrl+C leaves it running</code></p
 
   <section class="card" id="en-warnings">
     <h2>Warnings</h2>
-    <p>
-      Official DWD warnings for the event's district, where available. They
-      show at the top of the event page and on the hourly bars.
-    </p>
+    <!-- Two kinds, said in plain words; the weather service's own name only as
+         a detail in brackets (2026-12-13). Official warnings come from DWD's
+         feed for the venue's district (app/dwd/warnings.py), so Germany only;
+         furcaster warnings from the desk (app/furcasters.py), anywhere. -->
+    <dl class="guide-kv">
+      <dt>Official warnings</dt>
+      <dd>
+        From the national weather service (in Germany: DWD), for the area
+        around the venue. A coloured strip at the top of the event page, also
+        marked on the hourly bars; open it for what, when and what to do.
+      </dd>
+      <dt>Furcaster warnings</dt>
+      <dd>
+        From the con's furcasters, weather volunteers on site. A card with a
+        traffic light (green good to know, yellow take care, red act now) and
+        the furcaster's name. Helpful, but not official.
+      </dd>
+    </dl>
+
+    <h3>Where official warnings are available</h3>
+    <div class="table-scroll">
+      <table class="docs-table prose guide-table">
+        <thead><tr><th>Region</th><th>Official warnings</th></tr></thead>
+        <tbody>
+          <tr><td>Germany</td><td>Yes, from the national weather service (DWD)</td></tr>
+          <tr><td>Rest of Europe</td><td>Not yet</td></tr>
+          <tr><td>United States</td><td>Not yet</td></tr>
+          <tr><td>Everywhere else</td><td>Not yet</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Furcaster warnings work anywhere, for every con that has furcasters.</p>
+
+    <h3>Official warning levels</h3>
     <ul class="guide-levels">
       <li><span class="wbadge" style="--level:#ffeb3b;--level-ink:#10161d">Minor</span> Take note.</li>
       <li><span class="wbadge" style="--level:#fb8c00;--level-ink:#10161d">Moderate</span> Be careful.</li>
       <li><span class="wbadge" style="--level:#e53935;--level-ink:#fff">Severe</span> Avoid being outside.</li>
       <li><span class="wbadge" style="--level:#8e24aa;--level-ink:#fff">Extreme</span> Danger.</li>
       <li><span class="wbadge is-advance">Advance notice</span> Severe weather possible, not yet certain.</li>
-      <li><span class="wbadge is-info">No danger</span> Fog. DWD warns for traffic; on foot it changes nothing.</li>
+      <li><span class="wbadge is-info">No danger</span> Fog. The weather service warns for traffic; on foot it changes nothing.</li>
     </ul>
     <p class="guide-note">
-      Warnings don't change the score. Always follow them and your event's
-      announcements.
+      Warnings don't change the score. Always follow official warnings and
+      your con's announcements.
     </p>
   </section>
 
@@ -563,9 +594,9 @@ docker compose logs -f    # what it is doing; Ctrl+C leaves it running</code></p
       </dd>
       <dt>Warnungen</dt>
       <dd>
-        Amtliche DWD-Warnungen für den Landkreis des Orts (in Deutschland) und
-        die Warnungen eurer Furcaster, jeweils als das gekennzeichnet, was sie
-        sind.
+        Amtliche Warnungen des nationalen Wetterdiensts (bisher nur in
+        Deutschland) und die Hinweise eurer Furcaster, jeweils als das
+        gekennzeichnet, was sie sind (<a href="#de-warnings">Warnungen</a>).
       </dd>
       <dt>Immer aktuell</dt>
       <dd>
@@ -633,7 +664,7 @@ docker compose logs -f    # what it is doing; Ctrl+C leaves it running</code></p
     <p>
       Eine Warnung erscheint sofort auf der Eventseite, dem Info-Kiosk, dem
       Widget und der Startseite, mit dem Namen des Furcasters. Sie sieht nie aus
-      wie eine amtliche DWD-Warnung. Das Pult hat ein Passwort pro Instanz, das
+      wie eine amtliche Warnung. Das Pult hat ein Passwort pro Instanz, das
       der Admin der Instanz setzt; wer Furcaster wird, entscheidet eure Con.
     </p>
     <p>
@@ -858,7 +889,7 @@ docker compose logs -f    # was er tut; Strg+C lässt ihn weiterlaufen</code></p
       </dd>
       <dt>Wo genau</dt>
       <dd>
-        Jede Vorhersage gilt für eine DWD-Station nahe dem Event, auf seiner
+        Jede Vorhersage gilt für eine Wetterstation nahe dem Event, auf seiner
         Seite genannt, manchmal ein paar Kilometer entfernt. Innenstädte sind
         oft ein bis zwei Grad wärmer als die Station.
       </dd>
@@ -889,23 +920,49 @@ docker compose logs -f    # was er tut; Strg+C lässt ihn weiterlaufen</code></p
   </section>
 
   <section class="card" id="de-warnings">
-    <h2>Amtliche Warnungen</h2>
-    <p>
-      Warnungen kommen vom Deutschen Wetterdienst (DWD) für den Landkreis des
-      Events, sofern einer hinterlegt ist. Sie stehen oben auf der Seite des
-      Events und sind auf den Stundenbalken markiert.
-    </p>
+    <h2>Warnungen</h2>
+    <dl class="guide-kv">
+      <dt>Amtliche Warnungen</dt>
+      <dd>
+        Vom nationalen Wetterdienst (in Deutschland: DWD), für die Gegend um
+        den Veranstaltungsort. Ein farbiger Streifen oben auf der Eventseite,
+        auch auf den Stundenbalken markiert; aufgeklappt steht dort was, wann
+        und was zu tun ist.
+      </dd>
+      <dt>Furcaster-Warnungen</dt>
+      <dd>
+        Von den Furcastern der Con, Wetter-Freiwilligen vor Ort. Eine Karte mit
+        Ampel (grün gut zu wissen, gelb aufpassen, rot jetzt handeln) und dem
+        Namen des Furcasters. Hilfreich, aber nicht amtlich.
+      </dd>
+    </dl>
+
+    <h3>Wo es amtliche Warnungen gibt</h3>
+    <div class="table-scroll">
+      <table class="docs-table prose guide-table">
+        <thead><tr><th>Region</th><th>Amtliche Warnungen</th></tr></thead>
+        <tbody>
+          <tr><td>Deutschland</td><td>Ja, vom nationalen Wetterdienst (DWD)</td></tr>
+          <tr><td>Übriges Europa</td><td>Noch nicht</td></tr>
+          <tr><td>USA</td><td>Noch nicht</td></tr>
+          <tr><td>Überall sonst</td><td>Noch nicht</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Furcaster-Warnungen gibt es überall, bei jeder Con mit Furcastern.</p>
+
+    <h3>Stufen der amtlichen Warnungen</h3>
     <ul class="guide-levels">
       <li><span class="wbadge" style="--level:#ffeb3b;--level-ink:#10161d">Gering</span> Wetterwarnung: zur Kenntnis nehmen.</li>
       <li><span class="wbadge" style="--level:#fb8c00;--level-ink:#10161d">Mäßig</span> Markantes Wetter: vorsichtig sein.</li>
       <li><span class="wbadge" style="--level:#e53935;--level-ink:#fff">Schwer</span> Unwetter: draußen meiden.</li>
       <li><span class="wbadge" style="--level:#8e24aa;--level-ink:#fff">Extrem</span> Extremes Unwetter: Gefahr.</li>
       <li><span class="wbadge is-advance">Vorabinfo</span> Mögliches Unwetter, noch nicht sicher genug für eine Warnung.</li>
-      <li><span class="wbadge is-info">Keine Gefahr</span> Nebel: Der DWD warnt für den Verkehr, zu Fuß ändert er nichts.</li>
+      <li><span class="wbadge is-info">Keine Gefahr</span> Nebel: Der Wetterdienst warnt für den Verkehr, zu Fuß ändert er nichts.</li>
     </ul>
     <p class="guide-note">
       Warnungen ändern die Bewertung nicht; du wägst sie selbst ab. Befolge
-      stets die amtlichen Warnungen und die Ansagen deines Events.
+      stets die amtlichen Warnungen und die Ansagen deiner Con.
     </p>
   </section>
 

@@ -190,7 +190,7 @@ function renderAlerts(data) {
     rows.push({
       order: rank(warning),
       start: warning.start || '',
-      badge: warning.advance ? 'DWD advance notice' : EFW.isHazard(warning) ? 'DWD warning' : 'DWD advisory',
+      badge: warning.advance ? 'Advance notice' : EFW.isHazard(warning) ? 'Official warning' : 'Official advisory',
       title: warning.advance ? (warning.event_en || '').replace(/^Advance notice:\s*/, '') : warning.event_en,
       details: [alertWhen(warning.start, warning.end), warning.region],
       tone: warning.color,
