@@ -572,6 +572,26 @@ no endpoint, token or login to it. What it reads is hostile until checked:
 | A slug the hub already has | The hub's own event keeps it; between instances, the first added. The Hub tab says so. |
 | An instance that is down | The last good list stays, marked on the overview once it is old ("last read ..."); after `hub.stale_days` it leaves the overview. Failures back off to once a day. |
 
+**Feedback totals (2026-12-13).** An instance whose admin turns on "Share
+feedback with the Weatherfur hub" (`hub.share_feedback` in the instance
+settings, **off by default**, unlike the listing: the answers are the
+visitors', so passing on even their totals is the instance's choice) adds to
+each listed event a `feedback` block: `count`, `average` (one decimal),
+`distribution` (how many gave "1" to "5") and `updated` (a day, not a time).
+Never the words people wrote, the answers' ids or their times: the hub's
+admin needs to know how the forecasts landed, not who said what. An event
+with fewer than 5 answers sends nothing (`feedback.SHARE_FLOOR`), because
+"two answers, both 1" from a small meet points at people someone may know;
+the hub refuses a smaller count too. Totals still change answer by answer,
+so a hub comparing two reads can see the score of the newest answer, never
+who gave it. The hub checks every number against the others (whole numbers,
+the spread adds up to the count, the average matches the spread within the
+rounding) and drops a block that is not exactly right, keeping the event and
+the last good totals; a manifest without the block clears them, and
+withdrawing takes them with the events. They are kept in `hub_events.feedback`
+and shown only to the hub's admin (Feedback tab, `hub`). An event's totals
+reach the hub only while it is in the manifest, that is, until it ends.
+
 Remote events join the catalogue (`events.catalogue()`); everything that
 fetches model data for events uses `events.local_catalogue()`, so the hub
 never downloads native model fields for someone else's venue. The hub

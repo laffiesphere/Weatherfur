@@ -15,6 +15,7 @@ import gzip
 import io
 import json
 import socket
+import sqlite3
 import threading
 import time
 from datetime import datetime, timedelta, timezone
@@ -25,7 +26,7 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from app import events, federation
+from app import content, events, federation, instance
 from app.config import settings
 from app.main import app
 from tests.test_admin import W, admin_client, catalogue  # noqa: F401 - fixture
@@ -618,3 +619,168 @@ def test_the_overview_lists_a_remote_event(hub, fake, monkeypatch):
     assert data["remote"]["instance"] == "NFC Weather" and data["page"] == "/e/nfc-test"
     assert data["remote"]["stale"] is False
     assert any(e.slug == "nfc-test" for e in events.listed())
+
+
+# ---------------------------------------------------------------- feedback totals (2026-12-13)
+#
+# An instance may share how happy people were with each event's forecast:
+# totals only, from five answers on. The hub checks every number against the
+# others, keeps the last good totals and forgets them when they stop coming.
+
+
+def _answers(slug: str, *scores: int, text: str = "") -> None:
+    for n, score in enumerate(scores):
+        content.put_feedback(f"{n + 1:032x}", slug, score, text)
+
+
+#: Six answers: 2, 3, 4, 4, 5, 5. The average is 23 / 6 = 3.83.
+GOOD = {"count": 6, "average": 3.8, "distribution": {"1": 0, "2": 1, "3": 1, "4": 2, "5": 2}, "updated": _day(-1)}
+
+
+def test_the_manifest_carries_feedback_only_when_shared(catalogue):  # noqa: F811
+    client = TestClient(app)
+    _answers("test-meet", 5, 4, 4, 2, 3, text="the dealers' den was a sauna, ask for Mika")
+
+    def meet():
+        return next(e for e in client.get("/api/v1/manifest").json()["events"] if e["slug"] == "test-meet")
+
+    assert "feedback" not in meet()  # off by default
+    instance.set_share_feedback(True)
+    shared = meet()["feedback"]
+    assert shared == {
+        "count": 5, "average": 3.6, "distribution": {"1": 0, "2": 1, "3": 1, "4": 2, "5": 1},
+        "updated": datetime.now(timezone.utc).date().isoformat(),
+    }
+    # Totals only: no words, no ids, no times of single answers.
+    body = client.get("/api/v1/manifest").text
+    assert "sauna" not in body and "Mika" not in body and f"{1:032x}" not in body
+
+    content.delete_feedback(f"{1:032x}")  # four answers: under the floor
+    assert "feedback" not in meet()
+    _answers("test-meet", 5)
+    assert meet()["feedback"]["count"] == 5
+    instance.set_share_feedback(False)
+    assert "feedback" not in meet()
+
+
+def test_a_good_block_is_kept_as_the_hub_reads_it():
+    # Unknown fields are left behind, the average is the hub's own.
+    kept = federation.clean_feedback({**GOOD, "average": 3.83, "texts": ["hello"], "ids": ["a" * 32]})
+    assert kept == {**GOOD, "average": 3.8}
+    assert federation.clean_feedback(None) is None
+
+
+@pytest.mark.parametrize("bad, why", [
+    ("lots", "not an object"),
+    ([GOOD], "not an object"),
+    ({**GOOD, "count": 4, "distribution": {"1": 0, "2": 0, "3": 0, "4": 4, "5": 0}, "average": 4.0}, "count"),
+    ({**GOOD, "count": True}, "count"),
+    ({**GOOD, "count": 6.0}, "count"),
+    ({**GOOD, "count": 10**12}, "count"),
+    ({**GOOD, "count": 7}, "add up"),
+    ({**GOOD, "distribution": {"1": 0, "2": 1, "3": 1, "4": 2}}, "distribution"),
+    ({**GOOD, "distribution": {**GOOD["distribution"], "0": 0}}, "distribution"),
+    ({**GOOD, "distribution": [0, 1, 1, 2, 2]}, "distribution"),
+    ({**GOOD, "distribution": {"1": -1, "2": 2, "3": 1, "4": 2, "5": 2}}, "whole numbers"),
+    ({**GOOD, "distribution": {"1": 0, "2": 1, "3": 1, "4": 2, "5": 2.0}}, "whole numbers"),
+    ({**GOOD, "average": 4.9}, "average"),
+    ({**GOOD, "average": "3.8"}, "average"),
+    ({**GOOD, "average": float("nan")}, "average"),
+    ({k: v for k, v in GOOD.items() if k != "average"}, "average"),
+    ({**GOOD, "updated": "2026-13-01"}, "updated"),
+    ({**GOOD, "updated": _day(30)}, "updated"),
+    ({**GOOD, "updated": "2010-01-01"}, "updated"),
+    ({**GOOD, "updated": 1765000000}, "updated"),
+])
+def test_a_hostile_feedback_block_is_dropped_and_the_event_kept(bad, why):
+    with pytest.raises(federation.ManifestError, match=why):
+        federation.clean_feedback(bad)
+    parsed = federation.parse_manifest(json.dumps(manifest(event(feedback=bad))).encode(), "https://x.org")
+    assert [e["slug"] for e in parsed["events"]] == ["nfc-test"]
+    assert parsed["feedback"] == {} and parsed["feedback_refused"] == ["nfc-test"]
+    assert any("feedback left out" in p for p in parsed["problems"])
+
+
+def _hub_rows(client):
+    return client.get("/admin/api/feedback").json()["hub"]
+
+
+def test_the_hub_keeps_the_last_good_totals_and_forgets_them(hub, fake):
+    fake.manifest(manifest(event(feedback=GOOD)))
+    found = federation.add_instance(fake.base)
+    federation.refresh_instance(found["id"])
+    [row] = federation.event_rows(found["id"])
+    assert row["feedback"] == GOOD
+
+    client = admin_client()
+    data = client.get("/admin/api/feedback").json()
+    assert data["hub_enabled"] is True and data["share_feedback"] is False
+    assert data["hub"] == [{
+        "instance": found["id"], "instance_name": "NFC Weather", "base_url": fake.base,
+        "slug": "nfc-test", "name": "Nordic Fuzz Test", "status": "pending", **GOOD,
+    }]
+
+    # A broken block: the event stays, the last good totals with it.
+    fake.manifest(manifest(event(feedback={**GOOD, "average": 1.2})))
+    assert federation.refresh_instance(found["id"])["outcome"] == "read"
+    assert federation.event_rows(found["id"])[0]["feedback"] == GOOD
+    assert any("feedback" in p for p in federation.get_instance(found["id"])["state"]["problems"])
+
+    newer = {"count": 7, "average": 4.0, "distribution": {"1": 0, "2": 1, "3": 1, "4": 2, "5": 3}, "updated": _day(0)}
+    fake.manifest(manifest(event(feedback=newer)))
+    federation.refresh_instance(found["id"])
+    assert _hub_rows(client)[0]["count"] == 7
+
+    # It stops sharing (or the event fell under the floor): gone at once.
+    fake.manifest(manifest(event()))
+    result = federation.refresh_instance(found["id"])
+    assert result["updated"] == 0  # not a change to the event itself
+    assert federation.event_rows(found["id"])[0]["feedback"] is None and _hub_rows(client) == []
+
+    # Shared again, then the instance withdraws: nothing is kept.
+    fake.manifest(manifest(event(feedback=GOOD)))
+    federation.refresh_instance(found["id"])
+    assert len(_hub_rows(client)) == 1
+    fake.manifest({"listed": False})
+    federation.refresh_instance(found["id"])
+    assert _hub_rows(client) == []
+
+
+def test_an_instance_feeds_the_hub_its_own_totals(hub, fake, catalogue):  # noqa: F811
+    """The whole way: this instance's manifest, read by the hub's parser."""
+    _answers("test-meet", 1, 2, 3, 4, 5, 5)
+    instance.set_share_feedback(True)
+    body = TestClient(app).get("/api/v1/manifest").content
+    parsed = federation.parse_manifest(body, "https://x.org")
+    assert parsed["feedback"]["test-meet"] == {
+        "count": 6, "average": 3.3, "distribution": {"1": 1, "2": 1, "3": 1, "4": 1, "5": 2},
+        "updated": datetime.now(timezone.utc).date().isoformat(),
+    }
+    assert parsed["feedback_refused"] == []
+
+
+def test_not_a_hub_has_no_hub_feedback(catalogue):  # noqa: F811
+    data = admin_client().get("/admin/api/feedback").json()
+    assert data["hub"] == [] and data["hub_enabled"] is False
+
+
+def test_a_hub_database_from_before_feedback_gets_the_column(tmp_path):
+    path = tmp_path / "old-hub.sqlite"
+    old = sqlite3.connect(path)
+    old.executescript("""
+        CREATE TABLE hub_events (
+            instance TEXT NOT NULL, slug TEXT NOT NULL, status TEXT NOT NULL,
+            entry TEXT NOT NULL, approved TEXT NOT NULL DEFAULT '{}',
+            declined TEXT NOT NULL DEFAULT '{}', first_seen REAL NOT NULL,
+            updated REAL NOT NULL, PRIMARY KEY (instance, slug)
+        );
+        INSERT INTO hub_events (instance, slug, status, entry, first_seen, updated)
+            VALUES ('nfc', 'nfc-test', 'approved', '{"name": "Nordic Fuzz Test"}', 1, 1);
+    """)
+    old.commit()
+    old.close()
+    content.use(path)
+    [row] = federation.event_rows()
+    assert row["status"] == "approved" and row["entry"]["name"] == "Nordic Fuzz Test"
+    assert row["feedback"] is None
+

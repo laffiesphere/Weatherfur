@@ -222,6 +222,22 @@ def hub_listed() -> bool:
     return bool(hub.get("listed", True))
 
 
+#: The keys of the feedback switch inside ``hub``; every write of ``hub``
+#: carries them over, so changing one switch never flips the other.
+FEEDBACK_KEYS = ("share_feedback", "share_feedback_since", "share_feedback_by")
+
+
+def hub_shares_feedback() -> bool:
+    """Whether the manifest carries each event's feedback totals (2026-12-13).
+
+    Off unless the admin turns it on, unlike the listing itself: the answers
+    are the visitors', so passing on even their totals is a choice the
+    instance makes, never a default it inherits."""
+    _reload()
+    hub = (_cache["raw"] or {}).get("hub") or {}
+    return hub.get("share_feedback") is True
+
+
 def area_around(lat: float, lon: float) -> tuple:
     """A modest box around one place: about 450 km by 400 km."""
     return tuple(round(v, 2) for v in (max(-89.0, lat - 2.0), max(-179.0, lon - 3.0), min(89.0, lat + 2.0), min(179.0, lon + 3.0)))
@@ -438,10 +454,12 @@ def save(
     venue: Any = ...,
     hub_listed: Optional[bool] = None,
     pollen: Optional[str] = None,
+    share_feedback: Optional[bool] = None,
     by: str = "admin",
     note: str = "",
 ) -> Dict[str, Any]:
-    """``venue``, ``hub_listed`` and ``pollen`` left out keep what is saved."""
+    """``venue``, ``hub_listed``, ``pollen`` and ``share_feedback`` left out
+    keep what is saved."""
     previous = raw()
     allowed = [m for m in dict.fromkeys(allowed) if m in catalogue.models()]
     place = (previous or {}).get("venue") if venue is ... else _venue(venue)
@@ -458,7 +476,11 @@ def save(
         "sources": provider_sources.parse(sources_raw, "chain").to_dict(),
         "furcasters_may_switch": bool(furcasters_may_switch),
         "venue": place,
-        "hub": {"listed": listed, "since": old_hub.get("since") if old_hub.get("listed") == listed else now},
+        "hub": {
+            "listed": listed,
+            "since": old_hub.get("since") if old_hub.get("listed") == listed else now,
+            **_feedback_switch(old_hub, share_feedback, by, now),
+        },
         "pollen": _pollen_choice(pollen if pollen is not None else (previous or {}).get("pollen")),
         "set_at": now,
         "set_by": by,
@@ -486,7 +508,34 @@ def set_hub_listed(listed: bool, *, by: str = "admin") -> Dict[str, Any]:
     if old and bool(old.get("listed", True)) == bool(listed):
         return previous
     value = dict(previous)
-    value["hub"] = {"listed": bool(listed), "since": datetime.now(timezone.utc).isoformat(timespec="seconds"), "by": by}
+    value["hub"] = {
+        "listed": bool(listed), "since": datetime.now(timezone.utc).isoformat(timespec="seconds"), "by": by,
+        **{key: old[key] for key in FEEDBACK_KEYS if key in old},
+    }
+    content.set_meta(KEY, json.dumps(value, ensure_ascii=False))
+    _reload(force=True)
+    return value
+
+
+def _feedback_switch(old_hub: Dict[str, Any], share: Optional[bool], by: str, now: str) -> Dict[str, Any]:
+    """The feedback switch as ``hub`` keeps it: None keeps what is saved
+    (off if nothing is); a change records when and by whom."""
+    was = old_hub.get("share_feedback") is True
+    if share is None or bool(share) == was:
+        return {key: old_hub[key] for key in FEEDBACK_KEYS if key in old_hub} or {"share_feedback": False}
+    return {"share_feedback": bool(share), "share_feedback_since": now, "share_feedback_by": by}
+
+
+def set_share_feedback(share: bool, *, by: str = "admin") -> Dict[str, Any]:
+    """Only the feedback switch (2026-12-13): the listing, area, models and
+    venue stay as they are, set up or not."""
+    previous = raw() or {}
+    old = previous.get("hub") or {}
+    if "share_feedback" in old and (old["share_feedback"] is True) == bool(share):
+        return previous
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    value = dict(previous)
+    value["hub"] = {**old, **_feedback_switch(old, bool(share), by, now)}
     content.set_meta(KEY, json.dumps(value, ensure_ascii=False))
     _reload(force=True)
     return value
@@ -515,6 +564,8 @@ def undo(index: int, *, by: str) -> Dict[str, Any]:
     if not 0 <= index < len(entries) or not entries[index].get("before"):
         raise InstanceError("There is no earlier setting to put back.")
     before = entries[index]["before"]
+    # share_feedback is left out: whether visitors' totals leave this
+    # instance is consent, changed by its own switch, never by an undo.
     return save(
         [list(box) for box in areas_of(before)],
         before.get("allowed") or [],

@@ -15,7 +15,7 @@ is what it reads and writes:
 * **Health** -- Open-Meteo's free tier against what this instance sends, the
   native worker, the long-range refresher, the database, the logins.
 * **Furcasters** -- their shared password, and their warnings.
-* **Feedback** -- likes and dislikes of the forecasts (``app/feedback.py``).
+* **Feedback** -- how happy people were with the forecasts (``app/feedback.py``).
 
 Only from the home network unless ``admin.lan_only`` is off (``app/auth.py``).
 Until an admin password exists, the first visit from the home network sets
@@ -502,6 +502,8 @@ class InstanceIn(BaseModel):
     hub_listed: Optional[bool] = None
     #: auto, dwd, cams or off (2026-11-29). None keeps what is saved.
     pollen: Optional[str] = Field(default=None, max_length=8)
+    #: Feedback totals for the hub (2026-12-13): off unless True. None keeps it.
+    share_feedback: Optional[bool] = None
 
     def boxes(self) -> List[List[float]]:
         if self.areas:
@@ -563,7 +565,8 @@ def review_instance(body: InstanceIn, _role: str = Depends(_admin)) -> Response:
 def save_instance(body: InstanceIn, _role: str = Depends(_admin)) -> Response:
     try:
         instance.save(body.boxes(), body.allowed, body.sources, furcasters_may_switch=body.furcasters_may_switch,
-                      venue=body.venue, hub_listed=body.hub_listed, pollen=body.pollen, by="admin", note=body.note)
+                      venue=body.venue, hub_listed=body.hub_listed, pollen=body.pollen,
+                      share_feedback=body.share_feedback, by="admin", note=body.note)
     except (instance.InstanceError, ModelError) as exc:
         raise HTTPException(422, str(exc)) from None
     return _no_store(_instance_payload())
@@ -579,7 +582,10 @@ def undo_instance(index: int, _role: str = Depends(_admin)) -> Response:
 
 
 class HubLinkIn(BaseModel):
-    listed: bool
+    #: Each switch on its own: one left out (None) stays as it is.
+    listed: Optional[bool] = None
+    #: Feedback totals in the manifest (2026-12-13), off by default.
+    share_feedback: Optional[bool] = None
 
 
 @router.get("/hublink")
@@ -590,7 +596,10 @@ def get_hublink(check: bool = Query(False), _role: str = Depends(_admin)) -> Res
 
 @router.put("/hublink")
 def put_hublink(body: HubLinkIn, _role: str = Depends(_admin)) -> Response:
-    instance.set_hub_listed(body.listed, by="admin")
+    if body.listed is not None:
+        instance.set_hub_listed(body.listed, by="admin")
+    if body.share_feedback is not None:
+        instance.set_share_feedback(body.share_feedback, by="admin")
     return _no_store(hublink.status())
 
 
@@ -862,7 +871,27 @@ def delete_furcaster_warning(warning_id: str, _role: str = Depends(_admin)) -> R
 
 @router.get("/feedback")
 def feedback_overview(_role: str = Depends(_admin)) -> Response:
-    return _no_store({"events": content.feedback_counts(), "texts": content.feedback_texts()})
+    # "summary": the slider's count, average and spread per event (2026-12-13);
+    # "events" is the older happy / not happy count the tab showed before.
+    # "hub": on a hub, the totals the instances it reads share, to set beside
+    # the own; "share_feedback": whether this instance's totals go to the hub.
+    return _no_store({
+        "summary": content.feedback_summary(),
+        "events": content.feedback_counts(),
+        "texts": content.feedback_texts(),
+        "share_feedback": instance.hub_shares_feedback(),
+        "hub_enabled": settings.hub.enabled,
+        "hub": _hub_feedback(),
+    })
+
+
+def _hub_feedback() -> List[Dict[str, Any]]:
+    """The instances' feedback totals, on a hub only (app/federation.py)."""
+    if not settings.hub.enabled:
+        return []
+    from app import federation  # noqa: PLC0415
+
+    return federation.feedback_for_admin()
 
 
 @router.delete("/feedback/{vote_id}")

@@ -8,17 +8,25 @@ Feedback tab, ``content.feedback_summary()`` per event.
 
 An answer is kept under a random id the browser makes up, so changing one's
 mind replaces it. No address is stored, nor anything else about who sent it.
+
+If the admin shares feedback with the hub (2026-12-13, off by default),
+``/api/v1/manifest`` carries ``hub_totals()``: per event the totals and
+nothing else, and only from ``SHARE_FLOOR`` answers on.
 """
 
 from __future__ import annotations
 
+import logging
 import sqlite3
-from typing import Literal, Optional
+from datetime import datetime, timezone
+from typing import Any, Dict, Literal, Optional
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field, StrictInt, model_validator
 
 from app import content, events, ratelimit
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(include_in_schema=False)
 
@@ -59,3 +67,40 @@ def send(body: Answer, request: Request) -> Response:
     except (content.ContentError, sqlite3.Error) as exc:
         raise HTTPException(status_code=503, detail="Could not save this right now") from exc
     return Response(status_code=204)
+
+
+# ---------------------------------------------------------------- for the hub (2026-12-13)
+
+#: The fewest answers an event needs before its totals leave this instance.
+#: Below it a total can point at a person: "two answers, both 1" from a small
+#: meet is two people someone may know. The hub checks it again on its side.
+SHARE_FLOOR = 5
+
+
+def hub_totals() -> Dict[str, Dict[str, Any]]:
+    """Per event slug, what the Weatherfur hub may read when the admin shares
+    feedback: how many answered, their average (one decimal), how many gave
+    each of 1 to 5, and the day of the newest answer. Never the words, the
+    ids or the times of single answers. Events under SHARE_FLOOR are left out."""
+    try:
+        summaries = content.feedback_summary()
+    except (content.ContentError, sqlite3.Error) as exc:
+        # The manifest still answers; it just carries no feedback this time.
+        logger.warning("feedback totals for the hub unreadable: %s", exc)
+        return {}
+    out: Dict[str, Dict[str, Any]] = {}
+    for summary in summaries:
+        spread = {str(n): int(summary["distribution"][str(n)]) for n in range(content.HAPPY_MIN, content.HAPPY_MAX + 1)}
+        count = sum(spread.values())
+        if count < SHARE_FLOOR:
+            continue
+        total = sum(int(score) * n for score, n in spread.items())
+        out[summary["event"]] = {
+            "count": count,
+            # From the spread, not the summary's two decimals: rounding twice
+            # (3.249 -> 3.25 -> 3.3) would drift from what the spread says.
+            "average": round(total / count, 1),
+            "distribution": spread,
+            "updated": datetime.fromtimestamp(summary["last"], timezone.utc).date().isoformat(),
+        }
+    return out
