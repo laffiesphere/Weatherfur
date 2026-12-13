@@ -60,6 +60,7 @@ const SHELL = [
   '/lightning.js',
   '/minimaps.js',
   '/feedback.js',
+  '/feedback.css',
   '/regimes.js',
   '/vendor/basemap/l0.json',
   '/chart.js',
