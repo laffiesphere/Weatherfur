@@ -77,3 +77,13 @@ static/ab.js with a dated line in the "Settled" comment above it (see the earlie
 - Allergies: in the left menu, several types, a note beside Simple | Details, the FSI takes pollen into account, shown in the detailed forecast.
 - Guide: warnings explained without assuming DWD knowledge: official warnings + furcasters, which regions have them and which not yet.
 - Model maps: smooth clouds (no hard 0/8 edge), composite "Overview" map.
+
+## Round 4 requests (owner, 2026-12-13)
+1. Event simple view: morning / afternoon / evening temperatures, each with its FSI.
+2. "Forecast for Sun 15" note: move it next to a new clock on the page.
+3. The FSI card ("Excellent – Perfect suiting conditions"): rework with custom texts that fit the weather.
+4. Mascot image/animation placeholder: a bit larger.
+5. New page to suggest fanart: owner-managed reference image(s); artists add their info/socials and can change them later with a token (remind them to keep it; Discord contact if lost).
+6. Admin panel and staff panel (furcaster desk): rework entirely, in the clean style.
+7. Feedback: a slider for how happy they were.
+Before 6: the warnings worktree (~/Weatherfur-warnings, furcaster warning cards + /furcasters page) is merged into clean.
