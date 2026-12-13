@@ -882,8 +882,16 @@ def display() -> FileResponse:
 ADMIN_UI = Path(__file__).resolve().parent / "admin_ui"
 #: The admin's own files: the request only picks one of these fixed paths.
 ADMIN_ASSETS = {
-    "admin.js": (ADMIN_UI / "admin.js", "text/javascript"),
+    "admin.js": (ADMIN_UI / "admin.js", "text/javascript"),  # unused since 2026-12-13
     "admin.css": (ADMIN_UI / "admin.css", "text/css"),
+    # One script per part of the admin (clean round 2026-12-13).
+    "admin-core.js": (ADMIN_UI / "admin-core.js", "text/javascript"),
+    "admin-events.js": (ADMIN_UI / "admin-events.js", "text/javascript"),
+    "admin-models.js": (ADMIN_UI / "admin-models.js", "text/javascript"),
+    "admin-maps.js": (ADMIN_UI / "admin-maps.js", "text/javascript"),
+    "admin-stations.js": (ADMIN_UI / "admin-stations.js", "text/javascript"),
+    "admin-people.js": (ADMIN_UI / "admin-people.js", "text/javascript"),
+    "admin-system.js": (ADMIN_UI / "admin-system.js", "text/javascript"),
 }
 
 

@@ -1,4 +1,8 @@
-/* The admin (phase 2, 2026-11-21; overhauled the same day): events, stations,
+/* UNUSED since 2026-12-13 (clean round): admin.html now loads admin-core.js
+   and one admin-*.js file per section, cut from this file (docs/ADMIN-AUDIT.md).
+   Kept for reference, as the project keeps replaced files.
+
+   The admin (phase 2, 2026-11-21; overhauled the same day): events, stations,
    health, furcasters; on a hub also the instances it lists (phase 3).
 
    Reads and writes /admin/api (app/admin.py). Every write carries the header
