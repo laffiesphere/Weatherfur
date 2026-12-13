@@ -246,7 +246,7 @@ html:has(body.home) {
 .feat-logo img { width: 100%; height: 100%; object-fit: contain; }
 .feat-logo.is-date { line-height: 1.05; align-content: center; }
 .feat-logo.is-date b { font-size: 1.3rem; color: var(--text-strong); }
-.feat-logo.is-date span { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; color: var(--muted); }
+.feat-logo.is-date span { font-size: 0.7rem; font-weight: 700; color: var(--muted); }
 .feat-title { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.5rem; margin: 0; font-size: clamp(1.25rem, 1.8vw, 1.6rem); line-height: 1.15; }
 .feat-title a { color: var(--text-strong); text-decoration: none; }
 .feat-title a:hover { text-decoration: underline; }
@@ -302,7 +302,7 @@ html:has(body.home) {
   font-size: 0.74rem;
   font-weight: 800;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
+  /* no capitals (clean round) */
   color: var(--muted);
 }
 /* The days share the width equally, the travel days a little lower. */
@@ -332,7 +332,7 @@ html:has(body.home) {
 .feat-hours .role-arrival .feat-pill,
 .feat-hours .role-departure .feat-pill { opacity: 0.72; }
 .feat-keys { display: grid; gap: 0.25rem; justify-items: start; padding-right: 0.15rem; }
-.feat-keys span { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); line-height: 1; }
+.feat-keys span { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.06em; color: var(--muted); line-height: 1; }
 .feat-keys span:nth-child(1) { height: 0.74rem; }
 .feat-keys span:nth-child(2) { height: 1.15rem; display: flex; align-items: center; }
 .feat-keys span:nth-child(3) { height: 0.6rem; display: flex; align-items: center; }
@@ -369,7 +369,7 @@ html:has(body.home) {
   font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.16em;
-  text-transform: uppercase;
+  /* no capitals (clean round) */
   color: var(--accent);
 }
 .home-head h2 {
@@ -558,7 +558,7 @@ html:has(body.home) {
   font-size: 0.66rem;
   font-weight: 800;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
+  /* no capitals (clean round) */
   color: var(--muted);
   text-align: right;
 }
@@ -762,7 +762,7 @@ html:has(body.home) {
   font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.16em;
-  text-transform: uppercase;
+  /* no capitals (clean round) */
   color: var(--muted);
 }
 .ahead-count.is-day b {
@@ -1036,7 +1036,7 @@ html:has(body.home) {
   border: 1px solid rgb(255 255 255 / 12%);
   font-size: calc(0.7 * var(--u));
 }
-.tcg-type b { letter-spacing: 0.06em; text-transform: uppercase; }
+.tcg-type b { letter-spacing: 0.06em; }
 .tcg-type span { color: #8a94a2; }
 .tcg-text {
   display: grid;
@@ -1219,7 +1219,7 @@ html:has(body.home) {
   font-size: 0.9rem;
   font-weight: 800;
   letter-spacing: 0.18em;
-  text-transform: uppercase;
+  /* no capitals (clean round) */
   color: var(--muted);
 }
 .trust-viewport {
@@ -1505,7 +1505,7 @@ canvas[hidden] { display: none; }
 }
 .sm-pop.is-left { --px: calc(-100% - 1rem); }
 .sm-pop.is-up { --py: calc(-100% + 0.8rem); }
-.sm-pop-city { margin: 0 0 0.3rem; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.sm-pop-city { margin: 0 0 0.3rem; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.1em; color: var(--muted); }
 .sm-pop ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
 .sm-pop li { display: grid; }
 .sm-pop a { color: var(--text-strong); font-weight: 700; text-decoration: none; }
@@ -1956,7 +1956,7 @@ canvas[hidden] { display: none; }
   font-size: 0.64rem;
   font-weight: 800;
   letter-spacing: 0.12em;
-  text-transform: uppercase;
+  /* no capitals (clean round) */
   white-space: nowrap;
   text-decoration: none;
   --ink-off: color-mix(in srgb, var(--muted) 72%, transparent);
@@ -2063,7 +2063,7 @@ canvas[hidden] { display: none; }
   font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.06em;
-  text-transform: uppercase;
+  /* no capitals (clean round) */
   color: var(--muted);
 }
 .feat-fact dd { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 0.5rem; min-width: 0; }
@@ -2608,7 +2608,7 @@ canvas[hidden] { display: none; }
 }
 .myth-card.is-myth { background: transparent; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 22%, transparent); border: 0; outline: 2px dashed color-mix(in srgb, var(--text) 18%, transparent); outline-offset: -2px; }
 .myth-card figcaption { display: grid; gap: 0.35rem; font-size: 0.95rem; line-height: 1.45; color: var(--text); }
-.myth-tag { font-size: 0.74rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.myth-tag { font-size: 0.74rem; font-weight: 800; letter-spacing: 0.08em; color: var(--muted); }
 .myth-card.is-myth .myth-tag { text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: color-mix(in srgb, #e11d48 70%, transparent); }
 .myth-card.is-fact .myth-tag { color: var(--accent); }
 .myth-shape { display: block; width: 100%; height: 4.6rem; }
@@ -2645,7 +2645,7 @@ canvas[hidden] { display: none; }
   font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.06em;
-  text-transform: uppercase;
+  /* no capitals (clean round) */
   color: var(--muted);
   opacity: calc(1 - var(--f) * 2.2);
   pointer-events: none;
@@ -2732,3 +2732,115 @@ canvas[hidden] { display: none; }
   .feat .fw-row { grid-template-columns: 4.4rem 2rem minmax(4rem, 1fr) 4rem 3.9rem; gap: 0.5rem; }
 }
 @media (min-width: 1261px) { .feat .fw-sky.is-typical .fw-sky-rain { font-size: 1.12rem; } }
+
+/* ======================================================================
+   Clean round (2026-12-13), the front page
+   ====================================================================== */
+
+/* No capital-letter labels anywhere on the front page, including the ones
+   the shared style.css draws inside the card. */
+.home .hero *, .home .home-main * { text-transform: none; }
+
+/* Night: areas part by a slightly different surface, not by a line. */
+:root:not([data-theme='light']) .home .card { border-color: transparent; box-shadow: none; }
+:root:not([data-theme='light']) .home .fw-row { border-color: transparent; }
+
+/* ---------- First screen: the line, then the card, centred ----------
+   One column; the whole first screen is the line and the card, the rest
+   comes after a scroll. "Everything (before)" in the A/B keeps the old
+   hero with the partners on the first screen. */
+.home .hero-grid { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 0.9rem; }
+.home .hero-intro { text-align: center; }
+.home .hero-title {
+  font-size: clamp(1.25rem, 1.9vw, 1.75rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+.home .hero .feat { width: min(100%, 1180px); }
+@media (min-width: 1000px) and (min-height: 560px) {
+  :root:not([data-ab-front-below='all']) .home .hero { min-height: 0; }
+  :root:not([data-ab-front-below='all']) .home .hero-grid {
+    min-height: calc(100svh - var(--topbar-h, 3.6rem));
+    margin: 0;
+    padding-block: 1rem 2.5rem;
+    align-content: center;
+  }
+}
+@media (max-width: 759px) {
+  .home .hero-title { font-size: 1.2rem; }
+}
+
+/* ---------- The con's days (overview.js, conDays) ---------- */
+.con-days { display: grid; gap: 0.5rem; margin-top: 0.2rem; }
+.con-days-lead { margin: 0; font-size: 0.9rem; font-weight: 700; color: var(--muted); }
+.con-days-list { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.4rem; }
+.con-day { display: grid; justify-items: center; align-content: start; gap: 0.25rem; text-align: center; min-width: 0; }
+.con-day-name { font-size: 0.85rem; font-weight: 700; color: var(--text); white-space: nowrap; }
+.con-day-sky { font-size: 1.7rem; line-height: 1; min-height: 1.7rem; }
+.con-day-temp { display: flex; gap: 0.3rem; align-items: baseline; min-height: 1.2rem; font-variant-numeric: tabular-nums; }
+.con-day-temp b { color: var(--text-strong); font-size: 0.95rem; }
+.con-day-temp small { color: var(--muted); font-size: 0.82rem; }
+.con-day-suit {
+  display: inline-block;
+  min-width: 2.6rem;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  background: var(--c, var(--surface-2));
+  color: var(--c-ink, var(--muted));
+}
+.con-day.is-over { opacity: 0.45; }
+.con-day.is-blank .con-day-name { color: var(--muted); }
+
+/* Tiles: each day a soft tile; today a stronger one. */
+.con-days.is-tiles .con-day { padding: 0.6rem 0.3rem 0.65rem; border-radius: var(--radius-small); background: var(--inset); }
+.con-days.is-tiles .con-day.is-today { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.con-days.is-tiles .con-day.is-today .con-day-name { color: var(--text-strong); }
+
+/* Bar: one thin coloured bar across the con, the days named under it. */
+.con-days.is-bar .con-days-list { gap: 2px; }
+.con-days.is-bar .con-day { gap: 0.3rem; }
+.con-days.is-bar .con-day-suit {
+  justify-self: stretch;
+  min-width: 0;
+  height: 0.55rem;
+  padding: 0;
+  border-radius: 0;
+  font-size: 0;
+}
+.con-days.is-bar .con-day:first-child .con-day-suit { border-radius: 999px 0 0 999px; }
+.con-days.is-bar .con-day:last-child .con-day-suit { border-radius: 0 999px 999px 0; }
+.con-days.is-bar .con-day.is-today .con-day-suit { box-shadow: 0 0 0 2px var(--text-strong); position: relative; z-index: 1; }
+.con-days.is-bar .con-day.is-today .con-day-name { color: var(--accent); }
+.con-days.is-bar .con-day-sky { font-size: 1.4rem; min-height: 1.4rem; }
+@media (max-width: 759px) {
+  .con-days-list { gap: 0.25rem; }
+  .con-day-name { font-size: 0.74rem; }
+  .con-day-sky { font-size: 1.3rem; min-height: 1.3rem; }
+  .con-day-temp { flex-direction: column; gap: 0; align-items: center; }
+  .con-day-suit { min-width: 0; font-size: 0.74rem; padding-inline: 0.3rem; }
+  .con-days.is-tiles .con-day { padding-inline: 0.1rem; }
+}
+
+/* ---------- Below the fold (A/B front-below) ----------
+   short: the events and one short part for organisers.
+   more:  the partners and the furcasters too.
+   all:   the page as it was (the explaining parts on show). */
+:root[data-ab-front-below='short'] .home .trust,
+:root[data-ab-front-below='short'] .home #furcasters,
+:root:not([data-ab-front-below='all']) .home #how,
+:root:not([data-ab-front-below='all']) .home #ahead,
+:root:not([data-ab-front-below='all']) .home #home-more,
+:root:not([data-ab-front-below='all']) .home .scroll-cue,
+:root:not([data-ab-front-below='all']) .home .run-facts { display: none; }
+/* The phone folds the explaining parts under a button; with them gone
+   there is nothing left to fold. */
+:root[data-ab-front-below='short'] .home-main.is-folded > #run,
+:root[data-ab-front-below='more'] .home-main.is-folded > #run,
+:root[data-ab-front-below='more'] .home-main.is-folded > #furcasters { display: block; }
+:root:not([data-ab-front-below='all']) .home .home-part { min-height: 0; }
+:root:not([data-ab-front-below='all']) .home #events { padding-top: 2rem; }
+:root:not([data-ab-front-below='all']) .home #run { padding-block: 3rem 4rem; }

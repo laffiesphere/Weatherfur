@@ -326,8 +326,7 @@ a { color: var(--link); }
   margin: 0 0 0.25rem;
   font-size: 0.8rem;
   font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  letter-spacing: 0;
   color: var(--eyebrow);
 }
 .place svg { width: 0.95rem; height: 0.95rem; fill: currentColor; flex: none; }
@@ -564,8 +563,7 @@ a { color: var(--link); }
   margin-right: 0.15rem;
   font-size: 0.72rem;
   font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0;
   opacity: 0.72;
 }
 .fsi-costs .cost {
@@ -597,8 +595,7 @@ a { color: var(--link); }
   margin: 1.1rem 0 0.35rem;
   font-size: 0.72rem;
   font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0;
   opacity: 0.72;
 }
 
@@ -628,8 +625,7 @@ a { color: var(--link); }
 .weights figcaption {
   font-size: 0.72rem;
   font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0;
   opacity: 0.75;
 }
 
@@ -924,7 +920,7 @@ a { color: var(--link); }
 .now { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 0.9rem 1rem; }
 /* German compounds run long -- "Feuchtkugeltemperatur" is one 21-letter word in
    an 8rem column. The label carries a soft hyphen; this is the backstop. */
-.now .item .k { font-size: 0.74rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); overflow-wrap: break-word; }
+.now .item .k { font-size: 0.74rem; font-weight: 800; letter-spacing: 0; color: var(--muted); overflow-wrap: break-word; }
 .now .item .v { font-family: var(--font-display); font-size: 1.3rem; font-weight: 500; }
 
 /* Sits in the run of the label rather than beside it, so a long German
@@ -1044,7 +1040,7 @@ a { color: var(--link); }
   text-overflow: ellipsis;
 }
 .day .when .name .short { display: none; }
-.day .when .date { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.7rem; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; }
+.day .when .date { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.7rem; font-weight: 800; color: var(--muted); letter-spacing: 0; }
 .day .sky { grid-area: sky; font-size: 1.45rem; line-height: 1; text-align: center; }
 .day .day-pill { grid-area: pill; height: 14px; }
 .day .rain {
@@ -1202,7 +1198,7 @@ a { color: var(--link); }
   box-shadow: none;
 }
 .map-credit .leaflet-control-attribution:empty { display: none; }
-.map-credit-label { font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.66rem; }
+.map-credit-label { font-weight: 700; letter-spacing: 0; font-size: 0.74rem; }
 .map-credit a { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }
 .map-credit a:hover { color: var(--text); }
 .map-credit-more { margin-left: auto; }
@@ -1474,7 +1470,7 @@ a { color: var(--link); }
 .mp-block { min-width: 0; }
 .mp-head {
   margin: 0 0 0.3rem; padding-bottom: 0.15rem; border-bottom: 1px solid var(--glass-edge);
-  font-size: 0.66rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted);
+  font-size: 0.74rem; font-weight: 800; letter-spacing: 0; color: var(--muted);
 }
 .mp-models { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.3rem, 1fr)); gap: 0.25rem; }
 .mp .mp-model {
@@ -1945,7 +1941,7 @@ a { color: var(--link); }
 }
 .fc-warning.is-active { border-style: solid; }
 .fc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; margin: 0; }
-.fc-level { font-size: 0.78rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-strong); }
+.fc-level { font-size: 0.78rem; font-weight: 800; letter-spacing: 0; color: var(--text-strong); }
 .fc-title { margin: 0.35rem 0 0; color: var(--text-strong); font-size: 1.02rem; font-weight: 800; }
 .fc-from {
   margin-left: auto;
@@ -2132,8 +2128,7 @@ a { color: var(--link); }
 }
 .docs-table th {
   font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0;
   color: var(--muted);
   white-space: nowrap;
 }
@@ -2167,8 +2162,7 @@ a { color: var(--link); }
   padding: 0 0.35rem;
   font-size: 0.72rem;
   font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0;
   color: var(--eyebrow);
 }
 .builder .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.6rem 0.8rem; margin-top: 0.55rem; }
@@ -2385,8 +2379,7 @@ a { color: var(--link); }
   border-top: 1px solid var(--glass-edge);
   font-size: 0.68rem;
   font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0;
   color: var(--muted);
 }
 .nav-note { grid-column: 3; font-size: 0.76rem; font-weight: 600; color: var(--muted); white-space: nowrap; }
@@ -2397,8 +2390,7 @@ a { color: var(--link); }
   margin: 0.2rem 0.65rem 0.25rem;
   font-size: 0.7rem;
   font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0;
   color: var(--muted);
 }
 .nav-group.is-staff .nav-group-head { color: var(--notice); }
@@ -2604,7 +2596,7 @@ a { color: var(--link); }
   gap: 0.25rem;
   padding: 1rem 0.8rem;
 }
-.fw-main .fw-main-score small { font-size: 0.76rem; letter-spacing: 0.12em; }
+.fw-main .fw-main-score small { font-size: 0.76rem; letter-spacing: 0; }
 .fw-main .fw-main-score b { font-size: 4.4rem; line-height: 0.95; letter-spacing: -0.02em; }
 .fw-main .fw-main-score span { font-size: 1.12rem; }
 
@@ -2627,7 +2619,7 @@ a { color: var(--link); }
   border-radius: var(--radius-small, 12px);
   background: var(--inset);
 }
-.fw-main .fw-main-facts dt { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.fw-main .fw-main-facts dt { font-size: 0.68rem; font-weight: 800; letter-spacing: 0; color: var(--muted); }
 .fw-main .fw-main-facts dd { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.05rem 0.5rem; min-width: 0; }
 .fw-main .fw-main-facts dd > b { font-size: 1.02rem; line-height: 1.25; color: var(--text-strong); }
 .fw-main .fw-main-facts dd > span { font-size: 0.78rem; color: var(--muted); }
@@ -2649,8 +2641,7 @@ a { color: var(--link); }
 .fw-row-when small {
   font-size: 0.6rem;
   font-weight: 800;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  letter-spacing: 0;
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;

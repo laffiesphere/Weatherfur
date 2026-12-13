@@ -46,6 +46,33 @@ window.FW_AB = (function () {
   // weeks ahead" strip kept as the bowtie with the climate in orange
   // before the crystal ball.
   const EXPERIMENTS = [
+    // Clean round 2026-12-13 (theme.css): in the night, are boxes told apart
+    // by a step in tone only, or by the old thin light edge as well?
+    { key: 'edges', group: 'Design', label: 'Night: box edges',
+      options: [['tone', 'Tone step, no lines'], ['lines', 'Thin lines (old)']] },
+    // Event page, simple view (clean round 2026-12-13, docs/CLEAN-ROUND.md).
+    // '/e/*' matches every event. Read by easy.css only.
+    { key: 'ev-controls', group: 'Event page', label: 'Simple view controls', pages: ['/e/*'],
+      options: [['two', 'Suit + Details'], ['tabs', 'Suit + Details + tabs']] },
+    { key: 'ev-time', group: 'Event page', label: 'Simple view: time', pages: ['/e/*'],
+      options: [['days', 'Day list'], ['hours', 'Hour row'], ['both', 'Both']] },
+    { key: 'ev-maps', group: 'Event page', label: 'Simple view: small maps', pages: ['/e/*'],
+      options: [['off', 'Hidden'], ['on', 'Shown']] },
+    { key: 'ev-details', group: 'Event page', label: 'Details control', pages: ['/e/*'],
+      options: [['toggle', 'One button'], ['pair', 'Simple | Details']] },
+    // Copy round 2026-12-13 (docs/COPY-AUDIT.md): taste calls on words.
+    // The guide's line under its title (guide.js reads it).
+    { key: 'tagline', group: 'Words', label: 'Tagline', pages: ['/guide'],
+      options: [['plain', 'For organisers + numbers'], ['suit', 'In suit or out'], ['ask', 'Can I go out in this?']] },
+    // How furry the 404 talks (notfound.js reads it).
+    { key: 'tone', group: 'Words', label: 'Tone', options: [['plain', 'Plain'], ['furry', 'A little furry']] },
+    // Clean round 2026-12-13, front page (overview.js conDays, home.css).
+    // The con's days on the featured card.
+    { key: 'front-days', group: 'Front page', label: 'Con days', pages: ['/'],
+      options: [['tiles', 'Row of day tiles'], ['bar', 'Thin bar'], ['rows', 'Rows (before)']] },
+    // How much of the page sits below the forecast.
+    { key: 'front-below', group: 'Front page', label: 'Below the fold', pages: ['/'],
+      options: [['short', 'Events + organisers'], ['more', '+ partners, furcasters'], ['all', 'Everything (before)']] },
   ];
   const PANEL_KEY = 'fw.ab';
   const root = document.documentElement;
@@ -98,7 +125,9 @@ window.FW_AB = (function () {
   }
 
   const here = location.pathname.replace(/\/+$/, '') || '/';
-  const shown = EXPERIMENTS.filter((exp) => !exp.pages || exp.pages.indexOf(here) !== -1);
+  // A page ending in '*' is a prefix: '/e/*' is every event page.
+  const onPage = (page) => (page.slice(-1) === '*' ? here.indexOf(page.slice(0, -1)) === 0 : page === here);
+  const shown = EXPERIMENTS.filter((exp) => !exp.pages || exp.pages.some(onPage));
   // Inside a frame (the widget in the builder's preview) the page around it
   // carries the panel; the frame only wears the choices.
   let framed = false;

@@ -1428,6 +1428,17 @@ function initViewSwitch() {
   syncViewSwitch();
 }
 
+/* The simple view has one row of controls (clean round 2026-12-13): the
+   suit on the left, "Details" on the right. So the view switch leaves its own
+   row above the tabs and joins the end of the tab row; its old row is then
+   empty and hidden. */
+function moveViewSwitch(tabRow) {
+  const pair = document.querySelector('#ev-viewrow .view-pair');
+  if (!pair || !tabRow) return;
+  tabRow.append(pair);
+  $('ev-viewrow').hidden = true;
+}
+
 function syncViewSwitch() {
   const page = document.querySelector('.page[data-page="home"]');
   if (page) page.classList.toggle('is-easy', easyView);
@@ -3765,6 +3776,7 @@ function initSuit() {
     if (!bar || !tabRow) return;
     tabRow.append(bar);
     if (figure) bar.after(figure);
+    moveViewSwitch(tabRow);
   };
   place();
   FW_SUIT.onChange(() => load());

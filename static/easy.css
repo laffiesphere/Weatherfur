@@ -573,3 +573,91 @@ button.source.is-picked::after { content: '✕'; margin-left: 0.1rem; font-weigh
   resize: vertical;
 }
 .feedback textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* ==========================================================================
+   Clean round, 2026-12-13 (docs/CLEAN-ROUND.md): the simple view on one
+   16:9 screen. It answers three things: the weather at the con, suit up or
+   not, what to bring. Controls: the suit (one tap) and "Details"; the A/B
+   picks on <html> (ab.js) decide the rest. Nothing here touches the
+   detailed view: every rule starts from .view-easy or .is-easy, except the
+   lines and capitals, which go everywhere on the event page.
+   ========================================================================== */
+
+/* ---------- One row of controls: suit left, "Details" right ---------- */
+
+/* app.js (moveViewSwitch) puts the view switch at the end of the tab row. */
+.ev-tabrow > .view-pair { margin-left: auto; }
+.ev-tabrow .suit-bar + .view-pair { margin-left: 0; }
+
+/* ev-details=toggle: one button, the view you are not in. Its label says
+   where it goes ("Details", or back to "Simple"). */
+html[data-ab-ev-details='toggle'] #view-switch > button.active { display: none; }
+html[data-ab-ev-details='toggle'] #view-switch { background: none; padding: 0; }
+html[data-ab-ev-details='toggle'] #view-switch > button {
+  padding: 0 1rem;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--text-strong);
+  border: 0;
+  box-shadow: none;
+}
+html[data-ab-ev-details='toggle'] .view-easy #view-switch > button::after { content: ' \203A'; }
+
+/* The tabs: the kiosk is for organisers, so never in the simple view; the
+   forecast and crystal ball tabs only when ev-controls=tabs. */
+.view-easy .ev-tabs #display-link { display: none; }
+html[data-ab-ev-controls='two'] .view-easy .ev-tabrow > .site-nav.ev-tabs { display: none; }
+
+/* The suit first, then: in the simple view it sits at the row's start. */
+.view-easy .ev-tabrow .suit-bar { margin-left: 0; order: -1; }
+/* Its parts one by one are detail: the outfit button goes. */
+.view-easy .ev-tabrow .suit-bar .suit-customise.suit-outfit-btn { display: none; }
+/* On a phone the three suits stay out (overview.css folds them behind the
+   outfit icon), so the choice is one tap there too. */
+@media (max-width: 759px) {
+  .view-easy .ev-tabrow { flex-wrap: nowrap; align-items: center; }
+  .view-easy .ev-tabrow .suit-bar .suit-presets {
+    display: inline-flex;
+    height: 2.2rem;
+    padding: 3px;
+    gap: 2px;
+    box-sizing: border-box;
+    border: 0;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+  }
+  .view-easy .ev-tabrow .suit-bar .suit-presets button { padding-inline: 0.65rem; font-size: 0.82rem; }
+}
+
+/* ---------- What the simple view leaves out ---------- */
+
+/* ev-time: the day list, the hour row, or both (the detailed view keeps
+   both). Only when the other one is there: before the con there are no
+   hours, and the days must not go too. */
+html[data-ab-ev-time='days'] .view-easy .ev-col-main:has(#days .day) #forecast-card { display: none; }
+html[data-ab-ev-time='hours'] .view-easy .ev-col-main:has(#forecast-card:not([hidden]) .easy-hour) #days-card { display: none; }
+/* ev-maps=off: the small maps lead to the detailed pages; they are below
+   the fold anyway. */
+html[data-ab-ev-maps='off'] .view-easy #mini-maps { display: none; }
+
+/* ---------- Tighter, to fit 16:9 ---------- */
+.view-easy .easy-day { padding: 0.55rem 1rem 0.65rem; }
+.view-easy .easy-part-sky { font-size: 2.2rem; }
+.view-easy .easy-day .day-pill { margin-top: 0.45rem; height: 8px; }
+.view-easy .days-card .days { gap: 0.45rem; }
+.view-easy .ev-tabrow { margin-top: 0.8rem; }
+
+/* ---------- No capitals, no lines between same-coloured areas ---------- */
+
+/* "13 Dec · day 1", "Sun": as written, not shouted. */
+.day .when .date, .easy-newday { text-transform: none; letter-spacing: 0; }
+.day .when .date { font-weight: 700; font-size: 0.76rem; }
+.easy-newday { font-size: 0.78rem; }
+/* Morning, afternoon, evening: space between them, no rules. */
+.easy-part + .easy-part { border-left: 0; }
+/* The band's words on the score colour: its own tone is the edge. */
+.fsi-card .fsi-text { border: 0; }
+/* Small maps: a tone, not a line. */
+.mini-map { border: 0; }
+a.mini-map:hover { border: 0; box-shadow: 0 0 0 2px var(--accent); }
+/* What to bring: each item on a slightly different tone, no outline. */
+.bring-item { border: 0; }

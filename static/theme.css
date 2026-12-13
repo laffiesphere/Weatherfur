@@ -20,6 +20,42 @@
    Loaded before style.css / overview.css / display.css / embed.css by every
    page. */
 
+/* ================= Design tokens (clean round 2026-12-13) =================
+   The small set every page should build on. Use these, not raw colours.
+
+   Surfaces -- areas are told apart by tone, not by lines. Each step is a few
+   percent lighter than the one under it (night) or whiter (day), so a box
+   reads as a box without a border drawing a bright edge round it.
+     --surface-0  the page itself
+     --surface-1  a card on the page
+     --surface-2  something inside a card (a tile, a control, a day row)
+     --surface-3  hover / pressed state of a surface-2 thing
+   Text -- three weights of ink, nothing else.
+     --text-strong  headings, numbers that matter
+     --text         body copy
+     --muted        labels, footnotes (still >= 4.5:1 on surface-1)
+   Accent -- one blue for links, the active tab and focus. The index colours
+     (green to pink) come from the server and are the only loud colours.
+   Lines -- --line is for things that need an edge to work: inputs, focus
+     rings, dividers inside a table. Cards never take one in the night.
+   Radius -- --radius (cards), --radius-small (tiles, buttons), 999px pills.
+   Spacing -- a 4 px based scale; gaps between cards use --space-4 or more,
+     so space (not a rule) separates sections. */
+:root {
+  --surface-0: var(--n-950);
+  --surface-1: var(--n-900);
+  --surface-2: var(--n-800);
+  --surface-3: var(--n-700);
+  --line: var(--n-600);
+  --focus: var(--accent);
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+}
+
 :root {
   /* Dark by design, as before: the index colours were chosen to glow on dark.
      Declared, so native controls (menus, checkboxes, scrollbars) match. */
@@ -206,4 +242,33 @@ html { background: var(--backdrop-base); }
 :root[data-theme='light'],
 :root[data-theme='light'] body {
   background: linear-gradient(180deg, #8fb6e6 0%, #b3cdec 45%, #d6e6f6 100%) fixed;
+}
+
+/* ---------- Night without lines (clean round 2026-12-13) ----------
+   The owner: no light edges round boxes that share the page's colour. In the
+   night every border built on --glass-edge goes away and the cards step up
+   in tone instead (a touch lighter than before, so the step is visible).
+   A/B "edges": tone (default) or lines (the old look) -- see static/ab.js. */
+:root:not([data-theme='light']):not([data-ab-edges='lines']) {
+  --n-900: #161b22;   /* surface-1, was #13171d: the card needs a clear step */
+  --n-850: #1b2129;
+  --n-800: #212833;   /* surface-2 */
+  --glass-edge: transparent;
+  --border: transparent;
+}
+/* Inputs and toggles keep an edge: without one a text field is invisible. */
+:root:not([data-theme='light']) :is(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']), select, textarea) {
+  border-color: var(--line);
+}
+/* Night: the FSI tile and day rows sit on tone alone, no coloured ring. */
+:root:not([data-theme='light']):not([data-ab-edges='lines']) .lr-s-tile,
+:root:not([data-theme='light']):not([data-ab-edges='lines']) .feat-score.is-soft {
+  box-shadow: none;
+}
+:root:not([data-theme='light']):not([data-ab-edges='lines']) .day,
+:root:not([data-theme='light']):not([data-ab-edges='lines']) .day.is-open {
+  border-color: transparent;
+}
+:root:not([data-theme='light']):not([data-ab-edges='lines']) .fsi-cond {
+  border-color: transparent;
 }

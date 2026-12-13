@@ -67,6 +67,11 @@
 
   /* ---------- what the bar lists ---------- */
 
+  /** The guide holds both languages; its sections are named en-… / de-…. */
+  function guideLang() {
+    return lang() === 'de' ? 'de' : 'en';
+  }
+
   function groups(data) {
     const events = (data && data.events) || [];
     const list = [
@@ -77,8 +82,10 @@
           byKind(events)
         ),
       },
-      { key: 'how', label: S('how'), href: onHome ? '#how' : '/#how' },
-      { key: 'furcasters', label: S('furcasters'), href: onHome ? '#furcasters' : '/#furcasters' },
+      // The front page hides "How it works" and the furcasters by default now
+      // (A/B front-below), so both point at the guide, where they always show.
+      { key: 'how', label: S('how'), href: `/guide#${guideLang()}-how`, current: false },
+      { key: 'furcasters', label: S('furcasters'), href: `/guide#${guideLang()}-furcasters` },
       { key: 'climate', label: S('climate'), href: '/climate', climate: true, current: path === '/climate' },
       {
         key: 'organisers',
