@@ -3,6 +3,9 @@
 The frontend owns its own static labels; this module covers the text that is
 generated from data -- index bands, score reasoning, weather codes and warning
 types -- so a language switch only needs one round trip to ``/api/summary``.
+
+The verdicts (a headline and a line that fit the weather) keep their English
+and German side by side in their own phrase book: app/verdict.py, PHRASES.
 """
 
 from __future__ import annotations

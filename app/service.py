@@ -15,7 +15,7 @@ from functools import lru_cache
 from typing import Any, Dict, List, Optional, Tuple
 from zoneinfo import ZoneInfo
 
-from app import allergy, fsi, measurements, profiles
+from app import allergy, fsi, measurements, profiles, verdict
 from app.config import settings
 from app.dwd import mosmix, observations, pollen, radar
 from app import observing
@@ -297,13 +297,20 @@ def _daily_summary(
     lang: str = "en",
     tz: Optional[ZoneInfo] = None,
     pollen_at: Optional[Any] = None,
+    *,
+    series: Optional[List[Dict[str, Any]]] = None,
+    profile: Optional[SuitProfile] = None,
+    seed: str = "",
 ) -> List[Dict[str, Any]]:
     """Group the hourly forecast into per-day cards.
 
     Daytime figures (07:00-22:00 local) drive the fursuiting numbers, because
     that is when anyone is actually outside in suit. With an allergy
     (``pollen_at``, app/allergy.Loads.at) each day also says its worst pollen.
+    With the scored ``series`` each day also gets its words (app/verdict.py):
+    a verdict for the hours still ahead, and its morning, afternoon and evening.
     """
+    scored_hours = {entry["time"]: entry for entry in series or []}
     tz = tz or _local_tz()
     now = hour_now()
     by_day: Dict[str, List[WeatherPoint]] = {}
@@ -408,6 +415,12 @@ def _daily_summary(
                 "fsi_avg": _mean([score for _, score in scored]),
             }
         )
+        if series is not None:
+            # In words: the rest of the day as its row is scored, and its parts.
+            ahead_hours = [scored_hours[p.time.isoformat()] for p, _score in scored]
+            day_hours = [scored_hours[p.time.isoformat()] for p in day_points if p.time.isoformat() in scored_hours]
+            days[-1]["verdict"] = verdict.for_hours(ahead_hours, lang, profile, tz, seed, "day")
+            days[-1]["day_parts"] = verdict.day_parts(day_hours, lang, profile, tz, seed)
         if pollen_at is not None:
             loads = [load for load in (pollen_at(p.time) for p in day_points) if load]
             worst = min(loads, key=lambda load: load["score"], default=None)
@@ -867,6 +880,12 @@ def build_summary(
         if current_point
         else None
     )
+    # The score in words that fit this hour's weather (app/verdict.py), next to
+    # the band's fixed advice, which stays as it was.
+    seed = verdict.seed_of(place.latitude, place.longitude)
+    fsi_now = current_fsi.to_dict() if current_fsi else None
+    if fsi_now is not None:
+        fsi_now["verdict"] = verdict.for_hour(verdict.entry_of(current_point, current_fsi), lang, profile, tz, seed)
 
     # A station without observations in the POI feed is not a fault worth a
     # notice: most MOSMIX stations have none, and "now" is then the forecast.
@@ -905,7 +924,7 @@ def build_summary(
             "observed": observed_station,
         },
         "current": _current_with_pressure(current_point, points, lang, tz),
-        "fsi": current_fsi.to_dict() if current_fsi else None,
+        "fsi": fsi_now,
         "fsi_series": series,
         "best_window": _longest_run(points, scores, suitable=True, within_hours=24, tz=tz),
         "worst_window": _longest_run(points, scores, suitable=False, within_hours=24, tz=tz),
@@ -915,7 +934,10 @@ def build_summary(
         # No separate "hourly" list any more: every scored hour carries its own
         # conditions, which the public forecast and the click-a-bar panel both
         # read. The old one stopped at +48 h and repeated 28 kB of it.
-        "daily": _daily_summary(points, scores, forecast.get("extremes", {}), lang, tz, pollen_at),
+        "daily": _daily_summary(
+            points, scores, forecast.get("extremes", {}), lang, tz, pollen_at,
+            series=series, profile=profile, seed=seed,
+        ),
         "warnings": [w.to_dict() for w in warning_list],
         # Which warning areas were watched, or None when there are none to
         # watch -- "no warnings" and "nobody checked" are different answers.
