@@ -1804,7 +1804,8 @@ canvas[hidden] { display: none; }
   --sky-turn: 0deg;
   position: fixed;
   top: calc(var(--topbar-h, 3.6rem) + 0.7rem);
-  left: calc(2.3rem + env(safe-area-inset-left, 0px));
+  /* On the right, under the top bar's right end (the owner, 2026-12-13). */
+  right: max(calc(2.3rem + env(safe-area-inset-right, 0px)), calc((100vw - 1340px) / 2));
   z-index: 1450;
   width: 3.8rem;
   height: 3.8rem;
@@ -2052,7 +2053,6 @@ canvas[hidden] { display: none; }
 .feat-score.is-soft {
   background: color-mix(in srgb, var(--c, var(--inset)) 16%, var(--surface-2));
   color: var(--text-strong);
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--c, var(--muted)) 70%, transparent);
 }
 .feat-score.is-soft .feat-score-label { color: color-mix(in srgb, var(--c, var(--muted)) 70%, var(--text-strong)); }
 
