@@ -21,7 +21,7 @@
   margin-bottom: 1.2rem;
 }
 .fa-head h1 { margin: 0; font-size: clamp(1.9rem, 5vw, 2.6rem); line-height: 1.1; color: var(--text-strong); }
-.fa-intro { max-width: 40rem; margin: 0.35rem 0 0; color: var(--muted); font-size: 1.02rem; line-height: 1.45; }
+.fa-intro { max-width: 44rem; margin: 0.35rem 0 0; color: var(--muted); font-size: 1.02rem; line-height: 1.45; }
 
 /* ---------- the reference sheet(s): big, on the first screen ---------- */
 .fa-refs { padding: 1rem; border-radius: var(--radius); background: var(--card); }

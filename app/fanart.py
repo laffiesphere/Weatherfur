@@ -1,6 +1,7 @@
-"""Fanart (clean round 2026-12-13): the page ``/fanart`` and its API.
+# User-facing name: Mascot (2026-12-13). The code keeps "fanart": static/mascot.js is the event page's mascot.
+"""Fanart (clean round 2026-12-13): the page ``/mascot`` and its API.
 
-The owner puts Weatherfur's reference sheet(s) at the top of /fanart, and
+The owner puts the mascot's reference sheet(s) at the top of /mascot, and
 artists share what they drew. There are no accounts: whoever shares a piece
 gets an **edit token**, shown once, and needs it to change their name,
 links, note or picture later, or to take the piece down. The page tells
@@ -19,14 +20,17 @@ approved pieces appear in the gallery. Text is plain text, cleaned here and
 drawn with textContent on the page; links must be http(s) web addresses.
 
 Addresses
-  GET  /fanart, /fanart/edit         the page (static/fanart.html)
-  GET  /api/fanart                   reference sheets + approved pieces
-  POST /api/fanart                   share a piece; answers with the token
-  POST /api/fanart/mine              the piece of a token
-  POST /api/fanart/mine/save         change it (name, links, note, picture)
-  POST /api/fanart/mine/withdraw     take it down for good
+  GET  /mascot, /mascot/edit         the page (static/fanart.html)
+  GET  /api/mascot                   reference sheets + approved pieces
+  POST /api/mascot                   share a piece; answers with the token
+  POST /api/mascot/mine              the piece of a token
+  POST /api/mascot/mine/save         change it (name, links, note, picture)
+  POST /api/mascot/mine/withdraw     take it down for good
   /admin/api/fanart/...              the team: references and moderation
   GET  /admin/fanart.js              the team's panel for that (app/admin_ui)
+The first names, /fanart and /api/fanart/..., still answer: the pages with a
+permanent redirect (links and bookmarks), the API as it is (a tab opened
+before the rename still sends there).
 
 The token always travels in a POST body, never in an address: addresses end
 up in logs, histories and Referer headers.
@@ -57,7 +61,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlsplit, urlunsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.concurrency import run_in_threadpool
 
@@ -554,7 +558,7 @@ def _own_page(request: Request) -> None:
     """Writes come from the site's own page: it sends this header, and a
     form on another site cannot (the same rule as app/auth.py's)."""
     if request.headers.get("x-fw-request") != "1":
-        raise HTTPException(status_code=403, detail="Send this from the fanart page")
+        raise HTTPException(status_code=403, detail="Send this from the mascot page")
 
 
 def _limit(limiter: ratelimit.SlidingWindowLimiter, request: Request) -> None:
@@ -631,13 +635,24 @@ def _cleaned(form: Details) -> Tuple[str, List[str], str]:
 # ---------------------------------------------------------------- the page
 
 
-@router.get("/fanart")
-@router.get("/fanart/edit")
+@router.get("/mascot")
+@router.get("/mascot/edit")
 def page() -> FileResponse:
     """One page for both: static/fanart.js reads the address."""
     return FileResponse(STATIC / "fanart.html", headers={"Cache-Control": "no-cache, must-revalidate"})
 
 
+@router.get("/fanart")
+@router.get("/fanart/edit")
+def old_page(request: Request) -> RedirectResponse:
+    """The page's first address, before the owner named it Mascot: links and
+    bookmarks to it keep working. 301, as the move is for good."""
+    target = request.url.path.replace("/fanart", "/mascot", 1)
+    query = request.url.query
+    return RedirectResponse(f"{target}?{query}" if query else target, status_code=301)
+
+
+@router.get("/api/mascot")
 @router.get("/api/fanart")
 def public_gallery() -> JSONResponse:
     """The reference sheets and the approved pieces, plus what the form
@@ -662,6 +677,7 @@ def public_gallery() -> JSONResponse:
     return JSONResponse(payload, headers={"Cache-Control": "public, max-age=60"})
 
 
+@router.post("/api/mascot", status_code=201)
 @router.post("/api/fanart", status_code=201)
 async def submit(request: Request) -> Response:
     """Share a piece. The answer carries its edit token, this once."""
@@ -700,12 +716,14 @@ async def _owned(request: Request, limit: int, model: type) -> Tuple[Any, Dict[s
     return form, piece
 
 
+@router.post("/api/mascot/mine")
 @router.post("/api/fanart/mine")
 async def open_mine(request: Request) -> Response:
     _form, piece = await _owned(request, SMALL_BODY, TokenOnly)
     return _no_store({"piece": piece})
 
 
+@router.post("/api/mascot/mine/save")
 @router.post("/api/fanart/mine/save")
 async def save_mine(request: Request) -> Response:
     form, piece = await _owned(request, MAX_BODY, Change)
@@ -722,6 +740,7 @@ async def save_mine(request: Request) -> Response:
     return _no_store({"piece": changed})
 
 
+@router.post("/api/mascot/mine/withdraw")
 @router.post("/api/fanart/mine/withdraw")
 async def withdraw_mine(request: Request) -> Response:
     _form, piece = await _owned(request, SMALL_BODY, TokenOnly)

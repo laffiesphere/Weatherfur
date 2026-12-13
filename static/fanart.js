@@ -1,9 +1,12 @@
-/* The fanart page (clean round 2026-12-13): /fanart and /fanart/edit.
+/* User-facing name: Mascot (2026-12-13); the file keeps "fanart" (static/mascot.js is the event page's mascot).
 
-   /fanart shows the owner's reference sheet(s), a form to share a piece and
+   The mascot page (clean round 2026-12-13): /mascot and /mascot/edit (the
+   first addresses, /fanart and /fanart/edit, redirect here).
+
+   /mascot shows the owner's reference sheet(s), a form to share a piece and
    the gallery of approved pieces. After sending, the page shows the piece's
    edit token once, with a reminder to keep it (and the Discord to ask on
-   if it is lost). /fanart/edit opens a piece with that token: change the
+   if it is lost). /mascot/edit opens a piece with that token: change the
    name, links, note or picture, or take it down.
 
    The token only ever travels in a POST body (app/fanart.py), never in an
@@ -17,13 +20,13 @@
 
   const STRINGS = {
     en: {
-      title: 'Fanart',
-      intro: 'The reference sheet for Weatherfur\'s mascot and look. Fanart is very welcome: draw your take and share it below.',
+      title: 'Mascot',
+      intro: 'Meet Weatherfur\'s mascot. Fanart is very welcome: draw your take and share it below.',
       shareJump: 'Share your art',
-      refsNone: 'The reference sheet is on its way.',
-      refAlt: 'Reference sheet {n}',
+      refsNone: 'The mascot\'s reference sheet is on its way.',
+      refAlt: 'Mascot reference sheet {n}',
       refPick: 'Show reference sheet {n}',
-      shareTitle: 'Share your art',
+      shareTitle: 'Share your art of the mascot',
       pick: 'Pick your picture',
       pickNew: 'Replace the picture',
       pickHint: 'PNG, JPEG, WebP or GIF, at least {px} px, up to {mb} MB',
@@ -40,20 +43,20 @@
       sending: 'Sending…',
       editLink: 'Already shared? Change your entry',
       doneHead: 'Thanks! Your art is in.',
-      doneNext: 'It shows in the gallery once the team has had a look.',
+      doneNext: 'It shows on the mascot page once the team has had a look.',
       copy: 'Copy token',
       copied: 'Copied',
-      keep: 'Keep this token: you need it to change your info later.',
+      keep: 'Keep this token: you need it to change your entry on the mascot page later.',
       lost: 'Lost it? Message us on',
       discord: 'Discord',
       openEdit: 'Edit page',
       again: 'Share another piece',
       leave: 'Your token is not copied yet. Leave anyway?',
-      galleryTitle: 'From the community',
-      pieceAlt: 'Fanart by {artist}',
-      editTitle: 'Change your fanart',
+      galleryTitle: 'Fanart from the community',
+      pieceAlt: 'Mascot fanart by {artist}',
+      editTitle: 'Change your mascot art',
       editIntro: 'Paste the token you got when you shared it.',
-      back: 'Back to the gallery',
+      back: 'Back to the mascot page',
       tokenLabel: 'Your token',
       open: 'Open',
       opening: 'Opening…',
@@ -81,13 +84,13 @@
       'err.net': 'Could not reach the site. Try again.',
     },
     de: {
-      title: 'Fanart',
-      intro: 'Das Referenzblatt für Weatherfurs Maskottchen und Look. Fanart ist sehr willkommen: zeichne deine Version und teile sie unten.',
+      title: 'Maskottchen',
+      intro: 'Das ist Weatherfurs Maskottchen. Fanart ist sehr willkommen: Zeichne deine Version und teile sie unten.',
       shareJump: 'Teile deine Kunst',
-      refsNone: 'Das Referenzblatt kommt bald.',
-      refAlt: 'Referenzblatt {n}',
+      refsNone: 'Das Referenzblatt des Maskottchens kommt bald.',
+      refAlt: 'Referenzblatt des Maskottchens {n}',
       refPick: 'Referenzblatt {n} zeigen',
-      shareTitle: 'Teile deine Kunst',
+      shareTitle: 'Teile deine Fanart vom Maskottchen',
       pick: 'Wähle dein Bild',
       pickNew: 'Bild ersetzen',
       pickHint: 'PNG, JPEG, WebP oder GIF, mindestens {px} px, bis {mb} MB',
@@ -104,20 +107,20 @@
       sending: 'Wird gesendet…',
       editLink: 'Schon geteilt? Eintrag ändern',
       doneHead: 'Danke! Deine Kunst ist da.',
-      doneNext: 'Sie erscheint in der Galerie, sobald das Team kurz draufgeschaut hat.',
+      doneNext: 'Sie erscheint auf der Maskottchen-Seite, sobald das Team kurz draufgeschaut hat.',
       copy: 'Token kopieren',
       copied: 'Kopiert',
-      keep: 'Bewahre diesen Token auf: Du brauchst ihn, um deine Angaben später zu ändern.',
+      keep: 'Bewahre diesen Token auf: Du brauchst ihn, um deinen Eintrag auf der Maskottchen-Seite später zu ändern.',
       lost: 'Verloren? Schreib uns auf',
       discord: 'Discord',
       openEdit: 'Seite zum Ändern',
       again: 'Noch ein Bild teilen',
       leave: 'Dein Token ist noch nicht kopiert. Trotzdem gehen?',
-      galleryTitle: 'Aus der Community',
-      pieceAlt: 'Fanart von {artist}',
-      editTitle: 'Deine Fanart ändern',
+      galleryTitle: 'Fanart aus der Community',
+      pieceAlt: 'Maskottchen-Fanart von {artist}',
+      editTitle: 'Deine Maskottchen-Fanart ändern',
       editIntro: 'Füge den Token ein, den du beim Teilen bekommen hast.',
-      back: 'Zurück zur Galerie',
+      back: 'Zurück zur Maskottchen-Seite',
       tokenLabel: 'Dein Token',
       open: 'Öffnen',
       opening: 'Wird geöffnet…',
@@ -146,7 +149,7 @@
     },
   };
 
-  /* What the server allows; /api/fanart sends the real numbers. */
+  /* What the server allows; /api/mascot sends the real numbers. */
   const LIMITS = { bytes: 20 * 1024 * 1024, min_px: 600, links: 5, artist: 60, note: 300 };
   const TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 
@@ -165,8 +168,9 @@
     return node;
   }
 
-  const mode = location.pathname.replace(/\/+$/, '') === '/fanart/edit' ? 'edit' : 'gallery';
-  let data = null; // /api/fanart
+  // /fanart/edit too, should a cached page ever be opened there.
+  const mode = /^\/(mascot|fanart)\/edit$/.test(location.pathname.replace(/\/+$/, '')) ? 'edit' : 'gallery';
+  let data = null; // /api/mascot
   let refShown = 0;
 
   /* ---------- words ---------- */
@@ -391,7 +395,7 @@
     };
   }
 
-  /* ---------- /fanart: the reference sheets ---------- */
+  /* ---------- /mascot: the reference sheets ---------- */
 
   function drawRefs() {
     const refs = (data && data.refs) || [];
@@ -433,7 +437,7 @@
     });
   }
 
-  /* ---------- /fanart: the gallery ---------- */
+  /* ---------- /mascot: the gallery ---------- */
 
   function piece(item) {
     const box = el('figure', 'fa-piece');
@@ -479,7 +483,7 @@
     for (const item of pieces) grid.append(piece(item));
   }
 
-  /* ---------- /fanart: sharing a piece ---------- */
+  /* ---------- /mascot: sharing a piece ---------- */
 
   let share = null;
   let tokenCopied = true;
@@ -528,7 +532,7 @@
     const done = busy(form.querySelector('[type=submit]'), 'sending');
     share
       .picture()
-      .then((image) => send('/api/fanart', Object.assign({ consent: true, image }, words)))
+      .then((image) => send('/api/mascot', Object.assign({ consent: true, image }, words)))
       .catch(() => ({ ok: false, status: 0, body: {} }))
       .then((result) => {
         done();
@@ -595,7 +599,7 @@
     return ok;
   }
 
-  /* ---------- /fanart/edit ---------- */
+  /* ---------- /mascot/edit ---------- */
 
   let token = ''; // kept in this page only, for the saves after opening
   let editing = null;
@@ -622,7 +626,7 @@
       return;
     }
     const done = busy($('fa-open').querySelector('[type=submit]'), 'opening');
-    send('/api/fanart/mine', { token: typed }).then((result) => {
+    send('/api/mascot/mine', { token: typed }).then((result) => {
       done();
       if (!result.ok) {
         say(message, reason(result).text, 'bad');
@@ -650,7 +654,7 @@
     const done = busy($('fa-edit').querySelector('[type=submit]'), 'saving');
     editing
       .picture()
-      .then((image) => send('/api/fanart/mine/save', Object.assign({ token, image: image || null }, words)))
+      .then((image) => send('/api/mascot/mine/save', Object.assign({ token, image: image || null }, words)))
       .catch(() => ({ ok: false, status: 0, body: {} }))
       .then((result) => {
         done();
@@ -682,7 +686,7 @@
       }
       clearTimeout(armed);
       armed = null;
-      send('/api/fanart/mine/withdraw', { token }).then((result) => {
+      send('/api/mascot/mine/withdraw', { token }).then((result) => {
         if (!result.ok) {
           say(editing.message, reason(result).text, 'bad');
           return;
@@ -703,7 +707,7 @@
   }
 
   function load() {
-    return fetch('/api/fanart', { credentials: 'same-origin' })
+    return fetch('/api/mascot', { credentials: 'same-origin' })
       .then((response) => (response.ok ? response.json() : null))
       .catch(() => null)
       .then((body) => {

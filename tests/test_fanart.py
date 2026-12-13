@@ -1,4 +1,5 @@
-"""Fanart: sharing a piece, its edit token, the team's check (app/fanart.py)."""
+"""The mascot page (app/fanart.py; named Mascot for users on 2026-12-13): sharing
+a piece, its edit token, the team's check."""
 
 from __future__ import annotations
 
@@ -15,6 +16,8 @@ from app.main import app
 from tests.test_admin import W, admin_client
 
 LINK = "https://bsky.app/profile/someone"
+#: The API's main address since the rename; /api/fanart stays as an alias.
+API = "/api/mascot"
 
 
 @pytest.fixture(autouse=True)
@@ -37,15 +40,15 @@ def picture(width: int = 800, height: int = 700, fmt: str = "PNG", colour=(200, 
 def share(client=None, **changes):
     body = {"artist": "Laffie", "links": [LINK, ""], "note": "Fluffy cloud.", "consent": True, "image": picture()}
     body.update(changes)
-    return (client or TestClient(app)).post("/api/fanart", json=body, headers=W)
+    return (client or TestClient(app)).post(API, json=body, headers=W)
 
 
 def public():
-    return TestClient(app).get("/api/fanart").json()
+    return TestClient(app).get(API).json()
 
 
 def mine(token: str, path: str = "", **body):
-    return TestClient(app).post(f"/api/fanart/mine{path}", json={"token": token, **body}, headers=W)
+    return TestClient(app).post(f"{API}/mine{path}", json={"token": token, **body}, headers=W)
 
 
 # ---------------------------------------------------------------- sharing
@@ -84,7 +87,7 @@ def test_what_a_share_needs():
     assert share(image="").json()["detail"]["code"] == "image"
     # From another site's form: no X-FW-Request header.
     body = {"artist": "A", "consent": True, "image": picture()}
-    assert TestClient(app).post("/api/fanart", json=body).status_code == 403
+    assert TestClient(app).post(API, json=body).status_code == 403
 
 
 def test_pictures_that_are_refused():
@@ -309,11 +312,29 @@ def test_reference_sheets():
 
 def test_the_page_and_its_edit_mode():
     client = TestClient(app)
-    for path in ("/fanart", "/fanart/edit"):
+    for path in ("/mascot", "/mascot/edit"):
         response = client.get(path)
         assert response.status_code == 200 and "fanart.js" in response.text
-    data = client.get("/api/fanart").json()
+    data = client.get(API).json()
     assert data["limits"]["links"] == fanart.MAX_LINKS and "discord_url" in data
+
+
+def test_the_old_fanart_addresses_still_work():
+    client = TestClient(app)
+    # The pages moved for good: links and bookmarks follow.
+    for old, new in (("/fanart", "/mascot"), ("/fanart/edit", "/mascot/edit"), ("/fanart/edit?lang=de", "/mascot/edit?lang=de")):
+        response = client.get(old, follow_redirects=False)
+        assert response.status_code == 301 and response.headers["location"] == new
+    # The API answers under both names: a tab opened before the rename.
+    shared = client.post("/api/fanart", json={"artist": "Old tab", "consent": True, "image": picture()}, headers=W)
+    assert shared.status_code == 201
+    token = shared.json()["token"]
+    assert client.post("/api/fanart/mine", json={"token": token}, headers=W).json()["piece"]["artist"] == "Old tab"
+    assert mine(token).json()["piece"]["artist"] == "Old tab"  # the same piece under the new name
+    saved = client.post("/api/fanart/mine/save", json={"token": token, "artist": "Old tab 2"}, headers=W)
+    assert saved.json()["piece"]["artist"] == "Old tab 2"
+    assert client.get("/api/fanart").json() == client.get(API).json()
+    assert client.post("/api/fanart/mine/withdraw", json={"token": token}, headers=W).json() == {"withdrawn": True}
 
 
 def test_kept_pictures_survive_a_prune():
