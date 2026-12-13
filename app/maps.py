@@ -998,15 +998,19 @@ def time_key(when: datetime) -> str:
 # ---------------------------------------------------------------- the page
 
 
-def describe(level: str, bbox: Sequence[float]) -> Dict[str, Any]:
+def describe(level: str, bbox: Sequence[float], place: Optional[Tuple[float, float]] = None) -> Dict[str, Any]:
     """What the map card needs: the models with their hours and kinds, and a
-    key per kind."""
+    key per kind. ``place`` is what the map is about (the con), the middle of
+    the box unless given: a model whose domain misses it is left out."""
     view = visible(level)
+    lat, lon = place or ((bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2)
     models = []
     for model_id in view["models"]:
         try:
             model = get_model(model_id)
         except CatalogueError:
+            continue
+        if not model.covers(lat, lon)[0]:
             continue
         entry: Dict[str, Any] = {
             "id": model.id,
@@ -1038,8 +1042,9 @@ def describe(level: str, bbox: Sequence[float]) -> Dict[str, Any]:
         models.append(entry)
     return {
         "bbox": {"min_lat": bbox[0], "min_lon": bbox[1], "max_lat": bbox[2], "max_lon": bbox[3]},
+        "place": {"latitude": lat, "longitude": lon},
         "models": models,
-        "catalogue": _catalogue_view(view, bbox),
+        "catalogue": _catalogue_view(view, lat, lon),
         "all_kinds": [k for k in sorted(KINDS, key=_order) if KINDS[k].group != "pollen" or k in view["kinds"]],
         "kind_groups": {k: KINDS[k].group for k in KINDS},
         "default_model": view["default_model"],
@@ -1066,16 +1071,15 @@ def short_name(model: Model) -> str:
     return SHORT_NAMES.get(model.id) or model.name
 
 
-def _catalogue_view(view: Dict[str, Any], bbox: Sequence[float]) -> List[Dict[str, Any]]:
-    """Every map model there is, offered here or not (2026-12-04): the picker
-    shows them all and greys out the ones this page cannot show, with why.
+def _catalogue_view(view: Dict[str, Any], lat: float, lon: float) -> List[Dict[str, Any]]:
+    """Every map model that reaches the place, offered here or not
+    (2026-12-04): the picker greys out the ones the admin has not switched on.
     Air-quality models (pollen) only when offered: they have no weather maps."""
     out = []
     for model in map_models():
         offered = model.id in view["models"]
-        if model.id in EXTRA_MODELS and not offered:
+        if model.id in EXTRA_MODELS and not offered or not model.covers(lat, lon)[0]:
             continue
-        reach = _covers_box(model, bbox)
         out.append({
             "id": model.id,
             "short": short_name(model),
@@ -1083,7 +1087,7 @@ def _catalogue_view(view: Dict[str, Any], bbox: Sequence[float]) -> List[Dict[st
             "origin": model.origin,
             "grid_km": model.grid_km,
             "offered": offered,
-            "why": "" if offered else ("outside" if reach == "none" else "not_offered"),
+            "why": "" if offered else "not_offered",
         })
     return out
 
@@ -1160,9 +1164,8 @@ ASPECT = 1.7
 MAX_WIDTH = 900
 
 
-def bbox_for(event_slug: Optional[str] = None) -> Tuple[float, float, float, float]:
-    """Around an event of the catalogue, else the venue, else the site's place.
-    Never free coordinates: every distinct box is a render of its own."""
+def place_for(event_slug: Optional[str] = None) -> Tuple[float, float]:
+    """An event of the catalogue, else the venue, else the site's place."""
     from app import events, instance  # noqa: PLC0415
 
     lat, lon = settings.location.latitude, settings.location.longitude
@@ -1175,7 +1178,13 @@ def bbox_for(event_slug: Optional[str] = None) -> Tuple[float, float, float, flo
         place = instance.venue()
         if place:
             lat, lon = place["latitude"], place["longitude"]
-    return box_around(lat, lon)
+    return lat, lon
+
+
+def bbox_for(event_slug: Optional[str] = None) -> Tuple[float, float, float, float]:
+    """The box around ``place_for``. Never free coordinates: every distinct
+    box is a render of its own."""
+    return box_around(*place_for(event_slug))
 
 
 def box_around(lat: float, lon: float) -> Tuple[float, float, float, float]:

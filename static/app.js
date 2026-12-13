@@ -342,11 +342,11 @@ function renderIndexPanel() {
           time: hour ? EFW_I18N.dateTime(at, { weekday: 'short' }) : EFW_I18N.time(at),
         })
       : '';
-    // A hour picked on a chart: the way back. Else the other of the two.
+    // Only a tag, except for an hour picked on a chart: then the way back.
     const far = Boolean(pickedHour());
     badge.classList.toggle('is-picked', far);
-    badge.disabled = !far && !nowMeta.measured;
-    badge.title = badge.disabled ? '' : T(far ? 'fsi.backToNow' : measured ? 'now.showForecast' : 'now.showMeasured');
+    badge.disabled = !far;
+    badge.title = far ? T('fsi.backToNow') : '';
   }
   syncNowSwitch();
 
@@ -1040,14 +1040,14 @@ function pickedHour() {
 /* ---------- "Right now": measured or forecast (2026-12-04, the user) ----------
    A station says what is and what fell; a forecast says what is likely. They
    were mixed (a "measured" hour with a chance of rain). */
-let nowView = 'measured';
+let nowView = 'forecast'; // the simple view has only this; the detailed one can switch
 
 /** The forecast hour the card is about, or null for what was measured: a hour
     picked on a chart, else this hour's forecast if that is what is asked for. */
 function shownHour() {
   if (!cardShown()) return null;
   const hour = pickedHour();
-  if (hour || nowView !== 'forecast') return hour;
+  if (hour || (!easyView && nowView !== 'forecast')) return hour;
   const at = EFW.hourStart(Date.now());
   const entry = ((latest && latest.fsi_series) || []).find((item) => EFW.hourStart(item.time) === at && isNum(item.score));
   return entry ? hourEntry(entry) : null;
@@ -1056,10 +1056,7 @@ function shownHour() {
 function initNowSwitch() {
   const badge = $('fsi-source');
   if (badge) {
-    badge.addEventListener('click', () => {
-      if (!pickedHour()) nowView = nowView === 'measured' ? 'forecast' : 'measured';
-      clearPick();
-    });
+    badge.addEventListener('click', clearPick);
   }
   for (const button of document.querySelectorAll('#now-switch [data-now]')) {
     button.addEventListener('click', () => {
@@ -1434,6 +1431,7 @@ function initViewSwitch() {
 function syncViewSwitch() {
   const page = document.querySelector('.page[data-page="home"]');
   if (page) page.classList.toggle('is-easy', easyView);
+  document.body.classList.toggle('view-easy', easyView);
   for (const button of document.querySelectorAll('#view-switch [data-view]')) {
     const on = (button.dataset.view === 'easy') === easyView;
     button.classList.toggle('active', on);
@@ -2560,6 +2558,8 @@ function ensureModelMap() {
   const ground = groundFor(latest);
   if (window.FW_EUROPE) FW_EUROPE.addTo(modelMap, { cities: ground.own, land: !window.FW_FIELD });
   if (window.FW_FIELD) FW_FIELD.watermark(modelMap);
+  const con = modelInfo.place;
+  if (con && window.FW_FIELD && FW_FIELD.place) FW_FIELD.place(modelMap, con.latitude, con.longitude);
   // The colours (350) and lines (360) sit above the tiles (200), so the map
   // under them gains streets and towns as it zooms in, wherever the event is.
   const tiles = basemapLayer(ground.tiles).addTo(modelMap);
@@ -2767,7 +2767,6 @@ function buildModelTabs() {
         groups: mapGroupWords(),
         why: {
           not_offered: T('maps.why.not_offered'),
-          outside: T('maps.why.outside'),
           unavailable: T('maps.why.unavailable'),
           lacks: T('maps.why.lacks'),
           needs: T('maps.why.needs'),
@@ -3320,30 +3319,6 @@ function renderLoadNotice() {
 
 let suitPicker = null;
 
-/** "18 – 21 Aug 2027", or "Sat 14 Nov, 13:00 – 17:00" for an event with times. */
-function eventWhen(event) {
-  const locale = EFW_I18N.locale();
-  const dates = event.dates || [];
-  if (event.all_day && dates.length) {
-    const first = EFW_I18N.dayStart(dates[0]);
-    const last = EFW_I18N.dayStart(dates[dates.length - 1]);
-    const full = { day: 'numeric', month: 'short', year: 'numeric' };
-    let line;
-    if (dates.length === 1) {
-      line = first.toLocaleDateString(locale, Object.assign({ weekday: 'short' }, full));
-    } else {
-      const sameMonth = first.getMonth() === last.getMonth() && first.getFullYear() === last.getFullYear();
-      const head = first.toLocaleDateString(locale, sameMonth ? { day: 'numeric' } : { day: 'numeric', month: 'short' });
-      line = `${head} – ${last.toLocaleDateString(locale, full)}`;
-    }
-    return event.tbc ? `${line} (${T('ov.tbc')})` : line;
-  }
-  const start = new Date(event.start);
-  const end = new Date(event.end);
-  const day = start.toLocaleDateString(locale, EFW_I18N.zoned({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }));
-  return `${day}, ${EFW_I18N.time(start)} – ${EFW_I18N.time(end)}`;
-}
-
 /** date -> {role, number} for the event's days, travel days included. */
 function eventDays(data) {
   const map = new Map();
@@ -3515,13 +3490,15 @@ function renderEvent(data) {
       badges.append(badge);
     }
   }
+  // The website as an icon beside the name (2026-12-07).
   const site = $('ev-site');
   if (site) {
     const ok = /^https?:\/\//.test(event.website || '');
     site.hidden = !ok;
     if (ok) {
       site.href = event.website;
-      site.textContent = `${T('ov.website')} ↗`;
+      site.title = T('ov.website');
+      site.setAttribute('aria-label', T('ov.website'));
     }
   }
   const suitBar = $('suit-bar');
@@ -3765,6 +3742,7 @@ function initSuit() {
   // "Customise" is a button of its own beside the presets (2026-11-24).
   const custom = host && host.querySelector('.suit-customise');
   const bar = $('suit-bar');
+  let figure = null; // the outfit, opened under the row
   if (custom && bar) {
     custom.classList.add('suit-outfit-btn');
     const words = custom.textContent;
@@ -3777,16 +3755,16 @@ function initSuit() {
     custom.title = T('suit.outfit');
     bar.append(custom);
     // The figure opens under the row, over its full width.
-    const body = host.querySelector('.suit-body, .suit-figure, [data-suit-body]');
-    if (body) bar.after(body);
+    figure = host.querySelector('.suit-body, .suit-figure, [data-suit-body]');
   }
-  // In the toolbar; on a phone beside the tabs, as an icon.
+  // Beside the tabs, right of them (2026-12-07: the toolbar under them is
+  // left with "Right now" alone, and only in the detailed view); on a phone
+  // as an icon. The figure goes along, under the row.
   const place = () => {
     const tabRow = $('ev-tabrow');
-    const tools = $('ev-tools');
-    if (!bar || !tabRow || !tools) return;
-    if (phoneView()) tabRow.append(bar);
-    else tools.insertBefore(bar, tools.querySelector('.view-pair'));
+    if (!bar || !tabRow) return;
+    tabRow.append(bar);
+    if (figure) bar.after(figure);
   };
   place();
   FW_SUIT.onChange(() => load());
@@ -4014,17 +3992,8 @@ function renderHeader(data) {
   pageTitle = event.short_name || heading;
   syncDocumentTitle();
 
-  const loc = event.location || {};
-  const place = [loc.name, loc.city].filter(Boolean).join(', ') || (data.location && data.location.name);
-  const where = $('place');
-  if (where) where.hidden = !place;
-  text($('where'), place || '');
-
-  const whenLine = $('ev-when');
-  if (whenLine) {
-    whenLine.hidden = !event.start;
-    if (event.start) text(whenLine, eventWhen(event));
-  }
+  // No line of dates and address under the name any more (2026-12-07, the
+  // user): the days say when, the maps say where.
 
   // Operator-written HTML from config.json, like the credit Leaflet shows.
   const credit = $('map-credit');

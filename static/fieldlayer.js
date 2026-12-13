@@ -682,6 +682,8 @@
     let frame = 0;
     let topLeft = null;
     let image = null;
+    let drawnZoom = null; // the zoom the canvases were painted at
+    let moving = false; // a pan, pinch or zoom under way: keep the picture, paint after
 
     function place() {
       const size = map.getSize();
@@ -711,10 +713,14 @@
 
     function draw() {
       frame = 0;
+      // Mid-gesture the picture already painted rides along with the map
+      // (follow, zoomAnim); a fresh one comes when the hand lets go (moveend).
+      if (moving) return;
       const { width, height, dpr } = place();
       if (!width || !height) return;
       const project = projector(map);
       const zoom = map.getZoom();
+      drawnZoom = zoom;
       const cctx = colours.getContext('2d');
       if (field) {
         if (!image || image.width !== width || image.height !== height) image = cctx.createImageData(width, height);
@@ -748,14 +754,34 @@
       if (!frame) frame = requestAnimationFrame(draw);
     }
 
-    function zoomAnim(event) {
-      if (!topLeft) return;
-      const scale = map.getZoomScale(event.zoom);
-      const offset = map._latLngToNewLayerPoint(topLeft, event.zoom, event.center);
+    /* The picture on show stays glued to the ground while the map moves
+       (2026-12-07). On a phone every move is a two-finger pinch, and Leaflet
+       does not move its panes for a pinch: each layer places itself on every
+       'zoom' event. The canvases did not, so the map slid away under a
+       picture that stood still, and at the end it was scaled from the pinch's
+       zoom rather than the one it was painted at, so it jumped. Both now
+       count from the zoom it was painted at. */
+    function glue(zoom, offset) {
+      if (!topLeft || drawnZoom === null) return;
+      const scale = map.getZoomScale(zoom, drawnZoom);
       for (const c of canvases) L.DomUtil.setTransform(c, offset, scale);
     }
 
-    map.on('moveend zoomend resize viewreset', schedule);
+    function follow(event) {
+      if (event && (event.pinch || event.flyTo)) glue(map.getZoom(), map.latLngToLayerPoint(topLeft || [0, 0]));
+    }
+
+    function zoomAnim(event) {
+      glue(event.zoom, map._latLngToNewLayerPoint(topLeft || [0, 0], event.zoom, event.center));
+    }
+
+    map.on('movestart zoomstart', () => { moving = true; });
+    map.on('moveend', () => {
+      moving = false;
+      schedule();
+    });
+    map.on('zoomend resize viewreset', schedule);
+    map.on('zoom', follow);
     if (map.options.zoomAnimation && L.Browser.any3d) map.on('zoomanim', zoomAnim);
 
     /* The value under the pointer (2026-11-28): beside the pointer, with
@@ -952,5 +978,13 @@
     return mark;
   }
 
-  window.FW_FIELD = { create, decode, load, fullScreen, watermark };
+  /** The con as a dot, the same as on the radar and the small maps, above the
+      field, its lines and the city names. The pointer reads the value under it. */
+  function place(map, latitude, longitude) {
+    return L.circleMarker([latitude, longitude], {
+      radius: 6, color: '#f13ca3', weight: 2, fillColor: '#fff', fillOpacity: 1, interactive: false, pane: 'markerPane',
+    }).addTo(map);
+  }
+
+  window.FW_FIELD = { create, decode, load, fullScreen, watermark, place };
 })();

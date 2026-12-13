@@ -557,7 +557,7 @@ def _map_box(event: Optional[str]) -> tuple:
 def get_maps(event: Optional[str] = SlugParam) -> JSONResponse:
     """What the map card offers: models, their hours, the kinds and their keys."""
     bbox = _map_box(event)
-    payload = maps.describe("public", bbox)
+    payload = maps.describe("public", bbox, maps.place_for(event))
     if payload["pollen_on"]:
         try:
             payload["pollen"] = pollen.describe(_model_bbox(1.6, event))

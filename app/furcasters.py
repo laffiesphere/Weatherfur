@@ -537,10 +537,10 @@ def desk_maps(event: Optional[str] = Query(None, max_length=80), _role: str = De
     from app import maps  # noqa: PLC0415
 
     try:
-        bbox = maps.bbox_for(event)
+        place = maps.place_for(event)
     except LookupError:
         raise HTTPException(404, "No such event") from None
-    return JSONResponse(maps.describe("desk", bbox), headers={"Cache-Control": "no-store"})
+    return JSONResponse(maps.describe("desk", maps.box_around(*place), place), headers={"Cache-Control": "no-store"})
 
 
 @router.get("/map.png")

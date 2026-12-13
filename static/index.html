@@ -79,21 +79,31 @@
     <img id="ev-cover-img" alt="" decoding="async">
     <figcaption id="ev-cover-credit" hidden></figcaption>
   </figure>
-  <!-- The event's logo and name, then one line: when, where, and its site. -->
+  <!-- The event's logo and name, its website as an icon beside the name
+       (2026-12-07, the user: no dates or address under it; the days below
+       say when, the maps say where). -->
   <div class="ev-title-row">
     <a class="ev-logo-link" id="ev-logo-link" href="#" tabindex="-1" aria-hidden="true" hidden><img class="ov-logo" id="ev-logo" alt="" src="/partners/placeholder.svg"></a>
     <h1 class="title" id="title">Weatherfur</h1>
-  </div>
-  <p class="ev-meta">
-    <span class="ev-when" id="ev-when" hidden></span>
-    <span class="place" id="place" hidden>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/></svg>
-      <span id="where"></span>
-    </span>
+    <a class="ev-site" id="ev-site" href="#" target="_blank" rel="noopener noreferrer" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></svg>
+    </a>
     <span class="ov-badges" id="ev-badges" hidden></span>
-    <a class="ev-site" id="ev-site" href="#" target="_blank" rel="noopener noreferrer" hidden></a>
-  </p>
+  </div>
   <p class="subtitle" id="subtitle" hidden></p>
+  <!-- Simple or detailed, over the tabs (2026-12-07, the user): it decides
+       which tabs there are. The simple view keeps the forecast, the crystal
+       ball and the kiosk; the radar, the model maps and the climate are the
+       detailed view's (the small maps under the index lead to the first two). -->
+  <div class="ev-viewrow" id="ev-viewrow">
+    <span class="view-pair">
+      <span class="visually-hidden" id="view-label" data-i18n="view.label">View</span>
+      <span class="press-group" id="view-switch" role="radiogroup" aria-labelledby="view-label">
+        <button type="button" role="radio" data-view="easy" data-i18n="view.easy">Simple</button>
+        <button type="button" role="radio" data-view="full" data-i18n="view.full">Detailed</button>
+      </span>
+    </span>
+  </div>
   <!-- The tabs (moved here by static/nav.js) and, right of them, the outfit
        (app.js, initSuit). -->
   <div class="ev-tabrow" id="ev-tabrow"></div>
@@ -122,9 +132,10 @@
   <section id="furcaster-warnings" class="fc-warnings" aria-label="Warnings from the furcasters" hidden></section>
 
   <!-- What shows below and how, in one row of one kind (2026-12-04): the index
-       card's "right now", who the scores are for, simple or detailed. Over the
-       forecast, the crystal ball and the climate alike. On a phone the outfit
-       sits beside the tabs (app.js, initSuit). -->
+       card's "right now" (detailed view only) and who the scores are for. Over
+       the forecast, the crystal ball and the climate alike. On a phone the
+       outfit sits beside the tabs (app.js, initSuit); simple or detailed moved
+       over the tabs (2026-12-07). -->
   <div class="ev-tools" id="ev-tools" hidden>
     <span class="now-switch">
       <span class="tool-k" id="now-label" data-i18n="now.switch">Right now</span>
@@ -137,13 +148,6 @@
       <span class="suit-bar-k" data-i18n="ev.scoredFor">Scored for</span>
       <div id="ev-suit-picker"></div>
     </div>
-    <span class="view-pair">
-      <span class="visually-hidden" id="view-label" data-i18n="view.label">View</span>
-      <span class="press-group" id="view-switch" role="radiogroup" aria-labelledby="view-label">
-        <button type="button" role="radio" data-view="easy" data-i18n="view.easy">Simple</button>
-        <button type="button" role="radio" data-view="full" data-i18n="view.full">Detailed</button>
-      </span>
-    </span>
   </div>
 
   <!-- ================================================== page: forecast -->
@@ -285,27 +289,6 @@
     </section>
     </div>
     </div>
-    <!-- Like or dislike this forecast (feedback.js). -->
-    <section class="feedback" id="feedback" aria-labelledby="feedback-q" hidden>
-      <p class="feedback-q" id="feedback-q" data-i18n="fb.question">Do you like this forecast?</p>
-      <div class="feedback-votes">
-        <button type="button" class="press is-small" data-vote="up" aria-pressed="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11v9H3.5v-9ZM7 11l4-8a2.6 2.6 0 0 1 2.6 2.6V9h5.2a2 2 0 0 1 2 2.3l-1.2 7a2 2 0 0 1-2 1.7H7"/></svg>
-          <span data-i18n="fb.like">Like</span>
-        </button>
-        <button type="button" class="press is-small" data-vote="down" aria-pressed="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 13V4H3.5v9ZM7 13l4 8a2.6 2.6 0 0 0 2.6-2.6V15h5.2a2 2 0 0 0 2-2.3l-1.2-7A2 2 0 0 0 17.6 4H7"/></svg>
-          <span data-i18n="fb.dislike">Dislike</span>
-        </button>
-      </div>
-      <p id="feedback-thanks" role="status" data-i18n="fb.thanks" hidden>Thank you!</p>
-      <p id="feedback-failed" role="alert" data-i18n="fb.failed" hidden>That did not go through. Please try again.</p>
-      <form id="feedback-form" hidden>
-        <label for="feedback-text" data-i18n="fb.why">What was wrong with it?</label>
-        <textarea id="feedback-text" maxlength="1000" required></textarea>
-        <button type="submit" class="press is-small is-primary" data-i18n="fb.send">Send</button>
-      </form>
-    </section>
   </div>
 
   <!-- =============================================== page: crystal ball -->
@@ -387,6 +370,32 @@
       <p class="model-legend" id="model-legend"></p>
     </section>
   </div>
+
+  <!-- Like or dislike this forecast (feedback.js): a small card that comes
+       up by itself after 20 seconds on the event's pages (2026-12-07). -->
+  <section class="feedback" id="feedback" aria-labelledby="feedback-q" hidden>
+    <button type="button" class="feedback-close" id="feedback-close" aria-label="Close">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+    <p class="feedback-q" id="feedback-q" data-i18n="fb.question">Do you like this forecast?</p>
+    <div class="feedback-votes">
+      <button type="button" class="press is-small" data-vote="up" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11v9H3.5v-9ZM7 11l4-8a2.6 2.6 0 0 1 2.6 2.6V9h5.2a2 2 0 0 1 2 2.3l-1.2 7a2 2 0 0 1-2 1.7H7"/></svg>
+        <span data-i18n="fb.like">Like</span>
+      </button>
+      <button type="button" class="press is-small" data-vote="down" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 13V4H3.5v9ZM7 13l4 8a2.6 2.6 0 0 0 2.6-2.6V15h5.2a2 2 0 0 0 2-2.3l-1.2-7A2 2 0 0 0 17.6 4H7"/></svg>
+        <span data-i18n="fb.dislike">Dislike</span>
+      </button>
+    </div>
+    <p id="feedback-thanks" role="status" data-i18n="fb.thanks" hidden>Thank you!</p>
+    <p id="feedback-failed" role="alert" data-i18n="fb.failed" hidden>That did not go through. Please try again.</p>
+    <form id="feedback-form" hidden>
+      <label for="feedback-text" data-i18n="fb.why">What was wrong with it?</label>
+      <textarea id="feedback-text" maxlength="1000" required></textarea>
+      <button type="submit" class="press is-small is-primary" data-i18n="fb.send">Send</button>
+    </form>
+  </section>
 </main>
 
 <p id="error" class="error" hidden></p>

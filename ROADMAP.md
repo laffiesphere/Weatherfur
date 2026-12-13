@@ -276,6 +276,29 @@ confirmed (we had been reading abandoned metadata ids), and interpolated hours
 are only used where no model in the chain has real output. An instance with the
 bandwidth can switch native on (`providers.dwd_icon.enabled`).
 
+## Model maps: earlier runs (asked 2026-12-07)
+
+A run picker on the model maps: besides the newest run, the earlier ones of
+the same model, so you can see how the forecast for a given hour has changed
+from run to run. A forecaster checks this to judge how much to trust a map: if
+each run says the same thing, trust it more; if it jumps, trust it less.
+
+- Offer only the runs that can still be read: no promise of a history we
+  do not keep. The maps read Open-Meteo's spatial open data
+  (`data_spatial/<dataset>/<YYYY/MM/DD>/<HHMM>Z/`, app/providers/spatial.py),
+  and on 2026-12-07 that bucket held about a week: GFS, ECMWF IFS and ARPEGE
+  from 2026-11-29 on, four runs a day. The regular ICON copies stopped
+  on 2026-11-30, so ICON runs come from the `*_native` datasets, with their
+  own retention. The list of runs comes from a cached listing of the bucket
+  (one prefix query per dataset and day), not from a fixed number.
+- The hour stays the same when the run changes (valid time, not lead time), and
+  the run line under the map says which run is shown and how old it is.
+- Cost: an older run costs as many bytes as the newest one. The field cache
+  already keys on the run (maps.fields), but the download budget has to
+  count these reads.
+- Later, maybe: a "how runs changed" view of the same hour across the last
+  four runs side by side.
+
 ## To investigate
 
 - ECMWF's real output steps (the catalogue takes them from Open-Meteo's docs),

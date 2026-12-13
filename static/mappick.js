@@ -10,7 +10,9 @@
 
    Since 2026-12-04 a column on the left of the map: every model as a short
    name (IFS, GFS, ICON-EU ...) and every parameter, the ones not there
-   greyed out (round 1 had pills, round 2 two menus with panels).
+   greyed out (round 1 had pills, round 2 two menus with panels). Since
+   2026-12-07 the models and each group of parameters fold away, closed at
+   first, each opened from its whole row.
 
    Used by the event page (app.js) and the furcaster desk (deskmaps.js); both
    hand over plain lists, so this file knows nothing about the API. ES2018. */
@@ -50,8 +52,47 @@
      - "is-other": there, but not with the current choice (a model without
        the parameter, a parameter the model lacks). Still a button: it moves
        to the nearest choice that has it.
-     - "is-off": not on this page at all (not offered by the admin, does not
-       reach the place, down). Disabled, the reason in its title. */
+     - "is-off": not on this page at all (not offered by the admin, down).
+       Disabled, the reason in its title.
+
+     A model whose domain misses the place is not in the lists at all
+     (app/maps.py describe, 2026-12-05). */
+
+  /* Folded sections (2026-12-07, the user): the models and each group of
+     parameters open from their row, the whole row a button, all closed at
+     first. The row says what is chosen in it, so nothing needs opening just
+     to see that. What is open stays open while the page is (a pick redraws
+     the column), per picker. */
+  const OPEN = new WeakMap(); // host -> Set of open section keys
+  let sections = 0;
+
+  const CHEVRON = '<svg class="mp-sec-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 7.5 6 4 9.5"/></svg>';
+
+  function section(host, key, name, now, body) {
+    const open = OPEN.get(host);
+    const isOpen = open.has(key);
+    const wrap = el('div', `mp-sec${isOpen ? ' is-open' : ''}`);
+    const head = el('button', 'mp-sec-head');
+    head.type = 'button';
+    head.setAttribute('aria-expanded', String(isOpen));
+    body.id = body.id || `mp-sec-${++sections}`;
+    head.setAttribute('aria-controls', body.id);
+    head.insertAdjacentHTML('afterbegin', CHEVRON);
+    head.append(el('span', 'mp-sec-name', name));
+    if (now) head.append(el('span', 'mp-sec-now', now));
+    body.classList.add('mp-sec-body');
+    body.hidden = !isOpen;
+    head.addEventListener('click', () => {
+      const opening = !open.has(key);
+      if (opening) open.add(key);
+      else open.delete(key);
+      wrap.classList.toggle('is-open', opening);
+      head.setAttribute('aria-expanded', String(opening));
+      body.hidden = !opening;
+    });
+    wrap.append(head, body);
+    return wrap;
+  }
 
   function button(cls, text, title, pick) {
     const node = el('button', cls, text);
@@ -79,11 +120,12 @@
    *          catalogue: [{id, short, name, origin, grid_km, offered, why}] (optional),
    *          model }
    * on:    { kind(key), model(id) }
-   * words: { model, what, groups: {...}, why: {not_offered, outside, unavailable, lacks, needs} }
+   * words: { model, what, groups: {...}, why: {not_offered, unavailable, lacks, needs} }
    * extra: a node to put at the foot of the column (the lines switch).
    */
   function render(host, state, on, words, extra) {
     if (!host) return;
+    if (!OPEN.has(host)) OPEN.set(host, new Set());
     host.innerHTML = '';
     host.classList.add('mp', 'mp-side');
     // The card lays the column out beside the map (style.css .mp-has-side).
@@ -99,8 +141,8 @@
     // Models: the whole catalogue in its own order (by producer), else the
     // offered ones.
     const all = (state.catalogue && state.catalogue.length ? state.catalogue : offered).map((c) => Object.assign({}, c, byId[c.id] || {}, { offered: Boolean(byId[c.id]) }));
-    const modelsBox = el('div', 'mp-block');
-    modelsBox.append(el('p', 'mp-head', words.model));
+    // "NOAA GFS, 13 km" on the row: the short names need the full one somewhere.
+    const chosen = current && !free ? [(current.name || '').replace(/\s+\d+(\.\d+)?\s*km$/, ''), km(current)].filter(Boolean).join(', ') : '';
     const grid = el('div', 'mp-models');
     for (const m of all) {
       const name = shortName(m);
@@ -111,7 +153,7 @@
       let pick = () => on.model(m.id);
       if (!m.offered || !usable(m)) {
         cls += ' is-off';
-        const reason = !m.offered ? why[m.why] || why.not_offered : m.covers === 'none' ? why.outside : why.unavailable;
+        const reason = !m.offered ? why[m.why] || why.not_offered : why.unavailable;
         title = `${long}: ${reason || ''}`;
         pick = null;
       } else if (!free && kind && !hasKind(m, kind.key)) {
@@ -126,21 +168,20 @@
       if (cls.indexOf('active') >= 0) node.setAttribute('aria-pressed', 'true');
       grid.append(node);
     }
-    modelsBox.append(grid);
-    if (current && !free) modelsBox.append(el('p', 'mp-now', [(current.name || '').replace(/\s+\d+(\.\d+)?\s*km$/, ''), km(current)].filter(Boolean).join(', ')));
+    // Like a menu: the row is the model on show, opening onto all of them.
+    const modelsBox = el('div', 'mp-block');
+    modelsBox.append(el('p', 'mp-head', words.model), section(host, 'models', chosen || words.model, '', grid));
     host.append(modelsBox);
 
-    // Parameters: every one, in groups.
+    // Parameters: every one, in groups, each group folded.
     const kindsBox = el('div', 'mp-block');
     kindsBox.append(el('p', 'mp-head', words.what));
-    let group = null;
-    let list = null;
+    const groups = [];
     for (const k of state.kinds) {
-      if (k.group !== group) {
-        group = k.group;
-        kindsBox.append(el('p', 'mp-group', (words.groups && words.groups[group]) || group));
-        list = el('div', 'mp-list');
-        kindsBox.append(list);
+      let g = groups[groups.length - 1];
+      if (!g || g.key !== k.group) {
+        g = { key: k.group, list: el('div', 'mp-list'), now: '' };
+        groups.push(g);
       }
       const somewhere = k.free || offered.some((m) => usable(m) && hasKind(m, k.key));
       let cls = 'mp-item';
@@ -155,12 +196,18 @@
         const with_ = offered.filter((m) => usable(m) && hasKind(m, k.key)).map(shortName).join(', ');
         title = [k.note, `${(why.lacks || '').replace('{what}', k.label)} (${with_})`].filter(Boolean).join(' ');
       }
-      if (k.key === state.kind) cls += ' active';
+      if (k.key === state.kind) {
+        cls += ' active';
+        g.now = k.label;
+      }
       if (k.desk) cls += ' is-desk-only';
       const node = button(cls, k.label, title, pick);
       node.dataset.param = k.key;
       node.setAttribute('aria-pressed', String(k.key === state.kind));
-      list.append(node);
+      g.list.append(node);
+    }
+    for (const g of groups) {
+      kindsBox.append(section(host, `group:${g.key}`, (words.groups && words.groups[g.key]) || g.key, g.now, g.list));
     }
     host.append(kindsBox);
     if (extra) {
