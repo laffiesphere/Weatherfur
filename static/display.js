@@ -109,31 +109,12 @@ tick();
 /** Rows a portrait board shows before it says "+N more". */
 const PORTRAIT_ALERTS = 2;
 
-/** "17:00", or "Sun 17:00" when it is not today. */
-function alertClock(value) {
-  const at = new Date(value);
-  const sameDay = localDate(at) === localDate(new Date());
-  const time = clock24(value);
-  return sameDay ? time : `${at.toLocaleDateString('en-GB', Z({ weekday: 'short' }))} ${time}`;
-}
-
-/** "until 23:00" while it is on, "Sun 14:00 – 20:00" before it starts. */
-function alertWhen(start, end) {
-  const now = Date.now();
-  const from = start ? new Date(start).getTime() : null;
-  if (from === null || from <= now) return end ? `Now, until ${alertClock(end)}` : 'Now, until further notice';
-  if (!end) return `From ${alertClock(start)}`;
-  // The end on the same day as the start needs no weekday of its own.
-  const sameDay = localDate(new Date(start)) === localDate(new Date(end));
-  return `${alertClock(start)} – ${sameDay ? clock24(end) : alertClock(end)}`;
-}
-
 /**
  * One row. `badge` is the coloured tag that says what it is (DWD's level
- * colour, the furcaster's light), `title` the warning itself, `details`
- * when / where / who side by side, `text` a line of the furcaster's own.
+ * colour), `title` the warning itself, `details`
+ * when and where side by side.
  */
-function alertRow({ badge, title, details, text, tone, kind }) {
+function alertRow({ badge, title, details, tone, kind }) {
   const row = document.createElement('div');
   row.className = `alert ${kind || ''}`.trim();
   row.setAttribute('role', 'listitem');
@@ -164,12 +145,6 @@ function alertRow({ badge, title, details, text, tone, kind }) {
     }
     row.append(line);
   }
-  if (text) {
-    const body = document.createElement('p');
-    body.className = 'alert-text';
-    body.textContent = text;
-    row.append(body);
-  }
   return row;
 }
 
@@ -190,25 +165,23 @@ function renderAlerts(data) {
     rows.push({
       order: rank(warning),
       start: warning.start || '',
-      badge: warning.advance ? 'Advance notice' : EFW.isHazard(warning) ? 'Official warning' : 'Official advisory',
-      title: warning.advance ? (warning.event_en || '').replace(/^Advance notice:\s*/, '') : warning.event_en,
-      details: [alertWhen(warning.start, warning.end), warning.region],
-      tone: warning.color,
-      kind: `is-official${warning.advance ? ' is-advance' : ''}${EFW.isHazard(warning) ? '' : ' is-advisory'}`,
+      card: FW_WARN.card({
+        kind: warning.kind,
+        color: warning.advance ? '#e53935' : EFW.isHazard(warning) ? warning.color : '#8f76f4',
+        title: warning.event_en || warning.event,
+        start: warning.start,
+        end: warning.end,
+        author: 'DWD',
+      }, { lang: 'en', official: true, danger: EFW.isHazard(warning) }),
     });
   }
-  // The furcasters' own warnings (app/furcasters.py): theirs, not DWD's,
-  // with the volunteer's name, so staff know who to ask.
+  // The furcasters' own warnings (static/warncard.js): theirs, not DWD's,
+  // with the volunteer's name and face, so staff know who to ask.
   for (const item of data.furcaster_warnings || []) {
     rows.push({
       order: 1,
       start: item.start || '',
-      badge: item.level_label || 'Furcaster',
-      title: item.title || item.kind_label,
-      details: [alertWhen(item.start, item.end), item.kind_label, item.author ? `${item.author}, furcaster` : 'Furcaster'],
-      text: item.text,
-      tone: item.color,
-      kind: 'is-furcaster',
+      card: FW_WARN.card(item, { lang: 'en', plain: true }),
     });
   }
   for (const reading of data.pollen || []) {
@@ -225,7 +198,7 @@ function renderAlerts(data) {
   }
 
   rows.sort((a, b) => a.order - b.order || (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
-  for (const row of rows) host.append(alertRow(row));
+  for (const row of rows) host.append(row.card || alertRow(row));
   const tile = $('alerts-tile');
   if (tile) tile.classList.toggle('is-empty', rows.length === 0);
 }
@@ -1171,6 +1144,7 @@ function fitDays() {
 function settle() {
   fitAlerts();
   fitDays();
+  fitAlerts(); // the days may have taken some of the warnings' room
   drawTimeline();
 }
 

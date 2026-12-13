@@ -1,17 +1,44 @@
 {
-  "_readme": "The furcasters' cards on the front page (overview.js, renderHand). The hand holds five: the lead in the middle, the others beside it, empty places as '? ? ?' cards. Fields: name; lead (true for the middle card); image (and fallback, a JPEG for browsers without WebP), about 480 px wide; specialty; region; species (optional, beside the type); number (the card's No.); degree: 'hobby' (one star), 'bachelor' (two) or 'master' (three); link (optional: the name opens it).",
+  "_readme": "The furcasters: their cards on the front page (overview.js, renderHand) and on /furcasters, their faces on their warnings. The hand holds five: the lead in the middle, the others beside it, empty places as '? ? ?' cards. Fields: name; slug (their place on the page, /furcasters#slug); lead (true for the middle card); image (and fallback, a JPEG for browsers without WebP), about 480 px wide; icon (their face, square, 160 px); specialty; region; species (optional, beside the type); number (the card's No.); degree: 'hobby' (one star), 'bachelor' (two) or 'master' (three); about (their own words, 'en' and 'de'); links (label and url each).",
   "furcasters": [
     {
       "name": "Laffie",
+      "slug": "laffie",
       "lead": true,
       "image": "/furcasters/laffie.webp",
       "fallback": "/furcasters/laffie.jpg",
+      "icon": "/furcasters/laffie-icon.webp",
       "specialty": "Lower troposphere, clouds, synoptic weather",
       "region": "Germany",
       "species": "",
       "number": 1,
       "degree": "master",
-      "link": "https://laffiesphere.com/"
+      "about": {
+        "en": "I study meteorology and make Weatherfur. Besides the weather I'm into self-hosting and theatre, and I have a fursuit.",
+        "de": "Ich studiere Meteorologie und mache Weatherfur. Neben dem Wetter mag ich Self-Hosting und Theater, und ich habe einen Fursuit."
+      },
+      "links": [
+        {
+          "label": "Website",
+          "url": "https://laffiesphere.com/"
+        },
+        {
+          "label": "Bluesky",
+          "url": "https://bsky.app/profile/laffiesphere.com"
+        },
+        {
+          "label": "Telegram",
+          "url": "https://t.me/laffiesphere"
+        },
+        {
+          "label": "Instagram",
+          "url": "https://www.instagram.com/laffiesphere/"
+        },
+        {
+          "label": "GitHub",
+          "url": "https://github.com/laffiesphere"
+        }
+      ]
     }
   ]
 }

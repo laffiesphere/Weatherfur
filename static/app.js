@@ -102,40 +102,23 @@ function renderWarnings(warnings) {
   host.innerHTML = '';
   if (!warnings.length) return;
   const worst = warnings[0];
-  const advance = warnings.filter((w) => w.advance).length;
 
   // Fog and its like are official but harmless in a suit: when nothing else is
   // in force, the strip says so with a calmer mark and colour (see isHazard).
   const anyHazard = warnings.some(EFW.isHazard);
 
   const details = document.createElement('details');
-  details.className = anyHazard ? 'warnings-summary' : 'warnings-summary is-info';
-  if (anyHazard) details.style.setProperty('--level', worst.color);
+  details.className = 'warnings-summary';
 
   const summary = document.createElement('summary');
-  summary.append(warningBadge(worst, false));
-
-  const words = document.createElement('span');
-  words.className = 'wsum-text';
-  const headline = document.createElement('span');
-  headline.className = 'wsum-title';
-  headline.textContent = worst.event_en || worst.event;
-  words.append(headline);
-
-  if (worst.start || worst.end) {
-    const when = document.createElement('span');
-    when.className = 'count';
-    when.textContent = formatRange(worst.start, worst.end);
-    words.append(when);
-  }
-  summary.append(words);
-
-  if (advance && !worst.advance) {
-    const tag = document.createElement('span');
-    tag.className = 'advance-tag';
-    tag.textContent = T('warnings.advance');
-    summary.append(tag);
-  }
+  summary.append(FW_WARN.card({
+    kind: worst.kind,
+    color: worst.advance ? '#e53935' : anyHazard ? worst.color : '#8f76f4',
+    title: worst.event_en || worst.event,
+    start: worst.start,
+    end: worst.end,
+    author: 'DWD',
+  }, { tag: 'span', official: true, danger: EFW.isHazard(worst), keep: true }));
 
   if (warnings.length > 1) {
     const more = document.createElement('span');
@@ -156,66 +139,15 @@ function renderWarnings(warnings) {
 
 /**
  * Warnings from the furcasters, the con's weather volunteers on site
- * (app/furcasters.py): beside DWD's, never among them. Each is a card in its
- * level's colour, dashed, with the furcaster's name, so it is never taken for
- * an official warning.
+ * (app/furcasters.py): beside DWD's, never among them, with their name and
+ * picture (static/warncard.js).
  */
-/* The traffic light: three lamps, the warning's level lit. Words, no
-   emojis: green "good to know", yellow "take care", red "act now". */
-function trafficLight(level) {
-  const box = document.createElement('span');
-  box.className = `tl tl-${level}`;
-  box.setAttribute('aria-hidden', 'true');
-  for (const lamp of ['red', 'yellow', 'green']) {
-    const bulb = document.createElement('i');
-    bulb.className = `is-${lamp}${lamp === level ? ' on' : ''}`;
-    box.append(bulb);
-  }
-  return box;
-}
-
-/* A word the server already says in English, in the reader's language once
-   i18n.js has it (fc.level.*, fc.kind.*). */
-function fcWord(key, fallback) {
-  const value = T(key);
-  return value === key ? fallback || '' : value;
-}
-
 function renderFurcasterWarnings(list) {
   const host = $('furcaster-warnings');
   if (!host) return;
   host.innerHTML = '';
   host.hidden = !list.length;
-  for (const item of list) {
-    const card = document.createElement('article');
-    card.className = `fc-warning is-${item.level}${item.active ? ' is-active' : ''}`;
-    card.style.setProperty('--c', item.color);
-    const head = document.createElement('div');
-    head.className = 'fc-head';
-    const level = document.createElement('span');
-    level.className = 'fc-level';
-    level.textContent = `${fcWord(`fc.level.${item.level}`, item.level_label)}: ${fcWord(`fc.kind.${item.kind}`, item.kind_label)}`;
-    const from = document.createElement('span');
-    from.className = 'fc-from';
-    from.textContent = T('fc.from', { name: item.author });
-    head.append(trafficLight(item.level), level, from);
-    card.append(head);
-    const title = document.createElement('p');
-    title.className = 'fc-title';
-    title.textContent = item.title;
-    card.append(title);
-    if (item.text) {
-      const text = document.createElement('p');
-      text.className = 'fc-text';
-      text.textContent = item.text;
-      card.append(text);
-    }
-    const when = document.createElement('p');
-    when.className = 'fc-when';
-    when.textContent = `${item.active ? T('fc.now') : T('fc.later')} ${formatRange(item.start, item.end)}`;
-    card.append(when);
-    host.append(card);
-  }
+  for (const item of list) host.append(FW_WARN.card(item));
 }
 
 function warningCard(warning) {

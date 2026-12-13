@@ -49,12 +49,15 @@ def rss(payload: Dict[str, Any]) -> bytes:
         start, end = (datetime.fromisoformat(warning[k]).astimezone(tz) for k in ("start", "end"))
         lines = [warning["text"], _span(start, end), f"{warning['author']}, furcaster. Not an official warning."]
         item = ET.SubElement(channel, "item")
-        _add(item, "title", f"{warning['level_label']}: {warning['title']}")
+        label = warning["level_label"] if warning["active"] else "Pre-warning"
+        _add(item, "title", f"{label}: {warning['title']}")
         _add(item, "link", event["page"])
         # Readers take the description for HTML, so people's words are escaped.
         _add(item, "description", "<br>".join(html.escape(line).replace("\n", "<br>") for line in lines if line))
         _add(item, "category", warning["kind_label"])
-        # Readers show an id once: a change has to be a new one.
-        _add(item, "guid", f"{warning['id']}-{updated:%Y%m%d%H%M%S%f}", isPermaLink="false")
-        _add(item, "pubDate", format_datetime(updated))
+        # Readers show an id once: a change has to be a new one, and so has a
+        # pre-warning that has begun.
+        state = "now" if warning["active"] else "pre"
+        _add(item, "guid", f"{warning['id']}-{updated:%Y%m%d%H%M%S%f}-{state}", isPermaLink="false")
+        _add(item, "pubDate", format_datetime(max(updated, start.astimezone(updated.tzinfo)) if warning["active"] else updated))
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)

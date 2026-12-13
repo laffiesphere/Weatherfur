@@ -245,7 +245,7 @@ class FurcasterWarning(BaseModel):
     text: str = Field(description="What to do, in their words. Plain text, may be empty")
     start: AwareDatetime
     end: AwareDatetime
-    active: bool = Field(description="False while it has not begun yet")
+    active: bool = Field(description="False for a pre-warning: it has not begun yet, at most 6 hours ahead")
     author: str
 
 

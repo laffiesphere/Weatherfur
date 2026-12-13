@@ -498,7 +498,7 @@ def _notices(request: Request, slug: str) -> Dict[str, Any]:
     "Warnings the event's furcasters (its weather volunteers) chose to send out as "
     "notifications. They are not official; those are in `/api/v1/warnings`.\n\n"
     "Poll once a minute at most. Notify on a new `id`, and again when its `updated` "
-    "moves. One that is gone from the list is over or withdrawn: take its notification down.",
+    "moves or a pre-warning becomes `active`. One that is gone from the list is over or withdrawn: take its notification down.",
 )
 def get_furcaster_warnings(request: Request, response: Response, event: str = NoticeEventQuery) -> Dict[str, Any]:
     payload = _notices(request, event)

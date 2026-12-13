@@ -380,6 +380,13 @@ SHA-256) writes only as that sensor, and needs no instance token.
 and `warning` are read as those. 24 kinds in seven groups, in words: no emojis
 on any page.
 
+Every page draws a warning with the same card (`static/warncard.js`, 2026-12-04):
+the picture of the weather, a warning sign at yellow and red, the minutes left,
+title, text, and the furcaster with their picture. One that has not begun is a
+pre-warning, at most 6 hours ahead (`FURTHEST`). Who the furcasters are (card,
+own words, links, picture) is in `static/furcasters/furcasters.json`, shown on
+`/furcasters`.
+
 **Warning notifications** (2026-12-04, an experiment): a warning with `notify`
 (the desk's "Also send it to apps and feed readers") is also in
 `/api/v1/furcaster-warnings?event=` and, as RSS 2.0, in

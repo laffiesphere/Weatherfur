@@ -17,7 +17,7 @@
    show it (/api/nav, auth.admin_reachable). What a page had of its own stays
    with it: the event page's Forecast, Rain radar and Model maps become a tab
    row under its title (they still carry data-page-link, app.js drives them),
-   and links with an id (the furcaster's event, the admin's home event) stay
+   and links with an id (the furcaster's event) stay
    as extra entries at the end.
 
    On a phone the entries go into a side panel from the left behind a menu
@@ -83,10 +83,10 @@
         ),
       },
       // "How it works" lives on the guide only (the front page's part is off
-      // since 2026-12-13). The furcasters are explained there too; the front
-      // page only shows their cards.
+      // since 2026-12-13). Furcasters leads to who they are (/furcasters);
+      // how their warnings work stays in the guide, linked from that page.
       { key: 'how', label: S('how'), href: `/guide#${guideLang()}-how`, current: false },
-      { key: 'furcasters', label: S('furcasters'), href: `/guide#${guideLang()}-furcasters` },
+      { key: 'furcasters', label: S('furcasters'), href: '/furcasters', current: path === '/furcasters' },
       { key: 'climate', label: S('climate'), href: '/climate', climate: true, current: path === '/climate' },
       {
         key: 'organisers',

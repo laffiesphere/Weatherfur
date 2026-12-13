@@ -92,9 +92,11 @@ LEGACY_LEVELS = {"info": "green", "caution": "yellow", "warning": "red"}
 
 #: Kept this long after it ended, then dropped.
 KEEP = timedelta(days=7)
-#: A warning lasts at most this long, and starts at most this far ahead.
+#: A warning lasts at most this long.
 LONGEST = timedelta(days=4)
-FURTHEST = timedelta(days=14)
+#: One that has not begun yet is a pre-warning, and at most this far ahead:
+#: beyond it, it is a forecast (the user, 2026-12-04).
+FURTHEST = timedelta(hours=6)
 
 _lock = threading.RLock()
 _legacy: Optional[Path] = None
@@ -202,6 +204,7 @@ def notices(slug: str, now: Optional[datetime] = None) -> List[Dict[str, Any]]:
 
 def _standing(slug: str, now: datetime) -> List[Dict[str, Any]]:
     shown = []
+    faces = {who["name"]: who for who in profiles()}
     for item in _items(now):
         if item.get("event") != slug:
             continue
@@ -226,6 +229,9 @@ def _standing(slug: str, now: datetime) -> List[Dict[str, Any]]:
                 "start": item["start"],
                 "end": item["end"],
                 "author": item.get("author", ""),
+                # Their picture and page, when they have them.
+                "author_icon": faces.get(item.get("author"), {}).get("icon"),
+                "author_page": faces.get(item.get("author"), {}).get("page"),
                 "active": _when(item["start"]) <= now,
                 "source": "furcaster",
                 "notify": bool(item.get("notify")),
@@ -235,14 +241,28 @@ def _standing(slug: str, now: datetime) -> List[Dict[str, Any]]:
     return sorted(shown, key=lambda w: w["start"])
 
 
-def names() -> List[str]:
-    """The furcasters on the front page's cards, to pick a name from."""
+def profiles() -> List[Dict[str, Any]]:
+    """The furcasters with a card (static/furcasters/furcasters.json): name,
+    small picture and their place on the furcasters' page."""
     file = config.ROOT / "static" / "furcasters" / "furcasters.json"
     try:
         data = json.loads(file.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return []
-    return [str(f.get("name")) for f in data.get("furcasters") or [] if isinstance(f, dict) and f.get("name")]
+    return [
+        {
+            "name": str(f["name"]),
+            "icon": f.get("icon") or f.get("image") or None,
+            "page": f"/furcasters#{f['slug']}" if f.get("slug") else "/furcasters",
+        }
+        for f in data.get("furcasters") or []
+        if isinstance(f, dict) and f.get("name")
+    ]
+
+
+def names() -> List[str]:
+    """The furcasters with a card, to pick a name from."""
+    return [who["name"] for who in profiles()]
 
 
 # ---------------------------------------------------------------- writing
@@ -279,7 +299,7 @@ def _checked(body: WarningIn, now: datetime) -> Dict[str, Any]:
     if end <= now:
         raise HTTPException(status_code=422, detail="That time is already over")
     if start - now > FURTHEST:
-        raise HTTPException(status_code=422, detail="At most 14 days ahead")
+        raise HTTPException(status_code=422, detail="A pre-warning is at most 6 hours ahead")
     return {
         "event": body.event,
         "kind": body.kind,
@@ -407,6 +427,7 @@ def session(request: Request) -> Response:
             "role": role if role == "furcaster" else None,
             "password_set": auth.has_password("furcaster"),
             "names": names(),
+            "profiles": profiles(),
             "kinds": [{"group": group, "kinds": [{"id": k, "label": label} for k, label in kinds]}
                       for group, kinds in KIND_GROUPS],
             "levels": LEVELS,

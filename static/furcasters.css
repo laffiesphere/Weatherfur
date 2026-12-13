@@ -1,0 +1,30 @@
+/* The furcasters' page (static/furcasters.js). */
+.fcp { width: min(60rem, 100% - 2.4rem); margin: 0 auto; padding: 2.2rem 0 3rem; }
+.fcp-head { margin-bottom: 1.8rem; }
+.fcp-head h1 { margin: 0 0 0.3rem; font-size: clamp(1.9rem, 5vw, 2.8rem); color: var(--text-strong); }
+.fcp-head p { max-width: 38rem; margin: 0; color: var(--muted); }
+.fcp-head .fcp-how { margin-top: var(--space-2, 0.5rem); }
+/* Clean round (2026-12-13): a surface tone, no outline. */
+.fcp-one {
+  display: grid;
+  grid-template-columns: 17rem minmax(0, 1fr);
+  gap: 1.5rem 2.2rem;
+  align-items: center;
+  padding: 1.6rem;
+  border-radius: var(--radius);
+  background: var(--surface-1, var(--card));
+  scroll-margin-top: 13rem;
+}
+.fcp-one + .fcp-one { margin-top: 1.2rem; }
+/* The card lies flat here: no hand to be pulled out of. */
+.fcp-card { --card-w: min(17rem, 78vw); }
+.fcp-card .tcg-card { position: relative; left: auto; bottom: auto; margin: 0; --pull-out: 0rem; cursor: default; }
+.fcp-words h2 { margin: 0 0 0.5rem; font-size: 1.7rem; color: var(--text-strong); }
+.fcp-about { margin: 0; max-width: 34rem; font-size: 1.05rem; line-height: 1.55; white-space: pre-line; }
+.fcp-links { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 1.2rem 0 0; }
+.fcp-join { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem 1.2rem; margin-top: 1.8rem; }
+.fcp-join p { margin: 0; color: var(--muted); }
+@media (max-width: 720px) {
+  .fcp-one { grid-template-columns: minmax(0, 1fr); padding: 1.2rem; }
+  .fcp-card { justify-self: center; }
+}

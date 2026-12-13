@@ -558,11 +558,8 @@
     // A furcaster's warning (app/furcasters.py): theirs, with their name.
     const fromCasters = block.furcaster_warnings || [];
     if (fromCasters.length) {
-      const first = fromCasters[0];
       const line = el('p', 'feat-warn feat-fc');
-      const badge = el('span', 'fc-badge', T('fc.badge'));
-      badge.style.setProperty('--c', first.color || '#f0a830');
-      line.append(badge, document.createTextNode(` ${first.title} (${first.author})`));
+      line.append(FW_WARN.line(fromCasters[0], { zone: event.timezone }));
       if (fromCasters.length > 1) line.append(el('span', 'fc-more', `+${fromCasters.length - 1}`));
       side.append(line);
     }
@@ -2581,77 +2578,7 @@
    * along its own tilt; a light runs over its face with the pointer, like
    * foil. A hand of five (settled on the test site, 2026-11-21).
    */
-  /** One card. The article is the card's place in the hand: it turns with
-      the fan and takes the pointer, but never moves, so a card pulled out
-      does not slip away from the pointer and drop back. Its inside
-      (.tcg-body) is what moves. Without `who` the face is unknown (? ? ?);
-      with it, a furcaster from static/furcasters/furcasters.json. `stars` is
-      the degree: 1 hobby meteorologist, 2 bachelor, 3 master. */
-  function tcgCard(number, stars, who) {
-    const card = el('article', who ? 'tcg-card is-known' : 'tcg-card is-mystery');
-    card.setAttribute('role', 'listitem');
-    card.tabIndex = 0;
-    const body = el('div', 'tcg-body');
-    const frame = el('div', 'tcg-frame');
-    const head = el('header', 'tcg-head');
-    let name;
-    if (who && /^https?:\/\//.test(who.link || '')) {
-      name = el('a', 'tcg-name', who.name);
-      name.href = who.link;
-      name.target = '_blank';
-      name.rel = 'noopener noreferrer';
-    } else {
-      name = el('b', 'tcg-name', who ? who.name : '? ? ?');
-    }
-    head.append(name, el('span', 'tcg-mark holo-logo'));
-    const art = el('div', 'tcg-art');
-    if (who && who.image) {
-      const picture = el('picture');
-      const source = el('source');
-      source.type = 'image/webp';
-      source.srcset = who.image;
-      const img = el('img', 'tcg-img');
-      img.src = who.fallback || who.image;
-      img.alt = who.name;
-      img.loading = 'lazy';
-      img.decoding = 'async';
-      if (who.fallback) picture.append(source);
-      picture.append(img);
-      art.append(picture);
-    } else {
-      // The site's mark large behind the question mark, in foil.
-      art.append(el('span', 'tcg-q', '?'));
-    }
-    const type = el('p', 'tcg-type');
-    const typeName = who && who.lead ? T('home.furcastLeadType') : T('home.furcastType');
-    type.append(el('b', null, typeName), el('span', null, who ? who.species || '' : '???'));
-    const text = el('dl', 'tcg-text');
-    // The card's stats: what the furcaster knows best, and where.
-    text.append(
-      el('dt', null, T('home.furcastSpecialty')), el('dd', null, who ? who.specialty || '' : '???'),
-      el('dt', null, T('home.furcastRegion')), el('dd', null, who ? who.region || '' : '???'),
-    );
-    if (who) text.append(el('dt', null, T('home.furcastDegree')), el('dd', null, T(`home.degree${stars}`)));
-    const foot = el('footer', 'tcg-foot');
-    const rarity = el('span', 'tcg-rarity', '★'.repeat(stars) + '☆'.repeat(3 - stars));
-    rarity.title = T(`home.degree${stars}`);
-    foot.append(el('span', null, T('home.furcastCardNo', { n: String(number).padStart(3, '0') })), rarity);
-    frame.append(head, art, type, text, foot);
-    // The mosaic of the site's mark rides inside the foil layer, clipped to the card.
-    const shine = el('i', 'tcg-shine');
-    shine.append(el('i', 'tcg-mosaic'), el('i', 'tcg-grain'), el('i', 'tcg-glare'));
-    body.append(frame, shine);
-    card.append(body);
-    card.setAttribute('aria-label', who
-      ? `${typeName}: ${who.name}. ${T('home.furcastSpecialty')}: ${who.specialty || ''}. ${T('home.furcastRegion')}: ${who.region || ''}`
-      : `${T('home.furcastType')} ${number}: ?`);
-    return card;
-  }
-
   let furcasters = [];
-  /** A card's stars are its furcaster's degree in meteorology. */
-  const DEGREES = { hobby: 1, bachelor: 2, master: 3 };
-
   /** The hand of five: the lead in the middle, the other furcasters from the
       middle outwards, the places still open as unknown cards. Their numbers
       follow the known ones. */
@@ -2677,8 +2604,8 @@
       const stars = Math.max(1, 3 - Math.round(Math.abs(off) * (2 / Math.max(1, middle))));
       const who = seat[i];
       const card = who
-        ? tcgCard(Number(who.number) || next++, DEGREES[who.degree] || stars, who)
-        : tcgCard(next++, stars, null);
+        ? FW_FURCARD.card(Number(who.number) || next++, stars, who)
+        : FW_FURCARD.card(next++, stars, null);
       card.style.setProperty('--angle', `${off * step}deg`);
       card.style.setProperty('--z', String(count - Math.abs(Math.round(off))));
       card.style.setProperty('--i', String(i));
@@ -2686,50 +2613,27 @@
     }
   }
 
-  /** The furcasters' cards, from a file an instance can replace. Without it
-      the hand stays five unknown cards. */
-  async function loadFurcasters() {
-    try {
-      const response = await fetch('/furcasters/furcasters.json');
-      if (!response.ok) return;
-      const data = await response.json();
-      furcasters = (data.furcasters || []).filter((who) => who && who.name);
-      if (furcasters.length) renderHand();
-    } catch (error) {
-      // Offline: the unknown cards stay.
-    }
-  }
-
   function initHand() {
     const hand = $('furcast-hand');
     if (!hand) return;
     renderHand();
-    loadFurcasters();
-    // Holographic foil: the card (its .tcg-body, one flat piece) leans towards the pointer in 3D, and the
-    // rainbow and the glare move across it with the pointer (the technique of
-    // the well-known holographic trading-card demos).
-    hand.addEventListener('pointermove', (event) => {
-      const card = event.target.closest('.tcg-card');
-      if (!card) return;
-      const box = card.getBoundingClientRect();
-      const x = Math.max(0, Math.min(1, (event.clientX - box.left) / box.width));
-      const y = Math.max(0, Math.min(1, (event.clientY - box.top) / box.height));
-      card.style.setProperty('--mx', `${(x * 100).toFixed(1)}%`);
-      card.style.setProperty('--my', `${(y * 100).toFixed(1)}%`);
-      card.style.setProperty('--rx', `${((0.5 - y) * 16).toFixed(2)}deg`);
-      card.style.setProperty('--ry', `${((x - 0.5) * 20).toFixed(2)}deg`);
-      card.style.setProperty('--hyp', Math.min(1, Math.hypot(x - 0.5, y - 0.5) * 2).toFixed(3));
+    // From a file an instance can replace. Without it the hand stays five
+    // unknown cards.
+    FW_FURCARD.load().then((list) => {
+      furcasters = list;
+      if (furcasters.length) renderHand();
     });
-    hand.addEventListener('pointerout', (event) => {
-      const card = event.target.closest('.tcg-card');
-      if (!card || card.contains(event.relatedTarget)) return;
-      for (const prop of ['--rx', '--ry', '--mx', '--my', '--hyp']) card.style.removeProperty(prop);
-    });
-    // A tap pulls a card on a touch screen; a second tap puts it back.
+    FW_FURCARD.foil(hand);
+    // A click opens a furcaster's own page. On a touch screen the first tap
+    // pulls the card out of the hand, and the second one opens it.
     hand.addEventListener('click', (event) => {
       const card = event.target.closest('.tcg-card');
       if (!card) return;
       const was = card.classList.contains('is-pulled');
+      if (card.dataset.page && (was || window.matchMedia('(hover: hover)').matches)) {
+        location.href = card.dataset.page;
+        return;
+      }
       for (const other of hand.querySelectorAll('.is-pulled')) other.classList.remove('is-pulled');
       if (!was) card.classList.add('is-pulled');
     });

@@ -191,7 +191,6 @@
       hint: 'Point at a bar for that hour.',
       hazard: '⚠ {label}',
       calm: '🌫 {label}, no danger in suit',
-      furcaster: '{title} ({name}, furcaster)',
       error: 'Weather unavailable right now.',
       noData: 'no forecast',
       placeWhere: '{name}',
@@ -253,7 +252,6 @@
       hint: 'Zeig auf einen Balken für die Stunde.',
       hazard: '⚠ {label}',
       calm: '🌫 {label}, im Suit keine Gefahr',
-      furcaster: '{title} ({name}, Furcaster)',
       error: 'Wetter gerade nicht verfügbar.',
       noData: 'keine Vorhersage',
       placeWhere: '{name}',
@@ -801,7 +799,10 @@
     }
     // The con's own weather volunteers, after DWD and with their name.
     for (const item of data.furcaster_warnings || []) {
-      add(T('furcaster', { title: item.title, name: item.author }), 'is-furcaster');
+      const msg = document.createElement('span');
+      msg.className = 'w-msg is-furcaster';
+      msg.append(FW_WARN.line(item, { lang: LANG, zone, plain: true }));
+      box.append(msg);
     }
     box.hidden = !box.childNodes.length;
   }
