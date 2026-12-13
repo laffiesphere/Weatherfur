@@ -82,6 +82,10 @@ window.FW_AB = (function () {
     // How serious: flat buttons in the page's tones, or the dark traffic light.
     { key: 'desk-light', group: 'Furcaster desk', label: 'How serious', pages: ['/furcaster'],
       options: [['buttons', 'Three buttons'], ['lamps', 'Traffic light (before)']] },
+    // Clean round 2026-12-13, the admin (app/admin_ui/admin.css; docs/ADMIN-AUDIT.md).
+    // Its sections as a sidebar on the left, or as a row of tabs over the page.
+    { key: 'adm-nav', group: 'Admin', label: 'Sections', pages: ['/admin'],
+      options: [['side', 'Sidebar'], ['top', 'Tabs on top']] },
   ];
   const PANEL_KEY = 'fw.ab';
   const root = document.documentElement;

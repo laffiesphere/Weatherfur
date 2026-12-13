@@ -52,6 +52,7 @@ and log it below (name, variants, URL to compare). Do not decide taste alone.
 | desk-phone | tabs (one part at a time, bottom tab bar Write / Posted / Weather / Maps, default) / scroll (all parts stacked on one long page, write first). Below 960 px only; wider screens show the parts side by side either way | log in, then http://192.168.178.93:8815/furcaster?ab&desk-phone=tabs vs ?ab&desk-phone=scroll on a phone width | desk |
 | desk-start | open (templates and the fields below them, default) / templates (only the templates until one is picked or "Write your own") | log in, then http://192.168.178.93:8815/furcaster?ab&desk-start=open vs ?ab&desk-start=templates | desk |
 | desk-light | buttons (three wide tinted buttons Good to know / Take care / Act now, default) / lamps (the old dark traffic-light housing) | log in, then http://192.168.178.93:8815/furcaster?ab&desk-light=buttons vs ?ab&desk-light=lamps | desk |
+| adm-nav | side (the sections as a sidebar at the left edge, grouped Weather / People, default) / top (the same buttons as one row of tabs over the page, which then gets the whole width). Screens >= 1000 px; phones get the sliding row either way | log in, then http://192.168.178.93:8815/admin?ab&adm-nav=side vs ?ab&adm-nav=top | admin |
 
 ## Round 1 picks (owner, 2026-12-13)
 Settled: edges=tone, front-days=tiles, front-below=more, ev-controls=two,

@@ -13,12 +13,16 @@
   <link rel="stylesheet" href="/theme.css">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/press.css">
-  <link rel="stylesheet" href="/console.css">
+  <link rel="stylesheet" href="/admin/admin.css">
 </head>
-<!-- The admin (phase 2): app/admin.py is its API, app/auth.py the login,
-     app/content.py the database. Served from app/admin_ui/, not static/, and
-     only to the home network. Overhauled 2026-11-21 (round 2). -->
-<body class="docs console">
+<!-- The admin: app/admin.py is its API, app/auth.py the login, app/content.py
+     the database. Served from app/admin_ui/, not static/, and only to the
+     home network.
+
+     Clean round 2026-12-13 (docs/ADMIN-AUDIT.md): a sidebar of sections, each
+     a page of its own (<section id="tab-...">). The scripts at the end are
+     split by section; admin-core.js shows one section at a time. -->
+<body class="admin">
 <div class="backdrop" aria-hidden="true"></div>
 
 <header class="topbar">
@@ -57,329 +61,641 @@
   </div>
 </main>
 
-<main class="console-main" id="app-view" hidden>
-  <div class="console-title">
-    <h1>Admin</h1>
-    <p id="console-sub">This instance's events, stations and health.</p>
-  </div>
-  <nav class="press-group console-tabs" id="tabs" aria-label="Admin parts">
-    <button type="button" data-tab="events" class="active">Events</button>
-    <button type="button" data-tab="models">Area and models</button>
-    <button type="button" data-tab="maps">Maps</button>
-    <button type="button" data-tab="stations">Stations</button>
-    <button type="button" data-tab="health">Health</button>
-    <button type="button" data-tab="furcasters">Furcasters</button>
-    <button type="button" data-tab="feedback">Feedback</button>
-    <button type="button" data-tab="hub" id="hub-tab" hidden>Hub</button>
+<div class="adm" id="app-view" hidden>
+
+  <!-- ============================================================ the sidebar
+       One button per section (data-tab = the section's id after "tab-").
+       A/B adm-nav (static/ab.js): "side" lays these out as a column on the
+       left, "top" as a row of tabs over the page. Same markup either way. -->
+  <nav class="adm-nav" id="tabs" aria-label="Admin sections">
+    <button type="button" data-tab="events" class="active">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4z M4 10h16 M8 3.5v4 M16 3.5v4"/></svg>
+      <span class="adm-label">Events</span><span class="adm-count" id="nav-count-events"></span>
+    </button>
+    <p class="adm-group">Weather</p>
+    <button type="button" data-tab="models">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 4-9 4-9-4z M3 12l9 4 9-4 M3 16l9 4 9-4"/></svg>
+      <span class="adm-label">Forecast models</span>
+    </button>
+    <button type="button" data-tab="maps">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z M9 4v13.5 M15 6.5V20"/></svg>
+      <span class="adm-label">Model maps</span>
+    </button>
+    <button type="button" data-tab="stations">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13.5V5a2 2 0 0 1 4 0v8.5a4 4 0 1 1-4 0Z M12 9v7"/></svg>
+      <span class="adm-label">Stations</span>
+    </button>
+    <p class="adm-group">People</p>
+    <button type="button" data-tab="warnings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3z M12 10v4.5 M12 17.4v.1"/></svg>
+      <span class="adm-label">Warnings</span><span class="adm-count" id="nav-count-warnings"></span>
+    </button>
+    <button type="button" data-tab="furcasters">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z M4.5 20c1.4-3.6 4.2-5.5 7.5-5.5s6.1 1.9 7.5 5.5"/></svg>
+      <span class="adm-label">Furcasters</span>
+    </button>
+    <button type="button" data-tab="fanart">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.4 0 1.9-.9 1.9-1.8 0-1.3-1-1.8 0-2.8.8-.8 1.8-.7 3-.7a3.6 3.6 0 0 0 3.6-3.6c0-4.4-3.8-8.1-8.5-8.1Z M7.6 11.6v.1 M9.8 7.6v.1 M14.3 7.6v.1"/></svg>
+      <span class="adm-label">Fanart</span><span class="adm-count" id="nav-count-fanart"></span>
+    </button>
+    <button type="button" data-tab="feedback">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Z M8.6 14c.9 1.2 2.1 1.9 3.4 1.9s2.5-.7 3.4-1.9 M9.2 9.8v.1 M14.8 9.8v.1"/></svg>
+      <span class="adm-label">Feedback</span>
+    </button>
+    <span class="adm-gap" aria-hidden="true"></span>
+    <button type="button" data-tab="health">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.2-5.5 4.2 11 2.2-5.5H21"/></svg>
+      <span class="adm-label">System</span>
+    </button>
+    <button type="button" data-tab="hub" id="hub-tab" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18Z M3 12h18 M12 3c3 3 3 15 0 18 M12 3c-3 3-3 15 0 18"/></svg>
+      <span class="adm-label">Hub</span>
+    </button>
   </nav>
 
-  <!-- ======================================================= events -->
-  <section id="tab-events">
-    <div id="events-list-view">
-      <div class="list-head">
-        <div>
-          <h2>Events <span class="count" id="event-count"></span></h2>
-          <p class="note" id="events-lead">Each event is a page of its own. Its forecast opens <b id="access-days">14</b> days before it starts.</p>
-        </div>
-        <button type="button" class="press is-primary" id="add-event">Add an event</button>
+  <main class="adm-main">
+
+  <!-- ============================================================ events -->
+  <section id="tab-events" class="adm-sec">
+    <header class="adm-head">
+      <div class="adm-title">
+        <h1>Events <span class="count" id="event-count"></span></h1>
+        <p id="events-lead">Each event is a page of its own. Its forecast opens <b id="access-days">14</b> days before it starts.</p>
       </div>
-      <p class="message is-warn" id="copy-changed" hidden></p>
-      <div class="ev-grid" id="event-cards"></div>
-      <details class="storage" id="storage">
-        <summary>Where the events are kept</summary>
-        <dl class="facts" id="storage-facts"></dl>
-        <div class="form"><div class="actions">
-          <button type="button" class="press is-small" id="import-copy">Take events.json over again</button>
-          <button type="button" class="press is-small" id="import-bundled">Take the bundled events.json</button>
-        </div></div>
-        <p class="message" id="storage-message" hidden></p>
-      </details>
-    </div>
+      <div class="adm-act"><button type="button" class="press is-primary" id="add-event">Add an event</button></div>
+    </header>
+    <p class="message is-warn" id="copy-changed" hidden></p>
 
-    <!-- One event, being edited. Only the fields below are touched; anything
-         else in the entry (links, measurements...) is kept as it is. -->
-    <form class="form editor" id="editor" hidden autocomplete="off" novalidate>
-      <div class="ed-bar" id="ed-bar">
-        <button type="button" class="press is-small" id="editor-back">&larr; All events</button>
-        <div class="ed-bar-title">
-          <b id="editor-title">New event</b>
-        </div>
-        <a class="press is-small" id="editor-view" href="#" target="_blank" rel="noopener" hidden>Open its page</a>
-      </div>
-      <p class="message" id="editor-message" hidden></p>
-
-      <div class="ed-layout">
-        <div class="ed-main">
-
-          <section class="card ed-sec" id="sec-name">
-            <h2>Name and link</h2>
-            <div class="row wide">
-              <label>Name <input type="text" name="name" maxlength="120" required placeholder="Eurofurence 31"></label>
-              <label>Short name <input type="text" name="short_name" maxlength="40" placeholder="EF31"><small>On phones, the widget and the info kiosk.</small></label>
-            </div>
-            <div class="link-field">
-              <label for="ed-slug">Link</label>
-              <div class="link-input">
-                <span class="link-prefix" id="link-prefix">/e/</span>
-                <input id="ed-slug" type="text" name="slug" maxlength="48" required spellcheck="false" autocapitalize="off" placeholder="ef31">
-              </div>
-              <small id="link-help">Lower-case letters, digits and dashes. Filled in from the name.</small>
-              <a class="link-full" id="link-full" href="#" target="_blank" rel="noopener"></a>
-            </div>
-            <div class="row">
-              <label>Kind
-                <select name="kind">
-                  <option value="convention">Convention</option>
-                  <option value="dance">Dance</option>
-                  <option value="furwalk">Furwalk</option>
-                  <option value="meet">Meet</option>
-                  <option value="party">Party</option>
-                  <option value="other">Other</option>
-                </select>
-              </label>
-              <label>Roughly how many come <input type="number" name="attendance" min="0" step="1" placeholder="e.g. 4000"><small>The biggest convention on now is featured on the front page.</small></label>
-            </div>
-            <label>Website <input type="url" name="website" placeholder="https://"><small>The event's own site, linked from its page.</small></label>
-          </section>
-
-          <section class="card ed-sec" id="sec-dates">
-            <h2>Dates</h2>
-            <div class="switch-row">
-              <label class="switch"><input type="checkbox" name="all_day"><span></span> Whole days</label>
-              <small id="all-day-help">A convention: from the first day's morning to the last day's night.</small>
-            </div>
-            <div class="row">
-              <label>From <input type="datetime-local" name="start" required></label>
-              <label>Until <input type="datetime-local" name="end" required></label>
-            </div>
-            <p class="date-sum" id="date-sum"></p>
-            <div class="row">
-              <label>Time zone <select name="timezone" id="tz-select"></select></label>
-              <label>Travel days either side
-                <select name="travel_days"><option value="0">None</option><option value="1">1 day</option><option value="2">2 days</option><option value="3">3 days</option></select>
-              </label>
-            </div>
-            <label class="check"><input type="checkbox" name="tbc"> The dates are not confirmed yet</label>
-          </section>
-
-          <section class="card ed-sec" id="sec-pictures">
-            <h2>Pictures</h2>
-            <p class="note">Drop a picture on a box, choose one, or point at a box and paste it (Ctrl+V). JPEG, PNG, WebP or GIF, up to 25 MB.</p>
-            <div class="pics">
-              <div class="pic pic-logo" id="pic-logo" data-kind="logo">
-                <div class="pic-box" tabindex="0" role="button" aria-label="Upload the logo">
-                  <img alt="" hidden>
-                  <span class="pic-empty">Logo<small>square, shown small</small></span>
-                </div>
-                <div class="pic-info"></div>
-                <div class="pic-actions">
-                  <label class="press is-small">Choose <input type="file" accept="image/*" hidden></label>
-                  <button type="button" class="press is-small pic-remove" hidden>Remove</button>
-                </div>
-              </div>
-              <div class="pic pic-cover" id="pic-cover" data-kind="cover">
-                <div class="cover-frame">
-                  <div class="pic-box" tabindex="0" role="button" aria-label="Upload the cover photo">
-                    <img alt="" hidden>
-                    <span class="pic-empty">Cover photo<small>wide, across the top of its page: at least 1600 x 400 pixels</small></span>
-                  </div>
-                  <!-- What stays in view: a slider beside the photo (2026-11-29). -->
-                  <div class="focus-side" id="focus-side" hidden title="What to keep in view: the page shows the photo as a strip. You can also drag the photo.">
-                    <span aria-hidden="true">Top</span>
-                    <input type="range" id="cover-focus" name="cover_focus" min="0" max="100" step="5" aria-label="What to keep in view, top to bottom">
-                    <span aria-hidden="true">Bottom</span>
-                  </div>
-                </div>
-                <div class="pic-info"></div>
-                <div class="pic-actions">
-                  <label class="press is-small">Choose <input type="file" accept="image/*" hidden></label>
-                  <button type="button" class="press is-small pic-remove" hidden>Remove</button>
-                </div>
-                <div class="cover-extra" id="cover-extra" hidden>
-                  <label>Photo by <input type="text" name="cover_credit" maxlength="160" placeholder="Photo: name, licence"></label>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <!-- The event's own colours (app/look.py), taken from its cover. -->
-          <section class="card ed-sec" id="sec-look">
-            <h2>Colours</h2>
-            <p class="note">How its page and its info kiosk look. The colours of the index (green to pink) always stay the same.</p>
-            <div class="seg-radio look-style" role="radiogroup" aria-label="Style">
-              <label><input type="radio" name="look_style" value=""><span>Weatherfur</span></label>
-              <label><input type="radio" name="look_style" value="accent"><span>Accents</span></label>
-              <label><input type="radio" name="look_style" value="tint"><span>Tinted</span></label>
-              <label><input type="radio" name="look_style" value="glow"><span>Glow</span></label>
-            </div>
-            <div id="look-fields" hidden>
-              <div class="look-row"><span class="look-k">Buttons and links</span><input type="color" name="look_accent" aria-label="Buttons and links: own colour"><span class="look-picks" data-for="look_accent"></span></div>
-              <div class="look-row" id="look-ground-row"><span class="look-k">Background</span><input type="color" name="look_ground" aria-label="Background: own colour"><span class="look-picks" data-for="look_ground"></span></div>
-              <p class="note" id="look-note"></p>
-              <div class="look-preview" id="look-preview">
-                <div class="press-group" role="group" aria-label="Preview by">
-                  <button type="button" data-look-theme="dark" class="active" aria-pressed="true">Dark mode</button>
-                  <button type="button" data-look-theme="light" aria-pressed="false">Light mode</button>
-                </div>
-                <div class="look-stage" id="look-stage"></div>
-              </div>
-            </div>
-          </section>
-
-          <section class="card ed-sec" id="sec-place">
-            <h2>Place</h2>
-            <div class="place-map" id="place-map" role="application" aria-label="Map: click to place the event"></div>
-            <p class="note">Click the map, or drag the pin. The dots are weather stations: <span class="dot is-dwd"></span> DWD <span class="dot is-noaa"></span> NOAA <span class="dot is-own"></span> your own.</p>
-            <div class="row">
-              <label>Venue <input type="text" name="location_name" maxlength="120" placeholder="CCH, Congress Center Hamburg"></label>
-              <label>City <input type="text" name="city" maxlength="80"></label>
-              <label>Country <input type="text" name="country" maxlength="2" placeholder="DE"><small>Two letters</small></label>
-            </div>
-            <p class="note place-auto" id="place-auto" hidden></p>
-            <div class="row">
-              <label>Latitude <input type="number" name="latitude" step="any" min="-90" max="90" required></label>
-              <label>Longitude <input type="number" name="longitude" step="any" min="-180" max="180" required></label>
-            </div>
-          </section>
-
-          <section class="card ed-sec" id="sec-stations">
-            <h2>Weather stations</h2>
-            <h3>"Right now" is measured at</h3>
-            <p class="note">The page shows the newest reading from here, and the forecast's hour when there is none.</p>
-            <div class="st-pick" id="obs-pick"></div>
-            <p class="note" id="obs-who"></p>
-            <!-- DWD's own parts: only for a place in Germany (2026-11-29).
-                 Elsewhere the stations are NOAA's and there are no DWD warnings. -->
-            <div id="dwd-only">
-              <h3>The MOSMIX forecast is for</h3>
-              <p class="note">DWD's MOSMIX forecasts stations, not a grid: the one nearest the venue, unless you choose.</p>
-              <div class="st-pick" id="mosmix-pick"></div>
-              <h3>Official warnings</h3>
-              <div class="row wide">
-                <label>DWD warning area <input type="text" name="warncells" placeholder="102000000"><small id="warncell-help">Filled in from the map. Several: comma separated.</small></label>
-              </div>
-            </div>
-            <p class="note ed-models-link">Its forecast models: <a href="#models" id="ed-models-go">Area and models</a>, under "Each event".</p>
-          </section>
-
-          <section class="card ed-sec" id="sec-front">
-            <h2>On the front page</h2>
-            <p class="note">
-              The Weatherfur front page shows the conventions that use it, with
-              their logo, under "Trusted by". A click leads to this event's weather.
-            </p>
-            <label class="switch showcase-switch"><input type="checkbox" name="showcase"><span></span> <b>Show this convention under "Trusted by"</b></label>
-            <div class="showcase-fields" id="showcase-fields">
-              <label>Alternative full name <input type="text" name="partner_name" maxlength="80" placeholder="Eurofurence"><small>Only if "Trusted by" should not say the short name: for example without the year, as EF31 and EF32 are both "Eurofurence". The logo comes from Pictures.</small></label>
-            </div>
-            <details class="front-more">
-              <summary>For the Weatherfur hub and the API</summary>
-              <label>One line about it <input type="text" name="partner_tagline" maxlength="120" placeholder="Europe's biggest furry convention"></label>
-              <label>About <textarea name="partner_blurb" maxlength="600"></textarea></label>
-            </details>
-            <h3>Testing</h3>
-            <div class="row">
-              <label class="check"><input type="checkbox" name="sample"> A sample: it only shows how the site looks</label>
-              <label class="check"><input type="checkbox" name="preview"> Show the coming days until its forecast opens</label>
-            </div>
-          </section>
-
-          <section class="card ed-sec" id="sec-kiosk">
-            <h2>Info kiosk</h2>
-            <p class="note">What the screens at the event show, and how they write temperature, wind and time. <span class="info" tabindex="0" data-tip="&quot;Screen's own&quot; leaves it to the browser the kiosk runs in (°C, km/h and 24 h unless set there). A kiosk address with ?view=simple, ?view=detailed, ?units=, ?wind= or ?clock= still wins.">i</span></p>
-            <div class="unit-rows">
-              <div class="unit-row"><span class="unit-k">Layout</span><span class="seg-radio">
-                <label><input type="radio" name="kiosk_view" value=""><span>Detailed</span></label>
-                <label><input type="radio" name="kiosk_view" value="simple"><span>Simple</span></label>
-              </span></div>
-            </div>
-            <div class="unit-quick" role="group" aria-label="Quick choice">
-              <button type="button" class="press is-small" data-units=",,">Each screen's own</button>
-              <button type="button" class="press is-small" data-units="C,kmh,24">Europe <small>°C, km/h, 24 h</small></button>
-              <button type="button" class="press is-small" data-units="C,mph,24">UK <small>°C, mph, 24 h</small></button>
-              <button type="button" class="press is-small" data-units="F,mph,12">US <small>°F, mph, 12 h</small></button>
-            </div>
-            <!-- Buttons, not menus (2026-11-29): form.kiosk_units.value still works. -->
-            <div class="unit-rows">
-              <div class="unit-row"><span class="unit-k">Temperature</span><span class="seg-radio">
-                <label><input type="radio" name="kiosk_units" value=""><span>Screen's own</span></label>
-                <label><input type="radio" name="kiosk_units" value="C"><span>°C</span></label>
-                <label><input type="radio" name="kiosk_units" value="F"><span>°F</span></label>
-              </span></div>
-              <div class="unit-row"><span class="unit-k">Wind</span><span class="seg-radio">
-                <label><input type="radio" name="kiosk_wind" value=""><span>Screen's own</span></label>
-                <label><input type="radio" name="kiosk_wind" value="kmh"><span>km/h</span></label>
-                <label><input type="radio" name="kiosk_wind" value="mph"><span>mph</span></label>
-                <label><input type="radio" name="kiosk_wind" value="kn"><span>knots</span></label>
-              </span></div>
-              <div class="unit-row"><span class="unit-k">Clock</span><span class="seg-radio">
-                <label><input type="radio" name="kiosk_clock" value=""><span>Screen's own</span></label>
-                <label><input type="radio" name="kiosk_clock" value="24"><span>24 h</span></label>
-                <label><input type="radio" name="kiosk_clock" value="12"><span>12 h</span></label>
-              </span></div>
-            </div>
-            <p class="note"><a id="kiosk-link" href="#" target="_blank" rel="noopener" hidden>Open the info kiosk</a></p>
-          </section>
-
-          <section class="card ed-sec" id="sec-more">
-            <h2>More</h2>
-            <details class="versions-fold">
-              <summary>Earlier versions <span class="count" id="versions-count"></span></summary>
-              <ul class="versions" id="versions"></ul>
-            </details>
-            <div class="form"><div class="actions">
-              <button type="button" class="press is-small" id="editor-raw-toggle">The entry as JSON</button>
-              <span class="spacer"></span>
-              <button type="button" class="press is-danger is-small" id="editor-delete" hidden>Delete this event</button>
-            </div></div>
-            <pre class="raw" id="editor-raw" hidden></pre>
-          </section>
-        </div>
-
-        <aside class="ed-side">
-          <div class="ed-sticky">
-            <p class="side-k">How it looks</p>
-            <div id="ed-preview"></div>
-            <!-- Saving sits under the preview (2026-11-29), not in the top bar. -->
-            <div class="ed-save" id="ed-save">
-              <p class="ed-save-state"><b id="ed-dirty">All saved</b></p>
-              <button type="submit" class="press is-primary" id="editor-save">Save</button>
-            </div>
-            <nav class="ed-nav" aria-label="Parts of the event">
-              <a href="#sec-name">Name and link</a>
-              <a href="#sec-dates">Dates</a>
-              <a href="#sec-pictures">Pictures</a>
-              <a href="#sec-look">Colours</a>
-              <a href="#sec-place">Place</a>
-              <a href="#sec-stations">Weather stations</a>
-              <a href="#sec-front">On the front page</a>
-              <a href="#sec-kiosk">Info kiosk</a>
-              <a href="#sec-more">More</a>
-            </nav>
+    <div class="ev-split" id="ev-split">
+      <!-- The list stays beside the editor: one click to the next event. -->
+      <aside class="ev-index">
+        <ul class="ev-rows" id="event-rows" aria-label="All events"></ul>
+        <details class="fold storage" id="storage">
+          <summary>Where the events are kept</summary>
+          <dl class="facts" id="storage-facts"></dl>
+          <div class="actions">
+            <button type="button" class="press is-small" id="import-copy">Take events.json over again</button>
+            <button type="button" class="press is-small" id="import-bundled">Take the bundled events.json</button>
           </div>
-        </aside>
+          <p class="message" id="storage-message" hidden></p>
+        </details>
+      </aside>
+
+      <div class="ev-pane">
+        <!-- No event open: every event as a card. -->
+        <div id="events-list-view">
+          <div class="ev-grid" id="event-cards"></div>
+        </div>
+
+        <!-- One event, being edited. Only the fields below are touched; anything
+             else in the entry (links, measurements...) is kept as it is. -->
+        <form class="form editor" id="editor" hidden autocomplete="off" novalidate>
+          <div class="ed-bar" id="ed-bar">
+            <button type="button" class="press is-small" id="editor-back">&larr; All events</button>
+            <div class="ed-bar-title"><b id="editor-title">New event</b></div>
+            <a class="press is-small" id="editor-view" href="#" target="_blank" rel="noopener" hidden>Open its page</a>
+          </div>
+          <p class="message" id="editor-message" hidden></p>
+
+          <div class="ed-layout">
+            <!-- Two columns of cards once there is room (admin.css, .ed-cols),
+                 one below the other on a narrow screen: same order either way. -->
+            <div class="ed-main"><div class="ed-cols">
+             <div class="ed-col">
+
+              <section class="card ed-sec" id="sec-name">
+                <h2>Name and link</h2>
+                <div class="row wide">
+                  <label>Name <input type="text" name="name" maxlength="120" required placeholder="Eurofurence 31"></label>
+                  <label>Short name <input type="text" name="short_name" maxlength="40" placeholder="EF31"><small>On phones, the widget and the info kiosk.</small></label>
+                </div>
+                <div class="link-field">
+                  <label for="ed-slug">Link</label>
+                  <div class="link-input">
+                    <span class="link-prefix" id="link-prefix">/e/</span>
+                    <input id="ed-slug" type="text" name="slug" maxlength="48" required spellcheck="false" autocapitalize="off" placeholder="ef31">
+                  </div>
+                  <small id="link-help">Lower-case letters, digits and dashes. Filled in from the name.</small>
+                  <a class="link-full" id="link-full" href="#" target="_blank" rel="noopener"></a>
+                </div>
+                <div class="row">
+                  <label>Kind
+                    <select name="kind">
+                      <option value="convention">Convention</option>
+                      <option value="dance">Dance</option>
+                      <option value="furwalk">Furwalk</option>
+                      <option value="meet">Meet</option>
+                      <option value="party">Party</option>
+                      <option value="other">Other</option>
+                    </select>
+                  </label>
+                  <label>Roughly how many come <input type="number" name="attendance" min="0" step="1" placeholder="e.g. 4000"><small>The biggest con on now is featured on the front page.</small></label>
+                </div>
+                <label>Website <input type="url" name="website" placeholder="https://"><small>The event's own site, linked from its page.</small></label>
+              </section>
+
+              <section class="card ed-sec" id="sec-dates">
+                <h2>Dates</h2>
+                <div class="switch-row">
+                  <label class="switch"><input type="checkbox" name="all_day"><span></span> Whole days</label>
+                  <small id="all-day-help">A convention: from the first day's morning to the last day's night.</small>
+                </div>
+                <div class="row">
+                  <label>From <input type="datetime-local" name="start" required></label>
+                  <label>Until <input type="datetime-local" name="end" required></label>
+                </div>
+                <p class="date-sum" id="date-sum"></p>
+                <div class="row">
+                  <label>Time zone <select name="timezone" id="tz-select"></select></label>
+                  <label>Travel days either side
+                    <select name="travel_days"><option value="0">None</option><option value="1">1 day</option><option value="2">2 days</option><option value="3">3 days</option></select>
+                  </label>
+                </div>
+                <label class="check"><input type="checkbox" name="tbc"> The dates are not confirmed yet</label>
+              </section>
+
+              <section class="card ed-sec" id="sec-place">
+                <h2>Place</h2>
+                <div class="place-map" id="place-map" role="application" aria-label="Map: click to place the event"></div>
+                <p class="note">Click the map or drag the pin. Dots are weather stations: <span class="dot is-dwd"></span> DWD <span class="dot is-noaa"></span> NOAA <span class="dot is-own"></span> your own.</p>
+                <div class="row">
+                  <label>Venue <input type="text" name="location_name" maxlength="120" placeholder="CCH, Congress Center Hamburg"></label>
+                  <label>City <input type="text" name="city" maxlength="80"></label>
+                  <label>Country <input type="text" name="country" maxlength="2" placeholder="DE"><small>Two letters</small></label>
+                </div>
+                <p class="note place-auto" id="place-auto" hidden></p>
+                <details class="fold" id="coords-fold">
+                  <summary>Coordinates</summary>
+                  <div class="row">
+                    <label>Latitude <input type="number" name="latitude" step="any" min="-90" max="90" required></label>
+                    <label>Longitude <input type="number" name="longitude" step="any" min="-180" max="180" required></label>
+                  </div>
+                </details>
+              </section>
+
+              <section class="card ed-sec" id="sec-stations">
+                <h2>Weather stations</h2>
+                <h3>"Right now" is measured at</h3>
+                <p class="note">The newest reading from here; the forecast's hour when there is none.</p>
+                <div class="st-pick" id="obs-pick"></div>
+                <p class="note" id="obs-who"></p>
+                <!-- DWD's own parts: only for a place in Germany (2026-11-29).
+                     Elsewhere the stations are NOAA's and there are no DWD warnings. -->
+                <details class="fold" id="dwd-only">
+                  <summary>MOSMIX station and DWD warning area</summary>
+                  <h3>The MOSMIX forecast is for</h3>
+                  <p class="note">DWD's MOSMIX forecasts stations, not a grid: the one nearest the venue, unless you choose.</p>
+                  <div class="st-pick" id="mosmix-pick"></div>
+                  <h3>Official warnings</h3>
+                  <div class="row wide">
+                    <label>DWD warning area <input type="text" name="warncells" placeholder="102000000"><small id="warncell-help">Filled in from the map. Several: comma separated.</small></label>
+                  </div>
+                </details>
+                <p class="note ed-models-link">Its forecast models: <a href="#models" id="ed-models-go">Forecast models</a>, under "Chains per event".</p>
+              </section>
+
+             </div>
+             <div class="ed-col">
+
+              <section class="card ed-sec" id="sec-pictures">
+                <h2>Pictures</h2>
+                <p class="note">Drop a picture on a box, choose one, or point at a box and paste (Ctrl+V). JPEG, PNG, WebP or GIF, up to 25 MB.</p>
+                <div class="pics">
+                  <div class="pic pic-logo" id="pic-logo" data-kind="logo">
+                    <div class="pic-box" tabindex="0" role="button" aria-label="Upload the logo">
+                      <img alt="" hidden>
+                      <span class="pic-empty">Logo<small>square, shown small</small></span>
+                    </div>
+                    <div class="pic-info"></div>
+                    <div class="pic-actions">
+                      <label class="press is-small">Choose <input type="file" accept="image/*" hidden></label>
+                      <button type="button" class="press is-small pic-remove" hidden>Remove</button>
+                    </div>
+                  </div>
+                  <div class="pic pic-cover" id="pic-cover" data-kind="cover">
+                    <div class="cover-frame">
+                      <div class="pic-box" tabindex="0" role="button" aria-label="Upload the cover photo">
+                        <img alt="" hidden>
+                        <span class="pic-empty">Cover photo<small>wide, across the top of its page: at least 1600 x 400 pixels</small></span>
+                      </div>
+                      <!-- What stays in view: a slider beside the photo (2026-11-29). -->
+                      <div class="focus-side" id="focus-side" hidden title="What to keep in view: the page shows the photo as a strip. You can also drag the photo.">
+                        <span aria-hidden="true">Top</span>
+                        <input type="range" id="cover-focus" name="cover_focus" min="0" max="100" step="5" aria-label="What to keep in view, top to bottom">
+                        <span aria-hidden="true">Bottom</span>
+                      </div>
+                    </div>
+                    <div class="pic-info"></div>
+                    <div class="pic-actions">
+                      <label class="press is-small">Choose <input type="file" accept="image/*" hidden></label>
+                      <button type="button" class="press is-small pic-remove" hidden>Remove</button>
+                    </div>
+                    <div class="cover-extra" id="cover-extra" hidden>
+                      <label>Photo by <input type="text" name="cover_credit" maxlength="160" placeholder="Photo: name, licence"></label>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- The event's own colours (app/look.py), taken from its cover. -->
+              <section class="card ed-sec" id="sec-look">
+                <h2>Colours</h2>
+                <p class="note">How its page and its info kiosk look. The index colours (green to pink) never change.</p>
+                <div class="seg-radio look-style" role="radiogroup" aria-label="Style">
+                  <label><input type="radio" name="look_style" value=""><span>Weatherfur</span></label>
+                  <label><input type="radio" name="look_style" value="accent"><span>Accents</span></label>
+                  <label><input type="radio" name="look_style" value="tint"><span>Tinted</span></label>
+                  <label><input type="radio" name="look_style" value="glow"><span>Glow</span></label>
+                </div>
+                <div id="look-fields" hidden>
+                  <div class="look-row"><span class="look-k">Buttons and links</span><input type="color" name="look_accent" aria-label="Buttons and links: own colour"><span class="look-picks" data-for="look_accent"></span></div>
+                  <div class="look-row" id="look-ground-row"><span class="look-k">Background</span><input type="color" name="look_ground" aria-label="Background: own colour"><span class="look-picks" data-for="look_ground"></span></div>
+                  <p class="note" id="look-note"></p>
+                  <div class="look-preview" id="look-preview">
+                    <div class="press-group" role="group" aria-label="Preview by">
+                      <button type="button" data-look-theme="dark" class="active" aria-pressed="true">Dark mode</button>
+                      <button type="button" data-look-theme="light" aria-pressed="false">Light mode</button>
+                    </div>
+                    <div class="look-stage" id="look-stage"></div>
+                  </div>
+                </div>
+              </section>
+
+              <section class="card ed-sec" id="sec-front">
+                <h2>On the front page</h2>
+                <p class="note">The front page shows the cons that use Weatherfur under "Trusted by", with their logo; a click leads to this event.</p>
+                <label class="switch showcase-switch"><input type="checkbox" name="showcase"><span></span> <b>Show this con under "Trusted by"</b></label>
+                <div class="showcase-fields" id="showcase-fields">
+                  <label>Alternative full name <input type="text" name="partner_name" maxlength="80" placeholder="Eurofurence"><small>Only if "Trusted by" should not say the short name: without the year, for example, as EF31 and EF32 are both "Eurofurence". The logo comes from Pictures.</small></label>
+                </div>
+                <details class="fold front-more">
+                  <summary>For the Weatherfur hub and the API</summary>
+                  <label>One line about it <input type="text" name="partner_tagline" maxlength="120" placeholder="Europe's biggest furry convention"></label>
+                  <label>About <textarea name="partner_blurb" maxlength="600"></textarea></label>
+                </details>
+              </section>
+
+              <section class="card ed-sec" id="sec-kiosk">
+                <h2>Info kiosk</h2>
+                <p class="note">What the screens at the event show. <span class="info" tabindex="0" data-tip="&quot;Screen's own&quot; leaves it to the browser the kiosk runs in (°C, km/h and 24 h unless set there). A kiosk address with ?view=simple, ?view=detailed, ?units=, ?wind= or ?clock= still wins.">i</span></p>
+                <div class="unit-rows">
+                  <div class="unit-row"><span class="unit-k">Layout</span><span class="seg-radio">
+                    <label><input type="radio" name="kiosk_view" value=""><span>Detailed</span></label>
+                    <label><input type="radio" name="kiosk_view" value="simple"><span>Simple</span></label>
+                  </span></div>
+                  <div class="unit-row"><span class="unit-k">Units</span>
+                    <span class="unit-quick" role="group" aria-label="Quick choice">
+                      <button type="button" class="press is-small" data-units=",,">Each screen's own</button>
+                      <button type="button" class="press is-small" data-units="C,kmh,24">Europe <small>°C, km/h, 24 h</small></button>
+                      <button type="button" class="press is-small" data-units="C,mph,24">UK <small>°C, mph, 24 h</small></button>
+                      <button type="button" class="press is-small" data-units="F,mph,12">US <small>°F, mph, 12 h</small></button>
+                    </span>
+                  </div>
+                </div>
+                <!-- Buttons, not menus (2026-11-29): form.kiosk_units.value still works.
+                     Folded (2026-12-13): opens by itself for a mix no quick choice has. -->
+                <details class="fold" id="units-fold">
+                  <summary>Each unit on its own</summary>
+                  <div class="unit-rows">
+                    <div class="unit-row"><span class="unit-k">Temperature</span><span class="seg-radio">
+                      <label><input type="radio" name="kiosk_units" value=""><span>Screen's own</span></label>
+                      <label><input type="radio" name="kiosk_units" value="C"><span>°C</span></label>
+                      <label><input type="radio" name="kiosk_units" value="F"><span>°F</span></label>
+                    </span></div>
+                    <div class="unit-row"><span class="unit-k">Wind</span><span class="seg-radio">
+                      <label><input type="radio" name="kiosk_wind" value=""><span>Screen's own</span></label>
+                      <label><input type="radio" name="kiosk_wind" value="kmh"><span>km/h</span></label>
+                      <label><input type="radio" name="kiosk_wind" value="mph"><span>mph</span></label>
+                      <label><input type="radio" name="kiosk_wind" value="kn"><span>knots</span></label>
+                    </span></div>
+                    <div class="unit-row"><span class="unit-k">Clock</span><span class="seg-radio">
+                      <label><input type="radio" name="kiosk_clock" value=""><span>Screen's own</span></label>
+                      <label><input type="radio" name="kiosk_clock" value="24"><span>24 h</span></label>
+                      <label><input type="radio" name="kiosk_clock" value="12"><span>12 h</span></label>
+                    </span></div>
+                  </div>
+                </details>
+                <p class="note"><a id="kiosk-link" href="#" target="_blank" rel="noopener" hidden>Open the info kiosk</a></p>
+              </section>
+
+              <section class="card ed-sec" id="sec-more">
+                <h2>More</h2>
+                <details class="fold">
+                  <summary>Testing</summary>
+                  <label class="check"><input type="checkbox" name="sample"> A sample: it only shows how the site looks</label>
+                  <label class="check"><input type="checkbox" name="preview"> Show the coming days until its forecast opens</label>
+                </details>
+                <details class="fold versions-fold">
+                  <summary>Earlier versions <span class="count" id="versions-count"></span></summary>
+                  <ul class="versions" id="versions"></ul>
+                </details>
+                <div class="actions">
+                  <button type="button" class="press is-small" id="editor-raw-toggle">The entry as JSON</button>
+                  <span class="spacer"></span>
+                  <button type="button" class="press is-danger is-small" id="editor-delete" hidden>Delete this event</button>
+                </div>
+                <pre class="raw" id="editor-raw" hidden></pre>
+              </section>
+             </div>
+            </div></div>
+
+            <aside class="ed-side">
+              <div class="ed-sticky">
+                <p class="side-k">How it looks</p>
+                <div id="ed-preview"></div>
+                <!-- Saving sits under the preview (2026-11-29), not in the top bar. -->
+                <div class="ed-save" id="ed-save">
+                  <p class="ed-save-state"><b id="ed-dirty">All saved</b></p>
+                  <button type="submit" class="press is-primary" id="editor-save">Save</button>
+                </div>
+                <nav class="ed-nav" aria-label="Parts of the event">
+                  <a href="#sec-name">Name and link</a>
+                  <a href="#sec-dates">Dates</a>
+                  <a href="#sec-place">Place</a>
+                  <a href="#sec-stations">Weather stations</a>
+                  <a href="#sec-pictures">Pictures</a>
+                  <a href="#sec-look">Colours</a>
+                  <a href="#sec-front">On the front page</a>
+                  <a href="#sec-kiosk">Info kiosk</a>
+                  <a href="#sec-more">More</a>
+                </nav>
+              </div>
+            </aside>
+          </div>
+        </form>
       </div>
-    </form>
+    </div>
   </section>
 
-  <!-- ======================================================= stations -->
-  <section id="tab-stations" hidden>
+  <!-- ============================================================ forecast models
+       Was "Area and models". Shares its save panel with Model maps: the panel
+       moves to whichever of the two is shown (admin-models.js openShared). -->
+  <section id="tab-models" class="adm-sec" hidden>
+    <header class="adm-head">
+      <div class="adm-title">
+        <h1>Forecast models</h1>
+        <p>Where your events are, and which models their forecast comes from.</p>
+      </div>
+    </header>
+    <div class="inst-layout">
+      <div class="inst-main">
+      <div class="card setup-hello" id="setup-hello" hidden>
+        <h2>Set up this instance</h2>
+        <p class="lead">Choose the region your events are in and the weather models you want. Every model here is free; each one shows what it costs in calls and downloads before you choose.</p>
+      </div>
+
+      <div class="card">
+        <h2>Your convention</h2>
+        <p class="lead">The area starts around its place, each model says whether it reaches it, and the hub shows its name, place and picture.</p>
+        <div class="venue-form">
+          <!-- Picked from the events (2026-11-28): name, place and picture are
+               edited on the event itself, not typed in twice. -->
+          <label>The convention <select id="venue-event"></select></label>
+          <p class="venue-where" id="venue-where"></p>
+          <div class="actions venue-actions">
+            <button type="button" class="press is-small" id="venue-edit">Edit this event</button>
+            <button type="button" class="press is-small" id="venue-add">Add another event</button>
+          </div>
+          <label class="check hub-check"><input type="checkbox" id="hub-listed" checked>
+            <span>Show us in the Weatherfur hub at <a id="hub-link" href="https://weatherfur.org" target="_blank" rel="noopener">weatherfur.org</a> <span class="tag is-ok">Recommended</span>
+            <small>Name, place, picture and upcoming events, linking here (published at /api/v1/manifest; the hub's operator adds you). On unless you untick it.</small></span>
+          </label>
+          <!-- Opting out says what it means (2026-11-25): the hub is opt-out. -->
+          <div class="message is-warn hub-out" id="hub-out" hidden>
+            <strong>Not in the hub.</strong> <code>/api/v1/manifest</code> will only say so, and the hub drops you within half an hour:
+            <ul>
+              <li>people browsing the hub will not find your con or its events;</li>
+              <li>furs travelling to several cons see your forecast only if they know your address;</li>
+              <li>nothing else changes: your site, forecasts, maps, kiosk and API work the same, and no data of yours goes anywhere either way.</li>
+            </ul>
+            You can tick it again at any time.
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Areas</h2>
+        <p class="lead">One box, or one per region. Drag a corner or move a box; click a box to edit its numbers.</p>
+        <div class="area-map" id="area-map"></div>
+        <div class="area-list" id="area-list" role="group" aria-label="Areas"></div>
+        <div class="area-row">
+          <label>South <input type="number" step="0.1" min="-90" max="90" id="area-s"></label>
+          <label>West <input type="number" step="0.1" min="-180" max="180" id="area-w"></label>
+          <label>North <input type="number" step="0.1" min="-90" max="90" id="area-n"></label>
+          <label>East <input type="number" step="0.1" min="-180" max="180" id="area-e"></label>
+          <button type="button" class="press is-small" id="area-venue">Centre on the venue</button>
+          <button type="button" class="press is-small" id="area-fit">Fit to our events</button>
+          <button type="button" class="press is-small" id="area-add">+ Add an area</button>
+        </div>
+        <p class="note" id="area-size"></p>
+        <div class="area-places" id="area-places"></div>
+      </div>
+
+      <div class="card">
+        <h2>Models</h2>
+        <p class="lead">Tick the models this instance may use. Point at one to see its domain on the map. Costs are per day, for the events in the area.</p>
+        <div class="model-tools">
+          <div class="model-legend"><span class="cov cov-full">reaches the area</span><span class="cov cov-partial">part of it</span><span class="cov cov-none">outside</span><span class="leg-native is-cheap" title="Native files cut to the area on the producer's server">Selected area</span><span class="leg-native is-heavy" title="Native files only come as the model's whole domain">Entire model size</span></div>
+          <div class="model-sort" role="group" aria-label="Sort the models">
+            <span>Sort</span>
+            <button type="button" class="press is-small is-on" data-sort="origin">Producer</button>
+            <button type="button" class="press is-small" data-sort="update">Update interval</button>
+            <button type="button" class="press is-small" data-sort="size">Size</button>
+            <button type="button" class="press is-small" data-sort="range">Forecast range</button>
+          </div>
+        </div>
+        <div class="model-grid" id="model-groups"></div>
+        <p class="discord-note"><span data-discord-wrap hidden>Missing a model, a source or a feature? Suggest it on our <a data-discord href="#" target="_blank" rel="noopener noreferrer">Discord</a>.</span>
+          Or fork Weatherfur and add it: every model is one entry in <code>app/providers/models.toml</code>.</p>
+      </div>
+
+      <div class="card">
+        <h2>Forecast chain</h2>
+        <div class="chain-explain">
+          <p><b>Which model the page shows, hour by hour.</b> Read from the top: the first model that has the hour wins. "Until 48 h": this model for the first 48 hours, then the next. The bar shows who covers which days.</p>
+        </div>
+        <div class="chain-bar" id="inst-chain-bar" aria-label="Which model covers which hours"></div>
+        <!-- The suggestion up front (2026-11-28): a callout with a real button. -->
+        <div class="suggest-box">
+          <div class="suggest-text">
+            <b>Not sure where to start?</b>
+            <span>The finest regional model first, then a longer one, then ECMWF, with ensembles of at least 10 members.</span>
+          </div>
+          <button type="button" class="press is-primary" id="inst-suggest">Suggest a chain for this area</button>
+        </div>
+        <h3>Forecast, in order</h3>
+        <ol class="chain" id="inst-forecast"></ol>
+        <div class="pick" id="inst-pick-forecast"></div>
+        <h3>Rain probability <span class="info" tabindex="0" data-tip="Ensembles run a model many times with small changes: the share of runs with rain is the chance of rain. Used for hours whose model has no probability of its own.">i</span></h3>
+        <ol class="chain" id="inst-probability"></ol>
+        <div class="pick" id="inst-pick-probability"></div>
+        <h3>Fill in <span class="info" tabindex="0" data-tip="Only for values the chosen model does not have: AROME HD has no cloud cover, for example, so the cloud cover comes from here.">i</span></h3>
+        <ol class="chain" id="inst-fill"></ol>
+        <div class="pick" id="inst-pick-fill"></div>
+        <label class="check switch-line"><input type="checkbox" id="inst-furcasters"> <span>Furcasters may switch the chain between the allowed models from their desk</span></label>
+        <!-- Per event only when asked for (2026-11-29): one event, one chain. -->
+        <label class="check switch-line"><input type="checkbox" id="per-event"> <span>Different chains per event <small id="per-event-note">For events far apart, in different countries for example. Off: every event uses the chain above.</small></span></label>
+      </div>
+
+      <!-- Each event's own chain (2026-11-29): a form of its own for the
+           radios; saved with the save panel beside. -->
+      <form class="card" id="sec-models" autocomplete="off" novalidate hidden>
+        <h2>Chains per event</h2>
+        <p class="note">Which models each event uses, side by side. Choose one to change it.</p>
+        <div class="ev-chains" id="ev-chains"></div>
+        <div class="ev-chain-edit" id="ev-chain-edit" hidden>
+          <p class="ev-chain-for"><b id="ev-chain-name"></b></p>
+          <div class="seg-radio chain-mode" role="radiogroup" aria-label="Forecast models">
+            <label><input type="radio" name="chain_mode" value="default" checked><span>Default: <span id="default-chain"></span></span></label>
+            <label><input type="radio" name="chain_mode" value="own"><span>Own choice</span></label>
+          </div>
+          <p class="note chain-mosmix" id="chain-mosmix" hidden></p>
+          <div id="chain-own" hidden>
+            <div class="chain-bar" id="ev-chain-bar"></div>
+            <h3>Forecast, in order</h3>
+            <ol class="chain" id="chain-forecast"></ol>
+            <div class="pick" id="pick-forecast"></div>
+            <h3>Rain probability</h3>
+            <ol class="chain" id="chain-probability"></ol>
+            <div class="pick" id="pick-probability"></div>
+            <h3>Fill in</h3>
+            <ol class="chain" id="chain-fill"></ol>
+            <div class="pick" id="pick-fill"></div>
+            <div id="chain-check" class="note"></div>
+          </div>
+        </div>
+      </form>
+
+      <!-- Pollen in the forecast (2026-11-29): which source the event pages use. -->
+      <div class="card">
+        <h2>Pollen <span class="info" tabindex="0" data-tip="DWD's ICON-ART pollen covers Germany only (hazel, alder, birch, grasses, ragweed). CAMS, the Copernicus air quality forecast, covers Europe (alder, birch, grass, mugwort, olive, ragweed) through Open-Meteo, one call per event. Outside Europe there is no open pollen forecast: the ones for the US are all paid.">i</span></h2>
+        <p class="note">For the event pages and the info kiosk. On the maps, CAMS is a model of its own under Model maps.</p>
+        <div class="seg-radio" role="radiogroup" aria-label="Pollen in the forecast" id="pollen-pick">
+          <label><input type="radio" name="pollen_source" value="auto"><span>Automatic</span></label>
+          <label><input type="radio" name="pollen_source" value="dwd"><span>DWD ICON-ART</span></label>
+          <label><input type="radio" name="pollen_source" value="cams"><span>CAMS Europe</span></label>
+          <label><input type="radio" name="pollen_source" value="off"><span>Off</span></label>
+        </div>
+        <p class="note" id="pollen-say"></p>
+      </div>
+
+      <div class="card">
+        <h2>Data use</h2>
+        <div class="use-grid" id="use-grid"></div>
+        <p class="note" id="use-note"></p>
+        <ul class="problems" id="inst-problems"></ul>
+      </div>
+
+      <!-- A test, not the health table (2026-11-29): System keeps that. -->
+      <details class="card fold-card">
+        <summary><h2>Test the connection</h2></summary>
+        <p class="note">Asks every ticked model for a forecast at your venue now: whether it answers, which run it serves and how long it took. About one call per model.</p>
+        <div class="actions"><button type="button" class="press" id="inst-test">Test the models</button></div>
+        <div class="table-wrap"><table class="health-table" id="inst-test-table" hidden></table></div>
+        <p class="message is-warn" id="inst-test-help" hidden>Something does not answer? It is often the producer, and passes within hours. If it stays, ask on our <a data-discord href="#" target="_blank" rel="noopener noreferrer">Discord</a> with the model's name and the message.</p>
+      </details>
+
+      <details class="card fold-card changes-fold">
+        <summary><h2>Changes <span class="count" id="inst-history-count"></span></h2></summary>
+        <ol class="inst-history" id="inst-history"></ol>
+      </details>
+
+      </div>
+      <aside class="inst-side" id="side-models">
+        <div class="inst-look" id="inst-look">
+          <p class="side-k">How it looks</p>
+          <div id="inst-preview"></div>
+        </div>
+        <!-- One save that moves along (2026-11-28): area, models and maps, with
+             the data use before and after. -->
+        <div class="save-bar" id="models-bar">
+          <div class="save-bar-state">
+            <b id="bar-state">All saved</b>
+            <small class="bar-what" id="bar-what"></small>
+            <div class="bar-use" id="bar-use"></div>
+          </div>
+          <div class="save-bar-act">
+            <label class="inst-note-label">Note <input type="text" id="inst-note" maxlength="200" placeholder="What changed, for the history"></label>
+            <button type="button" class="press is-primary" id="inst-save">Save</button>
+          </div>
+          <p class="message" id="inst-message" hidden></p>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============================================================ model maps
+       Saved with Forecast models: the save panel above moves into side-maps. -->
+  <section id="tab-maps" class="adm-sec" hidden>
+    <header class="adm-head">
+      <div class="adm-title">
+        <h1>Model maps <span class="info" tabindex="0" data-tip="Model maps for any model you allow, read from Open-Meteo's open data and cut to the box around each event: no API calls, only the data read. Never saved, the instance shows ICON-D2 clouds, temperature and wind, the radar and pollen.">i</span></h1>
+        <p>Choose the models, then who sees each map: everyone, only the furcaster desk, or nobody.</p>
+      </div>
+    </header>
+    <div class="inst-layout">
+      <div class="inst-main">
+      <div class="card maps-card">
+        <h2>Models <span class="info" tabindex="0" data-tip="The chips are each model's parameters, coloured by what the instance does with them now. Point at a chip for its full name.">i</span></h2>
+        <p class="pchip-legend note"><span class="pchip is-public">Public</span> <span class="pchip is-desk">Furcaster desk</span> <span class="pchip is-off">Off</span></p>
+        <div class="maps-models" id="maps-models"></div>
+      </div>
+      <div class="card">
+        <div class="maps-kinds-head">
+          <h2>Maps</h2>
+          <div class="maps-quick" id="maps-quick" role="group" aria-label="Set every map at once">
+            <span>Every map:</span>
+            <button type="button" class="press is-small" data-all="public"></button>
+            <button type="button" class="press is-small" data-all="desk"></button>
+            <button type="button" class="press is-small" data-all="off"></button>
+          </div>
+        </div>
+        <div class="maps-kinds" id="maps-kinds"></div>
+        <h3>More</h3>
+        <div class="maps-more">
+          <label class="check"><input type="checkbox" id="maps-contours"> Contour lines on the colour maps <span class="info" tabindex="0" data-tip="Readers can still switch them off.">i</span></label>
+          <label class="check"><input type="checkbox" id="maps-radar"> The rain radar page <span class="info" tabindex="0" data-tip="DWD around Germany, EUMETNET OPERA for the rest of Europe, NOAA MRMS in the US: whichever covers the event.">i</span></label>
+          <label class="check"><input type="checkbox" id="maps-pollen"> Pollen on the maps page <span class="info" tabindex="0" data-tip="DWD ICON-ART: Germany only.">i</span></label>
+        </div>
+        <p class="note" id="maps-use"></p>
+        <div class="actions">
+          <button type="button" class="press is-small" id="maps-reset">Back to the usual maps</button>
+        </div>
+        <p class="message" id="maps-message" hidden></p>
+      </div>
+      <details class="card fold-card">
+        <summary><h2>Test build <span class="info" tabindex="0" data-tip="One frame, 6 hours from now, around the venue, built on the spot: offered or not. Each says what it read and how long it took; the second look at the same hour is nearly free.">i</span></h2></summary>
+        <div class="actions maps-test-pick">
+          <label>Every map of <select id="maps-test-model"></select></label>
+          <button type="button" class="press is-small" id="maps-test-go">Build</button>
+          <label>or one map for every model <select id="maps-test-kind"></select></label>
+          <button type="button" class="press is-small" id="maps-test-all">Build</button>
+        </div>
+        <div class="maps-test" id="maps-test"></div>
+      </details>
+      </div>
+      <aside class="inst-side" id="side-maps"></aside>
+    </div>
+  </section>
+
+  <!-- ============================================================ stations -->
+  <section id="tab-stations" class="adm-sec" hidden>
+    <header class="adm-head">
+      <div class="adm-title">
+        <h1>Stations</h1>
+        <p>Where "Right now" comes from: your own sensors, else the nearest official station.</p>
+      </div>
+      <div class="adm-act"><button type="button" class="press is-primary" id="add-station">Add a station</button></div>
+    </header>
+    <div class="adm-cards">
     <div class="card">
       <h2>Your own stations <span class="tag is-sample">Beta</span></h2>
-      <p class="lead">
-        A thermometer at the venue door says what it is like where people stand.
-        Each station here is one sensor sending readings to
-        <code>POST /api/v1/measurements</code>. Choose it for an event under
-        Weather stations, and its readings are that event's "Right now".
-      </p>
+      <p class="lead">A thermometer at the venue door says what it is like where people stand. Each station is one sensor sending to <code>POST /api/v1/measurements</code>; choose it for an event under Weather stations.</p>
       <ul class="rows" id="station-rows"></ul>
-      <div class="form" style="margin-top:0.8rem"><div class="actions">
-        <button type="button" class="press is-primary" id="add-station">Add a station <span class="beta">(Beta)</span></button>
-      </div></div>
       <div class="key-box" id="key-box" hidden></div>
     </div>
 
-    <form class="card form" id="station-form" hidden autocomplete="off">
+    <form class="card form is-wide" id="station-form" hidden autocomplete="off">
       <h2 id="station-form-title">New station</h2>
       <div class="editor-grid">
         <div>
@@ -411,318 +727,38 @@
 
     <div class="card">
       <h2>Stations of the world</h2>
-      <p class="lead">
-        Where an event has no DWD readings, "Right now" comes from the nearest
-        airport's METAR, through NOAA's Aviation Weather Center, within
-        <b id="max-km">40</b> km. The lists are kept here and fetched again after a week.
-      </p>
+      <p class="lead">Without DWD readings, "Right now" comes from the nearest airport's METAR (NOAA's Aviation Weather Center), within <b id="max-km">40</b> km. The lists are fetched again after a week.</p>
       <dl class="facts" id="inventory-facts"></dl>
-      <div class="form" style="margin-top:0.8rem"><div class="actions">
-        <button type="button" class="press is-small" id="inventory-refresh">Fetch NOAA's list now</button>
-      </div></div>
+      <div class="actions"><button type="button" class="press is-small" id="inventory-refresh">Fetch NOAA's list now</button></div>
+    </div>
     </div>
   </section>
 
-  <!-- ======================================================= area and models -->
-  <section id="tab-models" hidden>
-    <div class="inst-layout">
-      <div class="inst-main">
-      <div class="card setup-hello" id="setup-hello" hidden>
-        <h2>Set up this instance</h2>
-        <p class="lead">
-          Choose the region your events are in and the weather models you want.
-          Every model here is free. The estimates below show what each one costs
-          in calls and downloads, before you choose.
-        </p>
+  <!-- ============================================================ warnings -->
+  <section id="tab-warnings" class="adm-sec" hidden>
+    <header class="adm-head">
+      <div class="adm-title">
+        <h1>Warnings</h1>
+        <p>What the furcasters posted. Shown on the event page, its kiosk, the widget and the front page, always with their name.</p>
       </div>
-
-      <div class="card">
-        <h2>Your convention</h2>
-        <p class="lead">Choose which of your events is your convention. The area below starts around its place, every model says whether it reaches it, and the hub shows its name, place and picture.</p>
-        <div class="venue-grid is-single">
-          <div class="form venue-form">
-            <!-- Picked from the events (2026-11-28): name, place and picture are
-                 edited on the event itself, not typed in twice. -->
-            <label>The convention <select id="venue-event"></select></label>
-            <p class="venue-where" id="venue-where"></p>
-            <div class="actions venue-actions">
-              <button type="button" class="press is-small" id="venue-edit">Edit this event</button>
-              <button type="button" class="press is-small" id="venue-add">Add another event</button>
-            </div>
-            <label class="check hub-check"><input type="checkbox" id="hub-listed" checked>
-              <span>Show us in the Weatherfur hub at <a id="hub-link" href="https://weatherfur.org" target="_blank" rel="noopener">weatherfur.org</a> <span class="tag is-ok">recommended</span>
-              <small>With the name, place, picture and upcoming events, linking to this instance. Your instance publishes them at /api/v1/manifest; the hub's operator then adds you to the list. On unless you untick it.</small></span>
-            </label>
-            <!-- Opting out says what it means (2026-11-25): the hub is opt-out. -->
-            <div class="message is-warn hub-out" id="hub-out" hidden>
-              <strong>Not in the hub.</strong> Your instance's address <code>/api/v1/manifest</code> will say only that it is not listed, and the hub drops you at its next read (within half an hour):
-              <ul>
-                <li>people browsing the hub will not find your convention or its events, and the hub will not link to your site;</li>
-                <li>furs travelling to several cons see your forecast only if they already know your address;</li>
-                <li>nothing else changes: your own site, its forecasts, maps, display and API work exactly the same, and no data of yours goes anywhere either way.</li>
-              </ul>
-              You can tick it again at any time.
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="card">
-        <h2>Areas</h2>
-        <p class="lead">The regions your events are in: one box, or one per region. Drag a corner or move a box; click a box to edit its numbers.</p>
-        <div class="area-map" id="area-map"></div>
-        <div class="area-list" id="area-list" role="group" aria-label="Areas"></div>
-        <div class="area-row">
-          <label>South <input type="number" step="0.1" min="-90" max="90" id="area-s"></label>
-          <label>West <input type="number" step="0.1" min="-180" max="180" id="area-w"></label>
-          <label>North <input type="number" step="0.1" min="-90" max="90" id="area-n"></label>
-          <label>East <input type="number" step="0.1" min="-180" max="180" id="area-e"></label>
-          <button type="button" class="press is-small" id="area-venue">Centre on the venue</button>
-          <button type="button" class="press is-small" id="area-fit">Fit to our events</button>
-          <button type="button" class="press is-small" id="area-add">+ Add an area</button>
-        </div>
-        <p class="note" id="area-size"></p>
-        <div class="area-places" id="area-places"></div>
-      </div>
-
-      <div class="card">
-        <h2>Models</h2>
-        <p class="lead">
-          Tick the models this instance may use. Point at one to see its domain on
-          the map above. Costs are per day, for the events in the area.
-        </p>
-        <div class="model-tools">
-          <div class="model-legend"><span class="cov cov-full">reaches the area</span><span class="cov cov-partial">part of it</span><span class="cov cov-none">outside</span><span class="leg-native is-cheap" title="Native files cut to the area on the producer's server">Selected area</span><span class="leg-native is-heavy" title="Native files only come as the model's whole domain">Entire model size</span></div>
-          <div class="model-sort" role="group" aria-label="Sort the models">
-            <span>Sort</span>
-            <button type="button" class="press is-small is-on" data-sort="origin">Producer</button>
-            <button type="button" class="press is-small" data-sort="update">Update interval</button>
-            <button type="button" class="press is-small" data-sort="size">Size</button>
-            <button type="button" class="press is-small" data-sort="range">Forecast range</button>
-          </div>
-        </div>
-        <div class="model-grid" id="model-groups"></div>
-        <p class="discord-note"><span data-discord-wrap hidden>Missing a model, a source or a feature? Suggest it on our <a data-discord href="#" target="_blank" rel="noopener noreferrer">Discord</a>.</span>
-          Or fork Weatherfur and add it yourself: every model is one entry in <code>app/providers/models.toml</code>, and a pull request might bring it to every instance in the future.</p>
-      </div>
-
-      <div class="card">
-        <h2>Forecast chain</h2>
-        <div class="chain-explain">
-          <p><b>Which model the page shows, hour by hour.</b> The list is read from the top: the first model that has the hour wins. A fine local model is sharp but short, a global one is coarse but long, so they take turns.</p>
-          <p>"Until 48 h" means: this model for the first 48 hours, then the next one. The bar shows who covers which days.</p>
-        </div>
-        <div class="chain-bar" id="inst-chain-bar" aria-label="Which model covers which hours"></div>
-        <!-- The suggestion up front (2026-11-28): a callout with a real button. -->
-        <div class="suggest-box">
-          <div class="suggest-text">
-            <b>Not sure where to start?</b>
-            <span>We suggest a chain for this area: the finest regional model first, then a longer one, then ECMWF, with ensembles of at least 10 members. Verification at your venues should decide later.</span>
-          </div>
-          <button type="button" class="press is-primary" id="inst-suggest">Suggest a chain for this area</button>
-        </div>
-        <h3>Forecast, in order</h3>
-        <ol class="chain" id="inst-forecast"></ol>
-        <div class="pick" id="inst-pick-forecast"></div>
-        <h3>Rain probability <span class="info" tabindex="0" data-tip="Ensembles run a model many times with small changes: the share of runs with rain is the chance of rain. Used for hours whose model has no probability of its own.">i</span></h3>
-        <ol class="chain" id="inst-probability"></ol>
-        <div class="pick" id="inst-pick-probability"></div>
-        <h3>Fill in <span class="info" tabindex="0" data-tip="Only for values the chosen model does not have: AROME HD has no cloud cover, for example, so the cloud cover comes from here.">i</span></h3>
-        <ol class="chain" id="inst-fill"></ol>
-        <div class="pick" id="inst-pick-fill"></div>
-        <label class="check switch-line"><input type="checkbox" id="inst-furcasters"> <span>Furcasters may switch the chain between the allowed models from their desk</span></label>
-        <!-- Per event only when asked for (2026-11-29): one event, one chain. -->
-        <label class="check switch-line"><input type="checkbox" id="per-event"> <span>Different chains per event <small id="per-event-note">For events far apart, in different countries for example. Off: every event uses the chain above.</small></span></label>
-      </div>
-
-      <!-- Pollen in the forecast (2026-11-29): which source the event pages use. -->
-      <div class="card">
-        <h2>Pollen <span class="info" tabindex="0" data-tip="DWD's ICON-ART pollen covers Germany only (hazel, alder, birch, grasses, ragweed). CAMS, the Copernicus air quality forecast, covers Europe (alder, birch, grass, mugwort, olive, ragweed) through Open-Meteo, one call per event. Outside Europe there is no open pollen forecast: the ones for the US are all paid.">i</span></h2>
-        <p class="note">Which pollen forecast the event pages and the info kiosk show. On the maps, CAMS is a model of its own on the Maps tab.</p>
-        <div class="seg-radio" role="radiogroup" aria-label="Pollen in the forecast" id="pollen-pick">
-          <label><input type="radio" name="pollen_source" value="auto"><span>Automatic</span></label>
-          <label><input type="radio" name="pollen_source" value="dwd"><span>DWD ICON-ART</span></label>
-          <label><input type="radio" name="pollen_source" value="cams"><span>CAMS Europe</span></label>
-          <label><input type="radio" name="pollen_source" value="off"><span>Off</span></label>
-        </div>
-        <p class="note" id="pollen-say"></p>
-      </div>
-
-      <!-- Each event's own chain (2026-11-29): was in the event editor. A form
-           of its own for the radios; saved with the save panel beside. -->
-      <form class="card" id="sec-models" autocomplete="off" novalidate hidden>
-        <h2>Chains per event</h2>
-        <p class="note">Which models each event uses, side by side. Choose one to change it.</p>
-        <div class="ev-chains" id="ev-chains"></div>
-        <div class="ev-chain-edit" id="ev-chain-edit" hidden>
-          <p class="ev-chain-for"><b id="ev-chain-name"></b></p>
-          <div class="seg-radio chain-mode" role="radiogroup" aria-label="Forecast models">
-            <label><input type="radio" name="chain_mode" value="default" checked><span>Default: <span id="default-chain"></span></span></label>
-            <label><input type="radio" name="chain_mode" value="own"><span>Own choice</span></label>
-          </div>
-          <p class="note chain-mosmix" id="chain-mosmix" hidden></p>
-          <div id="chain-own" hidden>
-            <div class="chain-bar" id="ev-chain-bar"></div>
-            <h3>Forecast, in order</h3>
-            <ol class="chain" id="chain-forecast"></ol>
-            <div class="pick" id="pick-forecast"></div>
-            <h3>Rain probability</h3>
-            <ol class="chain" id="chain-probability"></ol>
-            <div class="pick" id="pick-probability"></div>
-            <h3>Fill in</h3>
-            <ol class="chain" id="chain-fill"></ol>
-            <div class="pick" id="pick-fill"></div>
-            <div id="chain-check" class="note"></div>
-          </div>
-        </div>
-      </form>
-
-      <div class="card">
-        <h2>Data use</h2>
-        <div class="use-grid" id="use-grid"></div>
-        <p class="note" id="use-note"></p>
-        <ul class="problems" id="inst-problems"></ul>
-      </div>
-
-      <!-- A test, not the health table (2026-11-29): the Health tab keeps that. -->
-      <div class="card">
-        <h2>Test the connection</h2>
-        <p class="note">Asks every ticked model for a forecast at your venue now: whether it answers, which run it serves and how long it took. About one call per model.</p>
-        <div class="actions"><button type="button" class="press" id="inst-test">Test the models</button></div>
-        <div class="table-wrap"><table class="health-table" id="inst-test-table" hidden></table></div>
-        <p class="message is-warn" id="inst-test-help" hidden>Something does not answer? It is often the producer, and passes within hours. If it stays, ask on our <a data-discord href="#" target="_blank" rel="noopener noreferrer">Discord</a> with the model's name and the message.</p>
-      </div>
-
-      <details class="card changes-fold">
-        <summary><h2>Changes <span class="count" id="inst-history-count"></span></h2></summary>
-        <ol class="inst-history" id="inst-history"></ol>
-      </details>
-
-      </div>
-      <aside class="inst-side" id="side-models">
-        <div class="inst-look" id="inst-look">
-          <p class="side-k">How it looks</p>
-          <div id="inst-preview"></div>
-        </div>
-        <!-- One save that moves along (2026-11-28): area, models and maps, with
-             the data use before and after. In a column of its own beside the
-             page since 2026-11-29, so it no longer covers the map. -->
-        <div class="save-bar" id="models-bar">
-          <div class="save-bar-state">
-            <b id="bar-state">All saved</b>
-            <small class="bar-what" id="bar-what"></small>
-            <div class="bar-use" id="bar-use"></div>
-          </div>
-          <div class="save-bar-act">
-            <label class="inst-note-label">Note <input type="text" id="inst-note" maxlength="200" placeholder="What changed, for the history"></label>
-            <button type="button" class="press is-primary" id="inst-save">Save</button>
-          </div>
-          <p class="message" id="inst-message" hidden></p>
-        </div>
-      </aside>
+    </header>
+    <div class="card">
+      <ul class="rows" id="furcaster-warnings"></ul>
     </div>
   </section>
 
-  <!-- ======================================================= maps
-       A tab of its own (2026-11-29), saved with Area and models: the save
-       panel moves to whichever of the two is shown (admin.js showTab). -->
-  <section id="tab-maps" hidden>
-    <div class="inst-layout">
-      <div class="inst-main">
-      <!-- The maps (2026-11-25): which models, which maps for whom, and a test
-           build of every map a model has. admin.js, "maps". -->
-      <div class="card maps-card">
-        <h2>Maps <span class="info" tabindex="0" data-tip="Model maps for any model you allow, read from Open-Meteo's open data and cut to the box around each event: they cost no API calls, only the data read. Never saved, the instance shows what it always did: ICON-D2 clouds, temperature and wind, the radar and pollen.">i</span></h2>
-        <p class="lead">Choose the models, then who sees each map: everyone, only the furcaster desk, or nobody.</p>
-        <h3>Models <span class="info" tabindex="0" data-tip="The chips are each model's parameters, coloured by what the instance does with them now. Point at a chip for its full name.">i</span></h3>
-        <p class="pchip-legend note"><span class="pchip is-public">public</span> <span class="pchip is-desk">furcaster desk</span> <span class="pchip is-off">off</span></p>
-        <div class="maps-models" id="maps-models"></div>
-        <div class="maps-kinds-head">
-          <h3>Maps</h3>
-          <div class="maps-quick" id="maps-quick" role="group" aria-label="Set every map at once">
-            <span>Every map:</span>
-            <button type="button" class="press is-small" data-all="public"></button>
-            <button type="button" class="press is-small" data-all="desk"></button>
-            <button type="button" class="press is-small" data-all="off"></button>
-          </div>
-        </div>
-        <div class="maps-kinds" id="maps-kinds"></div>
-        <h3>More</h3>
-        <div class="maps-more">
-          <label class="check"><input type="checkbox" id="maps-contours"> Contour lines on the colour maps <span class="info" tabindex="0" data-tip="Readers can still switch them off.">i</span></label>
-          <label class="check"><input type="checkbox" id="maps-radar"> The rain radar page <span class="info" tabindex="0" data-tip="DWD around Germany, EUMETNET OPERA for the rest of Europe, NOAA MRMS in the US: whichever covers the event.">i</span></label>
-          <label class="check"><input type="checkbox" id="maps-pollen"> Pollen on the maps page <span class="info" tabindex="0" data-tip="DWD ICON-ART: Germany only.">i</span></label>
-        </div>
-        <p class="note" id="maps-use"></p>
-        <div class="actions">
-          <button type="button" class="press" id="maps-reset">Back to the usual maps</button>
-        </div>
-        <p class="message" id="maps-message" hidden></p>
-        <h3>Test build <span class="info" tabindex="0" data-tip="One frame, 6 hours from now, around the venue, built on the spot: offered or not. Each says what it read and how long it took; the second look at the same hour is nearly free.">i</span></h3>
-        <div class="actions maps-test-pick">
-          <label>Every map of <select id="maps-test-model"></select></label>
-          <button type="button" class="press is-small" id="maps-test-go">Build</button>
-          <label>or one map for every model <select id="maps-test-kind"></select></label>
-          <button type="button" class="press is-small" id="maps-test-all">Build</button>
-        </div>
-        <div class="maps-test" id="maps-test"></div>
+  <!-- ============================================================ furcasters -->
+  <section id="tab-furcasters" class="adm-sec" hidden>
+    <header class="adm-head">
+      <div class="adm-title">
+        <h1>Furcasters</h1>
+        <p>The con's weather volunteers post warnings from <a href="/furcaster">their desk</a>, from anywhere, with one shared password.</p>
       </div>
-
-      </div>
-      <aside class="inst-side" id="side-maps"></aside>
-    </div>
-  </section>
-
-  <!-- ======================================================= health -->
-  <section id="tab-health" hidden>
+      <div class="adm-act"><a class="press" href="/furcaster" target="_blank" rel="noopener">Open their desk</a></div>
+    </header>
+    <div class="adm-cards is-fill">
     <div class="card">
-      <h2>Open-Meteo</h2>
-      <p class="lead">
-        ICON and ECMWF forecasts come through Open-Meteo's free API, which allows
-        600 calls a minute, 5,000 an hour, 10,000 a day and 300,000 a month.
-        These are the requests this instance sent.
-      </p>
-      <div class="meters" id="om-meters"></div>
-      <h3>The last 30 days</h3>
-      <div class="spark" id="om-days" aria-label="Requests per day"></div>
-      <div class="spark-axis" id="om-days-axis"></div>
-      <h3>Today, hour by hour (UTC)</h3>
-      <div class="spark" id="om-hours" aria-label="Requests per hour today"></div>
-      <div class="spark-axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
-      <p class="note" id="om-note"></p>
-    </div>
-    <div class="card">
-      <h2>Models <span class="tag" id="health-models-status"></span></h2>
-      <div class="table-wrap"><table class="health-table" id="health-models"></table></div>
-      <p class="note">Set the models up under Area and models.</p>
-    </div>
-    <!-- The line to the hub (2026-11-28): read by the hub, reachable from here, a toggle. -->
-    <div class="card hub-health">
-      <div class="hub-health-head">
-        <h2>Weatherfur hub <span class="tag" id="hublink-tag"></span></h2>
-        <label class="switch hub-switch"><input type="checkbox" id="hublink-listed"><span></span> <b id="hublink-word">Listed in the hub</b></label>
-      </div>
-      <p class="lead" id="hublink-lead">The hub at <a id="hublink-url" href="https://weatherfur.org" target="_blank" rel="noopener">weatherfur.org</a> reads this instance's public summary about every half hour and lists your convention and events.</p>
-      <dl class="facts" id="hublink-facts"></dl>
-      <div class="actions"><button type="button" class="press is-small" id="hublink-check">Check now</button></div>
-      <p class="message" id="hublink-message" hidden></p>
-    </div>
-    <div class="card">
-      <h2>The rest</h2>
-      <dl class="facts" id="health-facts"></dl>
-    </div>
-  </section>
-
-  <!-- ======================================================= furcasters -->
-  <section id="tab-furcasters" hidden>
-    <div class="card">
-      <h2>Furcasters</h2>
-      <p class="lead">
-        The con's weather volunteers post warnings for an event on
-        <a href="/furcaster">/furcaster</a>, from anywhere, with one shared
-        password. Their warnings show on the event's page, its info kiosk, the
-        widget and the front page, always with their name, never as DWD's.
-      </p>
+      <h2>Their password</h2>
       <form class="form" id="furcaster-password-form" autocomplete="off">
         <p class="note" id="furcaster-password-state"></p>
         <div class="row">
@@ -732,17 +768,112 @@
         <p class="message" id="furcaster-password-message" hidden></p>
         <div class="actions">
           <button type="submit" class="press is-primary">Set the password</button>
-          <button type="button" class="press is-small" id="furcaster-close">Close their page</button>
+          <button type="button" class="press is-small" id="furcaster-close">Close their desk</button>
         </div>
         <p class="note">A new password logs out every furcaster who is logged in.</p>
       </form>
     </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ fanart
+       The panel is its own file (app/admin_ui/fanart.js, served by
+       app/fanart.py): reference sheets, and the check of shared pieces. -->
+  <section id="tab-fanart" class="adm-sec" hidden>
+    <header class="adm-head">
+      <div class="adm-title">
+        <h1>Fanart</h1>
+        <p>The reference sheets artists draw from, and the pieces they share: nothing shows before you approve it.</p>
+      </div>
+      <div class="adm-act"><a class="press" href="/fanart" target="_blank" rel="noopener">Open the fanart page</a></div>
+    </header>
+    <p class="message is-warn" id="fanart-missing" hidden>The fanart panel did not load (app/admin_ui/fanart.js). Reload the page.</p>
+    <div id="fanart-admin"></div>
+  </section>
+
+  <!-- ============================================================ feedback -->
+  <section id="tab-feedback" class="adm-sec" hidden>
+    <header class="adm-head">
+      <div class="adm-title">
+        <h1>Feedback</h1>
+        <p>How happy people were with each event's forecast, from the slider under it.</p>
+      </div>
+    </header>
+    <p class="message" id="feedback-message" hidden></p>
+    <div class="adm-cards">
     <div class="card">
-      <h2>Their warnings</h2>
-      <ul class="rows" id="furcaster-warnings"></ul>
+      <div class="card-head">
+        <h2>Per event</h2>
+        <!-- The same switch as under System, Weatherfur hub (2026-12-13). -->
+        <label class="switch"><input type="checkbox" id="feedback-share"><span></span> <b>Share with the Weatherfur hub</b></label>
+      </div>
+      <p class="note">The hub gets only the totals of events with 5 or more answers, never what people wrote.</p>
+      <ul class="rows fb-rows" id="feedback-events"></ul>
+    </div>
+    <!-- On a hub only: the totals the instances it reads share. -->
+    <div class="card" id="feedback-hub-card" hidden>
+      <h2>From other instances</h2>
+      <ul class="rows fb-rows" id="feedback-hub"></ul>
     </div>
     <div class="card">
-      <h2>Your own password</h2>
+      <h2>What people wrote</h2>
+      <ul class="rows" id="feedback-texts"></ul>
+    </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ system -->
+  <section id="tab-health" class="adm-sec" hidden>
+    <header class="adm-head">
+      <div class="adm-title">
+        <h1>System</h1>
+        <p>How this instance is doing. Refreshes every 30 seconds.</p>
+      </div>
+    </header>
+    <div class="card">
+      <h2>Open-Meteo <span class="info" tabindex="0" data-tip="ICON and ECMWF forecasts come through Open-Meteo's free API: 600 calls a minute, 5,000 an hour, 10,000 a day and 300,000 a month. These are the requests this instance sent.">i</span></h2>
+      <div class="meters" id="om-meters"></div>
+      <div class="spark-pair">
+        <div>
+          <h3>The last 30 days</h3>
+          <div class="spark" id="om-days" aria-label="Requests per day"></div>
+          <div class="spark-axis" id="om-days-axis"></div>
+        </div>
+        <div>
+          <h3>Today, hour by hour (UTC)</h3>
+          <div class="spark" id="om-hours" aria-label="Requests per hour today"></div>
+          <div class="spark-axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
+        </div>
+      </div>
+      <p class="note" id="om-note"></p>
+    </div>
+    <div class="card">
+      <h2>Models <span class="tag" id="health-models-status"></span></h2>
+      <div class="table-wrap"><table class="health-table" id="health-models"></table></div>
+      <p class="note">Set them up under Forecast models.</p>
+    </div>
+    <!-- The small cards side by side once there is room. -->
+    <div class="adm-cards">
+    <!-- The line to the hub (2026-11-28): read by the hub, reachable from here, a toggle. -->
+    <div class="card hub-health">
+      <div class="hub-health-head">
+        <h2>Weatherfur hub <span class="tag" id="hublink-tag"></span></h2>
+        <label class="switch hub-switch"><input type="checkbox" id="hublink-listed"><span></span> <b id="hublink-word">Listed in the hub</b></label>
+      </div>
+      <p class="lead" id="hublink-lead">The hub at <a id="hublink-url" href="https://weatherfur.org" target="_blank" rel="noopener">weatherfur.org</a> reads this instance's public summary about every half hour and lists your con and events.</p>
+      <!-- The same switch as under Feedback (2026-12-13). -->
+      <label class="switch hub-switch"><input type="checkbox" id="hublink-feedback"><span></span> <b>Share feedback with the hub</b></label>
+      <p class="note">Only the totals of events with 5 or more answers, never what people wrote.</p>
+      <dl class="facts" id="hublink-facts"></dl>
+      <div class="actions"><button type="button" class="press is-small" id="hublink-check">Check now</button></div>
+      <p class="message" id="hublink-message" hidden></p>
+    </div>
+    <div class="card">
+      <h2>The rest</h2>
+      <dl class="facts" id="health-facts"></dl>
+    </div>
+    <div class="card">
+      <h2>Your admin password</h2>
       <form class="form" id="admin-password-form" autocomplete="off">
         <div class="row">
           <label>New admin password <input type="password" name="password" autocomplete="new-password"></label>
@@ -752,35 +883,20 @@
         <div class="actions"><button type="submit" class="press">Change it</button></div>
       </form>
     </div>
-  </section>
-
-  <!-- ======================================================= feedback -->
-  <section id="tab-feedback" hidden>
-    <div class="card">
-      <h2>Likes and dislikes</h2>
-      <p class="lead">From the buttons under each event's forecast.</p>
-      <p class="message" id="feedback-message" hidden></p>
-      <ul class="rows" id="feedback-events"></ul>
-    </div>
-    <div class="card">
-      <h2>What people did not like</h2>
-      <ul class="rows" id="feedback-texts"></ul>
     </div>
   </section>
 
-  <!-- ======================================================= hub (phase 3) -->
-  <section id="tab-hub" hidden>
+  <!-- ============================================================ hub (phase 3) -->
+  <section id="tab-hub" class="adm-sec" hidden>
+    <header class="adm-head">
+      <div class="adm-title">
+        <h1>Hub</h1>
+        <p>Other cons' Weatherfur instances this hub lists.</p>
+      </div>
+    </header>
     <div class="card">
-      <h2>Instances this hub lists</h2>
-      <p class="lead">
-        Other conventions' Weatherfur instances, read from their
-        <code>/api/v1/manifest</code> every <span id="hub-every">30</span> minutes.
-        Only addresses on this list are read, and only while the instance agrees
-        (instances are listed unless their admin unticked "Show us in the hub"). A new event, and a new logo or
-        website on one, wait here for your yes; dates, place and words update by
-        themselves. Their pages stay on their own instance: <code>/e/&lt;slug&gt;</code>
-        here leads there.
-      </p>
+      <h2>Add an instance</h2>
+      <p class="lead">Read from their <code>/api/v1/manifest</code> every <span id="hub-every">30</span> minutes, only while they agree. A new event, and a new logo or website on one, wait for your yes; dates, place and words update by themselves. Their pages stay on their own instance.</p>
       <p class="message is-error" id="hub-testing" hidden></p>
       <form class="form" id="hub-add-form" autocomplete="off">
         <div class="row">
@@ -792,9 +908,10 @@
     </div>
     <div id="hub-instances"></div>
   </section>
-</main>
+  </main>
+</div>
 
-<!-- Leaving with changes not saved (admin.js askLeave). -->
+<!-- Leaving with changes not saved (admin-core.js askLeave). -->
 <dialog class="leave-dialog" id="leave-dialog" aria-labelledby="leave-title">
   <form method="dialog">
     <h2 id="leave-title">Leave without saving?</h2>
@@ -808,6 +925,14 @@
 
 <script src="/vendor/leaflet.js"></script>
 <script src="/europe.js"></script>
-<script src="/admin/admin.js"></script>
+<!-- In this order: the core first, each section registers itself with it. -->
+<script src="/admin/admin-core.js"></script>
+<script src="/admin/admin-events.js"></script>
+<script src="/admin/admin-models.js"></script>
+<script src="/admin/admin-maps.js"></script>
+<script src="/admin/admin-stations.js"></script>
+<script src="/admin/admin-people.js"></script>
+<script src="/admin/admin-system.js"></script>
+<script src="/admin/fanart.js"></script>
 </body>
 </html>
