@@ -508,16 +508,17 @@
       `${climate ? FW_LONGRANGE.L('lr.climateMore') : T('home.fullForecast')} →`);
     go.href = climate && !event.remote ? `/climate#${event.slug}` : pageLink(event);
     actions.append(go);
-    // When the hourly forecast opens sits under the button that leads to it
-    // (2026-11-30, branch ui), not down among the days.
     const btns = el('div', 'feat-btns');
     while (actions.firstChild) btns.append(actions.firstChild);
     actions.append(btns);
+    // When the hourly forecast opens: plain words on the same line, left of
+    // the buttons (2026-12-13, the owner). It was a violet chip under them,
+    // which flashed past as the card turned and read like an alert.
     const opensIso = window.FW_LONGRANGE ? FW_LONGRANGE.opensAt(event) : null;
     if (opensIso && (crystal || event.hourly_at || event.status === 'locked')) {
-      actions.append(FW_LONGRANGE.opensLine(event, 'is-head'));
+      btns.prepend(FW_LONGRANGE.opensLine(event, 'is-head'));
     } else if (event.status === 'locked') {
-      actions.append(countdown(event, 'feat-count'));
+      btns.prepend(countdown(event, 'feat-count'));
     }
     head.append(logo, who, actions);
     host.append(head);
