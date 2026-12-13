@@ -11,7 +11,8 @@ What the admin and the furcasters write lives here, in the data directory:
 * ``stations`` -- the instance's own weather stations, each one sensor of
   the measurements API (``app/measurements.py``), and ``readings``, what
   those sensors sent, so a restart no longer loses them.
-* ``feedback`` -- likes and dislikes of a forecast (``app/feedback.py``).
+* ``feedback`` -- how happy people were with a forecast, 1 to 5 (the likes
+  and dislikes from before 2026-12-13 kept) (``app/feedback.py``).
 * ``meta`` -- small facts: whether the events moved in from events.json yet,
   when, from where.
 
@@ -77,9 +78,16 @@ CREATE TABLE IF NOT EXISTS readings (
 );
 CREATE TABLE IF NOT EXISTS feedback (
     id TEXT PRIMARY KEY, event TEXT NOT NULL, vote TEXT NOT NULL,
-    text TEXT NOT NULL, at REAL NOT NULL
+    text TEXT NOT NULL, at REAL NOT NULL, happy INTEGER
 );
 """
+
+#: Columns that came after their table: (table, column, declaration).
+#: CREATE TABLE IF NOT EXISTS leaves a table that is already there as it is,
+#: so a file made before a column existed gets it here, its old rows NULL.
+ADDED_COLUMNS = (
+    ("feedback", "happy", "INTEGER"),  # the happiness slider, 2026-12-13
+)
 
 
 class ContentError(RuntimeError):
@@ -113,6 +121,7 @@ def _db() -> sqlite3.Connection:
                 connection.execute("PRAGMA journal_mode=WAL")
                 connection.execute("PRAGMA foreign_keys=ON")
                 connection.executescript(SCHEMA)
+                _add_missing_columns(connection)
             except (OSError, sqlite3.Error) as exc:
                 raise ContentError(f"Cannot open {target}: {exc}") from exc
             try:
@@ -121,6 +130,15 @@ def _db() -> sqlite3.Connection:
                 pass
             _connection, _path = connection, target
         return _connection
+
+
+def _add_missing_columns(connection: sqlite3.Connection) -> None:
+    """Bring a file from before ADDED_COLUMNS up to date. Adding a column
+    keeps every row, so an older file loses nothing."""
+    for table, column, declaration in ADDED_COLUMNS:
+        have = {row[1] for row in connection.execute(f"PRAGMA table_info({table})")}
+        if column not in have:
+            connection.execute(f"ALTER TABLE {table} ADD COLUMN {column} {declaration}")
 
 
 def use(location: Optional[Path]) -> None:
@@ -331,6 +349,12 @@ def prune_images(referenced: Iterable[str], older_than_s: float = 30 * 86400) ->
                 keep.update(image_ids(text))
         except sqlite3.OperationalError:
             pass  # not a hub
+        # Fanart pieces and the owner's reference sheets (app/fanart.py).
+        try:
+            for (image_id,) in db.execute("SELECT image FROM fanart_pieces UNION SELECT image FROM fanart_refs").fetchall():
+                keep.add(image_id)
+        except sqlite3.OperationalError:
+            pass  # no fanart tables yet
         cutoff = time.time() - older_than_s
         old = [r[0] for r in db.execute("SELECT id FROM images WHERE created < ?", (cutoff,)).fetchall()]
         gone = [i for i in old if i not in keep]
@@ -471,36 +495,96 @@ def drop_readings_before(iso: str) -> int:
 
 # ---------------------------------------------------------------- feedback
 
-#: The newest votes kept: anyone can send one.
+#: The newest answers kept: anyone can send one.
 KEEP_FEEDBACK = 20000
 
+#: The slider (2026-12-13): 1 very unhappy, 3 okay, 5 very happy.
+HAPPY_MIN, HAPPY_MAX = 1, 5
+#: A like or dislike from before the slider, on its scale. A thumb says happy
+#: or not, never how much, so it counts as the plain "happy" (4) and
+#: "unhappy" (2) rather than pulling the average to either end.
+LIKE_AS_HAPPY, DISLIKE_AS_HAPPY = 4, 2
 
-def put_feedback(vote_id: str, event: str, vote: str, text: str) -> None:
+#: Every answer as 1 to 5, the old likes and dislikes included. A row only
+#: has a ``happy`` once the slider wrote it; before that it has ``vote``.
+_SCORE = f"COALESCE(happy, CASE vote WHEN 'up' THEN {LIKE_AS_HAPPY} WHEN 'down' THEN {DISLIKE_AS_HAPPY} END)"
+
+
+def put_feedback(vote_id: str, event: str, happy: int, text: str = "") -> None:
+    """Keep one answer. The same ``vote_id`` again replaces it: a browser
+    that changes its mind is still one answer."""
+    if not HAPPY_MIN <= happy <= HAPPY_MAX:
+        raise ValueError(f"happy is {HAPPY_MIN} to {HAPPY_MAX}, not {happy}")
     with _lock:
         db = _db()
         with db:
-            db.execute("INSERT OR REPLACE INTO feedback VALUES (?, ?, ?, ?, ?)", (vote_id, event, vote, text, time.time()))
+            db.execute(
+                "INSERT OR REPLACE INTO feedback (id, event, vote, text, at, happy) VALUES (?, ?, 'happy', ?, ?, ?)",
+                (vote_id, event, text, time.time(), happy),
+            )
             db.execute(
                 "DELETE FROM feedback WHERE rowid <= (SELECT MAX(rowid) FROM feedback) - ?", (KEEP_FEEDBACK,)
             )
 
 
-def feedback_counts() -> List[Dict[str, Any]]:
-    """Likes and dislikes per event, the event voted on last first."""
+def feedback_summary(event: Optional[str] = None) -> List[Dict[str, Any]]:
+    """How happy people were with each event's forecast, the event answered
+    last first. ``event`` narrows it to one (an empty list: no answers yet).
+
+    Each entry: ``count`` answers; their ``average`` on the 1 to 5 scale (two
+    decimals); ``distribution``, how many gave "1" to "5"; ``texts``, how many
+    wrote something; ``old``, the likes and dislikes from before the slider,
+    already counted above as 4 and 2; ``last``, the newest answer (Unix time).
+    """
+    where, args = ("AND event = ?", (event,)) if event else ("", ())
     with _lock:
         rows = _db().execute(
-            "SELECT event, SUM(vote = 'up'), SUM(vote = 'down') FROM feedback GROUP BY event ORDER BY MAX(at) DESC"
+            f"""SELECT event, score, COUNT(*), SUM(text != ''), SUM(happy IS NULL AND vote = 'up'),
+                       SUM(happy IS NULL AND vote = 'down'), MAX(at)
+                FROM (SELECT *, {_SCORE} AS score FROM feedback)
+                WHERE score IS NOT NULL {where}
+                GROUP BY event, score""",  # noqa: S608 - fixed text, the value goes in as an argument
+            args,
         ).fetchall()
-    return [{"event": e, "up": up, "down": down} for e, up, down in rows]
+    summaries: Dict[str, Dict[str, Any]] = {}
+    for slug, score, count, texts, likes, dislikes, last in rows:
+        entry = summaries.setdefault(slug, {
+            "event": slug, "count": 0, "average": None, "total": 0,
+            "distribution": {str(n): 0 for n in range(HAPPY_MIN, HAPPY_MAX + 1)},
+            "texts": 0, "old": {"likes": 0, "dislikes": 0}, "last": last,
+        })
+        entry["count"] += count
+        entry["total"] += score * count
+        entry["distribution"][str(score)] += count
+        entry["texts"] += texts
+        entry["old"]["likes"] += likes
+        entry["old"]["dislikes"] += dislikes
+        entry["last"] = max(entry["last"], last)
+    for entry in summaries.values():
+        entry["average"] = round(entry.pop("total") / entry["count"], 2)
+    return sorted(summaries.values(), key=lambda entry: entry["last"], reverse=True)
+
+
+def feedback_counts() -> List[Dict[str, Any]]:
+    """Per event, how many were happy (4 or 5, an old like among them) and how
+    many were not (1 or 2), the event answered last first. What the admin's
+    Feedback tab showed before the slider; feedback_summary() has it all."""
+    with _lock:
+        rows = _db().execute(
+            f"SELECT event, SUM({_SCORE} >= 4), SUM({_SCORE} <= 2) FROM feedback GROUP BY event ORDER BY MAX(at) DESC"  # noqa: S608 - fixed text
+        ).fetchall()
+    return [{"event": e, "up": up or 0, "down": down or 0} for e, up, down in rows]
 
 
 def feedback_texts(limit: int = 200) -> List[Dict[str, Any]]:
-    """What people wrote with a dislike, newest first."""
+    """What people wrote, newest first, each with how happy they were
+    (``happy``, 1 to 5; an old dislike's text shows as 2)."""
     with _lock:
         rows = _db().execute(
-            "SELECT id, event, text, at FROM feedback WHERE text != '' ORDER BY at DESC LIMIT ?", (limit,)
+            f"SELECT id, event, text, at, {_SCORE} FROM feedback WHERE text != '' ORDER BY at DESC LIMIT ?",  # noqa: S608 - fixed text
+            (limit,),
         ).fetchall()
-    return [{"id": i, "event": e, "text": t, "at": at} for i, e, t, at in rows]
+    return [{"id": i, "event": e, "text": t, "at": at, "happy": happy} for i, e, t, at, happy in rows]
 
 
 def delete_feedback(vote_id: str) -> bool:
