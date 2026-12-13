@@ -5,7 +5,11 @@
 
    Reads and writes /furcaster/api (app/furcasters.py) with the session
    cookie the login sets; every write carries X-FW-Request: 1 (app/auth.py).
-   English only for now. ES2018. */
+   English only for now. ES2018.
+
+   Not loaded any more (2026-12-13): the desk is now desk-core.js,
+   desk-weather.js, desk-write.js, desk-live.js, desk-models.js and
+   desk-panes.js (one file per part). Kept for reference, unused. */
 (function () {
   'use strict';
 

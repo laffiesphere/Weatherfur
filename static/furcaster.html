@@ -14,14 +14,16 @@
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/press.css">
   <link rel="stylesheet" href="/warncard.css">
-  <link rel="stylesheet" href="/console.css">
   <link rel="stylesheet" href="/vendor/leaflet.css">
+  <link rel="stylesheet" href="/desk.css">
 </head>
-<!-- Where the con's weather volunteers post warnings for an event
-     (app/furcasters.py). One shared password per instance, set by the admin.
-     Made for a phone at the venue: five steps, a traffic light, words only.
-     English only for now. Overhauled 2026-11-21. -->
-<body class="docs console desk">
+<!-- The furcaster desk: where the con's weather volunteers post warnings
+     for an event (app/furcasters.py). One shared password per instance, set
+     by the admin. Reworked 2026-12-13 (clean round, docs/DESK-AUDIT.md):
+     one screen in four parts, the weather there, writing a warning, what is
+     posted, the maps. A wide screen shows them side by side; a narrow one
+     one at a time, with a tab bar (desk-panes.js). English only for now. -->
+<body class="desk-page">
 <div class="backdrop" aria-hidden="true"></div>
 
 <header class="topbar">
@@ -31,8 +33,7 @@
       <span class="brand-name">Weather<b>fur</b></span>
     </a>
     <nav class="site-nav" aria-label="Pages">
-      <a href="/" title="The public front page, with every event">Front page</a>
-      <a href="#" id="nav-event" target="_blank" rel="noopener" hidden></a>
+      <a href="/">Front page</a>
       <a href="/furcaster" class="active" aria-current="page">Furcaster desk</a>
     </nav>
     <div class="topbar-end">
@@ -45,148 +46,198 @@
   </div>
 </header>
 
-<main class="login" id="login-view" hidden>
-  <div class="card desk-login">
-    <div class="tl tl-big tl-yellow" aria-hidden="true"><i class="is-red"></i><i class="is-yellow on"></i><i class="is-green"></i></div>
+<!-- ============================================================ log in -->
+<main class="dk-login" id="login-view" hidden>
+  <div class="dk-login-card">
+    <div class="dk-login-light" aria-hidden="true"><i class="is-red"></i><i class="is-yellow"></i><i class="is-green"></i></div>
     <h1>Furcaster desk</h1>
-    <p class="lead" id="login-lead">Warn your con about the weather. Log in with the furcaster password your admin gave you.</p>
-    <form class="form" id="login-form">
+    <p id="login-lead">Warn your con about the weather. Log in with the furcaster password from your admin.</p>
+    <form id="login-form" class="dk-login-form">
       <input type="text" name="username" value="furcaster" autocomplete="username" hidden>
-      <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
-      <p class="message is-error" id="login-error" hidden></p>
-      <div class="actions"><button type="submit" class="press is-primary" id="login-button">Log in</button></div>
+      <label class="dk-field-label" for="login-password">Password</label>
+      <input class="dk-input" id="login-password" type="password" name="password" autocomplete="current-password" required>
+      <p class="dk-message is-error" id="login-error" hidden></p>
+      <button type="submit" class="press is-primary dk-big" id="login-button">Log in</button>
     </form>
   </div>
 </main>
 
-<main class="console-main desk-main" id="app-view" hidden>
-  <div class="desk-hero">
-    <p class="desk-eyebrow">Furcaster desk</p>
-    <h1 id="post-title">Warn the con</h1>
-    <p>Shows at once on the event page, kiosk and widget, with your name. <span id="official-note">Beside the official weather warnings, never instead of them.</span></p>
-  </div>
+<!-- ============================================================ the desk -->
+<main class="dk" id="app-view" hidden>
+  <!-- Set once per shift: which event, and who is writing. -->
+  <header class="dk-bar">
+    <h1 class="dk-title">Furcaster desk</h1>
+    <label class="dk-pick">
+      <span>Event</span>
+      <select id="dk-event"></select>
+    </label>
+    <a class="dk-pagelink" id="dk-event-link" target="_blank" rel="noopener" hidden>Its page</a>
+    <label class="dk-pick">
+      <span>You are</span>
+      <select id="dk-author-pick"></select>
+    </label>
+    <label class="dk-pick" id="author-other" hidden>
+      <span>Your name</span>
+      <input class="dk-input" id="dk-author" type="text" maxlength="40" placeholder="as people know you">
+    </label>
+  </header>
 
-  <form class="form desk-form" id="post-form" autocomplete="off" novalidate>
-    <!-- One tap fills the form (2026-11-23, A/B "tpl"): then Post. -->
-    <section class="desk-tpls" id="templates" hidden></section>
-    <section class="card desk-step">
-      <h2><span class="step-n">1</span> For which event</h2>
-      <div class="row">
-        <label>Event <select name="event" required></select></label>
-        <label>You are <select name="author_pick"></select></label>
-        <label id="author-other" hidden>Your name <input type="text" name="author" maxlength="40" placeholder="as people know you"></label>
-      </div>
-    </section>
+  <div class="dk-panes" id="dk-panes">
+    <!-- On a narrow screen: one part at a time (desk-panes.js). -->
+    <nav class="dk-tabs" id="dk-tabs" aria-label="Parts of the desk">
+      <button type="button" data-pane="write"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><span>Write</span></button>
+      <button type="button" data-pane="live"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 20h19z"/><path d="M12 10v4.5M12 17.3v.2"/></svg><span>Posted <b class="dk-count" id="tab-count"></b></span></button>
+      <button type="button" data-pane="weather"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a4 4 0 0 1 .5-8 5 5 0 0 1 9.6 1.4A3.3 3.3 0 0 1 17 18z"/></svg><span>Weather</span></button>
+      <button type="button" data-pane="maps"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg><span>Maps</span></button>
+    </nav>
 
-    <section class="card desk-step">
-      <h2><span class="step-n">2</span> How serious</h2>
-      <div class="lights" id="lights" role="radiogroup" aria-label="How serious"></div>
-      <p class="light-hint" id="light-hint"></p>
-    </section>
-
-    <section class="card desk-step">
-      <h2><span class="step-n">3</span> What about</h2>
-      <div class="kinds" id="kinds" role="radiogroup" aria-label="What about"></div>
-      <button type="button" class="more-kinds" id="more-kinds" hidden aria-expanded="false">More kinds</button>
-    </section>
-
-    <section class="card desk-step">
-      <h2><span class="step-n">4</span> Say it</h2>
-      <label>Headline <input type="text" name="title" maxlength="80" required placeholder="Thunderstorm over the venue from about 15:00"><small><span id="title-count">0</span> of 80</small></label>
-      <label>What to do <textarea name="text" maxlength="600" placeholder="Take the suits inside, the parade may pause. Water at the info desk."></textarea></label>
-    </section>
-
-    <section class="card desk-step">
-      <h2><span class="step-n">5</span> When</h2>
-      <div class="row times-exact" id="times-exact">
-        <label>From <input type="datetime-local" name="start" required></label>
-        <label>Until <input type="datetime-local" name="end" required></label>
-      </div>
-      <!-- Not yet: a pre-warning, at most six hours ahead. -->
-      <div class="quick is-starts" id="starts">
-        <button type="button" data-ahead="0">Starts now</button>
-        <button type="button" data-ahead="1">In 1 h</button>
-        <button type="button" data-ahead="3">In 3 h</button>
-        <button type="button" data-ahead="6">In 6 h</button>
-      </div>
-      <div class="quick" id="quick">
-        <button type="button" data-hours="1">For 1 h</button>
-        <button type="button" data-hours="3">For 3 h</button>
-        <button type="button" data-hours="6">For 6 h</button>
-        <button type="button" data-midnight="1">Until midnight</button>
-      </div>
-      <button type="button" class="more-kinds times-toggle" id="times-toggle" hidden aria-expanded="false">Set exact times</button>
-      <p class="note" id="span-note"></p>
-    </section>
-
-    <!-- An experiment (2026-12-04): the warning also goes out through the
-         public API and its RSS feed, for people's own weather apps. -->
-    <section class="card desk-step" id="notify-step" hidden>
-      <h2><span class="step-n">6</span> Notify</h2>
-      <label class="check"><input type="checkbox" name="notify" checked> Also send it to apps and feed readers</label>
-      <p class="note">For everyone who follows this event: <a id="notify-rss" target="_blank" rel="noopener">RSS feed</a>, <a id="notify-api" target="_blank" rel="noopener">API</a>. <a href="/api-docs#furcaster-warnings" target="_blank" rel="noopener">How to follow it</a></p>
-    </section>
-
-    <!-- The weather at the event now and over the next three hours
-         (2026-11-24): what the furcaster is warning about, at a glance. -->
-    <section class="desk-now" id="desk-now" hidden></section>
-    <section class="desk-preview">
-      <p class="side-k">How it looks on the event's page</p>
-      <div class="fc-warnings" id="preview"></div>
-    </section>
-
-    <p class="message" id="post-message" hidden></p>
-    <div class="desk-submit">
-      <button type="submit" form="post-form" class="press is-primary desk-post" id="post-button">Post it</button>
-      <span class="desk-keys" aria-hidden="true">Ctrl + Enter</span>
-      <button type="button" class="press is-small" id="post-cancel" hidden>Cancel the change</button>
-    </div>
-  </form>
-
-  <section class="desk-posted">
-    <div class="list-head">
-      <h2>Posted <span class="count" id="posted-count"></span></h2>
-    </div>
-    <div class="posted" id="warning-rows"></div>
-  </section>
-
-  <!-- Model maps for the desk (2026-11-28, deskmaps.js): the public maps and
-       the ones the admin keeps for the desk, for the event chosen in step 1. -->
-  <section class="card desk-maps map-card" id="desk-maps" hidden>
-    <div class="card-head"><h2>Model maps</h2></div>
-    <div class="model-tabs" id="dm-pick"></div>
-    <div class="dm-figure model-figure"><div id="dm-map" class="map"></div></div>
-    <div class="dm-step model-step">
-      <button type="button" class="press is-small" id="dm-play" aria-pressed="false" aria-label="Play">▶</button>
-      <input type="range" id="dm-hour" min="0" max="0" value="0" aria-label="Forecast hour">
-      <span class="dm-when" id="dm-when"></span>
-      <label class="dm-lines"><input type="checkbox" id="dm-lines" checked> Lines</label>
-    </div>
-    <p class="dm-status" id="dm-status"></p>
-    <div class="dm-legend" id="dm-legend"></div>
-  </section>
-
-  <!-- The models behind the forecast (2026-11-24; simpler 2026-11-28): what
-       runs now in one line, the switch as pills, the health folded away. -->
-  <section class="card desk-models" id="desk-models" hidden>
-    <h2>Forecast models <span class="tag" id="models-status"></span></h2>
-    <p class="note" id="models-chain"></p>
-    <div class="desk-switch" id="models-switch" hidden>
-      <div class="dsw-row"><span class="dsw-k">Lead</span><div class="dsw-pills" id="switch-lead"></div></div>
-      <div class="dsw-row"><span class="dsw-k">Rain chance</span><div class="dsw-pills" id="switch-prob"></div></div>
-      <div class="dsw-confirm form" id="switch-confirm" hidden>
-        <p class="note" id="switch-what"></p>
-        <label>Why <input type="text" id="switch-note" maxlength="200" placeholder="AROME has the showers right today"></label>
-        <div class="actions">
-          <button type="button" class="press is-primary" id="switch-go">Switch the forecast</button>
-          <button type="button" class="press" id="switch-undo">Keep it as it is</button>
+    <!-- The weather there and what is posted: one column on a wide screen. -->
+    <div class="dk-left">
+      <section class="dk-pane dk-weather" id="pane-weather" data-pane="weather" aria-labelledby="now-title">
+        <div class="dk-pane-head">
+          <h2 id="now-title">Weather</h2>
+          <span class="dk-sub" id="now-source"></span>
         </div>
-      </div>
-      <p class="message" id="switch-message" hidden></p>
+        <div id="desk-now"><p class="dk-note">Loading the weather...</p></div>
+      </section>
+
+      <section class="dk-pane dk-live" id="pane-live" data-pane="live" aria-labelledby="live-title">
+        <div class="dk-pane-head">
+          <h2 id="live-title">Posted <span class="dk-count" id="posted-count"></span></h2>
+        </div>
+        <div id="warning-rows"></div>
+      </section>
     </div>
-    <details class="desk-model-health"><summary id="models-health-sum">Model health</summary><ul class="desk-model-list" id="models-list"></ul></details>
-    <details class="desk-model-history"><summary>Recent changes</summary><ol id="models-history"></ol></details>
-  </section>
+
+    <!-- The main thing: write a warning. Templates first, then the fields. -->
+    <section class="dk-pane dk-write" id="pane-write" data-pane="write" aria-labelledby="post-title">
+      <div class="dk-pane-head">
+        <h2 id="post-title">New warning</h2>
+      </div>
+      <div class="dk-tpls" id="templates"></div>
+
+      <form class="dk-form" id="post-form" autocomplete="off" novalidate>
+        <div class="dk-fields" id="dk-fields">
+          <div class="dk-field">
+            <p class="dk-field-label" id="lights-label">How serious</p>
+            <div class="dk-lights" id="lights" role="radiogroup" aria-labelledby="lights-label"></div>
+            <p class="dk-hint" id="light-hint"></p>
+          </div>
+
+          <div class="dk-field">
+            <p class="dk-field-label" id="kinds-label">What about</p>
+            <div class="dk-kinds" id="kinds" role="radiogroup" aria-labelledby="kinds-label"></div>
+            <button type="button" class="dk-textbtn" id="more-kinds" aria-expanded="false">More kinds</button>
+          </div>
+
+          <div class="dk-field">
+            <label class="dk-field-label" for="dk-title">Headline <small><span id="title-count">0</span> of 80</small></label>
+            <input class="dk-input" id="dk-title" type="text" name="title" maxlength="80" required placeholder="Thunderstorm over the venue from about 15:00">
+          </div>
+          <div class="dk-field">
+            <label class="dk-field-label" for="dk-text">What to do</label>
+            <textarea class="dk-input" id="dk-text" name="text" maxlength="600" rows="2" placeholder="Take the suits inside, the parade may pause. Water at the info desk."></textarea>
+          </div>
+
+          <div class="dk-field">
+            <p class="dk-field-label">When</p>
+            <!-- Not yet: a pre-warning, at most six hours ahead. -->
+            <div class="dk-chiprow" id="starts" role="group" aria-label="Starts">
+              <span class="dk-chiprow-k">Starts</span>
+              <button type="button" data-ahead="0">Now</button>
+              <button type="button" data-ahead="1">In 1 h</button>
+              <button type="button" data-ahead="3">In 3 h</button>
+              <button type="button" data-ahead="6">In 6 h</button>
+            </div>
+            <div class="dk-chiprow" id="quick" role="group" aria-label="Lasts">
+              <span class="dk-chiprow-k">Lasts</span>
+              <button type="button" data-hours="1">1 h</button>
+              <button type="button" data-hours="3">3 h</button>
+              <button type="button" data-hours="6">6 h</button>
+              <button type="button" data-midnight="1">Until midnight</button>
+            </div>
+            <div class="dk-exact is-folded" id="times-exact">
+              <label>From <input class="dk-input" type="datetime-local" name="start" required></label>
+              <label>Until <input class="dk-input" type="datetime-local" name="end" required></label>
+            </div>
+            <p class="dk-span">
+              <span id="span-note"></span>
+              <button type="button" class="dk-textbtn" id="times-toggle" aria-expanded="false">Exact times</button>
+            </p>
+          </div>
+
+          <!-- The warning also goes out through the public API and its RSS
+               feed, for people's own weather apps (2026-12-04). -->
+          <div class="dk-field" id="notify-step" hidden>
+            <label class="dk-check"><input type="checkbox" name="notify" checked> Also send it to apps and feed readers</label>
+            <p class="dk-note"><a id="notify-rss" target="_blank" rel="noopener">RSS feed</a> · <a id="notify-api" target="_blank" rel="noopener">API</a> · <a href="/api-docs#furcaster-warnings" target="_blank" rel="noopener">How to follow it</a></p>
+          </div>
+
+          <div class="dk-field dk-preview">
+            <p class="dk-field-label">How it looks</p>
+            <div id="preview"></div>
+          </div>
+        </div>
+
+      </form>
+
+      <!-- Stays in reach at the foot of the part while scrolling: outside the
+           form, so it can stick from the first template on. -->
+      <div class="dk-postbar">
+        <p class="dk-message" id="post-message" hidden></p>
+        <!-- What Post would send, in one line: the fields may be scrolled away. -->
+        <p class="dk-sum" id="post-sum"></p>
+        <div class="dk-postrow">
+          <button type="submit" form="post-form" class="press is-primary dk-post" id="post-button">Post warning</button>
+          <button type="button" class="press" id="post-cancel" hidden>Cancel</button>
+          <span class="dk-keys" aria-hidden="true">Ctrl + Enter</span>
+        </div>
+        <p class="dk-foot"><span>Live at once on the event page, kiosk and widget.</span> <span id="official-note">Beside the official warnings, never instead of them.</span></p>
+      </div>
+    </section>
+
+    <!-- Model maps (deskmaps.js) and the forecast models (desk-models.js). -->
+    <section class="dk-pane dk-maps" id="pane-maps" data-pane="maps" aria-label="Maps">
+      <section class="dk-mapcard map-card" id="desk-maps" hidden>
+        <div class="card-head dk-pane-head"><h2>Model maps</h2></div>
+        <div class="model-tabs" id="dm-pick"></div>
+        <div class="dm-figure model-figure"><div id="dm-map" class="map"></div></div>
+        <div class="dm-step model-step">
+          <button type="button" class="press is-small" id="dm-play" aria-pressed="false" aria-label="Play">▶</button>
+          <input type="range" id="dm-hour" min="0" max="0" value="0" aria-label="Forecast hour">
+          <span class="dm-when" id="dm-when"></span>
+          <label class="dm-lines"><input type="checkbox" id="dm-lines" checked> Lines</label>
+        </div>
+        <p class="dm-status" id="dm-status"></p>
+        <div class="dm-legend" id="dm-legend"></div>
+      </section>
+      <p class="dk-note" id="maps-none" hidden>No model maps for this event. The admin switches them on (Maps tab).</p>
+
+      <section class="dk-models" id="desk-models" hidden>
+        <div class="dk-pane-head">
+          <h2>Forecast models</h2>
+          <span class="dk-state" id="models-status"></span>
+        </div>
+        <p class="dk-note" id="models-chain"></p>
+        <div class="dk-switch" id="models-switch" hidden>
+          <div class="dk-switch-row"><span class="dk-switch-k">Lead</span><div class="dk-pills" id="switch-lead"></div></div>
+          <div class="dk-switch-row"><span class="dk-switch-k">Rain chance</span><div class="dk-pills" id="switch-prob"></div></div>
+          <div class="dk-confirm" id="switch-confirm" hidden>
+            <p id="switch-what"></p>
+            <label class="dk-field-label" for="switch-note">Why</label>
+            <input class="dk-input" type="text" id="switch-note" maxlength="200" placeholder="AROME has the showers right today">
+            <div class="dk-postrow">
+              <button type="button" class="press is-primary" id="switch-go">Switch the forecast</button>
+              <button type="button" class="press" id="switch-undo">Keep it as it is</button>
+            </div>
+          </div>
+          <p class="dk-message" id="switch-message" hidden></p>
+        </div>
+        <details class="dk-fold" id="models-health"><summary id="models-health-sum">Model health</summary><ul class="dk-modellist" id="models-list"></ul></details>
+        <details class="dk-fold"><summary>Recent changes</summary><ol class="dk-history" id="models-history"></ol></details>
+      </section>
+    </section>
+  </div>
 </main>
 
 <script src="/vendor/leaflet.js"></script>
@@ -194,8 +245,14 @@
 <script src="/mappick.js"></script>
 <script src="/fieldlayer.js"></script>
 <script src="/mapcredit.js"></script>
-<script src="/deskmaps.js"></script>
 <script src="/warncard.js"></script>
-<script src="/furcaster.js"></script>
+<!-- The desk, part by part: desk-core.js first, the others plug into it. -->
+<script src="/desk-core.js"></script>
+<script src="/desk-weather.js"></script>
+<script src="/desk-write.js"></script>
+<script src="/desk-live.js"></script>
+<script src="/desk-models.js"></script>
+<script src="/desk-panes.js"></script>
+<script src="/deskmaps.js"></script>
 </body>
 </html>
