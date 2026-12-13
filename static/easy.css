@@ -163,9 +163,9 @@
   .ev-tabrow .suit-customise-label { display: none; }
 }
 
-/* What the simple view leaves out: the points lost, the readings beyond the
-   sky and the temperature, why the score is what it is. */
-.page.is-easy #fsi-costs,
+/* What the simple view leaves out: the readings beyond the sky and the
+   temperature, why the score is what it is. (The points lost are in both
+   views since round 5, beside the number: "Points lost" at the end.) */
 .page.is-easy #venue,
 .page.is-easy .fsi-cond .cond-grid,
 .page.is-easy #fsi-why { display: none; }
@@ -1034,7 +1034,10 @@ body:has(#fsi-card[hidden]) .ev-clock .source { display: none; }
 }
 .easy-part-sky { grid-area: sky; }
 .easy-part-facts { grid-area: facts; display: grid; justify-items: start; gap: 0.2rem; }
-.easy-part-foot { grid-area: foot; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.1rem 0.35rem; }
+/* One line, its width its own (not the sky's and the numbers' columns);
+   a narrow tile stacks it instead (the container rule below). */
+.easy-part-foot { grid-area: foot; display: flex; flex-wrap: nowrap; justify-content: center; align-items: center; gap: 0.1rem 0.35rem; }
+@media (max-width: 640px) { .easy-part-foot { flex-wrap: wrap; } }
 .easy-part .rain-chip { margin: 0; }
 .easy-part-temp { font-size: 1.15rem; line-height: 1; color: var(--text-strong); font-variant-numeric: tabular-nums; }
 .easy-part .easy-score { min-width: 2.4em; padding: 0.06rem 0.3rem; border-radius: 7px; font-size: 0.8rem; }
@@ -1141,6 +1144,52 @@ body.event-page { --mascot-size: clamp(140px, 36vw, 230px); }
 }
 /* A narrow tile (five days or more side by side): the part's name and its
    rain one above the other in every part, rather than wrapping in some. */
-@container (max-width: 9.5rem) {
+@container (max-width: 7.5rem) {
   .view-easy .easy-part-foot { flex-direction: column; }
+}
+
+/* ==========================================================================
+   Round 5 (2026-12-13, the owner): "the points lost can go directly next to
+   the index". A short list beside the big number, in both views: one line
+   per cause ("Rain −1.6"), the largest first, at most three. When the
+   mascot leaves no room beside the number, app.js (placeCosts) puts it
+   under the number as one line (.is-under), still left of the mascot and
+   inside the room the number's row keeps for it, so nothing below moves.
+   ========================================================================== */
+
+/* The number's row takes the card's width, so the list can drop under it. */
+.event-page .fsi-score { flex: 1 1 auto; min-width: 0; flex-wrap: wrap; align-content: flex-start; }
+.event-page .fsi-costs {
+  display: grid;
+  gap: 0.15rem;
+  align-self: center;
+  margin: 0 0 0 1rem;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  line-height: 1.2;
+  letter-spacing: 0;
+  white-space: nowrap;
+  cursor: default;
+}
+.event-page .fsi-costs[hidden] { display: none; }
+/* Plain lines, not the chips the list was before (style.css). */
+.event-page .fsi-costs .cost { display: flex; align-items: baseline; gap: 0.4rem; padding: 0; border-radius: 0; background: none; }
+/* The cause in the card's ink, a little quieter than its points. */
+.event-page .fsi-costs .cost-name { font-weight: 600; opacity: 0.85; }
+.event-page .fsi-costs .cost-points { font-weight: 800; font-variant-numeric: tabular-nums; }
+.event-page .fsi-costs .cost-more { font-weight: 600; opacity: 0.75; }
+/* Under the number: one line, wrapping only if it must. */
+.event-page .fsi-costs.is-under {
+  display: flex;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  gap: 0 0.9rem;
+  align-self: auto;
+  margin: 0.2rem 0 0;
+}
+/* The one-screen view grows its number with the card: the list follows. */
+@media (min-width: 1340px) {
+  .view-easy .ev-cols.is-live .fsi-costs { font-size: clamp(0.8rem, 2.6cqh, 1.25rem); }
 }

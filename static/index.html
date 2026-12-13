@@ -243,14 +243,18 @@
       </div>
 
       <div class="fsi-top">
-        <div class="fsi-score" id="fsi-score"><span class="value">–</span><span class="max">/10</span></div>
+        <div class="fsi-score" id="fsi-score"><span class="value">–</span><span class="max">/10</span>
+          <!-- Which parts took points off the hour, right beside the number
+               (round 5, 2026-12-13, the owner): "Rain −1.6", largest first,
+               at most three. Under the number when the mascot leaves no room
+               beside it (app.js, renderCosts and placeCosts). -->
+          <ul class="fsi-costs" id="fsi-costs" hidden></ul>
+        </div>
         <div class="fsi-text">
           <p class="fsi-label" id="fsi-label"></p>
           <p class="fsi-advice" id="fsi-advice"></p>
         </div>
       </div>
-      <!-- Which parts took points off this hour, and how many. -->
-      <p class="fsi-costs" id="fsi-costs" hidden></p>
 
       <!-- The weather of the hour on show: the sky and the temperature large,
            six readings in a grid. On its own plain ground inside the tinted
