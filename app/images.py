@@ -27,6 +27,11 @@ MAX_PIXELS = 60_000_000
 KINDS: Dict[str, Tuple[Tuple[int, int], int]] = {
     "logo": ((640, 640), 88),
     "cover": ((2400, 1400), 80),
+    # Fanart (app/fanart.py, 2026-12-13): an artist's piece, sharp on a big
+    # screen, and the owner's reference sheets, a bit larger and finer, since
+    # artists zoom in on them for the details.
+    "fanart": ((2000, 2000), 85),
+    "fanart-ref": ((2560, 2560), 90),
 }
 
 
@@ -37,6 +42,8 @@ KINDS: Dict[str, Tuple[Tuple[int, int], int]] = {
 #: its size); 400 px high is enough for the strip the page crops it to.
 MIN_SIZE: Dict[str, Tuple[int, int]] = {
     "cover": (1600, 400),
+    # A fanart piece fills a gallery tile and opens full size on a click.
+    "fanart": (600, 600),
 }
 
 
