@@ -95,3 +95,11 @@ Done 2026-12-13: one warning card everywhere (static/warncard.js/.css: event pag
 kiosk, widget, furcaster desk), no outline, a pre-warning (up to 6 h ahead) hatched; /furcasters
 (static/furcasters.*, furcards.*) is the menu's Furcasters link, the guide's #en-furcasters stays
 linked from it; the event page shows its warnings as one row of cards (style.css .ev-alerts).
+
+## Round 5 (owner, 2026-12-13)
+Settled: desk-phone=tabs (the later of two picks; the first said scroll), desk-start=templates, desk-light=buttons, adm-nav=side.
+1. Desk: sections for the warnings, for readability; a test notification for debugging.
+2. Admin System: show logs with levels (debug, info, warning, error, critical).
+3. Rename the fanart feature to "Mascot".
+4. Event page: the points lost go directly next to the index.
+5. A bug fix (message cut off: ask the owner).
