@@ -71,6 +71,17 @@ window.FW_AB = (function () {
   // cl-risk = direct, "Heat in a suit can make you seriously ill",
   // "Heatstroke is a medical emergency. It can kill." (the calm words went).
   const EXPERIMENTS = [
+    // Clean round 2026-12-13, the furcaster desk (desk.css, desk-write.js;
+    // docs/DESK-AUDIT.md). Read by desk.css only.
+    // Under 960 px: one part at a time with a tab bar, or all of them stacked.
+    { key: 'desk-phone', group: 'Furcaster desk', label: 'Phone and tablet', pages: ['/furcaster'],
+      options: [['tabs', 'One part, tab bar'], ['scroll', 'All parts stacked']] },
+    // The write part: the fields open at once, or after a template.
+    { key: 'desk-start', group: 'Furcaster desk', label: 'Write: start with', pages: ['/furcaster'],
+      options: [['open', 'Templates + fields'], ['templates', 'Templates only']] },
+    // How serious: flat buttons in the page's tones, or the dark traffic light.
+    { key: 'desk-light', group: 'Furcaster desk', label: 'How serious', pages: ['/furcaster'],
+      options: [['buttons', 'Three buttons'], ['lamps', 'Traffic light (before)']] },
   ];
   const PANEL_KEY = 'fw.ab';
   const root = document.documentElement;

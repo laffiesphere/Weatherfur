@@ -4,9 +4,11 @@
    desk (/furcaster/api/maps, the "desk" level of app/maps.py). Same picker as
    the event page (mappick.js): what first, then the models that have it.
 
-   Follows the event chosen in step 1 of the desk form. Natural Earth under the
-   field (europe.js), no tile server. English only, like the rest of the desk.
-   ES2018. */
+   Follows the event picked in the desk's bar (desk-core.js tells it). Since
+   2026-12-13 the maps are a part of the desk of their own (desk-panes.js):
+   beside the form on a wide screen, behind the Maps tab on a narrow one.
+   Natural Earth under the field (europe.js), no tile server. English only,
+   like the rest of the desk. ES2018. */
 (function () {
   'use strict';
 
@@ -71,13 +73,9 @@
     );
   }
 
-  function eventSelect() {
-    return document.querySelector('#post-form [name=event], form [name=event]');
-  }
-
   async function load() {
-    const select = eventSelect();
-    event = select ? select.value : '';
+    const chosen = window.FW_DESK ? FW_DESK.currentEvent() : null;
+    event = chosen ? chosen.slug : '';
     let response;
     try {
       response = await fetch(`${API}/maps${event ? `?event=${encodeURIComponent(event)}` : ''}`, {
@@ -89,17 +87,20 @@
       response = null;
     }
     const card = $('desk-maps');
+    const none = (empty) => {
+      card.hidden = empty;
+      $('maps-none').hidden = !empty;
+    };
     if (!response || !response.ok) {
-      card.hidden = true;
+      none(true);
       return;
     }
     info = await response.json();
     if (!offered().length) {
-      card.hidden = true;
+      none(true);
       return;
     }
-    card.hidden = false;
-    below(card);
+    none(false);
     lines = info.contours !== false && lines;
     own = own || remembered();
     const kinds = FW_MAPPICK.kindsOf(offered(), info.order);
@@ -423,23 +424,18 @@
     if (on) next();
   }
 
-  /* The quick desk's side column is sticky, and Chrome keeps a sticky box
-     inside its parent, not its grid row: a card as wide as the desk under the
-     form slid under it. So the maps (and the models card after it) move to a
-     block of their own below the desk (2026-12-04). */
-  function below(card) {
-    const main = $('app-view');
-    if (!main || !main.classList.contains('is-quick') || card.parentElement !== main) return;
-    let wrap = $('desk-below');
-    if (!wrap) {
-      wrap = document.createElement('div');
-      wrap.id = 'desk-below';
-      wrap.className = 'console-main desk-below';
-      main.after(wrap);
+  /** The maps part came into view (desk-panes.js): a map drawn while it
+      was hidden has no size yet, so draw it now or let it measure again. */
+  function shown() {
+    const card = $('desk-maps');
+    if (!info || card.hidden || !card.offsetWidth) return;
+    if (!map) {
+      draw();
+      return;
     }
-    wrap.append(card);
-    const models = $('desk-models');
-    if (models && models.parentElement === main) wrap.append(models);
+    map.invalidateSize();
+    const b = box();
+    map.fitBounds([[b.min_lat, b.min_lon], [b.max_lat, b.max_lon]], { padding: [0, 0] });
   }
 
   /** The slider in a box with the loaded strip under it, and 1× / 2×
@@ -476,7 +472,7 @@
   }
 
   function boot() {
-    if (!$('desk-maps') || !window.FW_MAPPICK || !window.L) return;
+    if (!$('desk-maps') || !window.FW_MAPPICK || !window.L || !window.FW_DESK) return;
     addControls();
     $('dm-hour').addEventListener('input', () => {
       play(false);
@@ -492,11 +488,14 @@
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) play(false);
     });
-    const select = eventSelect();
-    if (select) select.addEventListener('change', () => { play(false); load(); });
+    // A new event in the bar: its maps (also the first one, after the login).
+    FW_DESK.on('event', () => {
+      play(false);
+      load();
+    });
+    FW_DESK.on('pane', shown);
   }
 
   boot();
-  // furcaster.js fills the event list after logging in.
-  window.FW_DESKMAPS = { load };
+  window.FW_DESKMAPS = { load, shown };
 })();

@@ -165,7 +165,7 @@
 
   const STRINGS = {
     en: {
-      eyebrow: 'Fursuiting Index',
+      eyebrow: 'Fursuiting index',
       liveTitle: '{place}, next 24 hours',
       rangeTitle: '{span}',
       now: 'Now',

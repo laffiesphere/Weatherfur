@@ -144,7 +144,8 @@ body {
   line-height: 1;
   color: var(--accent);
 }
-.date { font-size: 2vmin; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+/* Sentence case (clean round 2026-12-13): no capitals for a label. */
+.date { font-size: 2.1vmin; font-weight: 700; color: var(--muted); }
 
 /* ---------- warnings & advisories ---------- */
 
@@ -167,8 +168,9 @@ body {
   gap: 0.3vmin;
   padding: 0.8vmin 1.6vmin 0.8vmin 1.8vmin;
   border-radius: 1.3vmin;
-  border-left: 0.9vmin solid var(--tone);
-  background: color-mix(in srgb, var(--tone) 14%, transparent);
+  /* No stripe (clean round 2026-12-13): the wash and the filled badge carry
+     the colour, as on the warning cards. */
+  background: color-mix(in srgb, var(--tone) 17%, transparent);
   color: var(--text-strong, #fff);
 }
 .alert[hidden] { display: none; }
@@ -186,10 +188,8 @@ body {
   border-radius: 0.7vmin;
   background: var(--tone);
   color: var(--tone-ink);
-  font-size: 1.55vmin;
-  font-weight: 900;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 1.65vmin;
+  font-weight: 800;
   white-space: nowrap;
   transform: translateY(-0.2vmin);
 }
@@ -330,7 +330,7 @@ body {
   padding-bottom: 3.2vmin;
   z-index: 2;
   background: var(--fsi, var(--card-solid));
-  border-color: color-mix(in srgb, var(--fsi, #fff) 70%, #000);
+  border-color: transparent;
   color: var(--ink, var(--text));
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -405,14 +405,11 @@ body {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1.6vmin 2vmin;
   padding-left: 3vmin;
-  border-left: 1px solid var(--glass-edge);
 }
 .cond-grid .item { min-width: 0; }
 .cond-grid dt {
-  font-size: 1.75vmin;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: 1.9vmin;
+  font-weight: 700;
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
@@ -431,7 +428,8 @@ body {
 
 /* Showing a picked hour rather than the observation: say so, and outline the
    tile so nobody walking past reads a forecast as the current weather. */
-.conditions-tile.is-picked { border: 2px dashed var(--link); }
+/* A tint of the link colour, not a dashed edge (clean round 2026-12-13). */
+.conditions-tile.is-picked { background: color-mix(in srgb, var(--link) 12%, var(--card)); }
 .conditions-tile.is-picked h2 { color: var(--link); }
 
 /* ---------- hourly bars ---------- */
@@ -700,7 +698,7 @@ body {
 .days .day.is-today { background: color-mix(in srgb, var(--link) 9%, transparent); }
 .days .when { grid-area: when; display: grid; }
 .days .name { font-family: var(--font-display); font-weight: 600; font-size: 2.6vmin; line-height: 1.1; }
-.days .date { font-size: 1.6vmin; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.days .date { font-size: 1.7vmin; font-weight: 700; color: var(--muted); }
 .days .cond { grid-area: cond; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .days .temps { grid-area: temps; text-align: right; color: var(--muted); }
 .days .temps b { color: var(--text); font-family: var(--font-display); font-weight: 600; font-size: 2.5vmin; }
@@ -755,7 +753,7 @@ body {
 .ev-facts .temps b { color: var(--text); font-family: var(--font-display); font-weight: 600; font-size: 3.2vmin; }
 .ev-facts .fact { font-family: var(--font-display); font-weight: 600; font-size: 3vmin; color: var(--text-strong); }
 .ev-facts .fact small { font-family: var(--font-body); font-size: 1.7vmin; font-weight: 800; color: var(--muted); }
-.ev-facts .fact small:first-child { text-transform: uppercase; letter-spacing: 0.06em; margin-right: 0.8vmin; }
+.ev-facts .fact small:first-child { margin-right: 0.8vmin; }
 .ev-facts .fact small:last-child { margin-left: 0.4vmin; }
 .ev-facts .avg { font-size: 2.6vmin; padding: 0.4vmin 1.8vmin; min-width: 19vmin; text-align: center; white-space: nowrap; }
 
@@ -932,13 +930,14 @@ button.suit { cursor: pointer; }
   gap: 0.3vmin 1vmin;
   max-width: 68%;
 }
-.foot-right .credit-head { grid-column: 1; text-transform: uppercase; letter-spacing: 0.08em; font-size: 1.4vmin; }
+.foot-right .credit-head { grid-column: 1; font-size: 1.5vmin; }
 .foot-right .credit { display: contents; }
 .foot-right .credit-licence {
   grid-column: 2;
   justify-self: end;
   padding: 0.1vmin 0.7vmin;
-  border: 1px solid currentColor;
+  /* A tone, not an outline (clean round 2026-12-13). */
+  background: color-mix(in srgb, currentColor 16%, transparent);
   border-radius: 0.6vmin;
   font-size: 1.3vmin;
   font-weight: 700;

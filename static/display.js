@@ -386,7 +386,7 @@ function showSuit(animate) {
   latest = data;
   if (data.bands) EFW.setBands(data.bands);
   // Out of suit the same number is an outdoor index.
-  setText('index-name', data.profile && data.profile.suited === false ? 'Outdoor Index' : 'Fursuiting Index');
+  setText('index-name', data.profile && data.profile.suited === false ? 'Outdoor index' : 'Fursuiting index');
   // Say whose bars these are whenever it is not simply "a full suit".
   const note = suits.length > 1 || activeSuit().key !== 'fullsuit' ? activeSuit().long || activeSuit().name : '';
   setText('chart-suit', note);

@@ -1,0 +1,313 @@
+/* The furcaster desk (/furcaster), the part every other part needs.
+
+   The desk is split by what it does (2026-12-13, clean round):
+     desk-core.js     this file: talking to the server, the login, the event
+                      and the name in the bar, and a small message board the
+                      parts use to tell each other what happened
+     desk-weather.js  the weather at the event now and the next hours
+     desk-write.js    writing a warning: templates, light, kind, words, time
+     desk-live.js     what is posted: +1 h, edit, end, delete
+     desk-models.js   which forecast models lead, and switching them
+     desk-panes.js    one part at a time on a narrow screen
+     deskmaps.js      the model maps
+
+   Reads and writes /furcaster/api (app/furcasters.py) with the session
+   cookie the login sets; every write carries X-FW-Request: 1 (app/auth.py).
+   English only for now. ES2018. */
+window.FW_DESK = (function () {
+  'use strict';
+
+  const $ = (id) => document.getElementById(id);
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = text;
+    return node;
+  }
+
+  /* ---------- the message board ----------
+     A part says what happened (emit), the others that care listen (on):
+       'start'     logged in, the events are in
+       'event'     another event was picked (the event, or null)
+       'warnings'  the posted list was loaded (the list)
+       'changed'   a warning was posted, changed, ended or deleted
+       'pane'      a part came into view on a narrow screen (its name) */
+  const listeners = {};
+  function on(name, run) {
+    (listeners[name] = listeners[name] || []).push(run);
+  }
+  function emit(name, data) {
+    for (const run of listeners[name] || []) {
+      try {
+        run(data);
+      } catch (error) {
+        // One part failing must not take the desk down with it.
+        console.error(`desk: ${name}`, error);
+      }
+    }
+  }
+
+  /* ---------- the server ---------- */
+
+  function detail(data, status) {
+    if (data && typeof data.detail === 'string') return data.detail;
+    if (data && Array.isArray(data.detail)) return data.detail.map((d) => `${(d.loc || []).slice(-1)[0]}: ${d.msg}`).join('; ');
+    return `The server answered ${status}`;
+  }
+
+  /** GET or write /furcaster/api<path>; a 401 shows the login again. */
+  async function api(path, options) {
+    const opts = options || {};
+    const init = { method: opts.method || 'GET', credentials: 'same-origin', headers: { 'X-FW-Request': '1' } };
+    if (opts.body !== undefined) {
+      init.headers['Content-Type'] = 'application/json';
+      init.body = JSON.stringify(opts.body);
+    }
+    const response = await fetch(`/furcaster/api${path}`, init);
+    let data = null;
+    try {
+      data = await response.json();
+    } catch (error) {
+      data = null;
+    }
+    if (!response.ok) {
+      const error = new Error(detail(data, response.status));
+      error.status = response.status;
+      if (response.status === 401 && path !== '/login') showLogin(state.session);
+      throw error;
+    }
+    return data;
+  }
+
+  /* ---------- small helpers ---------- */
+
+  /** A message line: text and kind ('ok', 'error'), or nothing to hide it. */
+  function say(node, text, kind) {
+    node.hidden = !text;
+    node.textContent = text || '';
+    node.className = `dk-message${kind ? ` is-${kind}` : ''}`;
+  }
+
+  /** localStorage that never throws (a private window has none). */
+  function remember(key, value) {
+    try {
+      if (value === undefined) return localStorage.getItem(key);
+      localStorage.setItem(key, value);
+    } catch (error) {
+      /* a private window */
+    }
+    return null;
+  }
+
+  /** An action that asks twice: the first tap arms it for four seconds. */
+  function twice(button, armedText, run) {
+    const plain = button.textContent;
+    let armed = 0;
+    const disarm = () => {
+      armed = 0;
+      button.textContent = plain;
+      button.classList.remove('is-armed');
+    };
+    button.addEventListener('click', async () => {
+      if (!armed) {
+        button.textContent = armedText;
+        button.classList.add('is-armed');
+        armed = setTimeout(disarm, 4000);
+        return;
+      }
+      clearTimeout(armed);
+      disarm();
+      await run();
+    });
+  }
+
+  /* A datetime-local value in this device's time, and back. */
+  const pad = (n) => String(n).padStart(2, '0');
+  const local = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  const fromLocal = (text) => new Date(text);
+  const whenTime = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const clock = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+  /* ---------- what the desk knows ---------- */
+
+  const NAME_KEY = 'fw.furcaster.name';
+  const EVENT_KEY = 'fw.furcaster.event';
+  const state = {
+    session: { names: [], kinds: [], levels: {}, profiles: [] },
+    events: [],
+  };
+
+  /** The traffic light's colour, label and hint for 'green', 'yellow', 'red'. */
+  const levelInfo = (name) => (state.session.levels || {})[name] || { color: '#f2b705', label: name, hint: '' };
+
+  function kindLabel(id) {
+    for (const group of state.session.kinds || []) {
+      for (const k of group.kinds) if (k.id === id) return k.label;
+    }
+    return id;
+  }
+
+  const isOn = (e, now) => new Date(e.start).getTime() <= now && new Date(e.end).getTime() > now;
+  const currentEvent = () => state.events.find((e) => e.slug === $('dk-event').value) || null;
+  const eventName = (slug) => (state.events.find((e) => e.slug === slug) || {}).name || slug;
+
+  /** Who is writing: the name picked, or the one typed in. */
+  function authorName() {
+    return $('dk-author-pick').value || $('dk-author').value.trim();
+  }
+
+  /** A warning as the pages show it (warncard.js), with its writer's picture. */
+  function card(w, options) {
+    const opts = options || {};
+    const face = (state.session.profiles || []).find((p) => p.name === w.author) || {};
+    return FW_WARN.card(Object.assign({}, w, {
+      color: levelInfo(w.level).color,
+      title: w.title || (opts.preview ? 'Your headline' : ''),
+      author: w.author || 'you',
+      author_icon: face.icon,
+    }), { lang: 'en', keep: true, plain: true });
+  }
+
+  /* ---------- the bar: which event, who is writing ---------- */
+
+  function fillEvents() {
+    const select = $('dk-event');
+    const was = select.value || remember(EVENT_KEY);
+    select.innerHTML = '';
+    const now = Date.now();
+    for (const e of state.events) {
+      select.append(new Option(`${e.name}${isOn(e, now) ? ', on now' : ''}${e.sample ? ' (sample)' : ''}`, e.slug));
+    }
+    // The one picked last time, else the one on now, else the next.
+    const current = state.events.find((e) => isOn(e, now) && !e.sample);
+    const known = state.events.some((e) => e.slug === was);
+    select.value = known ? was : current ? current.slug : state.events.length ? state.events[0].slug : '';
+  }
+
+  function eventChanged() {
+    const chosen = currentEvent();
+    const link = $('dk-event-link');
+    link.hidden = !chosen;
+    if (chosen) {
+      link.href = chosen.page || `/e/${chosen.slug}`;
+      link.title = `${chosen.name}: its public page`;
+      remember(EVENT_KEY, chosen.slug);
+    }
+    emit('event', chosen);
+  }
+
+  /** Pick an event from a part (editing a warning of another event). */
+  function setEvent(slug) {
+    if ($('dk-event').value === slug) return;
+    $('dk-event').value = slug;
+    eventChanged();
+  }
+
+  function fillNames() {
+    const pick = $('dk-author-pick');
+    pick.innerHTML = '';
+    for (const name of state.session.names || []) pick.append(new Option(name, name));
+    pick.append(new Option('Someone else...', ''));
+    const known = remember(NAME_KEY);
+    if (known && (state.session.names || []).indexOf(known) !== -1) pick.value = known;
+    else if (known) {
+      pick.value = '';
+      $('dk-author').value = known;
+    }
+    $('author-other').hidden = pick.value !== '';
+  }
+
+  /** Set the writer (editing someone's warning shows their name). */
+  function setAuthor(name) {
+    if ((state.session.names || []).indexOf(name) !== -1) $('dk-author-pick').value = name;
+    else {
+      $('dk-author-pick').value = '';
+      $('dk-author').value = name || '';
+    }
+    $('author-other').hidden = $('dk-author-pick').value !== '';
+  }
+
+  /* ---------- the login ---------- */
+
+  function showLogin(info) {
+    $('app-view').hidden = true;
+    $('logout').hidden = true;
+    $('login-view').hidden = false;
+    document.body.classList.remove('is-in');
+    const closed = info && info.password_set === false;
+    $('login-lead').textContent = closed
+      ? 'The desk is closed: the admin has not set a furcaster password yet.'
+      : 'Warn your con about the weather. Log in with the furcaster password from your admin.';
+    $('login-button').disabled = closed;
+    if (!closed) $('login-password').focus();
+  }
+
+  async function start() {
+    $('login-view').hidden = true;
+    $('app-view').hidden = false;
+    $('logout').hidden = false;
+    document.body.classList.add('is-in');
+    try {
+      state.events = (await api('/events')).events;
+    } catch (problem) {
+      say($('post-message'), problem.message, 'error');
+      return;
+    }
+    fillEvents();
+    fillNames();
+    emit('start', state.session);
+    eventChanged();
+  }
+
+  function wire() {
+    $('login-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const loginForm = event.currentTarget;
+      say($('login-error'), '');
+      try {
+        await api('/login', { method: 'POST', body: { password: loginForm.password.value } });
+        loginForm.reset();
+        state.session = await api('/session');
+        start();
+      } catch (problem) {
+        say($('login-error'), problem.message, 'error');
+      }
+    });
+    $('logout').addEventListener('click', async () => {
+      try {
+        await api('/logout', { method: 'POST' });
+      } finally {
+        showLogin(state.session);
+      }
+    });
+    $('dk-event').addEventListener('change', eventChanged);
+    $('dk-author-pick').addEventListener('change', () => {
+      $('author-other').hidden = $('dk-author-pick').value !== '';
+      if ($('dk-author-pick').value === '') $('dk-author').focus();
+      emit('author');
+    });
+    $('dk-author').addEventListener('input', () => emit('author'));
+  }
+
+  async function boot() {
+    wire();
+    try {
+      state.session = await api('/session');
+    } catch (problem) {
+      showLogin({ password_set: true });
+      say($('login-error'), problem.message, 'error');
+      return;
+    }
+    if (state.session.role === 'furcaster') start();
+    else showLogin(state.session);
+  }
+  // The other parts load after this file and plug in first.
+  document.addEventListener('DOMContentLoaded', boot);
+
+  return {
+    $, el, api, say, remember, twice, local, fromLocal, whenTime, clock,
+    state, on, emit, levelInfo, kindLabel, currentEvent, eventName, setEvent, authorName, setAuthor, card,
+    rememberName: (name) => remember(NAME_KEY, name),
+  };
+})();
