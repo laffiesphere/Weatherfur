@@ -351,6 +351,10 @@
   --cl-src: color-mix(in srgb, var(--muted) 85%, var(--text));
   /* Words in the 30 °C red, light enough to read on the night ground. */
   --cl-hot-ink: #f87171;
+  /* The futures' day dots: 25 °C a clear red, 30 °C a much darker one,
+     apart in lightness so they differ without telling hues apart. */
+  --cl-dot-warm: #f87171;
+  --cl-dot-hot: #b91c1c;
 }
 :root[data-theme='light'] {
   --cl-sq-empty: color-mix(in srgb, var(--text) 11%, transparent);
@@ -358,6 +362,8 @@
   --cl-sq-hot: #b91c1c;
   --cl-sq-frost: #2171b5;
   --cl-hot-ink: #b91c1c;
+  --cl-dot-warm: #ef4444;
+  --cl-dot-hot: #7f1d1d;
 }
 
 .cl-main.is-story { max-width: 1440px; gap: var(--space-6, 2rem); padding-top: 0; }
@@ -429,6 +435,13 @@
 .cl-year-words { display: grid; gap: 1rem; }
 .cl-year-chart { min-width: 0; max-width: 56rem; }
 
+/* The facts in brief: a grid of short tiles, the number first. */
+.cl-brief-list { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.9rem; }
+.cl-brief-item { display: grid; align-content: start; gap: 0.4rem; padding: 1.05rem 1.2rem; border-radius: var(--radius-small, 10px); background: var(--surface-2); }
+.cl-brief-big { font-size: clamp(1.9rem, 2.6vw, 2.5rem); line-height: 1.05; color: var(--cl-hot-ink); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.cl-brief-item.is-hope .cl-brief-big { color: var(--good-text, #7fd67c); }
+.cl-brief-item p { margin: 0; line-height: 1.45; color: var(--text); }
+
 /* In a suit: three cards, the emergency one the most tinted. */
 .cl-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; align-items: stretch; margin-top: 0.3rem; }
 .cl-card { display: grid; align-content: start; gap: 0.3rem; padding: 1.2rem 1.25rem; border-radius: var(--radius-small, 10px); background: var(--surface-2); }
@@ -474,11 +487,34 @@
 .cl-dumb.is-plain .cl-dumb-row { grid-template-columns: 8rem minmax(3rem, 1fr) 4.4rem; }
 
 /* What comes next: words left, the con's futures right. */
-.cl-next { grid-template-columns: minmax(0, 26rem) minmax(0, 1fr); gap: 1.2rem clamp(1.5rem, 4vw, 3.5rem); align-items: center; }
+/* What comes next: the words, the choice, then the day dots across the
+   full width, so each of the hundred dots is big enough to count. */
+.cl-next { grid-template-columns: minmax(0, 1fr); gap: 1.4rem; }
 .cl-next[hidden] { display: none; }
-.cl-next-words { display: grid; gap: 1rem; }
-.cl-next-end { margin: 0; font-size: 1.08rem; line-height: 1.5; font-weight: 600; color: var(--text-strong); }
+.cl-next-head { display: grid; gap: 0.9rem; max-width: 58rem; }
+.cl-next-end { margin: 0; max-width: 58rem; font-size: 1.08rem; line-height: 1.5; font-weight: 600; color: var(--text-strong); }
 .cl-next-chart { display: grid; gap: 0.8rem; }
+.cl-big-line { margin: 0.6rem 0 0.2rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 1rem; max-width: 72rem; font-size: 1.12rem; line-height: 1.45; color: var(--text); }
+.cl-big-line b { font-size: clamp(2.8rem, 5.4vw, 4.8rem); line-height: 1; color: var(--cl-hot-ink); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; white-space: nowrap; }
+.cl-big-line.is-frost b { color: var(--cl-sq-frost); }
+.cl-big-line span { flex: 1 1 22rem; }
+.cl-dots-rows { display: grid; gap: 1.1rem; }
+.cl-dots-row { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr) 6.5rem; gap: 1.4rem; align-items: center; }
+.cl-dots-name { display: grid; font-size: 1.05rem; font-weight: 700; line-height: 1.25; color: var(--text-strong); }
+.cl-dots-name small { font-size: 0.8rem; font-weight: 400; color: var(--muted); }
+.cl-dots-row.is-now .cl-dots-name { color: var(--text); }
+/* Two rows of fifty, filled column by column: the coloured days make one
+   block from the left, like a bar you can count. */
+.cl-dots { display: grid; grid-template-rows: repeat(2, auto); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: clamp(3px, 0.4vw, 6px); }
+.cl-dots i { display: block; aspect-ratio: 1; border-radius: 50%; background: var(--cl-sq-empty); transition: background-color 350ms ease; }
+.cl-dots i.is-warm, .cl-dots-key i.is-warm { background: var(--cl-dot-warm); }
+.cl-dots i.is-hot, .cl-dots-key i.is-hot { background: var(--cl-dot-hot); }
+.cl-dots i.is-frost { background: var(--cl-sq-frost); }
+.cl-dots-key i { border-radius: 50%; }
+.cl-dots-count { display: grid; justify-items: end; line-height: 1; }
+.cl-dots-count b { font-size: clamp(2rem, 3.2vw, 2.9rem); color: var(--text-strong); font-variant-numeric: tabular-nums; }
+.cl-dots-count small { margin-top: 0.2rem; font-size: 0.82rem; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .cl-dots i { transition: none; } }
 .cl-choose-label { margin: 0; font-size: 0.92rem; font-weight: 700; color: var(--muted); }
 .cl-futures .cl-pill { padding-top: 0.5rem; padding-bottom: 0.5rem; }
 .cl-pill-code { font-size: 0.74rem; font-weight: 400; color: var(--muted); }
@@ -498,6 +534,8 @@
 /* How we know: the sources in short, as cards, then one fold with every
    number and the method, its parts a step deeper. */
 .cl-known { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+/* Seven cards in rows of three: the last one takes the whole row. */
+.cl-known-card:last-child:nth-child(3n+1) { grid-column: 1 / -1; }
 .cl-known-card { display: grid; align-content: start; gap: 0.5rem; padding: 1.15rem 1.25rem; border-radius: var(--radius-small, 10px); background: var(--surface-2); }
 .cl-known-card h3 { margin: 0; font-size: 1.08rem; color: var(--text-strong); }
 .cl-known-card p { margin: 0; line-height: 1.5; font-size: 0.95rem; }
@@ -525,17 +563,30 @@
 @media (prefers-reduced-motion: reduce) { .cl-know-head::before { transition: none; } }
 
 @media (max-width: 1100px) {
-  .cl-cards, .cl-known { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cl-cards, .cl-known, .cl-brief-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cl-known-card:last-child:nth-child(3n+1) { grid-column: auto; }
+  .cl-known-card:last-child:nth-child(2n+1), .cl-brief-item:last-child:nth-child(2n+1) { grid-column: 1 / -1; }
   .cl-cards .is-ahead { grid-column: 1 / -1; }
 }
 @media (max-width: 980px) {
   .cl-first { min-height: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; padding: 1.2rem 0 0.5rem; gap: 1.4rem; }
   .cl-first-words, .cl-first-rest, .cl-first-picture { grid-column: auto; grid-row: auto; }
-  .cl-hard, .cl-next, .cl-year, .cl-least { grid-template-columns: minmax(0, 1fr); }
+  .cl-hard, .cl-year, .cl-least { grid-template-columns: minmax(0, 1fr); }
+  .cl-dots-row { grid-template-columns: minmax(0, 1fr) auto; gap: 0.45rem 1rem; }
+  .cl-dots-name { grid-row: 1; display: flex; flex-wrap: wrap; gap: 0 0.5rem; align-items: baseline; }
+  .cl-dots-count { grid-row: 1; display: flex; gap: 0.35rem; align-items: baseline; }
+  .cl-dots-count small { margin: 0; }
+  .cl-dots { grid-column: 1 / -1; }
 }
 @media (max-width: 640px) {
   .cl-main.is-story { gap: 1.25rem; }
-  .cl-cards, .cl-known { grid-template-columns: minmax(0, 1fr); }
+  .cl-cards, .cl-known, .cl-brief-list { grid-template-columns: minmax(0, 1fr); }
+  /* On a phone: smaller tiles, the number over its line, long German
+     words allowed to break rather than run out of the tile. */
+  .cl-brief-list { gap: 0.6rem; }
+  .cl-brief-item { gap: 0.25rem; padding: 0.85rem 0.95rem; }
+  .cl-brief-big { font-size: 1.6rem; }
+  .cl-brief-item p { font-size: 0.95rem; overflow-wrap: break-word; hyphens: auto; }
   .cl-sec { padding: 1.15rem 1rem; }
   .cl-card { padding: 1rem; }
   .cl-first-lead { font-size: 1.05rem; }
@@ -551,4 +602,8 @@
   .cl-high-years { font-size: 0.78rem; }
   .cl-high-what { font-size: 0.82rem; }
   .cl-dumb.is-plain .cl-dumb-row { grid-template-columns: 5.6rem minmax(2.5rem, 1fr) 4.2rem; }
+  /* Four rows of twenty-five: dots a phone can still see. */
+  .cl-dots { grid-template-rows: repeat(4, auto); gap: 3px; }
+  .cl-dots-count b { font-size: 1.7rem; }
+  .cl-big-line { font-size: 1rem; }
 }

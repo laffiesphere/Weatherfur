@@ -85,7 +85,7 @@
       none: 'No event with real dates yet.',
       stripesLabel: 'The event\'s weeks, every year since {from}: each stripe one year, blue cooler and red warmer than {ref}',
       stripesModels: 'models',
-      wsMeasured: 'Measured', wsProjected: 'Projection, climate models', wsNow: 'Now', wsAbout: 'about {t}, the models\' trend',
+      wsMeasured: 'Measured', wsProjected: 'Projection, climate models', wsNow: 'Now', wsAbout: 'projection, the models\' trend about {t} (the ups and downs are illustrative)',
       fsiChart: 'Typical {index}',
       headWarm: '{k} warmer by {years}',
       headRange: 'models {lo} to {hi}',
@@ -153,7 +153,7 @@
       heroWaves: 'Heat waves have become more frequent and more intense over most land since the 1950s. Human-caused warming is the main driver.',
       heroWavesFrost: 'Milder winters come from the same warming that makes heat waves more frequent and more intense over most land.',
       yourCon: 'Your con',
-      heroData: 'Measured since 1961 (ERA5), ahead from seven climate models.',
+      heroData: 'Measured since 1961 (ERA5), ahead from seven climate models. The ups and downs in the projection are natural-sized but made up: no one can say which future year will be warm or cool.',
       heroNumbers: 'All numbers for {con}',
       heroNext: 'What this means in a suit',
       heroWait: 'Fetching the climate of the cons.',
@@ -234,6 +234,27 @@
       about585: 'Emissions keep growing fast: about 4.4 °C by 2100, far above where today\'s policies lead.',
       rowNow: 'Now', row2050: 'Around 2050', row2100: 'Towards 2100',
       nextSpread: 'Towards 2100: {best} on the optimistic path, {worst} in the worst case.',
+
+      briefTitle: 'The facts in brief',
+      briefLead: 'Each one checked against the report it comes from.',
+      f1Big: '11 of 11', f1: 'The last 11 years, 2015 to 2025, were the 11 warmest ever measured.',
+      f2: 'Europe is about {eu} warmer than before industrial times, the world about {world}. No continent warms faster.',
+      f3Big: '×4', f3: 'In Germany, days of {t30} or more are four times as common as in the 1950s, days of {t25} or more twice as common.',
+      f4Big: '×2.8', f4: 'A heat extreme that used to come once in ten years now comes 2.8 times as often. At {w2} of warming it would be 5.6 times.',
+      f5Big: 'No. 1', f5: 'In recent decades, heat has been the leading cause of deaths from extreme weather in Europe.',
+      f6Big: '62,700', f6: 'An estimated 62,700 people died from heat in Europe in the summer of 2024.',
+      f7: 'Tropical nights, when it does not cool below {t20}, have become more common in Europe since the 1980s. Hot nights give the body little rest.',
+      f8Big: '16', f8: 'In 2024 the average person had 16 extra days of health-threatening heat, caused by climate change.',
+      f9Big: '46 %', f9: 'Renewables made nearly half of Europe\'s electricity in 2025. The switch is well under way.',
+      k7Title: 'The yearly check-ups',
+      k7Text: 'The facts in brief come from the reports that take the climate\'s pulse every year: the WMO\'s State of the Global Climate, Copernicus\' European State of the Climate, the German weather service DWD, the Lancet Countdown on health and climate change, and a study of Europe\'s heat deaths in Nature Medicine.',
+      k7a: 'WMO 2025', k7b: 'Copernicus, Europe 2025', k7c: 'DWD (German)', k7d: 'Lancet Countdown 2025', k7e: 'Nature Medicine',
+      bigHeat: 'days in 100 reach {t} or more around {con}: today, and towards 2100 on this path. Warm in a T-shirt, hot in a fursuit.',
+      bigFrost: 'nights in 100 fall below {t} around {con}: today, and towards 2100 on this path.',
+      of100: 'in 100',
+      dotsHeat: '{name}: {n} of 100 days reach {t} or more, {hot} of them {t30}',
+      dotsFrost: '{name}: {n} of 100 nights fall below {t}',
+      dotsCooler: 'cooler', dotsMilder: 'milder',
     },
     de: {
       eyebrow: 'Klima',
@@ -296,7 +317,7 @@
       none: 'Noch kein Event mit echtem Datum.',
       stripesLabel: 'Die Wochen des Events, jedes Jahr seit {from}: jeder Streifen ein Jahr, blau kühler und rot wärmer als {ref}',
       stripesModels: 'Modelle',
-      wsMeasured: 'Gemessen', wsProjected: 'Projektion, Klimamodelle', wsNow: 'Heute', wsAbout: 'etwa {t}, der Trend der Modelle',
+      wsMeasured: 'Gemessen', wsProjected: 'Projektion, Klimamodelle', wsNow: 'Heute', wsAbout: 'Projektion, Trend der Modelle etwa {t} (das Auf und Ab ist nur beispielhaft)',
       fsiChart: 'Typischer {index}',
       headWarm: '{k} wärmer bis {years}',
       headRange: 'Modelle {lo} bis {hi}',
@@ -363,7 +384,7 @@
       heroWaves: 'Hitzewellen sind seit den 1950er-Jahren über den meisten Landflächen häufiger und heftiger geworden. Hauptursache ist die vom Menschen verursachte Erwärmung.',
       heroWavesFrost: 'Mildere Winter kommen von derselben Erwärmung, die Hitzewellen über den meisten Landflächen häufiger und heftiger macht.',
       yourCon: 'Deine Con',
-      heroData: 'Gemessen seit 1961 (ERA5), voraus aus sieben Klimamodellen.',
+      heroData: 'Gemessen seit 1961 (ERA5), voraus aus sieben Klimamodellen. Das Auf und Ab in der Projektion ist so groß wie in echt, aber ausgedacht: Welches künftige Jahr warm oder kühl wird, kann niemand sagen.',
       heroNumbers: 'Alle Zahlen zu {con}',
       heroNext: 'Was das im Suit bedeutet',
       heroWait: 'Das Klima der Cons wird geholt.',
@@ -444,6 +465,27 @@
       about585: 'Die Emissionen wachsen weiter schnell: etwa 4,4 °C bis 2100, weit über dem, wohin die heutige Politik führt.',
       rowNow: 'Heute', row2050: 'Um 2050', row2100: 'Gegen 2100',
       nextSpread: 'Gegen 2100: {best} auf dem optimistischen Pfad, {worst} im schlimmsten Fall.',
+
+      briefTitle: 'Die Fakten in Kürze',
+      briefLead: 'Jeder einzelne geprüft an dem Bericht, aus dem er stammt.',
+      f1Big: '11 von 11', f1: 'Die letzten 11 Jahre, 2015 bis 2025, waren die 11 wärmsten seit Beginn der Messungen.',
+      f2: 'Europa ist etwa {eu} wärmer als vor der Industrialisierung, die Welt etwa {world}. Kein Kontinent erwärmt sich schneller.',
+      f3Big: '×4', f3: 'In Deutschland gibt es viermal so viele Tage ab {t30} wie in den 1950er-Jahren und doppelt so viele ab {t25}.',
+      f4Big: '×2,8', f4: 'Ein Hitzeextrem, das früher einmal in zehn Jahren kam, kommt heute 2,8-mal so oft. Bei {w2} Erwärmung wären es 5,6-mal.',
+      f5Big: 'Nr. 1', f5: 'Hitze war in den letzten Jahrzehnten in Europa die häufigste Todesursache unter den Wetterextremen.',
+      f6Big: '62.700', f6: 'Schätzungsweise 62.700 Menschen starben im Sommer 2024 in Europa an der Hitze.',
+      f7: 'Tropennächte, in denen es nicht unter {t20} abkühlt, sind in Europa seit den 1980er-Jahren häufiger geworden. Der Körper findet darin kaum Erholung.',
+      f8Big: '16', f8: '2024 hatte jeder Mensch im Schnitt 16 zusätzliche Tage mit gesundheitsgefährdender Hitze, verursacht durch den Klimawandel.',
+      f9Big: '46 %', f9: 'Erneuerbare lieferten 2025 fast die Hälfte von Europas Strom. Der Wandel ist in vollem Gang.',
+      k7Title: 'Die jährlichen Bestandsaufnahmen',
+      k7Text: 'Die Fakten in Kürze stammen aus den Berichten, die jedes Jahr den Puls des Klimas messen: State of the Global Climate der WMO, European State of the Climate von Copernicus, der Deutsche Wetterdienst, der Lancet Countdown zu Gesundheit und Klimawandel und eine Studie zu Europas Hitzetoten in Nature Medicine.',
+      k7a: 'WMO 2025', k7b: 'Copernicus, Europa 2025', k7c: 'DWD', k7d: 'Lancet Countdown 2025', k7e: 'Nature Medicine',
+      bigHeat: 'von 100 Tagen erreichen rund um {con} {t} oder mehr: heute, und gegen 2100 auf diesem Pfad. Warm im T-Shirt, heiß im Fursuit.',
+      bigFrost: 'von 100 Nächten fallen rund um {con} unter {t}: heute, und gegen 2100 auf diesem Pfad.',
+      of100: 'von 100',
+      dotsHeat: '{name}: {n} von 100 Tagen erreichen {t} oder mehr, {hot} davon {t30}',
+      dotsFrost: '{name}: {n} von 100 Nächten fallen unter {t}',
+      dotsCooler: 'kühler', dotsMilder: 'milder',
     },
   };
 
@@ -461,6 +503,11 @@
     ipccWg3: ['IPCC', 'https://www.ipcc.ch/report/ar6/wg3/chapter/summary-for-policymakers/'],
     cat: ['Climate Action Tracker', 'https://climateactiontracker.org/global/temperatures/'],
     unep: ['UNEP', 'https://www.unep.org/en/publication-series/emissions-gap-report'],
+    wmo: ['WMO', 'https://wmo.int/publication-series/state-of-global-climate/state-of-global-climate-2025'],
+    c3s: ['Copernicus', 'https://climate.copernicus.eu/esotc/2025'],
+    dwd2025: ['DWD', 'https://www.dwd.de/DE/wetter/thema_des_tages/2025/9/28.html'],
+    natmed: ['Nature Medicine', 'https://www.nature.com/articles/s41591-025-03954-7'],
+    lancet: ['Lancet Countdown', 'https://lancetcountdown.org/2025-report/'],
   };
 
   const lang = () => (window.EFW_I18N && EFW_I18N.getLang() === 'de' ? 'de' : 'en');
@@ -952,10 +999,13 @@
      colour that year's temperature over the con's weeks against 1961-1990,
      blue cooler, red warmer. The measured years run to the last full year;
      a "now" mark stands after it. The years beyond are a projection and
-     are labelled so: there are no single future years, so each projected
-     stripe is the models' trend for that year, the straight line from the
-     measured "now" (the mean of its years) to the models' "soon" (the mean
-     of theirs). No hatching: the label and the mark say which part is which. */
+     are labelled so. Each projected stripe is the models' trend for that
+     year, the straight line from the measured "now" (the mean of its years)
+     to the models' "soon" (the mean of theirs), plus made-up year-to-year
+     ups and downs as large as the con's weeks really have (owner,
+     2026-12-13: a straight ramp does not look like years). The ups and
+     downs are illustrative, the same on every visit, and do not move the
+     trend. No hatching: the label and the mark say which part is which. */
 
   /** Mean of the stripes' values for the years from..to. */
   function meanOver(st, from, to) {
@@ -963,7 +1013,60 @@
     return picked.length ? picked.reduce((a, b) => a + b, 0) / picked.length : null;
   }
 
-  /** The projected years: the trend from the measured "now" to "soon". */
+  /** How much one year of the con's weeks differs from the next by nature:
+   *  the spread of the year-to-year changes over sqrt(2). The slow warming
+   *  trend hardly moves from one year to the next, so the changes are
+   *  nearly all natural variability, and the difference of two independent
+   *  years spreads sqrt(2) times as wide as one year does. */
+  function yearToYearSpread(st) {
+    const steps = [];
+    for (let n = 1; n < st.t.length; n += 1) {
+      if (st.t[n] !== null && st.t[n - 1] !== null) steps.push(st.t[n] - st.t[n - 1]);
+    }
+    if (steps.length < 10) return 0;
+    const mean = steps.reduce((a, b) => a + b, 0) / steps.length;
+    const variance = steps.reduce((a, b) => a + (b - mean) * (b - mean), 0) / (steps.length - 1);
+    return Math.sqrt(variance) / Math.SQRT2;
+  }
+
+  /** A small seeded random generator (mulberry32): the same numbers for
+   *  the same con on every visit, so the projection does not flicker. */
+  function seededRandom(seedText) {
+    let seed = 2166136261;
+    for (let n = 0; n < seedText.length; n += 1) seed = Math.imul(seed ^ seedText.charCodeAt(n), 16777619);
+    return () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let x = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+      return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /** ``count`` bell-curve wiggles with the given spread, with their own
+   *  average and slope taken out, so adding them leaves the trend as it is. */
+  function wiggles(count, spread, random) {
+    const out = [];
+    for (let n = 0; n < count; n += 1) {
+      // Box-Muller: two even random numbers make one bell-curve one.
+      const u = Math.max(random(), 1e-9);
+      out.push(spread * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * random()));
+    }
+    if (count < 3) return out.map(() => 0);
+    const midIndex = (count - 1) / 2;
+    const mean = out.reduce((a, b) => a + b, 0) / count;
+    let num = 0;
+    let den = 0;
+    out.forEach((v, n) => {
+      num += (n - midIndex) * (v - mean);
+      den += (n - midIndex) * (n - midIndex);
+    });
+    const slope = num / den;
+    return out.map((v, n) => v - mean - slope * (n - midIndex));
+  }
+
+  /** The projected years: the trend from the measured "now" to "soon",
+   *  each year with natural-sized ups and downs. ``trend`` is kept for the
+   *  tooltip, which names the trend, not the made-up year. */
   function projectedYears(st, nowYears) {
     if (st.soon === null || st.soon === undefined || !st.soon_years || !nowYears) return [];
     const nowMean = meanOver(st, nowYears[0], nowYears[1]);
@@ -971,9 +1074,15 @@
     const nowMid = (nowYears[0] + nowYears[1]) / 2;
     const soonMid = (st.soon_years[0] + st.soon_years[1]) / 2;
     const slope = (st.soon - nowMean) / (soonMid - nowMid);
+    const first = st.years[st.years.length - 1] + 1;
+    const count = Math.max(0, st.soon_years[1] - first + 1);
+    const random = seededRandom(`${st.years[0]}|${st.reference}|${st.soon}|${count}`);
+    const wiggle = wiggles(count, yearToYearSpread(st), random);
     const out = [];
-    for (let year = st.years[st.years.length - 1] + 1; year <= st.soon_years[1]; year += 1) {
-      out.push({ year, t: nowMean + slope * (year - nowMid) });
+    for (let n = 0; n < count; n += 1) {
+      const year = first + n;
+      const trend = nowMean + slope * (year - nowMid);
+      out.push({ year, trend, t: trend + wiggle[n] });
     }
     return out;
   }
@@ -1017,7 +1126,7 @@
       svg.append(tip(sv('rect', { x: n, y: 0, width: 1.04, height: 10, fill: colour(st.t[n]) }), `${year}: ${temp(st.t[n])}`));
     });
     future.forEach((f, n) => {
-      svg.append(tip(sv('rect', { x: st.years.length + n, y: 0, width: 1.04, height: 10, fill: colour(f.t) }), `${f.year}: ${S('wsAbout', { t: temp(f.t) })}`));
+      svg.append(tip(sv('rect', { x: st.years.length + n, y: 0, width: 1.04, height: 10, fill: colour(f.t) }), `${f.year}: ${S('wsAbout', { t: temp(f.trend) })}`));
     });
     bars.append(svg);
     if (future.length) {
@@ -1550,7 +1659,8 @@
   /** Days out of a hundred, rounded. */
   const in100 = (share) => Math.round((share || 0) * 100);
 
-  /** The legend of the futures' bars: what orange, red or blue means. */
+  /** The legend of the futures' bars: what orange, red or blue means.
+   *  Unused since 2026-12-13: the day dots have their own key (dotsKey). */
   function heroKey(kind) {
     const row = el('p', 'cl-key');
     const item = (cls, text) => {
@@ -1805,25 +1915,30 @@
   ];
 
   /** The four futures as buttons: the plain name, the IPCC's name small
-   *  beside it, the scenario's colour as a dot. */
+   *  beside it, the scenario's colour as a dot. A press marks itself and
+   *  hands the key on. */
   function futurePicker(current, onPick) {
     const box = el('div', 'cl-pills cl-futures');
     box.setAttribute('role', 'group');
     box.setAttribute('aria-label', S('scenChoose'));
-    for (const future of FUTURES) {
+    const buttons = FUTURES.map((future) => {
       const button = el('button', 'cl-pill has-dot', S(`name${future.key.slice(3)}`));
       button.type = 'button';
       button.style.setProperty('--pill', SSP[future.key]);
       button.setAttribute('aria-pressed', future.key === current ? 'true' : 'false');
       button.append(el('small', 'cl-pill-code', S(future.key)));
-      button.addEventListener('click', () => onPick(future.key));
+      button.addEventListener('click', () => {
+        for (const other of buttons) other.setAttribute('aria-pressed', other === button ? 'true' : 'false');
+        onPick(future.key);
+      });
       box.append(button);
-    }
+      return button;
+    });
     return box;
   }
 
-  /** One period's value for the chart: days out of 100 (summer con, winter
-   *  con) or the average afternoon high (neither). */
+  /** One period's value: days out of 100 (summer con, winter con) or the
+   *  average afternoon high (neither). */
   function futureValue(facts, kind) {
     if (kind === 'warm') return { main: facts.tmax_mean || 0, hot: 0 };
     if (kind === 'frost') return { main: in100(facts.frost_days), hot: 0 };
@@ -1833,41 +1948,117 @@
 
   const futureText = (value, kind) => (kind === 'warm' ? temp(value.main) : S('in100', { n: value.main }));
 
-  /** The rows for the chosen future: now, around 2050, towards 2100. */
-  function futureRows(result, scen, kind, key) {
+  /** The three moments shown for the chosen future: now (measured, the
+   *  same in every future), around 2050 and towards 2100. */
+  function futureList(result, scen, key) {
     const periods = byKey(result.periods);
     const rows = scen.scenarios[key];
     const at = (period) => rows.find((r) => r.period === period) || rows[rows.length - 1];
-    const list = [
+    return [
       { name: S('rowNow'), years: yearsText(periods.now && periods.now.years), facts: (periods.now && periods.now.facts) || {}, cls: 'is-now' },
       { name: S('row2050'), years: yearsText([2040, 2059]), facts: at('2040-2059').facts, cls: 'is-later' },
       { name: S('row2100'), years: yearsText([2080, 2099]), facts: at('2080-2099').facts, cls: 'is-later' },
     ];
+  }
+
+  /** For a con with neither warm days nor frost: the average afternoon
+   *  high as bars, now, around 2050, towards 2100. */
+  function futureRows(result, scen, kind, key) {
+    const list = futureList(result, scen, key);
     const values = list.map((row) => futureValue(row.facts, kind));
-    const top = kind === 'warm' ? Math.max(...values.map((v) => v.main)) || 1 : 100;
+    const top = Math.max(...values.map((v) => v.main)) || 1;
     const box = el('div', 'cl-future');
     list.forEach((row, n) => {
-      const value = values[n];
       const line = el('div', `cl-future-row ${row.cls}`);
       const name = el('span', 'cl-future-name', row.name);
       name.append(el('small', null, row.years));
       const track = el('span', 'cl-future-track');
-      if (kind === 'heat') {
-        const red = el('i', 'is-hot');
-        red.style.width = `${value.hot}%`;
-        const orange = el('i', 'is-warm');
-        orange.style.width = `${value.main - value.hot}%`;
-        track.append(red, orange);
-        track.title = `${S('in100', { n: value.main })}: ${S('gridHot', { n: value.hot, t: wholeTemp(30) })}`;
-      } else {
-        const bar = el('i', kind === 'frost' ? 'is-frost' : 'is-warm');
-        bar.style.width = `${(value.main / top) * 100}%`;
-        track.append(bar);
-      }
-      line.append(name, track, el('span', 'cl-future-value', futureText(value, kind)));
+      const bar = el('i', 'is-warm');
+      bar.style.width = `${(values[n].main / top) * 100}%`;
+      track.append(bar);
+      line.append(name, track, el('span', 'cl-future-value', futureText(values[n], kind)));
       box.append(line);
     });
     return box;
+  }
+
+  /* The big picture of screen 4 (owner, 2026-12-13: "much more clearly
+     that the number of hot days goes up"): for now, around 2050 and
+     towards 2100 a hundred dots, one per day in a hundred of the con's
+     weeks, the days reaching 25 °C filled red, those reaching 30 °C
+     darker. 25 °C, not 30 °C, because that is where a suit gets hot and
+     where the change is big enough to see at a glance; the darker dots
+     still show the 30 °C days. A winter con gets its frost nights in
+     blue. The dots are built once per con; choosing a future recolours
+     them, so the change shows as a change. */
+
+  /** The three rows of a hundred dots, and a way to fill them. */
+  function dayDots(kind) {
+    const box = el('div', `cl-dots-rows is-${kind}`);
+    const rows = ['rowNow', 'row2050', 'row2100'].map((key, n) => {
+      const row = el('div', `cl-dots-row ${n ? 'is-later' : 'is-now'}`);
+      const name = el('span', 'cl-dots-name', S(key));
+      const years = el('small');
+      name.append(years);
+      const dots = el('span', 'cl-dots');
+      dots.setAttribute('role', 'img');
+      for (let d = 0; d < 100; d += 1) dots.append(el('i'));
+      const count = el('span', 'cl-dots-count');
+      const big = el('b');
+      count.append(big, el('small', null, S('of100')));
+      row.append(name, dots, count);
+      box.append(row);
+      return { name: S(key), years, dots, big };
+    });
+    /** Colours the dots for one future's three moments. The grid fills
+     *  column by column, so the coloured dots form one block from the left. */
+    const fill = (list) => {
+      list.forEach((moment, n) => {
+        const row = rows[n];
+        const value = futureValue(moment.facts, kind);
+        row.years.textContent = moment.years;
+        row.big.textContent = `${value.main}`;
+        Array.from(row.dots.children).forEach((dot, d) => {
+          let cls = '';
+          if (kind === 'frost') cls = d < value.main ? 'is-frost' : '';
+          else if (d < value.hot) cls = 'is-hot';
+          else if (d < value.main) cls = 'is-warm';
+          dot.className = cls;
+        });
+        const label = kind === 'frost' ? 'dotsFrost' : 'dotsHeat';
+        row.dots.setAttribute('aria-label', S(label, { name: row.name, n: value.main, hot: value.hot, t: wholeTemp(kind === 'frost' ? 0 : 25), t30: wholeTemp(30) }));
+      });
+    };
+    return { box, fill };
+  }
+
+  /** What the colours mean, for the dots. */
+  function dotsKey(kind) {
+    const row = el('p', 'cl-key cl-dots-key');
+    const item = (cls, text) => {
+      const span = el('span', 'cl-key-item');
+      span.append(el('i', cls), document.createTextNode(text));
+      row.append(span);
+    };
+    if (kind === 'frost') {
+      item('is-frost', S('keyFrost', { t: wholeTemp(0) }));
+      item('', S('dotsMilder'));
+    } else {
+      item('is-warm', S('keyWarm', { t: wholeTemp(25) }));
+      item('is-hot', S('keyHot', { t: wholeTemp(30) }));
+      item('', S('dotsCooler'));
+    }
+    return row;
+  }
+
+  /** The headline over the dots: "23 → 43" in big type, then in words. */
+  function bigLine(list, kind, con) {
+    const first = futureValue(list[0].facts, kind).main;
+    const last = futureValue(list[list.length - 1].facts, kind).main;
+    const line = el('p', `cl-big-line is-${kind}`);
+    const t = wholeTemp(kind === 'frost' ? 0 : 25);
+    line.append(el('b', null, `${first} → ${last}`), el('span', null, S(kind === 'frost' ? 'bigFrost' : 'bigHeat', { t, con })));
+    return line;
   }
 
   /** "Towards 2100" on the optimistic path and in the worst case: the
@@ -1883,11 +2074,10 @@
     const box = story.next;
     if (!box) return;
     box.innerHTML = '';
-    const words = el('div', 'cl-next-words');
-    words.append(el('h2', 'cl-sec-title', S('nextTitle')), fact('p', 'cl-sec-lead', S('nextLead'), ['ipccSyr']));
-    words.append(fact('p', 'cl-next-end', S('nextEnd'), ['ipccSyr']));
+    const head = el('div', 'cl-next-head');
+    head.append(el('h2', 'cl-sec-title', S('nextTitle')), fact('p', 'cl-sec-lead', S('nextLead'), ['ipccSyr']));
     const chart = el('div', 'cl-next-chart');
-    box.append(words, chart);
+    box.append(head, chart, fact('p', 'cl-next-end', S('nextEnd'), ['ipccSyr']));
     const place = story.places.find((p) => p.slug === story.slug);
     const result = place && story.results[place.slug];
     if (!result || !result.available || !result.scenarios_ready) {
@@ -1906,23 +2096,83 @@
         return;
       }
       const kind = storyKind(result);
-      const draw = () => {
-        chart.innerHTML = '';
-        const key = story.scenario;
-        const choose = futurePicker(key, (picked) => {
-          story.scenario = picked;
-          draw();
-        });
-        const about = FUTURES.find((f) => f.key === key);
-        const title = { heat: 'nextChartHeat', frost: 'nextChartFrost', warm: 'nextChartWarm' }[kind];
-        const t = kind === 'frost' ? wholeTemp(0) : wholeTemp(25);
-        chart.append(el('p', 'cl-choose-label', S('scenChoose')), choose, fact('p', 'cl-future-about', S(`about${key.slice(3)}`), about.sources));
-        chart.append(el('h3', 'cl-next-title', S(title, { t, con: place.short_name || place.name })));
-        if (kind !== 'warm') chart.append(heroKey(kind));
-        chart.append(futureRows(result, scen, kind, key), futureSpread(scen, kind));
+      const con = place.short_name || place.name;
+      let about = el('p');
+      let big = el('p');
+      let bars = el('div');
+      const dots = kind === 'warm' ? null : dayDots(kind);
+      // Everything that depends on the chosen future, redone on each pick.
+      const show = (key) => {
+        story.scenario = key;
+        const future = FUTURES.find((f) => f.key === key);
+        const list = futureList(result, scen, key);
+        const nextAbout = fact('p', 'cl-future-about', S(`about${key.slice(3)}`), future.sources);
+        about.replaceWith(nextAbout);
+        about = nextAbout;
+        if (dots) {
+          const nextBig = bigLine(list, kind, con);
+          big.replaceWith(nextBig);
+          big = nextBig;
+          dots.fill(list);
+        } else {
+          const nextBars = futureRows(result, scen, kind, key);
+          bars.replaceWith(nextBars);
+          bars = nextBars;
+        }
       };
-      draw();
+      chart.append(el('p', 'cl-choose-label', S('scenChoose')), futurePicker(story.scenario, show), about);
+      if (dots) chart.append(big, dots.box, dotsKey(kind));
+      else chart.append(el('h3', 'cl-next-title', S('nextChartWarm', { con })), bars);
+      chart.append(futureSpread(scen, kind));
+      show(story.scenario);
     });
+  }
+
+  /* The facts in brief (owner, 2026-12-13: "just throw climate facts at
+     them"). Every number checked on 2026-12-13 against its source:
+     WMO State of the Global Climate 2025 (2015-2025 the 11 warmest years);
+     Copernicus/WMO European State of the Climate 2025 (Europe about
+     +2.5 °C over land, the world +1.4 °C, five-year means; heat the leading
+     cause of deaths from extreme weather; tropical nights up since the
+     1980s; renewables 46.4 % of the electricity); DWD, Thema des Tages
+     28 Sep 2025 (30 °C days x4, 25 °C days x2 since the 1950s); IPCC AR6
+     WGI SPM, figure SPM.6 (10-year heat extreme x2.8 at +1 °C, x5.6 at
+     +2 °C); Janoš et al. 2025, Nature Medicine (62,775 heat deaths, summer
+     2024, 32 countries); Lancet Countdown 2025 (16 extra health-threatening
+     hot days per person in 2024 owing to climate change). The big part is
+     the number to remember; the hopeful one comes last, on purpose. */
+  const BRIEF = [
+    { key: 'f1', src: ['wmo'] },
+    { key: 'f2', src: ['c3s'], big: () => warmBy(2.5) },
+    { key: 'f3', src: ['dwd2025'] },
+    { key: 'f4', src: ['ipccWg1'] },
+    { key: 'f5', src: ['c3s'] },
+    { key: 'f6', src: ['natmed'] },
+    { key: 'f7', src: ['c3s'], big: () => wholeTemp(20) },
+    { key: 'f8', src: ['lancet'] },
+    { key: 'f9', src: ['c3s'], cls: 'is-hope' },
+  ];
+
+  /** A warming amount in the reader's unit, at most one decimal: "2.5 °C". */
+  function warmBy(k) {
+    const v = unitF() ? k * 1.8 : k;
+    return dec(`${Number(v.toFixed(1))} °${unitF() ? 'F' : 'C'}`);
+  }
+
+  /** The facts in brief: a number to remember, one line, its source. */
+  function briefSection() {
+    const box = el('section', 'cl-sec cl-brief');
+    box.id = 'facts';
+    box.append(el('h2', 'cl-sec-title', S('briefTitle')), el('p', 'cl-sec-lead', S('briefLead')));
+    const vars = { eu: warmBy(2.5), world: warmBy(1.4), t30: wholeTemp(30), t25: wholeTemp(25), t20: wholeTemp(20), w2: warmBy(2) };
+    const list = el('ul', 'cl-brief-list');
+    for (const item of BRIEF) {
+      const li = el('li', `cl-brief-item${item.cls ? ` ${item.cls}` : ''}`);
+      li.append(el('b', 'cl-brief-big', item.big ? item.big() : S(`${item.key}Big`)), fact('p', null, S(item.key, vars), item.src));
+      list.append(li);
+    }
+    box.append(list);
+    return box;
   }
 
   /** Choosing a con on screen 1 redraws screens 1 and 4, and remembers it
@@ -2031,6 +2281,7 @@
     { key: 'k3', links: [['k3a', 'https://open-meteo.com/en/docs/climate-api'], ['k3b', 'https://climateknowledgeportal.worldbank.org/']] },
     { key: 'k4', links: [['k4a', 'https://climateactiontracker.org/global/temperatures/'], ['k4b', 'https://www.unep.org/en/publication-series/emissions-gap-report']] },
     { key: 'k5', links: [['k5a', 'https://showyourstripes.info/']] },
+    { key: 'k7', links: [['k7a', 'https://wmo.int/publication-series/state-of-global-climate/state-of-global-climate-2025'], ['k7b', 'https://climate.copernicus.eu/esotc/2025'], ['k7c', 'https://www.dwd.de/DE/wetter/thema_des_tages/2025/9/28.html'], ['k7d', 'https://lancetcountdown.org/2025-report/'], ['k7e', 'https://www.nature.com/articles/s41591-025-03954-7']] },
     { key: 'k6', links: [['k6a', 'https://www.who.int/news-room/fact-sheets/detail/climate-change-heat-and-health'], ['k6b', 'https://www.nhs.uk/conditions/heat-exhaustion-heatstroke/'], ['k6c', 'https://www.anthrocon.org/guides/fursuiting-in-the-summer/'], ['k6d', 'https://en.wikifur.com/wiki/Fursuit_handler']] },
   ];
 
@@ -2153,7 +2404,7 @@
     // An old link straight to a con's scenarios (?open=) or to the fold.
     if (new URLSearchParams(location.search).get('open') || /^#(how-we-know-more|con-)/.test(location.hash)) know.box.open = true;
     const year = window.FW_CLIMDIAGRAM ? yearSection() : el('div');
-    main.append(story.hero, year, suitSection(), hardestSection(), story.next, know.section);
+    main.append(story.hero, year, briefSection(), suitSection(), hardestSection(), story.next, know.section);
     drawHero();
 
     Promise.all([api('/api/climate'), api(`/api/scale?lang=${lang()}&suit=${encodeURIComponent(suitToken())}`)]).then(([index, scale]) => {
