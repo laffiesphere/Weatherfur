@@ -2111,8 +2111,13 @@ canvas[hidden] { display: none; }
    ====================================================================== */
 .feat-actions { display: grid; justify-items: end; align-content: center; gap: 0.45rem; }
 .feat-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.5rem 0.6rem; }
-.feat-actions > .fw-opens.is-head,
-.feat-actions > .lr-count { font-size: 0.8rem; padding: 0.22rem 0.65rem; }
+/* The countdown left of the buttons (2026-12-13): quiet text with its clock,
+   not a coloured chip, in the card's ordinary muted colour. */
+.feat-btns > .fw-opens.is-head,
+.feat-btns > .lr-count {
+  padding: 0; background: none; box-shadow: none;
+  color: var(--muted); font-size: 0.82rem; font-weight: 600;
+}
 @media (max-width: 640px) {
   .feat-actions { justify-items: start; }
   .feat-btns { justify-content: flex-start; }
