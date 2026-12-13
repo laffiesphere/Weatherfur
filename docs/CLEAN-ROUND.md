@@ -66,3 +66,11 @@ static/ab.js with a dated line in the "Settled" comment above it (see the earlie
 - Event page: the 16:9 fit is not working properly (check several screen sizes).
 - Model maps: the picker panels never collapse.
 - /climate: much easier; many people need to be educated about the risks.
+
+## Round 3 requests (owner, 2026-12-13)
+- Covers: minimum resolution (done: 1600 x 400 in app/images.py, small old covers hidden).
+- /climate: show a classic climate diagram (Walter-Lieth: monthly temperature line + precipitation bars).
+- Crystal ball: no test event was 15-46 days out; test server got test-con-vienna (+24 days, test data only).
+- Allergies: in the left menu, several types, a note beside Simple | Details, the FSI takes pollen into account, shown in the detailed forecast.
+- Guide: warnings explained without assuming DWD knowledge: official warnings + furcasters, which regions have them and which not yet.
+- Model maps: smooth clouds (no hard 0/8 edge), composite "Overview" map.
