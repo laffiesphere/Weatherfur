@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Fanart – Weatherfur</title>
-  <meta name="description" content="Weatherfur's reference sheet, and fanart from the community. Drew something? Share it here.">
+  <title>Mascot – Weatherfur</title>
+  <meta name="description" content="Weatherfur's mascot: its reference sheet, and fanart of it from the community. Drew it? Share it here.">
   <meta name="theme-color" content="#0e1116">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
@@ -28,7 +28,7 @@
     </a>
     <nav class="site-nav" aria-label="Pages">
       <a href="/" data-i18n="nav.events">All events</a>
-      <a href="/fanart" class="active" aria-current="page">Fanart</a>
+      <a href="/mascot" class="active" aria-current="page">Mascot</a>
       <a href="/api-docs" data-i18n="nav.api">API</a>
     </nav>
     <div class="topbar-end">
@@ -46,19 +46,21 @@
 </header>
 
 
-<!-- Fanart (clean round 2026-12-13): the owner's reference sheet(s) on top,
-     the form to share a piece, the approved pieces under it. /fanart/edit is
+<!-- Mascot (clean round 2026-12-13; built as "fanart", renamed the same day:
+     the files keep that name, static/mascot.js being the event page's
+     mascot): the owner's reference sheet(s) on top,
+     the form to share a piece, the approved pieces under it. /mascot/edit is
      the same page in its other mode: change or withdraw a piece with its
      token. The API and the rules are in app/fanart.py; the words are in
      fanart.js (English and German), set on every data-t element. -->
 
 <main class="fa" id="fa">
 
-  <!-- ===================================================== /fanart -->
+  <!-- ===================================================== /mascot -->
   <div class="fa-view" data-view="gallery" hidden>
     <header class="fa-head">
       <div>
-        <h1 data-t="title">Fanart</h1>
+        <h1 data-t="title">Mascot</h1>
         <p class="fa-intro" data-t="intro"></p>
       </div>
       <a class="press is-primary" href="#share" data-t="shareJump">Share your art</a>
@@ -74,7 +76,7 @@
     <p class="fa-empty" id="fa-refs-none" data-t="refsNone" hidden></p>
 
     <section class="fa-card fa-share" id="share" aria-labelledby="fa-share-title">
-      <h2 id="fa-share-title" data-t="shareTitle">Share your art</h2>
+      <h2 id="fa-share-title" data-t="shareTitle">Share your art of the mascot</h2>
       <form id="fa-form" novalidate>
         <div class="fa-slot" data-fields="new"></div>
         <label class="fa-consent">
@@ -83,7 +85,7 @@
         </label>
         <div class="fa-actions">
           <button type="submit" class="press is-primary" data-t="send">Send for a check</button>
-          <a class="fa-quiet" href="/fanart/edit" data-t="editLink">Already shared? Change your entry</a>
+          <a class="fa-quiet" href="/mascot/edit" data-t="editLink">Already shared? Change your entry</a>
         </div>
         <p class="fa-message" id="fa-form-message" role="alert" hidden></p>
       </form>
@@ -99,7 +101,7 @@
         <p class="fa-keep"><strong data-t="keep"></strong>
           <span data-discord-wrap hidden><span data-t="lost"></span> <a data-discord href="#" target="_blank" rel="noopener noreferrer" data-t="discord">Discord</a>.</span></p>
         <div class="fa-actions">
-          <a class="press" href="/fanart/edit" data-t="openEdit">Edit page</a>
+          <a class="press" href="/mascot/edit" data-t="openEdit">Edit page</a>
           <button type="button" class="fa-quiet" id="fa-again" data-t="again">Share another piece</button>
         </div>
       </div>
@@ -111,14 +113,14 @@
     </section>
   </div>
 
-  <!-- ===================================================== /fanart/edit -->
+  <!-- ===================================================== /mascot/edit -->
   <div class="fa-view" data-view="edit" hidden>
     <header class="fa-head">
       <div>
-        <h1 data-t="editTitle">Change your fanart</h1>
+        <h1 data-t="editTitle">Change your mascot art</h1>
         <p class="fa-intro" data-t="editIntro"></p>
       </div>
-      <a class="fa-quiet" href="/fanart" data-t="back">Back to the gallery</a>
+      <a class="fa-quiet" href="/mascot" data-t="back">Back to the mascot page</a>
     </header>
 
     <section class="fa-card fa-open" id="fa-open-card">
@@ -149,7 +151,7 @@
 
     <section class="fa-card" id="fa-gone" hidden>
       <p class="fa-done-head" data-t="goneHead"></p>
-      <a class="press" href="/fanart" data-t="back">Back to the gallery</a>
+      <a class="press" href="/mascot" data-t="back">Back to the mascot page</a>
     </section>
   </div>
 </main>

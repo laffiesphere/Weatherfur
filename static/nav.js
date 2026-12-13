@@ -29,7 +29,7 @@
   const STRINGS = {
     en: {
       events: 'Events', allEvents: 'All events', how: 'How it works', guide: 'Description of the site',
-      furcasters: 'Furcasters', fanart: 'Fanart', organisers: 'For organisers', widget: 'Widget for your site',
+      furcasters: 'Furcasters', mascot: 'Mascot', organisers: 'For organisers', widget: 'Widget for your site',
       api: 'Weather API', display: 'Info kiosk', join: 'Join the project', discord: 'Ideas? Discord', staff: 'Staff',
       admin: 'Admin', desk: 'Furcaster desk', staffNote: 'Only on the home network',
       menu: 'Menu', close: 'Close', live: 'Live now', sample: 'Sample', thisPage: 'This page',
@@ -38,7 +38,7 @@
     },
     de: {
       events: 'Events', allEvents: 'Alle Events', how: 'So funktioniert es', guide: 'Beschreibung der Seite',
-      furcasters: 'Furcaster', fanart: 'Fanart', organisers: 'Für Veranstalter', widget: 'Widget für deine Seite',
+      furcasters: 'Furcaster', mascot: 'Maskottchen', organisers: 'Für Veranstalter', widget: 'Widget für deine Seite',
       api: 'Wetter-API', display: 'Info-Kiosk', join: 'Beim Projekt mitmachen', discord: 'Ideen? Discord', staff: 'Team',
       admin: 'Admin', desk: 'Furcaster-Pult', staffNote: 'Nur im Heimnetz',
       menu: 'Menü', close: 'Schließen', live: 'Läuft gerade', sample: 'Beispiel', thisPage: 'Diese Seite',
@@ -87,8 +87,9 @@
       // how their warnings work stays in the guide, linked from that page.
       { key: 'how', label: S('how'), href: `/guide#${guideLang()}-how`, current: false },
       { key: 'furcasters', label: S('furcasters'), href: '/furcasters', current: path === '/furcasters' },
-      // The community's own corner (2026-12-13): reference sheets and shared art.
-      { key: 'fanart', label: S('fanart'), href: '/fanart', current: path === '/fanart' || path === '/fanart/edit' },
+      // The community's own corner (2026-12-13): the mascot's reference
+      // sheets and shared art (named Mascot the same day; was Fanart).
+      { key: 'mascot', label: S('mascot'), href: '/mascot', current: path === '/mascot' || path === '/mascot/edit' },
       { key: 'climate', label: S('climate'), href: '/climate', climate: true, current: path === '/climate' },
       {
         key: 'organisers',

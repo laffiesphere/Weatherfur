@@ -1,4 +1,6 @@
-/* The team's fanart panel (clean round 2026-12-13): reference sheets and
+/* User-facing name: Mascot (2026-12-13); the code keeps "fanart" (static/mascot.js is the event page's mascot).
+
+   The team's mascot panel (clean round 2026-12-13): reference sheets and
    the check of shared pieces, on top of /admin/api/fanart (app/fanart.py).
 
    Its own file, so the admin page can take it in wherever it likes:
@@ -131,8 +133,8 @@ window.FW_FANART_ADMIN = (function () {
 
     // ---------- reference sheets
     const refsCard = el('section', 'fx-card');
-    refsCard.append(el('h2', null, 'Reference sheets'));
-    refsCard.append(el('p', 'fx-lead', 'The top of /fanart. The first one shows big; with more, visitors switch between them.'));
+    refsCard.append(el('h2', null, 'Mascot reference sheets'));
+    refsCard.append(el('p', 'fx-lead', 'The top of /mascot. The first one shows big; with more, visitors switch between them.'));
     const refsMessage = el('p', 'fx-message');
     refsMessage.hidden = true;
     const add = el('div', 'fx-add');
@@ -149,8 +151,8 @@ window.FW_FANART_ADMIN = (function () {
 
     // ---------- pieces
     const piecesCard = el('section', 'fx-card');
-    piecesCard.append(el('h2', null, 'Shared fanart'));
-    piecesCard.append(el('p', 'fx-lead', 'New pieces wait here; only shown ones are in the gallery. A shown piece the artist changes comes back to Waiting.'));
+    piecesCard.append(el('h2', null, 'Fanart of the mascot'));
+    piecesCard.append(el('p', 'fx-lead', 'New pieces wait here; only shown ones are on /mascot. A shown piece the artist changes comes back to Waiting.'));
     const piecesMessage = el('p', 'fx-message');
     piecesMessage.hidden = true;
     const tabs = el('div', 'fx-tabs');
@@ -205,7 +207,7 @@ window.FW_FANART_ADMIN = (function () {
 
     function drawRefs() {
       refList.innerHTML = '';
-      if (!data.refs.length) refList.append(el('li', 'fx-empty', 'None yet: /fanart says the sheet is on its way.'));
+      if (!data.refs.length) refList.append(el('li', 'fx-empty', 'None yet: /mascot says the sheet is on its way.'));
       data.refs.forEach((ref, index) => {
         const row = el('li', 'fx-row');
         const link = el('a');
