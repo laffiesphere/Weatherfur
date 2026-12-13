@@ -45,3 +45,24 @@ and log it below (name, variants, URL to compare). Do not decide taste alone.
 | ev-maps | off / on (small maps in simple view) | /e/<slug>?ab&ev-maps=on | event |
 | ev-details | toggle (one "Details" button) / pair (Simple \| Details) | /e/<slug>?ab&ev-details=pair | event |
 | edges | tone (no lines, default) / lines (old thin edges) | any page at night, ?ab&edges=lines | design (theme.css) |
+| ev-menu (round 2) | list (icon beside label, 10rem column, default) / rail (icon over label, 5.25rem, the forecast keeps more width) — screens >= 1340 px only; phones and laptops get the sliding row either way. Settled 2026-12-13: list | http://192.168.178.93:8815/e/test-con-paris?ab&ev-menu=list vs ?ab&ev-menu=rail | event |
+
+## Round 1 picks (owner, 2026-12-13)
+Settled: edges=tone, front-days=tiles, front-below=more, ev-controls=two,
+ev-time=days, ev-maps=off, ev-details=pair, tone=furry, tagline=plain.
+1. Day mode loses its box edges too (tone steps, like the night).
+2. Front-page side rail: drop it.
+3. Menu link to /guide is fine, but the guide's "How it works" must get much easier.
+4. Event page: crystal ball, kiosk etc. must not hide behind Details. Show them as a menu on the left of the page.
+5. Drop "not a real forecast"; word it as an uncertain forecast instead. "Volunteer project" only in the footer.
+6. Lead's tweaks: drop the "Open source" heading on the front, fill the empty space under the day tiles, fix the 1920 overflow.
+
+Settling a variant = the picked one becomes plain CSS/JS for everyone, the losers'
+rules and branches are removed, and the experiment's entry leaves EXPERIMENTS in
+static/ab.js with a dated line in the "Settled" comment above it (see the earlier rounds there).
+
+## Round 2 feedback (owner, 2026-12-13)
+- ev-menu=list (settle).
+- Event page: the 16:9 fit is not working properly (check several screen sizes).
+- Model maps: the picker panels never collapse.
+- /climate: much easier; many people need to be educated about the risks.

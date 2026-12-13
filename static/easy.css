@@ -54,15 +54,10 @@
 
 /* ---------- Simple or detailed ---------- */
 
-/* Simple or detailed, over the tabs (2026-12-07): it decides which tabs
-   there are. The radar, the model maps and the climate are the detailed
-   view's; a tab stays while its page is open (a small map leads there). */
-.ev-viewrow { display: flex; align-items: center; margin-top: 1rem; }
-.ev-viewrow + .ev-tabrow { margin-top: 0.55rem; }
-.view-easy .ev-tabs a[data-page-link='radar']:not(.active),
-.view-easy .ev-tabs a[data-page-link='maps']:not(.active),
-.view-easy .ev-tabs a.is-climate { display: none; }
-/* Its buttons down to the hours and the days are the detailed view's too. */
+/* Simple or detailed changes what the forecast shows, not where you can go:
+   every part of the event is in the menu in both views (clean round
+   2026-12-13, "The event's menu" below). The phone's buttons down to the
+   hours and the days are the detailed view's. */
 .view-easy .ev-jump { display: none !important; }
 
 /* One toolbar, one kind of switch: flat, the same height, nothing shouting. */
@@ -78,7 +73,7 @@
 .ev-tools .suit-bar { margin: 0; flex-wrap: nowrap; gap: 0.35rem; }
 .ev-tools .suit-bar-k { display: none; }
 .ev-tools .press-group,
-.ev-viewrow .press-group,
+.view-pair .press-group,
 .ev-tools .suit-bar .suit-presets,
 .rg-bar .press-group {
   display: inline-flex;
@@ -93,7 +88,7 @@
   box-shadow: none;
 }
 .ev-tools .press-group > button,
-.ev-viewrow .press-group > button,
+.view-pair .press-group > button,
 .ev-tools .suit-bar .suit-presets button,
 .ev-tabrow .suit-bar .suit-presets button,
 .rg-bar .press-group > button {
@@ -109,10 +104,10 @@
   white-space: nowrap;
 }
 .ev-tools .press-group > button:hover,
-.ev-viewrow .press-group > button:hover,
+.view-pair .press-group > button:hover,
 .ev-tools .suit-bar .suit-presets button:hover { color: var(--text-strong); }
 .ev-tools .press-group > button.active,
-.ev-viewrow .press-group > button.active,
+.view-pair .press-group > button.active,
 .ev-tools .suit-bar .suit-presets button.active,
 .ev-tabrow .suit-bar .suit-presets button.active,
 .rg-bar .press-group > button.active { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
@@ -127,11 +122,11 @@
 }
 .ev-tools .suit-customise-label { display: none; }
 .ev-tools > .suit-body, .ev-tools > .suit-figure { flex-basis: 100%; }
-/* Beside the tabs (2026-12-07): on a wide screen the toolbar's flat look. */
+/* In the row over the page (2026-12-07): on a wide screen the toolbar's flat look. */
 .ev-tabrow > .suit-body { order: 9; flex: 0 0 100%; margin-top: 0.2rem; }
 .ev-tabrow:has(> .suit-body:not([hidden])) { flex-wrap: wrap; }
 @media (min-width: 760px) {
-  .ev-tabrow .suit-bar { gap: 0.35rem; margin-left: auto; }
+  .ev-tabrow .suit-bar { gap: 0.35rem; }
   .ev-tabrow .suit-bar .suit-presets {
     display: inline-flex;
     flex-wrap: nowrap;
@@ -436,9 +431,7 @@ a.mini-map:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px
 /* Phone: smaller switches. */
 @media (max-width: 759px) {
   .ev-tools { flex-wrap: nowrap; justify-content: space-between; gap: 0.4rem; }
-  .ev-viewrow { margin-top: 0.7rem; }
-  .ev-viewrow + .ev-tabrow { margin-top: 0.45rem; }
-  .ev-viewrow .press-group > button { padding-inline: 0.62rem; font-size: 0.8rem; }
+  .view-pair .press-group > button { padding-inline: 0.62rem; font-size: 0.8rem; }
   .tool-k { display: none; }
   .ev-tools .press-group > button { padding-inline: 0.62rem; font-size: 0.8rem; }
 }
@@ -577,46 +570,32 @@ button.source.is-picked::after { content: '✕'; margin-left: 0.1rem; font-weigh
 /* ==========================================================================
    Clean round, 2026-12-13 (docs/CLEAN-ROUND.md): the simple view on one
    16:9 screen. It answers three things: the weather at the con, suit up or
-   not, what to bring. Controls: the suit (one tap) and "Details"; the A/B
-   picks on <html> (ab.js) decide the rest. Nothing here touches the
-   detailed view: every rule starts from .view-easy or .is-easy, except the
-   lines and capitals, which go everywhere on the event page.
+   not, what to bring. Controls: the suit (one tap) and "Simple | Details";
+   every other part of the event is in the menu beside the page (below).
+   Nothing here touches the detailed view: every rule starts from .view-easy
+   or .is-easy, except the menu, the row and the lines and capitals, which
+   go everywhere on the event page.
    ========================================================================== */
 
-/* ---------- One row of controls: suit left, "Details" right ---------- */
+/* ---------- One row over the page: the suit, then "Simple | Details" ---------- */
 
-/* app.js (moveViewSwitch) puts the view switch at the end of the tab row. */
+/* The suit at the row's start in both views, the view switch at its end. */
+.ev-tabrow { justify-content: flex-start; margin: 0 0 var(--space-4); }
+.ev-tabrow .suit-bar { margin-left: 0; order: -1; }
 .ev-tabrow > .view-pair { margin-left: auto; }
-.ev-tabrow .suit-bar + .view-pair { margin-left: 0; }
+/* The radar and the maps score nothing and have no simple view. */
+body[data-page='radar'] .ev-tabrow, body[data-page='maps'] .ev-tabrow { display: none; }
 
-/* ev-details=toggle: one button, the view you are not in. Its label says
-   where it goes ("Details", or back to "Simple"). */
-html[data-ab-ev-details='toggle'] #view-switch > button.active { display: none; }
-html[data-ab-ev-details='toggle'] #view-switch { background: none; padding: 0; }
-html[data-ab-ev-details='toggle'] #view-switch > button {
-  padding: 0 1rem;
-  background: color-mix(in srgb, var(--text) 8%, transparent);
-  color: var(--text-strong);
-  border: 0;
-  box-shadow: none;
-}
-html[data-ab-ev-details='toggle'] .view-easy #view-switch > button::after { content: ' \203A'; }
-
-/* The tabs: the kiosk is for organisers, so never in the simple view; the
-   forecast and crystal ball tabs only when ev-controls=tabs. */
-.view-easy .ev-tabs #display-link { display: none; }
-html[data-ab-ev-controls='two'] .view-easy .ev-tabrow > .site-nav.ev-tabs { display: none; }
-
-/* The suit first, then: in the simple view it sits at the row's start. */
-.view-easy .ev-tabrow .suit-bar { margin-left: 0; order: -1; }
-/* Its parts one by one are detail: the outfit button goes. */
+/* Its parts one by one are detail: in the simple view the outfit button goes. */
 .view-easy .ev-tabrow .suit-bar .suit-customise.suit-outfit-btn { display: none; }
 /* On a phone the three suits stay out (overview.css folds them behind the
    outfit icon), so the choice is one tap there too. */
 @media (max-width: 759px) {
   .view-easy .ev-tabrow { flex-wrap: nowrap; align-items: center; }
-  .view-easy .ev-tabrow .suit-bar .suit-presets {
-    display: inline-flex;
+  .view-easy .ev-tabrow .suit-bar .suit-presets { display: inline-flex; }
+  /* The same pill in the detailed view, where they come out of the outfit
+     icon; they then take a line of their own from the left. */
+  .ev-tabrow .suit-bar .suit-presets {
     height: 2.2rem;
     padding: 3px;
     gap: 2px;
@@ -625,26 +604,251 @@ html[data-ab-ev-controls='two'] .view-easy .ev-tabrow > .site-nav.ev-tabs { disp
     border-radius: 999px;
     background: color-mix(in srgb, var(--text) 8%, transparent);
   }
-  .view-easy .ev-tabrow .suit-bar .suit-presets button { padding-inline: 0.65rem; font-size: 0.82rem; }
+  .ev-tabrow .suit-bar .suit-presets button { padding-inline: 0.65rem; font-size: 0.82rem; }
+  .ev-tabrow:has(.suit-outfit-btn[aria-expanded='true']) .suit-bar { justify-content: flex-start; }
 }
 
 /* ---------- What the simple view leaves out ---------- */
 
-/* ev-time: the day list, the hour row, or both (the detailed view keeps
-   both). Only when the other one is there: before the con there are no
-   hours, and the days must not go too. */
-html[data-ab-ev-time='days'] .view-easy .ev-col-main:has(#days .day) #forecast-card { display: none; }
-html[data-ab-ev-time='hours'] .view-easy .ev-col-main:has(#forecast-card:not([hidden]) .easy-hour) #days-card { display: none; }
-/* ev-maps=off: the small maps lead to the detailed pages; they are below
-   the fold anyway. */
-html[data-ab-ev-maps='off'] .view-easy #mini-maps { display: none; }
+/* The hours: the days say it simpler. Only while there are days, so a
+   forecast without them still shows its hours. */
+.view-easy .ev-col-main:has(#days .day) #forecast-card { display: none; }
+/* The small maps: the menu leads to the radar and the maps. */
+.view-easy #mini-maps { display: none; }
 
 /* ---------- Tighter, to fit 16:9 ---------- */
 .view-easy .easy-day { padding: 0.55rem 1rem 0.65rem; }
 .view-easy .easy-part-sky { font-size: 2.2rem; }
 .view-easy .easy-day .day-pill { margin-top: 0.45rem; height: 8px; }
 .view-easy .days-card .days { gap: 0.45rem; }
-.view-easy .ev-tabrow { margin-top: 0.8rem; }
+
+/* ==========================================================================
+   The event's menu, and the page across the whole window (clean round
+   2026-12-13, docs/CLEAN-ROUND.md). The owner did not want the crystal
+   ball, the kiosk and the rest behind "Details", so every part of the event
+   is one click away in both views (index.html .ev-menu). A wide screen gets
+   a quiet column at the window's left edge that stays in view; anything
+   narrower a row under the event's name that slides sideways, so the first
+   screen keeps the forecast.
+   ========================================================================== */
+
+/* The whole window, not a centred column (round 2, the owner: "use all the
+   site"): the event page drops the column's width, the gutter is the only
+   margin. The top bar goes along, so its logo sits over the menu. */
+/* (The second selector outweighs overview.css, which widens the column
+   while the event is on.) */
+.event-page, .event-page:has(.ev-cols.is-live) { --column: none; }
+.event-page .topbar-inner { max-width: none; }
+.ev-frame { margin-top: var(--space-2); }
+
+.ev-menu { display: flex; gap: var(--space-1); }
+.ev-menu a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 0.6rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-small);
+  color: var(--text);
+  font-size: 0.92rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.ev-menu a[hidden] { display: none; }
+.ev-menu-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--muted);
+}
+.ev-menu a:hover { background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text-strong); }
+.ev-menu a:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+/* The part on show: the card's tone behind it, its icon in the accent. */
+.ev-menu a.active { background: var(--surface-1); color: var(--text-strong); font-weight: 700; }
+.ev-menu a.active .ev-menu-icon { color: var(--accent); }
+/* Climate is orange wherever the site names it (style.css, .is-climate). */
+.ev-menu a.is-climate .ev-menu-icon { color: #fb923c; }
+:root[data-theme='light'] .ev-menu a.is-climate .ev-menu-icon { color: #c2410c; }
+/* The crystal ball's entry: the ball, or the thermometer when it is the climate. */
+.ev-menu .icon-climate, .ev-menu a.is-climate .icon-ball { display: none; }
+.ev-menu a.is-climate .icon-climate { display: block; }
+/* Nothing to show: greyed, why on hover (and under it in the column). */
+.ev-menu a.is-off { opacity: 0.5; }
+.ev-menu a.is-off:hover { background: none; color: var(--text); }
+.ev-menu .tab-sub { display: none; }
+
+/* Wide: the menu as a column at the window's left edge, under the logo
+   (settled 2026-12-13, ev-menu = list: each icon beside its label). */
+@media (min-width: 1340px) {
+  /* A bigger screen draws everything bigger: the root size follows the
+     window, 16 px up to 1920 x 1080, then with whichever of width or height
+     is shorter in 16:9 terms (2560 x 1440: 21 px), at most 24 px. So a
+     large screen shows the same page, not the same page with more air. */
+  html:has(> body.event-page) { font-size: clamp(16px, min(0.8333vw, 1.4815vh), 24px); }
+  body.event-page {
+    font-size: 1rem;
+    --gutter: clamp(1rem, 1.5vw, 2rem);
+    --mascot-size: clamp(104px, 30vw, 10.6rem);
+    --menu-w: 10rem;
+    --menu-gap: var(--space-5);
+  }
+  .ev-frame {
+    display: grid;
+    grid-template-columns: var(--menu-w) minmax(0, 1fr);
+    column-gap: var(--menu-gap);
+    align-items: start;
+  }
+  .ev-menu {
+    position: sticky;
+    top: 4.6rem; /* under the top bar */
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+  .ev-menu a { white-space: normal; }
+  /* Climate and the kiosk leave this page: a little space before them. */
+  #ev-menu-climate, #ev-menu-climate[hidden] + #display-link { margin-top: var(--space-4); }
+  .ev-menu a.is-off .tab-sub {
+    display: block;
+    grid-column: 2;
+    margin-top: 0.1rem;
+    color: var(--muted);
+    font-size: 0.74rem;
+    font-weight: 600;
+  }
+  /* The model maps used to leave the column for the window's width
+     (style.css); the column is the window's width now. */
+  .page[data-page='maps'] > .map-card { width: auto; margin-left: 0; }
+  /* Detailed view: the index card a fixed share, the hours and the days
+     growing into the rest of the width. */
+  .ev-cols.is-live { grid-template-columns: minmax(28rem, 0.75fr) minmax(0, 1.25fr); }
+}
+
+/* Narrower: one row under the name, to slide. It runs to the screen's
+   edges, so an entry cut off by the edge says there is more. */
+@media (max-width: 1339px) {
+  .ev-menu {
+    margin: 0 calc(-1 * var(--gutter)) var(--space-3);
+    padding: 0 var(--gutter);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .ev-menu::-webkit-scrollbar { display: none; }
+  .ev-menu a { flex: none; border-radius: 999px; }
+  #ev-menu-climate, #ev-menu-climate[hidden] + #display-link { margin-left: var(--space-3); }
+}
+@media (max-width: 759px) {
+  .ev-menu { gap: 0; }
+  .ev-menu a { column-gap: 0.4rem; padding: 0.4rem 0.7rem; font-size: 0.86rem; }
+  .ev-menu-icon { width: 1.1rem; height: 1.1rem; }
+}
+
+/* ==========================================================================
+   One screen (clean round 2026-12-13, round 2, the owner: "the 16:9 ratio
+   is not working"). On a wide screen the simple view fills the window
+   exactly: the suit, the index card, what to bring and the days, nothing to
+   scroll for and no empty band under them. The cards take the height left
+   under the name and the controls; app.js (fitToScreen) measures where
+   they start as --ev-fit-top, because a cover photo, a warning or a long
+   name moves that. Inside, sizes follow the room (container units, cqh =
+   1 % of the card's height), so 1366 x 768 and 2560 x 1440 both work.
+   The index card is a column at the left, what to bring under it; the days
+   stand side by side as tall tiles that share the rest of the width.
+   ========================================================================== */
+
+@media (min-width: 1340px) {
+  /* Less above the cards when the window is short. */
+  .event-page .site-header { padding-top: clamp(0.6rem, 2.2dvh, 1.6rem); }
+  .event-page .title { font-size: clamp(1.6rem, min(3.2vw, 5.2dvh), 3rem); }
+  .view-easy .ev-cover { max-height: clamp(4rem, 13dvh, 260px); }
+
+  .view-easy[data-page='home'] .ev-cols.is-live {
+    grid-template-columns: clamp(26rem, 28vw, 36rem) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+    gap: 0 var(--space-5);
+    height: max(24rem, calc(100dvh - var(--ev-fit-top, 13rem) - var(--gutter)));
+  }
+  .view-easy .ev-cols.is-live .ev-col { display: flex; flex-direction: column; min-height: 0; }
+  /* Nothing scrolls past it any more, so it need not stick. */
+  .view-easy .ev-cols.is-live .ev-col-side { position: static; }
+
+  /* ---------- The index card: the column's height, less what to bring ---------- */
+  .view-easy .ev-cols.is-live #fsi-card {
+    flex: 1 1 0;
+    min-height: 0;
+    container-type: size;
+    display: flex;
+    flex-direction: column;
+  }
+  .view-easy .ev-cols.is-live #bring-card { flex: none; margin-top: var(--space-4); }
+  /* The number on top, the band's words under it over the full width (beside
+     it they had too little room next to the mascot), centred in the height
+     the card has. */
+  .view-easy .ev-cols.is-live .fsi-top {
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-content: space-evenly;
+  }
+  .view-easy .ev-cols.is-live .fsi-text { flex-basis: 100%; margin-right: 0; min-height: 0; }
+  .view-easy .ev-cols.is-live .fsi-score .value { font-size: clamp(4rem, min(19cqh, 24cqw), 9.5rem); }
+  .view-easy .ev-cols.is-live .fsi-label { font-size: clamp(1.6rem, 5.5cqh, 3rem); }
+  .view-easy .ev-cols.is-live .fsi-advice { font-size: clamp(0.98rem, 2.8cqh, 1.45rem); }
+  .view-easy .ev-cols.is-live .cond-icon { font-size: clamp(3rem, 10cqh, 5.5rem); }
+  .view-easy .ev-cols.is-live .cond-temp { font-size: clamp(2.4rem, 7cqh, 4rem); }
+
+  /* ---------- The days: tiles side by side, as tall as the column ---------- */
+  .view-easy .ev-cols.is-live #days-card { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  .view-easy .ev-cols.is-live #days {
+    flex: 1 1 0;
+    min-height: 0;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+  /* A tile: the day, its temperatures, morning, afternoon and evening one
+     above the other, the day's index bar at its foot. */
+  .view-easy .ev-cols.is-live .easy-day {
+    container-type: size;
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas: 'when' 'temps' 'parts' 'pill';
+    justify-items: center;
+    padding: clamp(0.6rem, 3cqh, 1.2rem) clamp(0.4rem, 6cqw, 1rem) clamp(0.7rem, 3cqh, 1.2rem);
+    text-align: center;
+  }
+  .view-easy .ev-cols.is-live .easy-day .when { justify-items: center; }
+  .view-easy .ev-cols.is-live .easy-day .when .name { font-size: clamp(1rem, min(4cqh, 13cqw), 1.8rem); }
+  .view-easy .ev-cols.is-live .easy-day .easy-temps { justify-self: center; margin-top: clamp(0.2rem, 1.5cqh, 0.8rem); }
+  .view-easy .ev-cols.is-live .easy-temps .hi { font-size: clamp(1.2rem, min(5cqh, 16cqw), 2.6rem); }
+  .view-easy .ev-cols.is-live .easy-temps .lo { font-size: clamp(0.95rem, min(3.4cqh, 11cqw), 1.5rem); }
+  .view-easy .ev-cols.is-live .easy-parts {
+    align-self: stretch;
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    align-items: center;
+    margin-top: clamp(0.2rem, 1.5cqh, 0.8rem);
+  }
+  .view-easy .ev-cols.is-live .easy-part-sky { font-size: clamp(1.8rem, min(13cqh, 55cqw), 9rem); }
+  .view-easy .ev-cols.is-live .easy-part small { font-size: clamp(0.72rem, 2.1cqh, 1.2rem); }
+  .view-easy .ev-cols.is-live .easy-part .rain-chip { font-size: clamp(0.75rem, 1.8cqh, 1.1rem); }
+  .view-easy .ev-cols.is-live .easy-day .day-pill { width: 100%; height: clamp(6px, 1.2cqh, 12px); margin-top: clamp(0.3rem, 1.5cqh, 0.8rem); }
+  .view-easy .ev-cols.is-live #days-card > .ev-longrange { flex: none; margin-top: var(--space-3); }
+}
+/* A narrow tile (many days) takes the short day names, as on a phone. */
+@container (max-width: 8.5rem) {
+  .view-easy .easy-day .when .name .long { display: none; }
+  .view-easy .easy-day .when .name .short { display: inline; }
+}
 
 /* ---------- No capitals, no lines between same-coloured areas ---------- */
 

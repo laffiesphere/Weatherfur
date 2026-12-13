@@ -1,10 +1,10 @@
 /* Weatherfur front page.
 
-   First screen: what the project is, the biggest current convention's weather,
-   and the partners who trust it. Below (round 5, 2026-11-20): how the score
-   works (the FSI ring and the suit figure), the fourteen days ahead as a line
-   drawn by scrolling, the furcasters, and the events beside a still map. A
-   rail in the bottom-left corner says which part is on screen.
+   First screen: one line and the biggest current convention's weather, its
+   days as a row of tiles. Below: the partners who trust it, every event
+   beside a still map, the furcasters and the part for organisers (clean
+   round, 2026-12-13). "How it works" and the fourteen days ahead are still
+   drawn here but hidden in the page (overview.html): they live on /guide.
 
    Reads /api/events (app/events.py), which scores everything on the server.
    The suit picker itself lives on each event's page; the front page uses
@@ -569,14 +569,8 @@
     // The status and what to do on a line of their own at the foot.
     side.classList.add('is-foot');
 
-    // The con's days, under the same heading either way, beside the facts.
+    // The con's days, beside the facts.
     const days = el('div', 'feat-days fw-main-days');
-    const labelRow = el('div', 'feat-label-row');
-    const label = !crystal && event.preview
-      ? T('home.previewDays', { place: (event.location && event.location.city) || '' })
-      : T('ev.daysHeading');
-    labelRow.append(el('p', 'feat-label', label));
-    if (!crystal) days.append(labelRow); // the crystal ball's panel has its own
     // Open, but the forecast does not reach the event yet (2026-11-28): say
     // when it will, where its hours will be.
     if (crystal) {
@@ -589,8 +583,9 @@
       row.append(days);
     } else if ((block.event_hours || []).some((h) => typeof h.score === 'number')) {
       // A one- or two-day event (2026-11-28): its hours as the event page's
-      // bars rather than a row or two. Drawn once the slide is in the page:
-      // the chart measures itself.
+      // bars rather than a row or two, under a heading. Drawn once the slide
+      // is in the page: the chart measures itself.
+      days.append(daysLabel(event));
       const strip = el('div', 'timeline feat-timeline');
       strip.setAttribute('role', 'group');
       strip.setAttribute('aria-label', T('ev.daysHeading'));
@@ -608,35 +603,40 @@
       days.append(strip);
       row.append(days);
     } else if ((event.days || []).length) {
-      // Clean round (2026-12-13): the con's days as a compact timeline;
-      // the old rows stay as the "rows" variant (ab.js, front-days).
-      const look = ab('front-days', 'tiles');
-      if (look === 'rows') days.append(featRows(event, block.day_hours));
-      else {
-        labelRow.remove();
-        days.append(conDays(event, look));
-      }
+      // A longer con: a tile per day (settled 2026-12-13). The tiles say
+      // what they are, so no heading over them.
+      days.append(conDays(event));
       row.append(days);
     }
     row.classList.toggle('has-days', row.contains(days));
     host.append(row, side);
   }
 
+  /** "During the event" over the hours of a short event; a sample's own words. */
+  function daysLabel(event) {
+    const label = event.preview
+      ? T('home.previewDays', { place: (event.location && event.location.city) || '' })
+      : T('ev.daysHeading');
+    const labelRow = el('div', 'feat-label-row');
+    labelRow.append(el('p', 'feat-label', label));
+    return labelRow;
+  }
+
   /* ---------- The con at a glance (clean round, 2026-12-13) ----------
-     One small tile per con day: weekday, sky, high/low and how friendly
-     the day is to a suit (the day's index as a coloured chip). Today is
-     lit. Before the con a short count leads in, so the eye reads "this
-     many days, then these". Two looks for the A/B: 'tiles' and 'bar'. */
-  function conDays(event, look) {
+     One tile per con day: weekday, sky, high/low and how friendly the day
+     is to a suit (the day's index as a coloured chip). Today is lit.
+     Before the con a short count leads in, so the eye reads "this many
+     days, then these". The tiles stretch to the card's height (home.css). */
+  function conDays(event) {
     const today = todayIn(event.timezone);
     const all = event.days || [];
-    const wrap = el('div', `con-days is-${look}`);
+    const wrap = el('div', 'con-days');
     wrap.setAttribute('role', 'group');
     wrap.setAttribute('aria-label', T('ev.daysHeading'));
     const lead = leadIn(all, today);
     if (lead) wrap.append(lead);
     const list = el('ol', 'con-days-list');
-    for (const day of all) list.append(conDay(day, today, look));
+    for (const day of all) list.append(conDay(day, today));
     wrap.append(list);
     return wrap;
   }
@@ -649,8 +649,8 @@
     return el('p', 'con-days-lead', n === 1 ? T('home.startsTomorrow') : T('home.startsIn', { n }));
   }
 
-  /** One day: a tile (or a bar segment with its label under it). */
-  function conDay(day, today, look) {
+  /** One day's tile: its name, sky, high and low, and its index. */
+  function conDay(day, today) {
     const sm = day.summary;
     // Only a real forecast gets numbers; a day too far ahead or over stays blank.
     const live = day.source === 'forecast' && sm && typeof sm.score === 'number';
@@ -670,104 +670,13 @@
       suit.style.setProperty('--c', sm.color);
       suit.style.setProperty('--c-ink', EFW.contrastText(sm.color));
     }
-    if (look === 'bar') item.append(suit, el('span', 'con-day-name', name), sky, temps);
-    else item.append(el('span', 'con-day-name', name), sky, temps, suit);
+    item.append(el('span', 'con-day-name', name), sky, temps, suit);
     item.title = `${roleName(day)}, ${dayLabel(day.date, { day: 'numeric', month: 'short' })}${live ? `: ${sm.label}` : ''}`;
     setTip(item, forecastTip(day));
     return item;
   }
 
-  function daysToShow(event, today) {
-    // Days that are over only take up room; four rows still fill the card.
-    const days = event.days || [];
-    if (!today) return days;
-    const over = days.filter((day) => day.date < today).length;
-    return days.slice(Math.min(over, Math.max(0, days.length - 4)));
-  }
-
-  /**
-   * The featured con's days as rows (round 11, 2026-11-28), as in the event
-   * page's "During the event": the day, its sky, its hours as the index bar,
-   * the day's chance of rain, low and high on one scale for the whole con.
-   * A day the forecast does not reach, or one that is over, keeps a plain bar.
-   */
-  function featRows(event, dayHours) {
-    const byDate = {};
-    for (const day of dayHours || []) byDate[day.date] = day.hours;
-    const today = event.status === 'live' ? todayIn(event.timezone) : null;
-    const list = el('ol', 'fw-rows');
-    list.setAttribute('aria-label', T('ev.daysHeading'));
-    const temps = [];
-    for (const day of event.days || []) {
-      const sm = day.summary;
-      if (sm && day.source === 'forecast' && typeof sm.temp_min === 'number') temps.push(sm.temp_min, sm.temp_max);
-    }
-    const scale = temps.length
-      ? { lo: Math.floor(Math.min.apply(null, temps)), hi: Math.ceil(Math.max.apply(null, temps)) }
-      : null;
-    if (scale && scale.hi <= scale.lo) scale.hi = scale.lo + 1;
-    for (const day of daysToShow(event, today)) {
-      const row = el('li', `fw-row role-${day.role}${today && day.date === today ? ' is-today' : ''}`);
-      const when = el('span', 'fw-row-when');
-      when.append(el('b', null, dayLabel(day.date)), el('small', null, roleName(day)));
-      const hours = byDate[day.date];
-      const scored = (hours || []).some((h) => typeof h.score === 'number');
-      const sm = day.summary;
-      const live = day.source === 'forecast' && sm;
-      const sky = EFW.paintSky(el('span', 'fw-row-sky'), live && day.icon ? day.icon : '');
-      sky.setAttribute('aria-hidden', 'true');
-      let bar;
-      let detail;
-      if (scored && live) {
-        bar = el('span', 'fw-row-bar');
-        EFW.renderPill(bar, hours, { markNow: true, label: T('days.pillLabel', { day: dayLabel(day.date) }) });
-        detail = sm.label;
-      } else {
-        bar = el('span', 'fw-row-bar ov-day-box');
-        detail = paintBox(bar, day);
-        bar.textContent = '';
-      }
-      const rain = el('span', 'fw-row-rain');
-      const p = sm && sm.precipitation_prob;
-      if (live && typeof p === 'number') {
-        rain.textContent = `💧 ${Math.round(p)}%`;
-        rain.title = T('ov.rainTitle', { p: Math.round(p) });
-        const tintRain = EFW.rainColor(p);
-        if (tintRain) rain.style.setProperty('--r', tintRain);
-        if (p >= 45) rain.classList.add('is-wet');
-      }
-      row.append(when, sky, bar, rain, tempRange(live ? sm : null, scale));
-      row.title = `${roleName(day)}, ${dayLabel(day.date, { day: 'numeric', month: 'short' })}: ${detail}`;
-      setTip(row, forecastTip(day));
-      list.append(row);
-    }
-    return list;
-  }
-
-  /** Low and high as a bar on the con's shared scale, as on the event page. */
-  function tempRange(summary, scale) {
-    const wrap = el('span', 'temp-range');
-    const ok = summary && typeof summary.temp_min === 'number' && typeof summary.temp_max === 'number';
-    wrap.append(el('span', 'lo', ok ? EFW_I18N.tempShort(summary.temp_min) : ''));
-    const track = el('span', 'track');
-    if (ok && scale) {
-      const at = (v) => ((v - scale.lo) / (scale.hi - scale.lo)) * 100;
-      const fill = el('i');
-      fill.style.left = `${at(summary.temp_min)}%`;
-      fill.style.width = `${Math.max(4, at(summary.temp_max) - at(summary.temp_min))}%`;
-      fill.style.background = `linear-gradient(90deg, ${EFW.tempColor(summary.temp_min)}, ${EFW.tempColor(summary.temp_max)})`;
-      track.append(fill);
-    }
-    wrap.append(track, el('span', 'hi', ok ? EFW_I18N.tempShort(summary.temp_max) : ''));
-    return wrap;
-  }
-
   /* ---------- Round 8 helpers: the featured card's slots ---------- */
-
-  /** The A/B choice for a key, or the given default outside the test site. */
-  function ab(key, fallback) {
-    return (window.FW_AB && FW_AB.get(key)) || fallback;
-  }
 
   /** The FSI tile: a soft tint of the band's colour (picked 2026-11-23). */
   function fsiTile(head, score, label, color, typical) {
@@ -2389,9 +2298,6 @@
     for (const node of document.querySelectorAll('[data-i18n-title]')) node.title = T(node.dataset.i18nTitle);
     for (const node of document.querySelectorAll('[data-i18n-aria]')) node.setAttribute('aria-label', T(node.dataset.i18nAria));
     for (const node of document.querySelectorAll('[data-i18n-placeholder]')) node.placeholder = T(node.dataset.i18nPlaceholder);
-    for (const item of document.querySelectorAll('#rail [data-rail-key]')) {
-      item.querySelector('span').textContent = T(item.dataset.railKey);
-    }
   }
 
   /* ------------------------------------------------------------ two parts */
@@ -2655,7 +2561,6 @@
       if (!frame) frame = requestAnimationFrame(draw);
     };
     if (motion) window.addEventListener('scroll', request, { passive: true });
-    if (window.FW_AB) FW_AB.onChange(request);
     window.addEventListener('resize', request);
     if (window.ResizeObserver) new ResizeObserver(request).observe(stage);
     draw();
@@ -3210,181 +3115,42 @@
     byHash();
   }
 
-  /* ------------------------------------------------------------ the rail */
-
-  /**
-   * The left edge of the window, top to bottom: one line made of the page's
-   * parts, each part's name set on the line where its stretch begins
-   * (reading upwards), the line cut open behind the name. The stretches fill
-   * as the page is read; the part on screen glows. Each part gets the same
-   * length, so the tall fourteen days fill theirs slowly instead of crowding
-   * the rest.
-   */
-  function initRail() {
-    const rail = $('rail');
-    // Only the parts on show: on a phone some are folded away (2026-11-30).
-    const parts = Array.prototype.slice.call(document.querySelectorAll('[data-rail]')).filter((part) => part.getClientRects().length > 0);
-    if (!rail || !parts.length) return;
-    if (initRail.off) initRail.off(); // built again: the old listeners go
-    rail.innerHTML = '';
-    const list = el('ol', 'rail-list');
-    const items = parts.map((part) => {
-      const item = el('li', 'rail-item');
-      item.dataset.railKey = part.dataset.rail;
-      const link = el('a');
-      link.href = `#${part.id}`;
-      link.append(el('span', null, T(part.dataset.rail)));
-      const seg = el('i', 'rail-seg');
-      seg.setAttribute('aria-hidden', 'true');
-      seg.append(el('b', 'rail-seg-fill'));
-      item.append(link, seg);
-      list.append(item);
-      return item;
-    });
-    rail.append(list);
-    const clamp = (v) => Math.max(0, Math.min(1, v));
-    const narrow = () => window.matchMedia && matchMedia('(max-width: 759px)').matches;
-    let frame = null;
-    let told = -1;
-    let tellTimer = null;
-
-    function update() {
-      frame = null;
-      const probe = window.scrollY + window.innerHeight * 0.45;
-      const tops = parts.map((part) => part.getBoundingClientRect().top + window.scrollY);
-      const end = document.documentElement.scrollHeight;
-      let index = 0;
-      for (let i = 0; i < tops.length; i += 1) if (tops[i] <= probe) index = i;
-      const next = index + 1 < tops.length ? tops[index + 1] : end;
-      let local = clamp((probe - tops[index]) / Math.max(1, next - tops[index]));
-      if (window.scrollY + window.innerHeight >= end - 2) {
-        index = parts.length - 1;
-        local = 1;
-      }
-      // The colour runs through each stretch from its foot: through the name
-      // first, then up the line, so nothing switches on at once.
-      items.forEach((item, i) => {
-        const p = i < index ? 1 : i === index ? local : 0;
-        const link = item.firstChild;
-        const share = narrow() ? 0 : Math.min(0.9, link.offsetHeight / Math.max(1, item.offsetHeight));
-        const text = share ? Math.min(1, p / share) : p > 0 ? 1 : 0;
-        const line = share < 1 ? Math.max(0, (p - share) / (1 - share)) : 0;
-        item.style.setProperty('--tp', `${(text * 100).toFixed(1)}%`);
-        item.style.setProperty('--seg', line.toFixed(4));
-        item.classList.toggle('is-active', i === index);
-      });
-      // On a phone the line has no names; the part's name shows for a moment
-      // as the part begins, then fades back into the line.
-      if (narrow() && index !== told) {
-        told = index;
-        clearTimeout(tellTimer);
-        for (const item of items) item.classList.remove('is-telling');
-        items[index].classList.add('is-telling');
-        tellTimer = setTimeout(() => items[index].classList.remove('is-telling'), 1800);
-      }
-      // Over the furcasters' colour (or the line that becomes it), the rail
-      // takes that part's ink.
-      const y = window.innerHeight * 0.5;
-      const fc = $('furcasters');
-      const stage = $('ahead-stage');
-      let onFill = false;
-      if (fc) {
-        const box = fc.getBoundingClientRect();
-        onFill = box.top < y && box.bottom - window.innerHeight * 0.12 > y;
-      }
-      if (!onFill && stage && parseFloat(stage.style.getPropertyValue('--f') || '0') > 0.55) {
-        const box = stage.getBoundingClientRect();
-        onFill = box.top < y && box.bottom > y;
-      }
-      rail.classList.toggle('on-fill', onFill);
-    }
-    const request = () => {
-      if (!frame) frame = requestAnimationFrame(update);
-    };
-    window.addEventListener('scroll', request, { passive: true });
-    window.addEventListener('resize', request);
-    initRail.off = () => {
-      window.removeEventListener('scroll', request);
-      window.removeEventListener('resize', request);
-      clearTimeout(tellTimer);
-    };
-    rail.hidden = false;
-    update();
-    initRail.update = request;
-  }
-
   /* ---------- A phone: what you came for first (2026-11-30) ----------
      The user: on a phone the cons and events come right under the first
-     forecast, then a button for how it works and the rest. The parts move
-     in the page (the same elements, so everything wired to them stays):
-     the card, the events, the partners, the button; how it works, the line,
-     the furcasters and "Your con" stay folded until the button is pressed.
-     A wider window puts everything back. */
+     forecast. So the partners move from under the card to under the events
+     (the same element, so everything wired to it stays); a wider window
+     puts them back. (The button that folded "How it works" and the rest
+     away went with those parts, 2026-12-13.)
+     The sun and moon move too (2026-12-13): on a wide screen they hang in
+     the sky under the top bar's right end, but on a phone that is where
+     the first line sits, and the bar has no room left beside the name and
+     the flag. So there they end that line: "Be prepared for the weather",
+     then the sun or the moon. */
   let phoneLayout = null;
-  let unfolded = false;
 
   function initPhoneLayout() {
-    const main = $('explore');
-    const events = $('events');
-    const run = $('run');
-    const trust = document.querySelector('.hero .trust, .home-main > .trust');
     const hero = $('top');
-    const cue = $('scroll-cue');
-    const more = $('home-more');
-    const button = $('home-more-btn');
-    if (!main || !events || !run || !trust || !hero || !more || !button) return;
-    const settle = () => {
-      initRail();
-      // The globe and the line measure their places afresh.
-      window.dispatchEvent(new Event('resize'));
-    };
+    const events = $('events');
+    const trust = document.querySelector('.hero .trust, .home-main > .trust');
+    const bar = document.querySelector('.topbar');
+    const line = document.querySelector('.hero-intro');
+    const sky = $('theme-toggle');
     const apply = () => {
       const phone = onPhone();
       if (phone === phoneLayout) return;
       const first = phoneLayout === null;
       phoneLayout = phone;
       if (phone) {
-        main.prepend(more);
-        main.insertBefore(trust, more);
-        main.insertBefore(events, trust);
-        more.hidden = unfolded;
-        main.classList.toggle('is-folded', !unfolded);
-      } else {
-        if (first) return; // the page is already in its wide order
-        hero.insertBefore(trust, cue);
-        main.insertBefore(events, more.nextSibling);
-        more.hidden = true;
-        main.classList.remove('is-folded');
+        if (events && trust) events.parentNode.insertBefore(trust, events.nextSibling);
+        if (line && sky) line.append(sky);
+      } else if (!first) { // the page starts in its wide order
+        if (hero && trust) hero.append(trust);
+        if (bar && sky) bar.parentNode.insertBefore(sky, bar.nextSibling);
       }
-      if (!first) settle();
+      // The globe and the map measure their places afresh.
+      if (!first) window.dispatchEvent(new Event('resize'));
     };
-    button.addEventListener('click', () => {
-      unfolded = true;
-      more.hidden = true;
-      button.setAttribute('aria-expanded', 'true');
-      main.classList.remove('is-folded');
-      settle();
-      const how = $('how');
-      if (how) how.scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'start' });
-    });
-    // Anything that leads into a folded part (the menu's "How it works",
-    // "Furcasters", "Join the project", a partner's open place) unfolds it.
-    document.addEventListener('click', (event) => {
-      const link = event.target.closest && event.target.closest('a[href^="#"]');
-      if (!link || !main.classList.contains('is-folded')) return;
-      const target = document.getElementById(link.getAttribute('href').slice(1));
-      if (target && target !== events && main.contains(target) && !target.getClientRects().length) {
-        event.preventDefault();
-        button.click();
-        setTimeout(() => target.scrollIntoView({ block: 'start' }), 60);
-      }
-    }, true);
     apply();
-    // Arriving from another page at a folded part (/#how, /#furcasters).
-    const aimed = location.hash && document.getElementById(location.hash.slice(1));
-    if (aimed && main.classList.contains('is-folded') && main.contains(aimed) && !aimed.getClientRects().length) {
-      button.click();
-    }
     if (window.matchMedia) {
       const query = matchMedia(PHONE);
       if (query.addEventListener) query.addEventListener('change', apply);
@@ -3409,18 +3175,31 @@
     }, { passive: true });
   }
 
+  /** False for a part switched off in overview.html (hidden attribute). */
+  function partOn(id) {
+    const part = $(id);
+    return Boolean(part) && !part.hidden;
+  }
+
   function init() {
+    // "How it works" and the timeline are switched off (hidden in
+    // overview.html since 2026-12-13). Their code stays for now, but
+    // nothing is set up for them and nothing fetched: no example day
+    // (/api/howdemo), no scroll drawing of a line nobody sees.
+    const howOn = partOn('how');
+    const aheadOn = partOn('ahead');
     applyAttributes();
     initSky();
     initParts();
     initPhoneLayout();
-    initRail();
-    initFsi();
-    initSuitDemo();
-    initAhead();
+    if (howOn) {
+      initFsi();
+      initSuitDemo();
+      initHours();
+    }
+    if (aheadOn) initAhead();
     initTrustDrift();
     initHand();
-    initHours();
     initWorld();
     initJoin();
     wireRowsToMap();
@@ -3431,8 +3210,7 @@
         syncToggles();
         if (initAhead.redraw) initAhead.redraw();
         renderHand();
-        if (initRail.update) initRail.update();
-        loadDemo();
+        if (howOn) loadDemo();
         load(); // band names and advice come from the server
       });
     }
@@ -3452,19 +3230,7 @@
     }
     syncToggles();
     initTips();
-    // A variant picked on the test site redraws what it changes.
-    if (window.FW_AB) FW_AB.onChange(() => {
-      // "Below the fold" shows or hides whole parts: the rail follows.
-      initRail();
-      if (!latest) return;
-      // A layout switch may make the card shorter: let it measure afresh.
-      const stage = document.querySelector('#featured .feat-stage');
-      if (stage) stage.style.minHeight = '';
-      showFeatured(0);
-      renderEvents(latest);
-      renderLegend(latest);
-    });
-    loadDemo();
+    if (howOn) loadDemo();
     // The full list once the card has its first event (or after a moment).
     Promise.race([loadFast(), new Promise((resolve) => setTimeout(resolve, 1500))]).then(load);
     setInterval(() => {

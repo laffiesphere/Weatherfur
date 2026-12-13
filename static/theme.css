@@ -23,9 +23,11 @@
 /* ================= Design tokens (clean round 2026-12-13) =================
    The small set every page should build on. Use these, not raw colours.
 
-   Surfaces -- areas are told apart by tone, not by lines. Each step is a few
-   percent lighter than the one under it (night) or whiter (day), so a box
-   reads as a box without a border drawing a bright edge round it.
+   Surfaces -- areas are told apart by tone, not by lines (settled
+   2026-12-13, night and day). In the night each step is a few percent
+   lighter than the one under it; by day the card is the lightest layer on
+   the sky and what sits inside it a shade deeper. Either way a box reads
+   as a box without a border drawing an edge round it.
      --surface-0  the page itself
      --surface-1  a card on the page
      --surface-2  something inside a card (a tile, a control, a day row)
@@ -37,7 +39,7 @@
    Accent -- one blue for links, the active tab and focus. The index colours
      (green to pink) come from the server and are the only loud colours.
    Lines -- --line is for things that need an edge to work: inputs, focus
-     rings, dividers inside a table. Cards never take one in the night.
+     rings, dividers inside a table. Cards never take one.
    Radius -- --radius (cards), --radius-small (tiles, buttons), 999px pills.
    Spacing -- a 4 px based scale; gaps between cards use --space-4 or more,
      so space (not a rule) separates sections. */
@@ -68,9 +70,11 @@
 
   /* ---------- Neutral palette: slate ---------- */
   --n-950: #0e1116;
-  --n-900: #13171d;
-  --n-850: #181d24;
-  --n-800: #1e242c;
+  /* The card and what sits in it, a clear step up from the ground: with no
+     lines round the boxes the tone alone has to tell them apart. */
+  --n-900: #161b22;
+  --n-850: #1b2129;
+  --n-800: #212833;
   --n-700: #2a313b;
   --n-600: #3a434f;
   --n-400: #8a94a2;
@@ -100,13 +104,16 @@
   --card: var(--n-900);
   --surface-2: var(--n-800); /* controls */
   --glass-blur: 0px;
-  --glass-edge: var(--n-700);
+  /* No lines round boxes (settled 2026-12-13): the edge and the border
+     tokens draw nothing, by night and by day. Inputs take --line instead,
+     at the end of this file. */
+  --glass-edge: transparent;
   --glass-rim: inset 0 0 0 0 transparent;
   --inset: color-mix(in srgb, #000 28%, transparent);
   --text: var(--n-200);
   --text-strong: var(--n-100);
   --muted: var(--n-400);
-  --border: var(--n-700);
+  --border: transparent;
   --accent: var(--blue);
   --accent-ink: #0b1220;
   --link: var(--blue-soft);
@@ -230,10 +237,13 @@ html { background: var(--backdrop-base); }
 /* ---------- The day sky (picked 2026-11-24) ----------
    The user found the day too bright: a real sky, deeper blue overhead and
    paler towards the horizon. The ground and the cards move together so
-   the cards still stand out as the lighter layer. */
+   the cards still stand out as the lighter layer. Without edges (clean
+   round 2026-12-13) the card is a touch whiter and the sky's foot a touch
+   deeper than before: where they meet, low in the window, the step was
+   too faint (about 10 L* now, it was 5). */
 :root[data-theme='light'] {
   --n-950: #b3cdec;
-  --n-900: #ecf3fc;
+  --n-900: #f4f8fd;
   --n-850: #d8e7f7;
   --n-800: #d2e2f4;
   --n-700: #9dbbdb;
@@ -241,34 +251,29 @@ html { background: var(--backdrop-base); }
 }
 :root[data-theme='light'],
 :root[data-theme='light'] body {
-  background: linear-gradient(180deg, #8fb6e6 0%, #b3cdec 45%, #d6e6f6 100%) fixed;
+  background: linear-gradient(180deg, #8fb6e6 0%, #b3cdec 45%, #cadef3 100%) fixed;
 }
 
-/* ---------- Night without lines (clean round 2026-12-13) ----------
-   The owner: no light edges round boxes that share the page's colour. In the
-   night every border built on --glass-edge goes away and the cards step up
-   in tone instead (a touch lighter than before, so the step is visible).
-   A/B "edges": tone (default) or lines (the old look) -- see static/ab.js. */
-:root:not([data-theme='light']):not([data-ab-edges='lines']) {
-  --n-900: #161b22;   /* surface-1, was #13171d: the card needs a clear step */
-  --n-850: #1b2129;
-  --n-800: #212833;   /* surface-2 */
-  --glass-edge: transparent;
-  --border: transparent;
-}
-/* Inputs and toggles keep an edge: without one a text field is invisible. */
-:root:not([data-theme='light']) :is(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']), select, textarea) {
+/* ---------- Areas by tone, not lines (settled 2026-12-13) ----------
+   The owner: no edges round boxes that share the page's colour, first in
+   the night, then by day too. The tokens above draw no card edge; these
+   are the few things that drew their own. */
+
+/* Inputs keep an edge: without one a text field is invisible. */
+:is(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']), select, textarea) {
   border-color: var(--line);
 }
-/* Night: the FSI tile and day rows sit on tone alone, no coloured ring. */
-:root:not([data-theme='light']):not([data-ab-edges='lines']) .lr-s-tile,
-:root:not([data-theme='light']):not([data-ab-edges='lines']) .feat-score.is-soft {
-  box-shadow: none;
+/* The few boxes that draw an edge of their own, in rules more specific
+   than anything here and loaded after this file: the FSI tile's coloured
+   ring (the crystal ball's violet, the climate's orange included), the
+   event page's day rows and the index panel's conditions. !important so
+   the decision is made once, here, for every page; their focus rings are
+   outlines and stay. */
+.lr-s-tile,
+.feat-score.is-soft {
+  box-shadow: none !important;
 }
-:root:not([data-theme='light']):not([data-ab-edges='lines']) .day,
-:root:not([data-theme='light']):not([data-ab-edges='lines']) .day.is-open {
-  border-color: transparent;
-}
-:root:not([data-theme='light']):not([data-ab-edges='lines']) .fsi-cond {
-  border-color: transparent;
+.day,
+.fsi-cond {
+  border-color: transparent !important;
 }

@@ -511,7 +511,8 @@
 .day-tip-list dd { margin: 0; color: var(--text-strong); }
 .day-tip-warn { margin: 0.55rem 0 0; padding: 0.45rem 0.55rem; border-radius: 8px; border: 1.5px dashed rgb(139 92 246 / 75%); background: rgb(139 92 246 / 10%); color: var(--text); }
 .day-tip-warn b { color: var(--lr-ink, #5b21b6); }
-/* The disclaimer once: under the summary (settled 2026-11-24). */
+/* The disclaimer once: under the summary (settled 2026-11-24). Since
+   2026-12-13 longrange.js no longer draws this one at all. */
 .lr-disclaimer { display: none; }
 
 /* ======================================================================

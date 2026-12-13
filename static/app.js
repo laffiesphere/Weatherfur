@@ -1092,6 +1092,29 @@ function fitSideColumn() {
   side.style.top = `${Math.min(below, window.innerHeight - side.offsetHeight - 16)}px`;
 }
 
+/* One screen (clean round 2026-12-13, round 2): on a wide screen the simple
+   view fills the window exactly (easy.css, "One screen"). Its cards take the
+   height left under the name and the controls, and what is above them (a
+   cover photo, a warning, a name on two lines) moves where they start, so
+   that is measured here rather than guessed in CSS. */
+function fitToScreen() {
+  const cols = document.querySelector('.ev-cols');
+  if (!cols || !cols.offsetParent) return; // not on show: nothing to fit
+  const top = cols.getBoundingClientRect().top + window.scrollY;
+  document.body.style.setProperty('--ev-fit-top', `${Math.round(top)}px`);
+}
+
+/** Once per frame at most: resizing a window fires many events. */
+let fitQueued = false;
+function queueFit() {
+  if (fitQueued) return;
+  fitQueued = true;
+  requestAnimationFrame(() => {
+    fitQueued = false;
+    fitToScreen();
+  });
+}
+
 /** On one column the card can be far above the chart a bar was picked in:
     bring it into view, unless a good part of it is there already. */
 function revealCard() {
@@ -1426,17 +1449,6 @@ function initViewSwitch() {
     });
   }
   syncViewSwitch();
-}
-
-/* The simple view has one row of controls (clean round 2026-12-13): the
-   suit on the left, "Details" on the right. So the view switch leaves its own
-   row above the tabs and joins the end of the tab row; its old row is then
-   empty and hidden. */
-function moveViewSwitch(tabRow) {
-  const pair = document.querySelector('#ev-viewrow .view-pair');
-  if (!pair || !tabRow) return;
-  tabRow.append(pair);
-  $('ev-viewrow').hidden = true;
 }
 
 function syncViewSwitch() {
@@ -3350,13 +3362,12 @@ function suitParts(data) {
 
 /** The event card, the status card and which blocks show. Returns what the
     rest of render() may draw: {forecast, live}. */
-/* Forecast and Crystal ball are tabs of their own (2026-11-24). Whichever
-   has nothing to show is grey; the first load opens the one that has, the
-   crystal ball first for an event whose real dates are far. The preview
-   note and the button between them are gone: the tabs say it. */
+/* Forecast and Crystal ball are pages of their own (2026-11-24), entries in
+   the event's menu since 2026-12-13. Whichever has nothing to show is grey;
+   the first load opens the one that has, the crystal ball first for an event
+   whose real dates are far. */
 let tabPicked = false; // set once the page chose for the reader, or they did
 
-/** Grey out the tab that has nothing, with why on it. */
 let lastTabs = null; // the arguments of the last syncTabs, for resyncTabs
 
 /** Again with what is known now (the map offer arrives after the forecast). */
@@ -3364,8 +3375,12 @@ function resyncTabs() {
   if (lastTabs) syncTabs(lastTabs[0], lastTabs[1], lastTabs[2]);
 }
 
+/** The event's menu (index.html, .ev-menu): grey out an entry that has
+    nothing to show, with why on it. Its words follow the language. */
 function syncTabs(event, forecastAvail, crystalAvail) {
   lastTabs = [event, forecastAvail, crystalAvail];
+  const menu = $('ev-menu');
+  if (menu) menu.setAttribute('aria-label', T('ev.menu'));
   const opens = event.opens_at
     ? new Date(event.opens_at).toLocaleDateString(EFW_I18N.locale(), EFW_I18N.zoned({ day: 'numeric', month: 'short' }))
     : '';
@@ -3378,15 +3393,8 @@ function syncTabs(event, forecastAvail, crystalAvail) {
       : (latest && latest.radar && Array.isArray(latest.radar.sources) && !latest.radar.sources.length ? T('radar.none') : ''),
     maps: mapsOffered() ? '' : T('maps.notOffered'),
   };
-  const subs = {
-    home: T('ev.tabSubForecast'),
-    crystal: T('ev.tabSubCrystal'),
-    radar: T('ev.tabSubRadar'),
-    maps: T('ev.tabSubMaps'),
-  };
-  for (const link of document.querySelectorAll('[data-page-link]')) {
+  for (const link of document.querySelectorAll('.ev-menu [data-page-link]')) {
     const name = link.dataset.pageLink;
-    if (!link.closest('.site-nav')) continue;
     const off = Boolean(why[name]);
     link.classList.toggle('is-off', off);
     if (off) {
@@ -3396,30 +3404,20 @@ function syncTabs(event, forecastAvail, crystalAvail) {
       link.removeAttribute('aria-disabled');
       link.removeAttribute('title');
     }
-    // A short line under each tab (ab "evtabs" cards) or the reason a grey
-    // one is grey (ab "greytab" note).
-    let sub = link.querySelector('.tab-sub');
-    if (!sub) {
-      const name0 = link.textContent;
-      link.textContent = '';
-      link.append(Object.assign(document.createElement('span'), { className: 'tab-name', textContent: name0 }));
-      sub = document.createElement('span');
-      sub.className = 'tab-sub';
-      link.append(sub);
-    }
-    // More than 30 days ahead the crystal ball's tab is the climate, in its
-    // orange, and the link to the climate page steps aside for it.
+    // More than 30 days ahead the crystal ball is the climate, in its
+    // orange, and the menu's own climate entry steps aside for it.
     const climate = name === 'crystal' && !off && Boolean(window.FW_LONGRANGE && FW_LONGRANGE.isClimate(event));
     if (name === 'crystal') {
       link.classList.toggle('is-climate', climate);
-      const other = document.querySelector('.ev-tabs a[href^="/climate#"]');
-      if (other) other.hidden = climate;
+      const other = $('ev-menu-climate');
+      if (other) other.hidden = climate || !EVENT_SLUG;
     }
     link.querySelector('.tab-name').textContent = climate
       ? FW_LONGRANGE.L('lr.title.super_crystal_ball')
-      : T(PAGE_NAMES[name] || 'nav.display');
-    sub.textContent = off ? why[name] : (subs[name] || '');
-    sub.classList.toggle('is-why', off);
+      : T(PAGE_NAMES[name]);
+    // Under a grey entry, why it is grey (the wide menu shows it).
+    const sub = link.querySelector('.tab-sub');
+    sub.textContent = off ? why[name] : '';
     // The closed Forecast tab counts down to its opening (2026-11-28).
     const opensAt = name === 'home' && off && event.status !== 'past' && window.FW_LONGRANGE && FW_LONGRANGE.opensAt(event);
     if (opensAt) {
@@ -3473,19 +3471,34 @@ function renderEvent(data) {
   }
   // Its cover photo across the top, cropped to a strip at the point the
   // admin chose, with the photographer's credit.
+  // Uploads under 1600 x 400 px are refused now (app/images.py MIN_SIZE), but
+  // covers stored before that can be small and show blurred across the page.
+  // Such a photo is left out and the header keeps its plain no-cover form; the
+  // figure stays hidden until the photo has loaded and passed the check, so
+  // nothing blurred flashes up first.
   const cover = $('ev-cover');
   if (cover) {
     const photo = event.cover && event.cover.image;
-    cover.hidden = !photo;
-    if (photo) {
+    const showCover = (yes) => {
+      cover.hidden = !yes;
+      document.body.classList.toggle('has-cover', yes);
+      queueFit();
+    };
+    if (!photo) showCover(false);
+    else {
       const img = $('ev-cover-img');
-      if (img.getAttribute('src') !== photo) img.src = photo;
+      const check = () => showCover(img.naturalWidth >= 1600 && img.naturalHeight >= 400);
       img.style.objectPosition = `50% ${event.cover.focus !== undefined ? event.cover.focus : 50}%`;
       const credit = $('ev-cover-credit');
       credit.hidden = !event.cover.credit;
       credit.textContent = event.cover.credit || '';
+      if (img.getAttribute('src') !== photo) {
+        showCover(false);
+        img.onload = check;
+        img.onerror = () => showCover(false);
+        img.src = photo;
+      } else if (img.complete) check();
     }
-    document.body.classList.toggle('has-cover', Boolean(photo));
   }
   const badges = $('ev-badges');
   const opensOn = event.opens_at
@@ -3614,10 +3627,8 @@ function renderMiniMaps(data, forecast) {
     host.hidden = true;
     return;
   }
-  // In whichever column has the room: under the index in the simple view,
-  // under the days in the detailed one, where the index card is long.
-  const column = document.querySelector(easyView ? '.ev-col-side' : '.ev-col-main');
-  if (column && host.parentNode !== column) column.append(host);
+  // Under the days (index.html). The simple view hides them (easy.css), and
+  // a hidden host is never scrolled into view, so nothing is fetched for it.
   FW_MINIMAPS.render(host, {
     data,
     offer: mapsOffer,
@@ -3768,15 +3779,14 @@ function initSuit() {
     // The figure opens under the row, over its full width.
     figure = host.querySelector('.suit-body, .suit-figure, [data-suit-body]');
   }
-  // Beside the tabs, right of them (2026-12-07: the toolbar under them is
-  // left with "Right now" alone, and only in the detailed view); on a phone
-  // as an icon. The figure goes along, under the row.
+  // In the row over the page, with "Simple | Details" (clean round
+  // 2026-12-13: the menu beside the page took the tabs); on a phone in the
+  // detailed view as an icon. The figure goes along, under the row.
   const place = () => {
     const tabRow = $('ev-tabrow');
     if (!bar || !tabRow) return;
     tabRow.append(bar);
     if (figure) bar.after(figure);
-    moveViewSwitch(tabRow);
   };
   place();
   FW_SUIT.onChange(() => load());
@@ -3799,6 +3809,9 @@ function initPreferences() {
     button.addEventListener('click', () => {
       EFW_I18N.setLang(button.dataset.lang);
       syncToggles();
+      // The menu's words at once: syncToggles put back each entry's plain
+      // name, the crystal ball's "Climate" among them.
+      resyncTabs();
       if (suitPicker) suitPicker.refresh();
       load(); // generated text comes from the API, so refetch in the new language
     });
@@ -3899,6 +3912,7 @@ function render(data) {
   renderLegend($('legend-strip'), !easyView);
   renderConditions();
   fitSideColumn();
+  queueFit();
   if (easyView) renderEasyDays(data.daily, eventDays(data));
   else renderDays(data.daily, eventDays(data));
   renderModelLegend();
@@ -4151,15 +4165,29 @@ function showPage(name) {
   for (const block of document.querySelectorAll('[data-page]')) {
     block.hidden = block.dataset.page !== page;
   }
-  for (const link of document.querySelectorAll('[data-page-link]')) {
+  for (const link of document.querySelectorAll('.ev-menu [data-page-link]')) {
     const on = link.dataset.pageLink === page;
-    // The brand links home too, but only the nav entry is marked.
-    if (link.closest('.site-nav')) link.classList.toggle('active', on);
-    if (on && link.closest('.site-nav')) link.setAttribute('aria-current', 'page');
+    link.classList.toggle('active', on);
+    if (on) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
+  revealMenuEntry();
+  queueFit();
   syncDocumentTitle();
   startPage();
+}
+
+/** On a phone the menu is a row wider than the screen: slide it so the
+    entry on show is in view (the maps are past the edge). Only the row
+    moves, never the page, so no scrollIntoView. */
+function revealMenuEntry() {
+  const menu = $('ev-menu');
+  const active = menu && menu.querySelector('a.active');
+  if (!active || menu.scrollWidth <= menu.clientWidth) return;
+  const left = active.getBoundingClientRect().left - menu.getBoundingClientRect().left + menu.scrollLeft;
+  const right = left + active.offsetWidth;
+  if (left < menu.scrollLeft) menu.scrollLeft = left;
+  else if (right > menu.scrollLeft + menu.clientWidth) menu.scrollLeft = right - menu.clientWidth;
 }
 
 /** Bring up whatever the page on show needs, once the data is in. */
@@ -4202,6 +4230,12 @@ function initPages() {
     display.addEventListener('focus', refresh);
     display.addEventListener('click', refresh);
   }
+  // This event's card on the climate page; without an event, no entry.
+  const climate = $('ev-menu-climate');
+  if (climate) {
+    climate.href = `/climate#${EVENT_SLUG || ''}`;
+    climate.hidden = !EVENT_SLUG;
+  }
   for (const link of document.querySelectorAll('[data-page-link]')) {
     link.addEventListener('click', (event) => {
       // A grey tab has nothing to show: it stays where it is.
@@ -4223,6 +4257,7 @@ function initPages() {
     });
   }
   window.addEventListener('popstate', () => showPage(pageFromPath(location.pathname)));
+  window.addEventListener('resize', queueFit);
   showPage(page);
 }
 

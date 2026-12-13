@@ -1,13 +1,12 @@
 /* The front page (overview.html).
 
-   In parts, a screen each on a desktop: first a headline and one sentence
-   beside the biggest current convention's weather, the partners half-way
-   down to the cue; then how it works; then the fourteen days ahead as a line
-   drawn by scrolling that ends filling the screen; on that colour the
-   furcasters; then every event beside a still map (round 5, 2026-11-20).
-   A rail in the bottom-left corner names the part on screen. On a phone it
-   all stacks into one column. Reads only the tokens in theme.css; the
-   buttons are press.css, the variants static/ab.js. */
+   The first screen is one line and the featured convention's forecast,
+   centred. Below it the partners, every event beside a still map, the
+   furcasters and the part for organisers (clean round, 2026-12-13). "How
+   it works" and the two-weeks-ahead line are switched off in the page (they
+   live on /guide now); their rules stay here until the code goes. On a
+   phone it all stacks into one column. Reads only the tokens in theme.css;
+   the buttons are press.css. */
 
 /* Settle on a part's top, but only when a scroll ends near one: proximity
    never fights the reader. Smooth for the cue and the "Events" link. */
@@ -44,8 +43,15 @@ html:has(body.home) {
   --globe-border: #4a5361;
   --globe-grid: #5b7fbf;
   --globe-shade: 0.35;
-  /* Where the copy of a full-width part starts: in line with the column. */
-  --edge: max(var(--gutter), calc((100vw - var(--column)) / 2 + var(--gutter)));
+  /* How far the column's edge is from the window's: the body's gutter on
+     a narrow window, half of what the column leaves over on a wide one.
+     A full-width part starts its copy here, in line with the column; the
+     map runs out to the window's edge by as much. (It used to add a gutter
+     on top, which the column does not have: at 1920 px the map stuck out
+     54 px and the page could scroll sideways.) 100vw counts a classic
+     scrollbar too: there the map runs half a bar under it, which the
+     body's overflow-x: clip cuts off, so nothing scrolls. */
+  --edge: max(var(--gutter), calc((100vw - var(--column)) / 2));
 }
 /* By day the globe is a pale sea with paler land. */
 :root[data-theme='light'] .home {
@@ -55,10 +61,6 @@ html:has(body.home) {
   --globe-border: #9aa6b5;
   --globe-grid: #ffffff;
   --globe-shade: 0.1;
-}
-/* Room for the rail on the left of a wide screen. */
-@media (min-width: 760px) {
-  .home { --gutter: clamp(3rem, 3.4vw, 3.4rem); }
 }
 
 /* ---------- First part: one screen ---------- */
@@ -78,9 +80,9 @@ html:has(body.home) {
     .hero, .home-part { min-height: calc(100svh - var(--topbar-h, 3.6rem)); }
   }
   .home-part { display: flex; flex-direction: column; justify-content: center; }
-  /* The free height in three equal parts: above the headline and the card,
-     between them and the partners, between the partners and the cue. The
-     strip sits half-way between the card and the cue. */
+  /* The free height shared out above the card and round the partners. (The
+     clean round's first screen, at the end of this file, is the line and
+     the card alone; the partners follow below it.) */
   .hero-grid { margin-top: auto; }
   .hero .trust { margin-block: auto; }
 }
@@ -101,39 +103,7 @@ html:has(body.home) {
   .hero-grid { grid-template-columns: 1fr; gap: 1.2rem; padding-block: 1.2rem 0; }
 }
 
-/* The way on: the second part's name and a chevron that nudges downwards. */
-.scroll-cue {
-  align-self: center;
-  display: grid;
-  justify-items: center;
-  gap: 0.15rem;
-  margin: 0 0 clamp(0.8rem, 3vh, 2rem);
-  padding: 0.4rem 0.8rem;
-  border-radius: 12px;
-  color: var(--muted);
-  font-size: 0.82rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-decoration: none;
-  opacity: calc(1 - var(--leave, 0) * 4);
-}
-.scroll-cue:hover, .scroll-cue:focus-visible { color: var(--text-strong); }
-.scroll-cue svg {
-  width: 1.6rem;
-  height: 1.6rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  animation: cue-nudge 2.2s ease-in-out infinite;
-}
-@keyframes cue-nudge {
-  0%, 100% { transform: translateY(0); opacity: 0.7; }
-  50% { transform: translateY(0.35rem); opacity: 1; }
-}
 @media (prefers-reduced-motion: reduce) {
-  .scroll-cue svg { animation: none; }
   .hero-grid { opacity: 1; transform: none; }
 }
 
@@ -834,6 +804,10 @@ html:has(body.home) {
   background: var(--ahead-c);
   color: var(--fc-ink);
   scroll-snap-align: start;
+  /* The fanned cards spread wider than their column; on a laptop the last
+     one reached past the window and the page scrolled sideways. The band
+     is the window's width, so cut them there. */
+  overflow-x: clip;
 }
 /* Back to the page's own ground below. */
 .furcast::after {
@@ -892,7 +866,9 @@ html:has(body.home) {
    along its own tilt. Proportions of a real trading card, 63 x 88. */
 
 .hand {
-  --card-w: clamp(12.5rem, 19vw, 16rem);
+  /* Full size from about 1700 px; smaller below, so the fan still fits
+     its half of the band on a laptop (2026-12-13). */
+  --card-w: clamp(11rem, 15vw, 16rem);
   position: relative;
   height: calc(var(--card-w) * 88 / 63 + 4.5rem);
   min-height: 20rem;
@@ -1888,120 +1864,29 @@ canvas[hidden] { display: none; }
 :root[data-theme='light'] .sky-sun { opacity: 1; transform: none; }
 :root[data-theme='light'] .sky-moon { opacity: 0; transform: translateY(-1rem) scale(0.6); }
 .sky:hover .sun-disc, .sky:hover .moon-disc { filter: blur(1px) brightness(1.08); }
+/* A phone: the switch ends the first line instead of hanging over it
+   (overview.js, initPhoneLayout, moves it there). In the line's flow it
+   never covers the words or the card and scrolls away with them; smaller,
+   its rays held close so they stay off the last word. */
 @media (max-width: 759px) {
-  .sky { left: auto; right: calc(0.6rem + env(safe-area-inset-right, 0px)); width: 3rem; height: 3rem; }
+  .home .hero-intro { display: flex; justify-content: center; align-items: center; gap: 0.7rem; }
 }
+.hero-intro > .sky {
+  position: relative;
+  top: auto;
+  right: auto;
+  z-index: auto;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  transform: none;
+}
+.hero-intro > .sky .sun-rays { inset: -25%; }
+.hero-intro > .sky .sun-rays.is-fine { inset: -12%; }
+.hero-intro > .sky .sky-moon::before { inset: -20%; }
 @media (prefers-reduced-motion: reduce) {
   .sun-rays.is-fine { animation: none; }
   .sky-sun, .sky-moon { transition: opacity 200ms ease; }
-}
-
-/* ---------- The rail: where on the page you are ----------
-   The left edge, top to bottom: one line of the page's parts, each name set
-   on the line (reading upwards) with the line cut open behind it, the
-   stretches filling as the page is read, the part on screen glowing
-   (overview.js, initRail). */
-
-.rail {
-  position: fixed;
-  left: calc(0.75rem + env(safe-area-inset-left, 0px));
-  top: calc(var(--topbar-h, 3.6rem) + 0.9rem);
-  bottom: calc(0.9rem + env(safe-area-inset-bottom, 0px));
-  z-index: 1400;
-  width: 1.1rem;
-  pointer-events: none;
-}
-.rail[hidden] { display: none; }
-.rail-list {
-  height: 100%;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column-reverse;
-}
-/* One stretch per part: its name at the foot, the line running up from it
-   to the next name. */
-.rail-item {
-  --seg: 0;
-  flex: 1 1 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column-reverse;
-  align-items: center;
-}
-.rail-seg {
-  position: relative;
-  flex: 1;
-  width: 2px;
-  min-height: 0.5rem;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--muted) 26%, transparent);
-}
-.rail-seg-fill {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: calc(var(--seg) * 100%);
-  border-radius: 2px;
-  background: var(--accent);
-  box-shadow: 0 0 6px color-mix(in srgb, var(--accent) 70%, transparent);
-}
-.rail-item a {
-  pointer-events: auto;
-  /* The room above and below the name is the cut in the line. */
-  padding: 0.55rem 0;
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-  font-size: 0.64rem;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  /* no capitals (clean round) */
-  white-space: nowrap;
-  text-decoration: none;
-  --ink-off: color-mix(in srgb, var(--muted) 72%, transparent);
-  --ink-on: var(--accent);
-}
-/* The name takes the line's colour as the line runs through it: a gradient
-   along the text with its edge at --tp, moving with the scroll, never
-   switching at once. (The box is turned: "to bottom" in its own terms runs
-   upwards on screen.) */
-.rail-item a span {
-  background: linear-gradient(to bottom, var(--ink-on) var(--tp, 0%), var(--ink-off) var(--tp, 0%));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-.rail-item a:hover { --ink-off: var(--text-strong); }
-.rail-item a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.rail-seg-fill { box-shadow: none; }
-
-/* Over the furcasters' colour. */
-.rail.on-fill .rail-item a { --ink-off: var(--fc-muted); --ink-on: var(--fc-ink); }
-.rail.on-fill .rail-seg { background: color-mix(in srgb, var(--fc-ink) 22%, transparent); }
-.rail.on-fill .rail-seg-fill { background: var(--fc-ink); }
-
-/* A phone: only the line at the very edge. As a part begins its name shows
-   for a moment over the line, then fades back into it. */
-@media (max-width: 759px) {
-  .rail { left: 0.3rem; width: 2px; }
-  .rail-item { position: relative; }
-  .rail-item a {
-    position: absolute;
-    bottom: 0;
-    left: 50%;
-    margin-left: -0.55rem;
-    padding: 0.4rem 0.15rem;
-    border-radius: 6px;
-    background: var(--bg);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 700ms ease;
-  }
-  .rail.on-fill .rail-item a { background: var(--ahead-c); }
-  .rail-item.is-telling a { opacity: 1; }
-  .rail-item a span { --tp: 100%; }
 }
 
 @media (max-width: 560px) {
@@ -2111,8 +1996,8 @@ canvas[hidden] { display: none; }
 .feat-hours.is-typical .role-departure .feat-pill { opacity: 0.55; }
 .lr-feat-bar .lr-seg { white-space: nowrap; padding-inline: 0.3rem; }
 
-/* ---------- How the crystal ball is marked (picked: violet edge) ---------- */
-.feat[data-crystal] .feat-score.is-typical { box-shadow: inset 0 0 0 2px rgb(167 139 250 / 80%), 0 0 0 3px rgb(167 139 250 / 22%); }
+/* How the crystal ball is marked: its violet "Full forecast" button (the
+   violet ring round the score tile went with the lines, 2026-12-13). */
 
 /* ---------- Arrows and dots (picked: arrows on the edges) ---------- */
 .feat { padding-inline: calc(var(--feat-pad) + 1.6rem); }
@@ -2351,8 +2236,8 @@ canvas[hidden] { display: none; }
 }
 
 /* ======================================================================
-   Round 11 (2026-11-28): the featured card. The layout itself (.fw-main,
-   .fw-rows) lives in style.css, shared with the Crystal ball tab. Here:
+   Round 11 (2026-11-28): the featured card. The layout itself (.fw-main)
+   lives in style.css, shared with the Crystal ball tab. Here:
    the buttons beside the name, violet "Full forecast" for a crystal ball,
    no lines between the parts.
    ====================================================================== */
@@ -2361,7 +2246,6 @@ canvas[hidden] { display: none; }
 .press.is-primary.is-crystal { --press-bg: #7c3aed; --press-ink: #fff; }
 .feat-main { padding-block: 0.2rem 0; }
 .feat .fw-main-score.feat-score { min-width: 0; }
-.feat-days .fw-rows { margin-top: 0.45rem; }
 @media (max-width: 640px) {
   .feat-head { grid-template-columns: auto minmax(0, 1fr); }
   .feat-actions { grid-column: 1 / -1; justify-content: flex-start; }
@@ -2389,8 +2273,8 @@ canvas[hidden] { display: none; }
 /* ======================================================================
    The phone (2026-11-30, the user's mobile pass of the front page). Below
    760 px the page is one column; these rules make it a phone page rather
-   than the desktop one squeezed: the card edge to edge, the rail on the
-   screen's edge, the strip in one row, the line's marks left and right.
+   than the desktop one squeezed: the card edge to edge, the strip in one
+   row, the line's marks left and right.
    ====================================================================== */
 
 /* The GitHub button: the logo beside its name, on every width. */
@@ -2413,17 +2297,6 @@ canvas[hidden] { display: none; }
   pointer-events: none;
 }
 
-/* A phone (2026-11-30): the parts that explain the site, folded under one
-   button below the events (overview.js, initPhoneLayout). */
-.home-main.is-folded > #how,
-.home-main.is-folded > #ahead,
-.home-main.is-folded > #furcasters,
-.home-main.is-folded > #run { display: none; }
-.home-more { display: grid; justify-items: center; padding-block: 1.6rem 2.4rem; }
-.home-more[hidden] { display: none; }
-.home-more-btn { display: inline-flex; align-items: center; gap: 0.45rem; max-width: 100%; text-align: center; }
-.home-more-btn svg { width: 1.2rem; height: 1.2rem; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-
 @media (max-width: 759px) {
   /* ---------- Scale ---------- */
   .hero-title { font-size: clamp(1.7rem, 7.8vw, 2.2rem); }
@@ -2431,16 +2304,9 @@ canvas[hidden] { display: none; }
   .hero-grid { gap: 1rem; padding-block: 0.9rem 0; }
   .hero-kicker { font-size: 0.72rem; letter-spacing: 0.14em; }
   .home-head h2 { font-size: clamp(1.35rem, 6.2vw, 1.6rem); }
-  /* The events follow the card at once: no cue to scroll on. */
-  .scroll-cue { display: none; }
-  .home-main > .trust { padding-block: 0.6rem 0; }
+  /* Room under the partners before the furcasters' band starts. */
+  .home-main > .trust { padding-block: 0.6rem 2rem; }
   .home-main > #events.home-part { padding-top: 1.6rem; }
-
-  /* ---------- The rail: on the screen's very edge, a little stronger ---------- */
-  .rail { left: env(safe-area-inset-left, 0px); width: 4px; }
-  .rail-seg { width: 4px; min-height: 0; border-radius: 0 3px 3px 0; background: color-mix(in srgb, var(--muted) 38%, transparent); }
-  .rail-seg-fill { border-radius: 0 3px 3px 0; box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 60%, transparent); }
-  .rail-item a { left: 6px; margin-left: 0; }
 
   /* ---------- The featured card: edge to edge, the arrows on top ---------- */
   .hero .feat {
@@ -2521,32 +2387,13 @@ canvas[hidden] { display: none; }
   /* The cat peeks out within the screen, its corners whole. */
   .run-cat { left: 46%; width: 50%; }
 
-  /* The fanned cards and the cat behind the globe stay inside the screen. */
-  .furcast, .run { overflow-x: clip; }
+  /* The cat behind the globe stays inside the screen (the cards: .furcast). */
+  .run { overflow-x: clip; }
 
   /* ---------- Open source: the project and its link, no set-up steps ---------- */
   .run-steps, .run-code, .run-howto { display: none; }
   .run-github-long { display: inline; }
   .run-github-short { display: none; }
-}
-
-/* ---------- The rail, top down (2026-11-30, the user) ----------
-   It read from the bottom up; now Start is at the top, each part's name
-   at the head of its stretch, and the colour runs down through the name
-   and on down the line, as the page is read. Desktop and phone alike. */
-.rail-list { flex-direction: column; }
-.rail-item { flex-direction: column; }
-.rail-seg-fill { top: 0; bottom: auto; }
-/* The name is turned (it reads upwards): "to top" in its own terms runs
-   down the screen. */
-.rail-item a span {
-  background: linear-gradient(to top, var(--ink-on) var(--tp, 0%), var(--ink-off) var(--tp, 0%));
-  -webkit-background-clip: text;
-  background-clip: text;
-}
-@media (max-width: 759px) {
-  .rail-item a { top: 0; bottom: auto; }
-  .rail-seg, .rail-seg-fill { border-radius: 0 3px 3px 0; }
 }
 
 /* ======================================================================
@@ -2565,7 +2412,6 @@ canvas[hidden] { display: none; }
 }
 .feat-side .feat-status.is-crystal { white-space: normal; overflow: visible; text-overflow: clip; }
 
-.fw-row-temps { justify-self: end; font-size: 0.9rem; font-weight: 800; color: var(--text-strong); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .feat-side .feat-status.is-crystal { color: var(--muted); font-weight: 600; }
 
 /* ======================================================================
@@ -2667,26 +2513,10 @@ canvas[hidden] { display: none; }
 .ahead-marks li[data-day='beyond'] { max-width: min(21rem, 40vw); }
 
 /* ======================================================================
-   UI pass (2026-11-30, branch ui): the open-source part, condensed. The
-   question, two buttons, four short facts.
+   UI pass (2026-11-30, branch ui): the part for organisers, condensed:
+   the question and two buttons (the four facts went 2026-12-13).
    ====================================================================== */
-.run-facts {
-  list-style: none;
-  margin: 1.6rem 0 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.9rem 1.6rem;
-  max-width: 38rem;
-}
-.run-facts li { display: grid; gap: 0.15rem; padding-left: 0.8rem; border-left: 3px solid var(--accent); }
-.run-facts b { font-size: 1rem; color: var(--text-strong); }
-.run-facts span { font-size: 0.88rem; line-height: 1.4; color: var(--muted); }
 .run .run-cta { margin-top: 1.2rem; }
-@media (max-width: 520px) {
-  .run-facts { grid-template-columns: minmax(0, 1fr); }
-}
-.run-facts li { align-content: start; }
 /* One column: room above the globe for the cat peeking over it. */
 @media (max-width: 899px) { .run-grid > .run-globe { margin-top: 4.5rem; } }
 .feat-side.is-foot .feat-status.is-crystal { flex: 1 1 auto; min-width: 0; }
@@ -2700,12 +2530,15 @@ canvas[hidden] { display: none; }
   .feat-slide { grid-template-rows: auto minmax(0, 1fr) auto; align-content: stretch; }
   /* The button and the countdown under it, or only the button: as tall. */
   .feat-head { min-height: 4.2rem; }
-  .feat .fw-main.has-days { grid-template-columns: 10rem 7.4rem minmax(0, 1fr); min-height: 17.4rem; }
+  .feat .fw-main.has-days { grid-template-columns: 10rem 7.4rem minmax(0, 1fr); min-height: 15rem; }
   .feat .fw-main > .fw-main-days { align-self: stretch; display: grid; grid-template-rows: auto minmax(0, 1fr); }
-  .feat .fw-main > .fw-main-days > .fw-panel { grid-row: 1 / -1; }
-  .feat-days .fw-rows { grid-auto-rows: minmax(0, 1fr); }
-  .feat .fw-row { grid-template-columns: 4.6rem 2.1rem minmax(3rem, 1fr) 4.1rem minmax(5.5rem, 7.4rem); gap: 0.6rem; }
-  .feat-timeline { height: 13rem; }
+  /* The crystal ball's panel and the con's day tiles take both rows: they
+     reach from the top of the score tile to its foot. */
+  .feat .fw-main > .fw-main-days > :is(.fw-panel, .con-days) { grid-row: 1 / -1; }
+  /* A short event's hours take the height left under their heading, as
+     the day tiles do. (A fixed 13rem made that one slide the tallest, and
+     the card keeps the tallest slide's height for all of them.) */
+  .feat-timeline { height: auto; min-height: 8rem; }
 }
 /* A narrower window: the days under the other two, over the whole width. */
 @media (min-width: 760px) and (max-width: 1260px) {
@@ -2714,23 +2547,10 @@ canvas[hidden] { display: none; }
     grid-template-areas: 'score facts' 'days days';
     min-height: 0;
   }
-  .feat .fw-main > .fw-main-days { min-height: 15.5rem; }
 }
-.feat .fw-row-sky { font-size: 1.7rem; }
-.feat .fw-row .fw-row-bar { height: 1.05rem; }
 
-/* More than 30 days ahead: the climate's orange. */
+/* More than 30 days ahead: the climate's orange on the button. */
 .press.is-primary.is-climate { --press-bg: #ea580c; --press-ink: #fff; }
-.feat[data-climate] .feat-score.is-typical { box-shadow: inset 0 0 0 2px rgb(249 115 22 / 85%), 0 0 0 3px rgb(249 115 22 / 20%); }
-@media (max-width: 759px) {
-  .feat .fw-row { grid-template-columns: 2.5rem 1.9rem minmax(2rem, 1fr) 3.9rem 4.1rem; gap: 0.35rem; }
-  .feat .fw-row-sky { font-size: 1.5rem; }
-}
-/* Three parts side by side with little room: the index bar first, the
-   temperatures as numbers. */
-@media (min-width: 1261px) and (max-width: 1400px) {
-  .feat .fw-row { grid-template-columns: 4.4rem 2rem minmax(4rem, 1fr) 4rem 3.9rem; gap: 0.5rem; }
-}
 @media (min-width: 1261px) { .feat .fw-sky.is-typical .fw-sky-rain { font-size: 1.12rem; } }
 
 /* ======================================================================
@@ -2741,14 +2561,13 @@ canvas[hidden] { display: none; }
    the shared style.css draws inside the card. */
 .home .hero *, .home .home-main * { text-transform: none; }
 
-/* Night: areas part by a slightly different surface, not by a line. */
-:root:not([data-theme='light']) .home .card { border-color: transparent; box-shadow: none; }
-:root:not([data-theme='light']) .home .fw-row { border-color: transparent; }
+/* Night: no shadow under the cards either; the step in tone is enough.
+   By day the soft shadow stays, it helps the pale card off the pale sky. */
+:root:not([data-theme='light']) .home .card { box-shadow: none; }
 
 /* ---------- First screen: the line, then the card, centred ----------
    One column; the whole first screen is the line and the card, the rest
-   comes after a scroll. "Everything (before)" in the A/B keeps the old
-   hero with the partners on the first screen. */
+   (the partners first) comes after a scroll. */
 .home .hero-grid { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 0.9rem; }
 .home .hero-intro { text-align: center; }
 .home .hero-title {
@@ -2759,8 +2578,8 @@ canvas[hidden] { display: none; }
 }
 .home .hero .feat { width: min(100%, 1180px); }
 @media (min-width: 1000px) and (min-height: 560px) {
-  :root:not([data-ab-front-below='all']) .home .hero { min-height: 0; }
-  :root:not([data-ab-front-below='all']) .home .hero-grid {
+  .home .hero { min-height: 0; }
+  .home .hero-grid {
     min-height: calc(100svh - var(--topbar-h, 3.6rem));
     margin: 0;
     padding-block: 1rem 2.5rem;
@@ -2771,14 +2590,43 @@ canvas[hidden] { display: none; }
   .home .hero-title { font-size: 1.2rem; }
 }
 
-/* ---------- The con's days (overview.js, conDays) ---------- */
-.con-days { display: grid; gap: 0.5rem; margin-top: 0.2rem; }
+/* ---------- The con's days (overview.js, conDays) ----------
+   A row of day tiles (settled 2026-12-13): weekday, sky, high and low,
+   and the day's index as a coloured chip; today a stronger tile. The
+   list grows to the height it is given, so a tall card has tall tiles,
+   not empty room under short ones. */
+.con-days { display: flex; flex-direction: column; gap: 0.5rem; }
 .con-days-lead { margin: 0; font-size: 0.9rem; font-weight: 700; color: var(--muted); }
-.con-days-list { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.4rem; }
-.con-day { display: grid; justify-items: center; align-content: start; gap: 0.25rem; text-align: center; min-width: 0; }
+.con-days-list {
+  flex: 1 1 auto;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.4rem;
+}
+/* Name at the top, the index at the foot, the sky and the temperatures
+   together in the middle: a taller tile only puts more air round them. */
+.con-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0.6rem 0.3rem 0.65rem;
+  border-radius: var(--radius-small);
+  background: var(--inset);
+  text-align: center;
+}
+.con-day.is-today { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.con-day.is-today .con-day-name { color: var(--text-strong); }
+.con-day.is-over { opacity: 0.45; }
+.con-day.is-blank .con-day-name { color: var(--muted); }
 .con-day-name { font-size: 0.85rem; font-weight: 700; color: var(--text); white-space: nowrap; }
-.con-day-sky { font-size: 1.7rem; line-height: 1; min-height: 1.7rem; }
-.con-day-temp { display: flex; gap: 0.3rem; align-items: baseline; min-height: 1.2rem; font-variant-numeric: tabular-nums; }
+.con-day-sky { margin-top: auto; font-size: 1.7rem; line-height: 1; min-height: 1.7rem; }
+.con-day-temp { display: flex; gap: 0.3rem; align-items: baseline; min-height: 1.2rem; margin-bottom: auto; font-variant-numeric: tabular-nums; }
 .con-day-temp b { color: var(--text-strong); font-size: 0.95rem; }
 .con-day-temp small { color: var(--muted); font-size: 0.82rem; }
 .con-day-suit {
@@ -2792,55 +2640,28 @@ canvas[hidden] { display: none; }
   background: var(--c, var(--surface-2));
   color: var(--c-ink, var(--muted));
 }
-.con-day.is-over { opacity: 0.45; }
-.con-day.is-blank .con-day-name { color: var(--muted); }
-
-/* Tiles: each day a soft tile; today a stronger one. */
-.con-days.is-tiles .con-day { padding: 0.6rem 0.3rem 0.65rem; border-radius: var(--radius-small); background: var(--inset); }
-.con-days.is-tiles .con-day.is-today { background: color-mix(in srgb, var(--accent) 22%, transparent); }
-.con-days.is-tiles .con-day.is-today .con-day-name { color: var(--text-strong); }
-
-/* Bar: one thin coloured bar across the con, the days named under it. */
-.con-days.is-bar .con-days-list { gap: 2px; }
-.con-days.is-bar .con-day { gap: 0.3rem; }
-.con-days.is-bar .con-day-suit {
-  justify-self: stretch;
-  min-width: 0;
-  height: 0.55rem;
-  padding: 0;
-  border-radius: 0;
-  font-size: 0;
+/* Beside the score tile there is height to spare: a larger sky and
+   numbers, so the tiles read from across the room like the score does. */
+@media (min-width: 760px) {
+  .feat .con-day { padding-block: 0.8rem 0.9rem; }
+  .feat .con-day-name { font-size: 0.95rem; }
+  .feat .con-day-sky { font-size: 2.4rem; min-height: 2.4rem; }
+  .feat .con-day-temp b { font-size: 1.1rem; }
+  .feat .con-day-temp small { font-size: 0.9rem; }
+  .feat .con-day-suit { min-width: 3rem; font-size: 0.9rem; padding-block: 0.18rem; }
 }
-.con-days.is-bar .con-day:first-child .con-day-suit { border-radius: 999px 0 0 999px; }
-.con-days.is-bar .con-day:last-child .con-day-suit { border-radius: 0 999px 999px 0; }
-.con-days.is-bar .con-day.is-today .con-day-suit { box-shadow: 0 0 0 2px var(--text-strong); position: relative; z-index: 1; }
-.con-days.is-bar .con-day.is-today .con-day-name { color: var(--accent); }
-.con-days.is-bar .con-day-sky { font-size: 1.4rem; min-height: 1.4rem; }
 @media (max-width: 759px) {
   .con-days-list { gap: 0.25rem; }
+  .con-day { padding-inline: 0.1rem; }
   .con-day-name { font-size: 0.74rem; }
   .con-day-sky { font-size: 1.3rem; min-height: 1.3rem; }
   .con-day-temp { flex-direction: column; gap: 0; align-items: center; }
   .con-day-suit { min-width: 0; font-size: 0.74rem; padding-inline: 0.3rem; }
-  .con-days.is-tiles .con-day { padding-inline: 0.1rem; }
 }
 
-/* ---------- Below the fold (A/B front-below) ----------
-   short: the events and one short part for organisers.
-   more:  the partners and the furcasters too.
-   all:   the page as it was (the explaining parts on show). */
-:root[data-ab-front-below='short'] .home .trust,
-:root[data-ab-front-below='short'] .home #furcasters,
-:root:not([data-ab-front-below='all']) .home #how,
-:root:not([data-ab-front-below='all']) .home #ahead,
-:root:not([data-ab-front-below='all']) .home #home-more,
-:root:not([data-ab-front-below='all']) .home .scroll-cue,
-:root:not([data-ab-front-below='all']) .home .run-facts { display: none; }
-/* The phone folds the explaining parts under a button; with them gone
-   there is nothing left to fold. */
-:root[data-ab-front-below='short'] .home-main.is-folded > #run,
-:root[data-ab-front-below='more'] .home-main.is-folded > #run,
-:root[data-ab-front-below='more'] .home-main.is-folded > #furcasters { display: block; }
-:root:not([data-ab-front-below='all']) .home .home-part { min-height: 0; }
-:root:not([data-ab-front-below='all']) .home #events { padding-top: 2rem; }
-:root:not([data-ab-front-below='all']) .home #run { padding-block: 3rem 4rem; }
+/* ---------- Below the first screen (settled 2026-12-13) ----------
+   The partners, the events, the furcasters and the part for organisers,
+   each as tall as its content: no part needs a screen of its own now. */
+.home .home-part { min-height: 0; }
+.home #events { padding-top: 2rem; }
+.home #run { padding-block: 3rem 4rem; }

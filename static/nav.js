@@ -82,8 +82,9 @@
           byKind(events)
         ),
       },
-      // The front page hides "How it works" and the furcasters by default now
-      // (A/B front-below), so both point at the guide, where they always show.
+      // "How it works" lives on the guide only (the front page's part is off
+      // since 2026-12-13). The furcasters are explained there too; the front
+      // page only shows their cards.
       { key: 'how', label: S('how'), href: `/guide#${guideLang()}-how`, current: false },
       { key: 'furcasters', label: S('furcasters'), href: `/guide#${guideLang()}-furcasters` },
       { key: 'climate', label: S('climate'), href: '/climate', climate: true, current: path === '/climate' },

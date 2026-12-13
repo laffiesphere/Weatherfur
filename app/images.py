@@ -30,8 +30,32 @@ KINDS: Dict[str, Tuple[Tuple[int, int], int]] = {
 }
 
 
+#: kind -> the smallest picture taken, (width, height) in pixels (2026-12-13).
+#: A cover is stretched across the whole width of its page, so a small one
+#: comes out blurred: IberconTest's 532 x 375 photo did on a 1920 px screen.
+#: 1600 px across stays sharp on a full HD screen (shown at most 1.2 times
+#: its size); 400 px high is enough for the strip the page crops it to.
+MIN_SIZE: Dict[str, Tuple[int, int]] = {
+    "cover": (1600, 400),
+}
+
+
 class ImageError(ValueError):
     pass
+
+
+def too_small(kind: str, width: int, height: int) -> Optional[str]:
+    """Why a picture of this size is too small for its kind, or None if it is
+    big enough. Shared by the upload (below) and the admin's list of pictures."""
+    if kind not in MIN_SIZE:
+        return None
+    least_w, least_h = MIN_SIZE[kind]
+    if width >= least_w and height >= least_h:
+        return None
+    return (
+        f"This picture is {width} x {height} pixels. A {kind} needs at least "
+        f"{least_w} x {least_h}, or it looks blurred across the page."
+    )
 
 
 def convert(
@@ -67,6 +91,11 @@ def convert(
             raise ImageError(f"Not a {' or '.join(allowed)} picture") from exc
         raise ImageError("Not a picture this server can read: use JPEG, PNG, WebP or GIF (not HEIC)") from exc
     image = ImageOps.exif_transpose(image)
+    # Checked after turning it upright: a phone's portrait photo is stored
+    # sideways, and its width is only known once it stands the right way.
+    small = too_small(kind, image.width, image.height)
+    if small:
+        raise ImageError(small)
     has_alpha = image.mode in ("RGBA", "LA") or (image.mode == "P" and "transparency" in image.info)
     image = image.convert("RGBA" if has_alpha else "RGB")
     image.thumbnail(box, Image.Resampling.LANCZOS)

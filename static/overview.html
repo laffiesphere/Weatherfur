@@ -55,8 +55,8 @@
   </div>
 </header>
 
-<!-- Day or night (static/theme.js): the sun by day, the moon at night, high
-     in the top left under the menu; its rays turn as the page scrolls. -->
+<!-- Day or night (static/theme.js): the sun by day, the moon at night, on
+     the right under the top bar; its rays turn as the page scrolls. -->
 <button type="button" class="sky" id="theme-toggle" aria-label="Switch to day" aria-pressed="true">
   <span class="sky-sun" aria-hidden="true">
     <i class="sun-rays"></i><i class="sun-rays is-fine"></i>
@@ -65,15 +65,10 @@
   <span class="sky-moon" aria-hidden="true"><i class="moon-disc"></i></span>
 </button>
 
-<!-- Where you are on the page: the parts' names, reading upwards, bottom
-     left, the one on screen lit (overview.js, initRail). -->
-<nav class="rail" id="rail" aria-label="Parts of this page"></nav>
-
 <!-- ======================================================= first part
-     One 16:9 screen: the headline and one sentence beside the biggest
-     current convention's weather, then the partners, half-way between that
-     and the cue that more is below. Scrolling glides from part to part. -->
-<section class="hero" id="top" data-rail="rail.top" aria-labelledby="hero-title">
+     One 16:9 screen: one line and the biggest current convention's weather,
+     centred; the partners follow below it. -->
+<section class="hero" id="top" aria-labelledby="hero-title">
   <div class="hero-grid">
     <!-- Clean round (2026-12-13): one short line right above the card; the
          card says the rest. The lead sentence is no longer shown. -->
@@ -94,29 +89,16 @@
       <ul class="trust-track" id="trust-track"></ul>
     </div>
   </div>
-  <a class="scroll-cue" id="scroll-cue" href="#how">
-    <span data-i18n="home.navHow">How it works</span>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg>
-  </a>
 </section>
 
 <main class="home-main" id="explore">
-  <!-- A phone (2026-11-30): the forecast, every con and event, the partners,
-       then this; what explains the site unfolds from here (overview.js,
-       initPhoneLayout). Hidden on wider screens. -->
-  <div class="home-more" id="home-more" hidden>
-    <button type="button" class="press is-big home-more-btn" id="home-more-btn" aria-expanded="false" aria-controls="how">
-      <span data-i18n="home.moreTitle">How it works, furcasters and more</span>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg>
-    </button>
-  </div>
   <!-- ======================================================= events
        First after the forecast on every width (2026-11-30, the user): what
        most visitors came for. -->
   <!-- One heading, then the list beside a still map: every event a row --
        conventions first -- with its days, each day's index and its chance of
        rain. A city on the map opens its event. -->
-  <section class="home-section home-part" id="events" data-reveal data-rail="rail.events" aria-labelledby="events-title">
+  <section class="home-section home-part" id="events" data-reveal aria-labelledby="events-title">
     <h2 class="events-title" id="events-title" data-i18n="home.eventsTitle">Conventions and events</h2>
     <div class="events-grid">
       <div class="events-lists">
@@ -145,8 +127,10 @@
 
   <!-- ======================================================= how it works
        Two open blocks, no boxes: the score and what goes into it, then the
-       same weather for three outfits. -->
-  <section class="home-section home-part how" id="how" data-reveal data-rail="rail.how" aria-labelledby="how-title">
+       same weather for three outfits.
+       Off since 2026-12-13 (A/B front-below settled on "more"): the menu's
+       "How it works" leads to /guide. Kept, hidden, until its code goes. -->
+  <section class="home-section home-part how" id="how" hidden data-reveal aria-labelledby="how-title">
     <header class="home-head how-head">
       <div>
         <p class="hero-kicker" data-i18n="home.howKicker">How it works</p>
@@ -210,8 +194,9 @@
      the forecast's skill at each lead time (2026-11-29), until on the day
      it fills the screen and becomes the ground of the next part
      (overview.js, initAhead).
-     Without motion: the whole line, standing still. -->
-  <section class="ahead" id="ahead" data-rail="rail.ahead" aria-labelledby="ahead-title">
+     Without motion: the whole line, standing still.
+     Off since 2026-12-13, like "How it works" above. -->
+  <section class="ahead" id="ahead" hidden aria-labelledby="ahead-title">
     <!-- UI pass (2026-11-30, branch ui; the user: "very hard to understand at
          first"): before the scrolling line, say plainly what it is (a
          timeline of how far ahead weather can be known, forecastability as a
@@ -270,9 +255,9 @@
   </section>
 
   <!-- ======================================================= furcasters
-     On the colour the line filled the screen with. The con's own weather
-     volunteers; the cards are samples until real ones (and their art) come. -->
-  <section class="furcast" id="furcasters" data-rail="rail.furcasters" aria-labelledby="furcast-title">
+     A band of colour across the window. The con's own weather volunteers;
+     the cards are samples until real ones (and their art) come. -->
+  <section class="furcast" id="furcasters" aria-labelledby="furcast-title">
     <div class="furcast-inner home-part" data-reveal>
       <div class="furcast-text">
         <header class="furcast-head">
@@ -306,16 +291,14 @@
   </section>
 
   <!-- ======================================================= run your own
-       Open source: any con can have its own, anywhere in the world. A globe
-       turning slowly beside the words (overview.js, initGlobe). -->
-  <section class="home-section home-part run" id="run" data-reveal data-rail="rail.run" aria-labelledby="run-title">
+       For organisers: any con can have its own, anywhere in the world. A
+       globe turning slowly beside the words (overview.js, initWorld). -->
+  <section class="home-section home-part run" id="run" data-reveal aria-labelledby="run-title">
     <div class="run-grid">
       <div class="run-text">
-        <!-- UI pass (2026-11-30, branch ui; the user: too much info): the
-             question first, then only the four things that matter (free, the
-             kiosk, instances and the hub, Docker) and the code on GitHub. The
-             self-hosting walk-through lives on /guide#en-selfhost. -->
-        <p class="hero-kicker" data-i18n="home.runKicker">Open source</p>
+        <!-- The question and two ways on (clean round 2026-12-13: no small
+             heading over it, no list of facts). The self-hosting
+             walk-through lives on /guide#en-selfhost. -->
         <h2 id="run-title" data-i18n="home.runTitle">Want forecasts for your location?</h2>
         <p class="run-lead" data-i18n="home.runLead"></p>
         <div class="run-cta">
@@ -325,12 +308,6 @@
             <span data-i18n="home.runCodeLook">Look at the code</span>
           </a>
         </div>
-        <ul class="run-facts">
-          <li><b data-i18n="home.runFact1">Free</b><span data-i18n="home.runFact1Text"></span></li>
-          <li><b data-i18n="home.runFact2">Info kiosk</b><span data-i18n="home.runFact2Text"></span></li>
-          <li><b data-i18n="home.runFact3">Instances and the hub</b><span data-i18n="home.runFact3Text"></span></li>
-          <li><b data-i18n="home.runFact4">Docker</b><span data-i18n="home.runFact4Text"></span></li>
-        </ul>
       </div>
       <div class="run-globe" id="run-globe" aria-hidden="true">
         <!-- A cat licks the globe round, from behind its top right: the

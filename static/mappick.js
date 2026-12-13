@@ -61,10 +61,48 @@
   /* Folded sections (2026-12-07, the user): the models and each group of
      parameters open from their row, the whole row a button, all closed at
      first. The row says what is chosen in it, so nothing needs opening just
-     to see that. What is open stays open while the page is (a pick redraws
-     the column), per picker. */
+     to see that. Which section is open is kept per picker, because a pick
+     redraws the column.
+
+     Clean round 2026-12-13 (the owner: "the selection never collapses"):
+     the sections behave like menus now. One is open at a time, and they all
+     close after a choice, on a click outside the picker and on Escape. */
   const OPEN = new WeakMap(); // host -> Set of open section keys
+  const HOSTS = new Set(); // every picker on the page, for closing from outside
   let sections = 0;
+
+  function setOpen(wrap, yes) {
+    wrap.classList.toggle('is-open', yes);
+    const head = wrap.querySelector('.mp-sec-head');
+    const body = wrap.querySelector('.mp-sec-body');
+    if (head) head.setAttribute('aria-expanded', String(yes));
+    if (body) body.hidden = !yes;
+  }
+
+  function closeAll(host) {
+    const open = OPEN.get(host);
+    if (open) open.clear();
+    for (const wrap of host.querySelectorAll('.mp-sec.is-open')) setOpen(wrap, false);
+  }
+
+  /** Once per page: a click outside a picker, or Escape, closes it. */
+  function listenOutside() {
+    if (HOSTS.size) return;
+    document.addEventListener('click', (event) => {
+      for (const host of HOSTS) if (!host.contains(event.target)) closeAll(host);
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      for (const host of HOSTS) {
+        const head = host.querySelector('.mp-sec.is-open .mp-sec-head');
+        if (!head) continue;
+        // Back to the row that was open, so the keyboard is not lost.
+        const inside = host.contains(document.activeElement);
+        closeAll(host);
+        if (inside) head.focus();
+      }
+    });
+  }
 
   const CHEVRON = '<svg class="mp-sec-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 7.5 6 4 9.5"/></svg>';
 
@@ -84,11 +122,11 @@
     body.hidden = !isOpen;
     head.addEventListener('click', () => {
       const opening = !open.has(key);
-      if (opening) open.add(key);
-      else open.delete(key);
-      wrap.classList.toggle('is-open', opening);
-      head.setAttribute('aria-expanded', String(opening));
-      body.hidden = !opening;
+      closeAll(host); // one section at a time, like a menu
+      if (opening) {
+        open.add(key);
+        setOpen(wrap, true);
+      }
     });
     wrap.append(head, body);
     return wrap;
@@ -126,6 +164,13 @@
   function render(host, state, on, words, extra) {
     if (!host) return;
     if (!OPEN.has(host)) OPEN.set(host, new Set());
+    listenOutside();
+    HOSTS.add(host);
+    // A choice closes the sections before the page redraws the column.
+    const choose = (pick) => pick && (() => {
+      closeAll(host);
+      pick();
+    });
     host.innerHTML = '';
     host.classList.add('mp', 'mp-side');
     // The card lays the column out beside the map (style.css .mp-has-side).
@@ -163,7 +208,7 @@
         cls += ' is-other';
       }
       if (!free && current && m.id === current.id) cls += ' active';
-      const node = button(cls, name, title, pick);
+      const node = button(cls, name, title, choose(pick));
       node.dataset.model = m.id;
       if (cls.indexOf('active') >= 0) node.setAttribute('aria-pressed', 'true');
       grid.append(node);
@@ -201,7 +246,7 @@
         g.now = k.label;
       }
       if (k.desk) cls += ' is-desk-only';
-      const node = button(cls, k.label, title, pick);
+      const node = button(cls, k.label, title, choose(pick));
       node.dataset.param = k.key;
       node.setAttribute('aria-pressed', String(k.key === state.kind));
       g.list.append(node);

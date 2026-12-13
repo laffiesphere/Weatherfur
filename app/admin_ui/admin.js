@@ -1018,11 +1018,28 @@
     const line = box.querySelector('.pic-info');
     if (info) line.textContent = `${info.width} x ${info.height} pixels`;
     else line.textContent = '';
+    if (kind === 'cover' && url) warnIfSmall(img, line);
     if (kind === 'cover') {
       $('cover-extra').hidden = !url;
       $('focus-side').hidden = !url;
       showFocus();
     }
+  }
+
+  /* Covers uploaded before 2026-12-13 had no minimum size (app/images.py
+     MIN_SIZE now says 1600 x 400). The event page leaves such a cover out
+     rather than show it blurred, so say why here, once the photo has loaded
+     and its real size is known. */
+  const COVER_MIN = { width: 1600, height: 400 };
+
+  function warnIfSmall(img, line) {
+    const check = () => {
+      if (img.naturalWidth >= COVER_MIN.width && img.naturalHeight >= COVER_MIN.height) return;
+      line.textContent = `Too small (${img.naturalWidth} x ${img.naturalHeight} pixels): `
+        + `the page needs at least ${COVER_MIN.width} x ${COVER_MIN.height} and hides this one. Upload a bigger photo.`;
+    };
+    if (img.complete && img.naturalWidth) check();
+    else img.addEventListener('load', check, { once: true });
   }
 
   async function upload(kind, file) {

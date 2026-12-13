@@ -45,34 +45,38 @@ window.FW_AB = (function () {
   // Settled 2026-11-29: "How it works" from the example day, the "Two
   // weeks ahead" strip kept as the bowtie with the climate in orange
   // before the crystal ball.
+  // Settled 2026-12-13 (clean round 1, words): tone = furry, the 404 says
+  // "This page wandered off to the headless lounge." (notfound.js);
+  // tagline = plain, the guide keeps "For organisers, and every number on
+  // the site in plain words." (guide.html, the suit/ask lines left guide.js).
+  // Settled 2026-12-13 (clean round 1, design + front page): edges = tone,
+  // boxes part by a step in surface tone, no lines, by night and by day
+  // (theme.css); front-days = tiles, the con's days as a row of day tiles
+  // (overview.js conDays, home.css); front-below = more, under the forecast
+  // the partners, the events, the furcasters and the organisers' part.
+  // Settled 2026-12-13 (clean round 1, event page, easy.css): ev-controls =
+  // two, one row over the page with the suit and the view switch (the tabs
+  // became the menu beside the page); ev-time = days, the simple view shows
+  // the days, not the hour row; ev-maps = off, no small maps in the simple
+  // view; ev-details = pair, "Simple | Details" as two buttons.
+  // Settled 2026-12-13 (clean round 2, event page, easy.css): ev-menu = list,
+  // on a wide screen the event's menu is a column with each icon beside its
+  // label (the slim rail with the icon over it went).
   const EXPERIMENTS = [
-    // Clean round 2026-12-13 (theme.css): in the night, are boxes told apart
-    // by a step in tone only, or by the old thin light edge as well?
-    { key: 'edges', group: 'Design', label: 'Night: box edges',
-      options: [['tone', 'Tone step, no lines'], ['lines', 'Thin lines (old)']] },
-    // Event page, simple view (clean round 2026-12-13, docs/CLEAN-ROUND.md).
-    // '/e/*' matches every event. Read by easy.css only.
-    { key: 'ev-controls', group: 'Event page', label: 'Simple view controls', pages: ['/e/*'],
-      options: [['two', 'Suit + Details'], ['tabs', 'Suit + Details + tabs']] },
-    { key: 'ev-time', group: 'Event page', label: 'Simple view: time', pages: ['/e/*'],
-      options: [['days', 'Day list'], ['hours', 'Hour row'], ['both', 'Both']] },
-    { key: 'ev-maps', group: 'Event page', label: 'Simple view: small maps', pages: ['/e/*'],
-      options: [['off', 'Hidden'], ['on', 'Shown']] },
-    { key: 'ev-details', group: 'Event page', label: 'Details control', pages: ['/e/*'],
-      options: [['toggle', 'One button'], ['pair', 'Simple | Details']] },
-    // Copy round 2026-12-13 (docs/COPY-AUDIT.md): taste calls on words.
-    // The guide's line under its title (guide.js reads it).
-    { key: 'tagline', group: 'Words', label: 'Tagline', pages: ['/guide'],
-      options: [['plain', 'For organisers + numbers'], ['suit', 'In suit or out'], ['ask', 'Can I go out in this?']] },
-    // How furry the 404 talks (notfound.js reads it).
-    { key: 'tone', group: 'Words', label: 'Tone', options: [['plain', 'Plain'], ['furry', 'A little furry']] },
-    // Clean round 2026-12-13, front page (overview.js conDays, home.css).
-    // The con's days on the featured card.
-    { key: 'front-days', group: 'Front page', label: 'Con days', pages: ['/'],
-      options: [['tiles', 'Row of day tiles'], ['bar', 'Thin bar'], ['rows', 'Rows (before)']] },
-    // How much of the page sits below the forecast.
-    { key: 'front-below', group: 'Front page', label: 'Below the fold', pages: ['/'],
-      options: [['short', 'Events + organisers'], ['more', '+ partners, furcasters'], ['all', 'Everything (before)']] },
+    // Clean round 2026-12-13, climate page (climate.js, "the story"): the
+    // first screen's picture. "days": three grids of a hundred squares, one
+    // per day around the con, orange from 25 °C and red from 30 °C, then,
+    // now and soon. "stripes": the con's own warming stripes, big, with the
+    // average afternoon high under then, now and soon.
+    { key: 'cl-hero', group: 'Climate page', label: 'First picture', pages: ['/climate'],
+      options: [['days', '100-day grids'], ['stripes', 'Warming stripes']] },
+    // The same page, "In a suit": how strongly the risk is worded. "calm":
+    // "In a suit, heat is a health risk", "Heatstroke: call for help".
+    // "direct": "Heat in a suit can make you seriously ill", "Heatstroke is
+    // a medical emergency. It can kill.", "Heatstroke: call 112 or 911 now".
+    // The facts and advice are the same in both.
+    { key: 'cl-risk', group: 'Climate page', label: 'Risk wording', pages: ['/climate'],
+      options: [['calm', 'Calm'], ['direct', 'Direct']] },
   ];
   const PANEL_KEY = 'fw.ab';
   const root = document.documentElement;
