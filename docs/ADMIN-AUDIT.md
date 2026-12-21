@@ -134,9 +134,9 @@ See the end of this file, "After".
 
 - A sidebar at the left edge (a little narrower below 1500 px, a scrolling
   row on a phone): Events; Weather: Forecast models, Model maps, Stations;
-  People: Warnings, Furcasters, Fanart, Feedback; then System and (on a hub) Hub.
-  Counts beside Events, Warnings (on now or coming) and Fanart (waiting).
-  A/B `adm-nav`: the same entries as a tab row along the top instead (`?ab&adm-nav=top`).
+  People: Warnings, Furcasters, Mascot, Feedback; then System and (on a hub) Hub.
+  Counts beside Events, Warnings (on now or coming) and Mascot (waiting).
+  A/B `adm-nav` (a tab row along the top instead) settled 2026-12-13: the sidebar.
 - Each section is a page of its own: a title, one short line, the main action on the right.
 - The whole width beside the sidebar, no centred column (style.css gives every
   `<main>` the event page's 820 px; `.adm-main` lifts it). Grows with the window
@@ -153,8 +153,14 @@ See the end of this file, "After".
   before -> after; Test the connection and Changes folded.
 - Warnings (the furcasters' warnings) and Furcasters (their password, their
   desk) are two pages; your own password moved to System (with health and the hub listing).
-- Fanart: the fanart panel (`app/admin_ui/fanart.js`, its own file) mounted
-  as a section, with a link to the public page.
+- Mascot (the former Fanart): removed on 2026-12-20 with the public page /mascot;
+  its files are in `legacy/mascot-page/`.
+- System: the server's log (round 5, `app/logbuffer.py`, GET
+  `/admin/api/logs`): the newest 2000 lines in memory, DEBUG up for the
+  buffer while stdout and docker logs keep INFO up; secrets hidden before a
+  line is kept. Counts per level for the last 24 h (a click shows that level
+  and up), a minimum level, the part of the server (with its parents), a
+  search, newest first, follow live every 4 s; tracebacks folded.
 - Feedback: per event a bar of how happy people were (1 to 5) and the
   average, the old likes and dislikes counted in; what people wrote, with how happy they were.
   A switch "Share with the Weatherfur hub" (only totals of events with 5 or more

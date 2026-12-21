@@ -11,7 +11,7 @@
 
 .fsi-card .fsi-text {
   padding: 0.55rem 0.85rem 0.65rem;
-  border-radius: 14px;
+  border-radius: var(--radius);
   background: var(--card-solid);
   color: var(--text);
   border: 1px solid color-mix(in srgb, #000 18%, transparent);
@@ -69,7 +69,7 @@
 /* Measurements are the detailed view's. */
 .view-easy .now-switch, .no-forecast .now-switch, body[data-page='crystal'] .now-switch { display: none; }
 .now-switch, .view-pair { display: inline-flex; align-items: center; gap: 0.6rem; }
-.tool-k { font-size: 0.85rem; font-weight: 700; color: var(--muted); }
+.tool-k { font-size: 0.85rem; font-weight: var(--plain); color: var(--muted); }
 .ev-tools .suit-bar { margin: 0; flex-wrap: nowrap; gap: 0.35rem; }
 .ev-tools .suit-bar-k { display: none; }
 .ev-tools .press-group,
@@ -83,7 +83,7 @@
   padding: 3px;
   box-sizing: border-box;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--corner);
   background: color-mix(in srgb, var(--text) 8%, transparent);
   box-shadow: none;
 }
@@ -93,13 +93,13 @@
 .ev-tabrow .suit-bar .suit-presets button,
 .rg-bar .press-group > button {
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--corner);
   padding: 0 0.8rem;
   background: none;
   box-shadow: none;
   color: var(--muted);
   font-size: 0.85rem;
-  font-weight: 700;
+  font-weight: var(--plain);
   line-height: 1;
   white-space: nowrap;
 }
@@ -135,19 +135,19 @@
     padding: 3px;
     box-sizing: border-box;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--corner);
     background: color-mix(in srgb, var(--text) 8%, transparent);
     box-shadow: none;
   }
   .ev-tabrow .suit-bar .suit-presets button {
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--corner);
     padding: 0 0.8rem;
     background: none;
     box-shadow: none;
     color: var(--muted);
     font-size: 0.85rem;
-    font-weight: 700;
+    font-weight: var(--plain);
     line-height: 1;
     white-space: nowrap;
   }
@@ -183,8 +183,8 @@
 .page.is-easy .cond-icon { font-size: 4rem; }
 .page.is-easy .cond-rain:not([hidden]) {
   display: inline;
-  font-size: 1.7rem;
-  font-weight: 700;
+  font-size: 1.5rem;
+  font-weight: var(--bold);
   line-height: 1;
   color: var(--text-strong);
   white-space: nowrap;
@@ -218,7 +218,7 @@
   margin: 0;
   padding: 0.45rem 0.2rem 0.55rem;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: none;
   color: inherit;
   font: inherit;
@@ -230,23 +230,23 @@ button.easy-hour:focus-visible { outline: 2px solid var(--accent); outline-offse
 .easy-hour.is-selected { box-shadow: inset 0 0 0 2px var(--accent); }
 .easy-hour.is-new-day { margin-left: 0.5rem; }
 .easy-newday {
-  font-size: 0.7rem;
-  font-weight: 800;
+  font-size: 0.75rem;
+  font-weight: var(--bold);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--accent);
   line-height: 1;
 }
-.easy-when { font-size: 0.82rem; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
-.easy-sky { font-size: 2.7rem; line-height: 1; }
-.easy-temp { font-size: 1.2rem; font-weight: 700; line-height: 1; color: var(--text-strong); font-variant-numeric: tabular-nums; }
+.easy-when { font-size: 0.85rem; font-weight: var(--plain); color: var(--muted); font-variant-numeric: tabular-nums; }
+.easy-sky { font-size: 2.6rem; line-height: 1; }
+.easy-temp { font-size: 1.2rem; font-weight: var(--bold); line-height: 1; color: var(--text-strong); font-variant-numeric: tabular-nums; }
 
 /* How far along the row is, and that there is more of it. */
 .slide-bar {
   position: relative;
   height: 5px;
   margin: 0.7rem 0 0.2rem;
-  border-radius: 99px;
+  border-radius: var(--corner);
   background: color-mix(in srgb, var(--text) 12%, transparent);
   cursor: pointer;
 }
@@ -271,11 +271,11 @@ button.easy-hour:focus-visible { outline: 2px solid var(--accent); outline-offse
   display: inline-block;
   min-width: 2.7em;
   padding: 0.14rem 0.4rem;
-  border-radius: 8px;
+  border-radius: var(--radius-small);
   background: var(--c);
   color: var(--ink);
-  font-size: 1.05rem;
-  font-weight: 800;
+  font-size: 1rem;
+  font-weight: var(--bold);
   line-height: 1.25;
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -294,12 +294,12 @@ button.easy-hour:focus-visible { outline: 2px solid var(--accent); outline-offse
   padding: 0.75rem 1rem 0.9rem;
 }
 .easy-day .when { align-self: center; }
-.easy-day .when .name { font-size: 1.15rem; }
+.easy-day .when .name { font-size: 1.2rem; }
 .easy-parts { grid-area: parts; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .easy-part { display: grid; justify-items: center; gap: 0.1rem; min-width: 0; }
 .easy-part + .easy-part { border-left: 1px solid var(--glass-edge); }
-.easy-part-sky { font-size: 2.7rem; line-height: 1; min-height: 1.15em; display: grid; place-items: center; }
-.easy-part small { font-size: 0.74rem; color: var(--muted); }
+.easy-part-sky { font-size: 2.6rem; line-height: 1; min-height: 1.15em; display: grid; place-items: center; }
+.easy-part small { font-size: 0.75rem; color: var(--muted); }
 .easy-part.is-empty, .easy-part.is-over { opacity: 0.4; }
 .easy-day .easy-temps {
   grid-area: temps;
@@ -311,7 +311,7 @@ button.easy-hour:focus-visible { outline: 2px solid var(--accent); outline-offse
   font-variant-numeric: tabular-nums;
 }
 .easy-temps .hi { font-size: 1.5rem; line-height: 1.1; color: var(--text-strong); }
-.easy-temps .lo { font-size: 1.05rem; font-weight: 700; color: var(--muted); }
+.easy-temps .lo { font-size: 1rem; font-weight: var(--plain); color: var(--muted); }
 .easy-day .day-pill { margin-top: 0.65rem; height: 12px; }
 
 /* One column: the toolbar's right end is over the mascot, which keeps below it. */
@@ -320,17 +320,17 @@ button.easy-hour:focus-visible { outline: 2px solid var(--accent); outline-offse
   .easy-hour { flex-basis: 4.2rem; }
   .page.is-easy .cond-lead { justify-content: space-between; gap: 0.6rem 0.4rem; }
   .page.is-easy .cond-icon { font-size: 3.2rem; }
-  .page.is-easy .cond-temp { font-size: 2.2rem; }
-  .page.is-easy .cond-rain:not([hidden]) { font-size: 1.3rem; }
-  .easy-day .when .date { font-size: 0.62rem; letter-spacing: 0.02em; }
-  .easy-part .rain-chip { padding-inline: 0.3rem; font-size: 0.68rem; }
+  .page.is-easy .cond-temp { font-size: 2rem; }
+  .page.is-easy .cond-rain:not([hidden]) { font-size: 1.2rem; }
+  .easy-day .when .date { font-size: 0.75rem; letter-spacing: 0.02em; }
+  .easy-part .rain-chip { padding-inline: 0.3rem; font-size: 0.75rem; }
   .page.is-easy .cond-lead .source { margin: 0; }
   .easy-day { grid-template-columns: 4.7rem minmax(0, 1fr) 2.6rem; gap: 0 0.4rem; padding: 0.65rem 0.75rem 0.8rem; }
-  .easy-day .when .name { font-size: 0.86rem; }
-  .easy-part-sky { font-size: 2.1rem; }
-  .easy-part small { font-size: 0.6rem; }
+  .easy-day .when .name { font-size: 0.85rem; }
+  .easy-part-sky { font-size: 2rem; }
+  .easy-part small { font-size: 0.75rem; }
   .ev-jump .press { flex-basis: 8rem; padding-inline: 0.5rem; font-size: 0.85rem; }
-  .easy-temps .hi { font-size: 1.25rem; }
+  .easy-temps .hi { font-size: 1.2rem; }
   .easy-day .easy-temps { display: grid; justify-items: end; gap: 0; }
 }
 
@@ -342,7 +342,7 @@ button.easy-hour:focus-visible { outline: 2px solid var(--accent); outline-offse
   position: relative;
   display: block;
   overflow: hidden;
-  border-radius: 14px;
+  border-radius: var(--radius);
   border: 1px solid var(--glass-edge);
   background: var(--map-bg, var(--card-solid));
   color: var(--text-strong);
@@ -363,7 +363,7 @@ a.mini-map:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px
   align-items: baseline;
   gap: 0.45rem;
   padding: 0.15rem 0.6rem 0.2rem;
-  border-radius: 8px;
+  border-radius: var(--radius-small);
   background: var(--card-solid);
   font-size: 0.85rem;
 }
@@ -378,35 +378,35 @@ a.mini-map:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px
   align-items: center;
   gap: 0.05rem 0.45rem;
   padding: 0.12rem 0.45rem 0.16rem;
-  border-radius: 8px;
+  border-radius: var(--radius-small);
   border: 2px solid var(--c);
   background: var(--card-solid);
   color: var(--text-strong);
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: 0.75rem;
+  font-weight: var(--bold);
   line-height: 1.2;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.mini-station .ms-temp { font-size: 0.9rem; font-weight: 800; }
+.mini-station .ms-temp { font-size: 0.85rem; font-weight: var(--bold); }
 .mini-station .ms-wind { display: inline-flex; align-items: center; gap: 0.15rem; }
 .mini-station .ms-arrow { width: 0.8rem; height: 0.8rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-.mini-station .ms-dew, .mini-station .ms-rain { color: var(--muted); font-weight: 600; }
-.mini-station .ms-rain.is-wet { color: var(--link); font-weight: 800; }
+.mini-station .ms-dew, .mini-station .ms-rain { color: var(--muted); font-weight: var(--plain); }
+.mini-station .ms-rain.is-wet { color: var(--link); font-weight: var(--bold); }
 /* A lone card part keeps its column: dew under the temperature, rain under the wind. */
 .mini-station .ms-temp { grid-column: 1; }
 .mini-station .ms-wind { grid-column: 2; }
 .mini-station .ms-dew { grid-column: 1; }
 .mini-station .ms-rain { grid-column: 2; }
-.mini-maps-credit { margin: 0.4rem 0.2rem 0; font-size: 0.68rem; line-height: 1.35; color: var(--muted); }
+.mini-maps-credit { margin: 0.4rem 0.2rem 0; font-size: 0.75rem; line-height: 1.35; color: var(--muted); }
 
 /* ---------- Rain, the bluer the likelier (app.js, rainChip) ---------- */
 .rain-chip {
   padding: 0.12rem 0.42rem;
-  border-radius: 999px;
+  border-radius: var(--corner);
   background: var(--r, transparent);
   font-size: 0.75rem;
-  font-weight: 800;
+  font-weight: var(--bold);
   line-height: 1.25;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -431,9 +431,9 @@ a.mini-map:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px
 /* Phone: smaller switches. */
 @media (max-width: 759px) {
   .ev-tools { flex-wrap: nowrap; justify-content: space-between; gap: 0.4rem; }
-  .view-pair .press-group > button { padding-inline: 0.62rem; font-size: 0.8rem; }
+  .view-pair .press-group > button { padding-inline: 0.62rem; font-size: 0.85rem; }
   .tool-k { display: none; }
-  .ev-tools .press-group > button { padding-inline: 0.62rem; font-size: 0.8rem; }
+  .ev-tools .press-group > button { padding-inline: 0.62rem; font-size: 0.85rem; }
 }
 
 /* The badge is a tag; for a picked hour, a button back to now. */
@@ -443,7 +443,7 @@ button.source:not(:disabled):hover { filter: brightness(1.2); }
 button.source:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 button.source.is-measured { border: 1.5px solid transparent; }
 button.source.is-forecast { background: none; }
-button.source.is-picked::after { content: '✕'; margin-left: 0.1rem; font-weight: 800; opacity: 0.75; }
+button.source.is-picked::after { content: '✕'; margin-left: 0.1rem; font-weight: var(--bold); opacity: 0.75; }
 
 /* ---------- What the colours mean ---------- */
 .fsi-info { position: relative; display: inline-flex; }
@@ -468,11 +468,11 @@ button.source.is-picked::after { content: '✕'; margin-left: 0.1rem; font-weigh
   width: min(23rem, calc(100vw - 3rem));
   padding: 0.9rem 1rem;
   border: 1px solid var(--glass-edge);
-  border-radius: 14px;
+  border-radius: var(--radius);
   background: var(--card-solid);
   color: var(--text);
   box-shadow: 0 12px 40px rgb(0 0 0 / 45%);
-  font-size: 0.86rem;
+  font-size: 0.85rem;
   line-height: 1.4;
 }
 .fsi-info-card[hidden] { display: none; }
@@ -480,13 +480,13 @@ button.source.is-picked::after { content: '✕'; margin-left: 0.1rem; font-weigh
 .fsi-info-card p { margin: 0.35rem 0 0.6rem; }
 .fsi-info-card ul { list-style: none; margin: 0 0 0.6rem; padding: 0; display: grid; gap: 0.4rem; }
 .fsi-info-card li { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); gap: 0.6rem; align-items: start; }
-.fsi-info-band { border-radius: 7px; background: var(--c); color: var(--ink); font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
+.fsi-info-band { border-radius: var(--radius-small); background: var(--c); color: var(--ink); font-weight: var(--bold); text-align: center; font-variant-numeric: tabular-nums; }
 /* The legend is the card's last line: its card must not be cut off by it. */
 #forecast-card { overflow: visible; }
 @media (max-width: 759px) { .fsi-info { position: static; } .fsi-info-card { right: 1rem; left: 1rem; width: auto; bottom: 3rem; } #forecast-card { position: relative; } }
 .fsi-info-card.is-below { bottom: auto; top: calc(100% + 0.6rem); }
 .page.is-easy .cond-lead { gap: 0.5rem 0.9rem; }
-.page.is-easy .cond-lead .source { font-size: 0.76rem; padding-inline: 0.5rem; }
+.page.is-easy .cond-lead .source { font-size: 0.75rem; padding-inline: 0.5rem; }
 /* The open card over the days under it. */
 #forecast-card:has(.fsi-info-card:not([hidden])) { z-index: 5; }
 /* The outfit's figure: a row of its own under the switches. */
@@ -533,7 +533,7 @@ button.source.is-picked::after { content: '✕'; margin-left: 0.1rem; font-weigh
   height: 1.9rem;
   padding: 0;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--corner);
   background: none;
   color: var(--muted);
   cursor: pointer;
@@ -545,20 +545,20 @@ button.source.is-picked::after { content: '✕'; margin-left: 0.1rem; font-weigh
 }
 .feedback-votes { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
 .feedback[hidden] { display: none; }
-.feedback p { margin: 0; color: var(--muted); font-size: 0.92rem; }
-.feedback .feedback-q { color: var(--text-strong); font-weight: 700; }
+.feedback p { margin: 0; color: var(--muted); font-size: 0.85rem; }
+.feedback .feedback-q { color: var(--text-strong); font-weight: var(--bold); }
 .feedback .press svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .feedback .press[aria-pressed='true'] { --press-bg: var(--accent); --press-ink: var(--accent-ink); }
 .feedback form { width: min(100%, 30rem); display: grid; justify-items: start; gap: 0.5rem; }
 .feedback form[hidden] { display: none; }
-.feedback label { font-size: 0.92rem; font-weight: 700; }
+.feedback label { font-size: 0.85rem; font-weight: var(--bold); }
 .feedback textarea {
   width: 100%;
   min-height: 5rem;
   box-sizing: border-box;
   padding: 0.6rem 0.75rem;
   border: 1px solid var(--glass-edge);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--card-solid);
   color: var(--text);
   font: inherit;
@@ -601,11 +601,16 @@ body[data-page='radar'] .ev-tabrow, body[data-page='maps'] .ev-tabrow { display:
     gap: 2px;
     box-sizing: border-box;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--corner);
     background: color-mix(in srgb, var(--text) 8%, transparent);
   }
-  .ev-tabrow .suit-bar .suit-presets button { padding-inline: 0.65rem; font-size: 0.82rem; }
+  .ev-tabrow .suit-bar .suit-presets button { padding-inline: 0.65rem; font-size: 0.85rem; }
   .ev-tabrow:has(.suit-outfit-btn[aria-expanded='true']) .suit-bar { justify-content: flex-start; }
+  /* The detailed view too: the three suits in words beside the figure, not
+     the figure alone (2026-12-21); Simple | Details goes under them when the
+     row is too narrow. */
+  .ev-tabrow .suit-bar .suit-presets { display: inline-flex; }
+  .ev-tabrow { flex-wrap: wrap; row-gap: 0.4rem; }
 }
 
 /* ---------- What the simple view leaves out ---------- */
@@ -618,7 +623,7 @@ body[data-page='radar'] .ev-tabrow, body[data-page='maps'] .ev-tabrow { display:
 
 /* ---------- Tighter, to fit 16:9 ---------- */
 .view-easy .easy-day { padding: 0.55rem 1rem 0.65rem; }
-.view-easy .easy-part-sky { font-size: 2.2rem; }
+.view-easy .easy-part-sky { font-size: 2rem; }
 .view-easy .easy-day .day-pill { margin-top: 0.45rem; height: 8px; }
 .view-easy .days-card .days { gap: 0.45rem; }
 
@@ -634,11 +639,11 @@ body[data-page='radar'] .ev-tabrow, body[data-page='maps'] .ev-tabrow { display:
 
 /* The whole window, not a centred column (round 2, the owner: "use all the
    site"): the event page drops the column's width, the gutter is the only
-   margin. The top bar goes along, so its logo sits over the menu. */
+   margin. The top bar spans the window on every page (style.css, "Top bar",
+   2026-12-21), so its logo sits over the menu here too. */
 /* (The second selector outweighs overview.css, which widens the column
    while the event is on.) */
 .event-page, .event-page:has(.ev-cols.is-live) { --column: none; }
-.event-page .topbar-inner { max-width: none; }
 .ev-frame { margin-top: var(--space-2); }
 
 .ev-menu { display: flex; gap: var(--space-1); }
@@ -650,8 +655,8 @@ body[data-page='radar'] .ev-tabrow, body[data-page='maps'] .ev-tabrow { display:
   padding: 0.5rem 0.75rem;
   border-radius: var(--radius-small);
   color: var(--text);
-  font-size: 0.92rem;
-  font-weight: 600;
+  font-size: 0.85rem;
+  font-weight: var(--bold);
   line-height: 1.2;
   text-decoration: none;
   white-space: nowrap;
@@ -670,7 +675,7 @@ body[data-page='radar'] .ev-tabrow, body[data-page='maps'] .ev-tabrow { display:
 .ev-menu a:hover { background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text-strong); }
 .ev-menu a:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 /* The part on show: the card's tone behind it, its icon in the accent. */
-.ev-menu a.active { background: var(--surface-1); color: var(--text-strong); font-weight: 700; }
+.ev-menu a.active { background: var(--surface-1); color: var(--text-strong); font-weight: var(--bold); }
 .ev-menu a.active .ev-menu-icon { color: var(--accent); }
 /* Climate is orange wherever the site names it (style.css, .is-climate). */
 .ev-menu a.is-climate .ev-menu-icon { color: #fb923c; }
@@ -706,7 +711,7 @@ body[data-page='radar'] .ev-tabrow, body[data-page='maps'] .ev-tabrow { display:
   }
   .ev-menu {
     position: sticky;
-    top: 4.6rem; /* under the top bar */
+    top: calc(var(--topbar-h, 4.6rem) + 0.75rem); /* under the top bar (nav.js measures it) */
     flex-direction: column;
     gap: 0.15rem;
   }
@@ -718,8 +723,8 @@ body[data-page='radar'] .ev-tabrow, body[data-page='maps'] .ev-tabrow { display:
     grid-column: 2;
     margin-top: 0.1rem;
     color: var(--muted);
-    font-size: 0.74rem;
-    font-weight: 600;
+    font-size: 0.75rem;
+    font-weight: var(--plain);
   }
   /* The model maps used to leave the column for the window's width
      (style.css); the column is the window's width now. */
@@ -740,12 +745,12 @@ body[data-page='radar'] .ev-tabrow, body[data-page='maps'] .ev-tabrow { display:
     scrollbar-width: none;
   }
   .ev-menu::-webkit-scrollbar { display: none; }
-  .ev-menu a { flex: none; border-radius: 999px; }
+  .ev-menu a { flex: none; border-radius: var(--corner); }
   #ev-menu-climate, #ev-menu-climate[hidden] + #display-link { margin-left: var(--space-3); }
 }
 @media (max-width: 759px) {
   .ev-menu { gap: 0; }
-  .ev-menu a { column-gap: 0.4rem; padding: 0.4rem 0.7rem; font-size: 0.86rem; }
+  .ev-menu a { column-gap: 0.4rem; padding: 0.4rem 0.7rem; font-size: 0.85rem; }
   .ev-menu-icon { width: 1.1rem; height: 1.1rem; }
 }
 
@@ -787,7 +792,6 @@ body[data-page='radar'] .ev-tabrow, body[data-page='maps'] .ev-tabrow { display:
     display: flex;
     flex-direction: column;
   }
-  .view-easy .ev-cols.is-live #bring-card { flex: none; margin-top: var(--space-4); }
   /* The number on top, the band's words under it over the full width (beside
      it they had too little room next to the mascot), centred in the height
      the card has. */
@@ -854,8 +858,8 @@ body[data-page='radar'] .ev-tabrow, body[data-page='maps'] .ev-tabrow { display:
 
 /* "13 Dec · day 1", "Sun": as written, not shouted. */
 .day .when .date, .easy-newday { text-transform: none; letter-spacing: 0; }
-.day .when .date { font-weight: 700; font-size: 0.76rem; }
-.easy-newday { font-size: 0.78rem; }
+.day .when .date { font-weight: var(--bold); font-size: 0.75rem; }
+.easy-newday { font-size: 0.85rem; }
 /* Morning, afternoon, evening: space between them, no rules. */
 .easy-part + .easy-part { border-left: 0; }
 /* The band's words on the score colour: its own tone is the edge. */
@@ -882,8 +886,8 @@ a.mini-map:hover { border: 0; box-shadow: 0 0 0 2px var(--accent); }
     grid-column: 2;
     margin-top: 0.1rem;
     color: var(--muted);
-    font-size: 0.74rem;
-    font-weight: 600;
+    font-size: 0.75rem;
+    font-weight: var(--plain);
   }
 }
 
@@ -895,12 +899,12 @@ a.mini-map:hover { border: 0; box-shadow: 0 0 0 2px var(--accent); }
   margin-left: auto;
   padding: 0.35rem 0.8rem;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--corner);
   background: var(--surface-1);
   color: var(--text-strong);
   font: inherit;
-  font-size: 0.86rem;
-  font-weight: 600;
+  font-size: 0.85rem;
+  font-weight: var(--bold);
   line-height: 1.2;
   white-space: nowrap;
   cursor: pointer;
@@ -908,7 +912,7 @@ a.mini-map:hover { border: 0; box-shadow: 0 0 0 2px var(--accent); }
 .allergy-note[hidden] { display: none; }
 .allergy-note:hover { background: var(--surface-2); }
 .allergy-note:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.allergy-note .is-quiet { color: var(--muted); font-weight: 500; }
+.allergy-note .is-quiet { color: var(--muted); font-weight: var(--plain); }
 .ev-tabrow > .allergy-note:not([hidden]) + .view-pair { margin-left: var(--space-2); }
 /* A phone has no room beside the switch: the note takes the next line. */
 @media (max-width: 759px) {
@@ -930,8 +934,8 @@ a.mini-map:hover { border: 0; box-shadow: 0 0 0 2px var(--accent); }
   color: var(--text);
 }
 .allergy-panel[hidden] { display: none; }
-.allergy-title { margin: 0 0 0.25rem; color: var(--text-strong); font-weight: 700; }
-.allergy-intro { margin: 0 0 0.6rem; color: var(--muted); font-size: 0.82rem; line-height: 1.35; }
+.allergy-title { margin: 0 0 0.25rem; color: var(--text-strong); font-weight: var(--bold); }
+.allergy-intro { margin: 0 0 0.6rem; color: var(--muted); font-size: 0.85rem; line-height: 1.35; }
 .allergy-list { display: grid; gap: 0.1rem; }
 .allergy-item {
   display: flex;
@@ -939,27 +943,27 @@ a.mini-map:hover { border: 0; box-shadow: 0 0 0 2px var(--accent); }
   gap: 0.55rem;
   padding: 0.35rem 0.45rem;
   border-radius: var(--radius-small);
-  font-weight: 600;
+  font-weight: var(--bold);
   cursor: pointer;
 }
 .allergy-item:hover { background: color-mix(in srgb, var(--text) 7%, transparent); }
 .allergy-item input { width: 1.05rem; height: 1.05rem; margin: 0; accent-color: var(--accent); }
 .allergy-item.is-missing { color: var(--muted); }
-.allergy-item small { margin-left: auto; color: var(--muted); font-size: 0.72rem; font-weight: 500; }
-.allergy-source { margin: 0.6rem 0 0; color: var(--muted); font-size: 0.74rem; line-height: 1.35; }
+.allergy-item small { margin-left: auto; color: var(--muted); font-size: 0.75rem; font-weight: var(--plain); }
+.allergy-source { margin: 0.6rem 0 0; color: var(--muted); font-size: 0.75rem; line-height: 1.35; }
 
 /* The details: the day's pollen under its date, and the costs line. */
 .day .when .pollen-mark {
   overflow: hidden;
   color: var(--muted);
-  font-size: 0.7rem;
-  font-weight: 700;
+  font-size: 0.75rem;
+  font-weight: var(--plain);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 .day .when .pollen-mark.is-high, .day .when .pollen-mark.is-very_high { color: var(--text-strong); }
 .fsi-costs { flex-wrap: wrap; }
-.fsi-costs .cost-pollen { font-size: 0.82rem; font-weight: 700; }
+.fsi-costs .cost-pollen { font-size: 0.85rem; font-weight: var(--bold); }
 
 /* ==========================================================================
    Round 4 (2026-12-13, the owner, docs/CLEAN-ROUND.md): each part of a day
@@ -983,8 +987,8 @@ a.mini-map:hover { border: 0; box-shadow: 0 0 0 2px var(--accent); }
   align-items: baseline;
   gap: 0.4rem;
   color: var(--muted);
-  font-size: 0.95rem;
-  font-weight: 600;
+  font-size: 1rem;
+  font-weight: var(--plain);
   white-space: nowrap;
 }
 .ev-clock-icon {
@@ -997,7 +1001,7 @@ a.mini-map:hover { border: 0; box-shadow: 0 0 0 2px var(--accent); }
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.ev-clock-time { color: var(--text-strong); font-size: 1.2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ev-clock-time { color: var(--text-strong); font-size: 1.2rem; font-weight: var(--bold); font-variant-numeric: tabular-nums; }
 /* The card's badge out of the card: the page's ink, not the score colour's. */
 .ev-clock .source { margin: 0; color: var(--text); }
 .ev-clock .source.is-measured { background: var(--surface-1); }
@@ -1039,8 +1043,8 @@ body:has(#fsi-card[hidden]) .ev-clock .source { display: none; }
 .easy-part-foot { grid-area: foot; display: flex; flex-wrap: nowrap; justify-content: center; align-items: center; gap: 0.1rem 0.35rem; }
 @media (max-width: 640px) { .easy-part-foot { flex-wrap: wrap; } }
 .easy-part .rain-chip { margin: 0; }
-.easy-part-temp { font-size: 1.15rem; line-height: 1; color: var(--text-strong); font-variant-numeric: tabular-nums; }
-.easy-part .easy-score { min-width: 2.4em; padding: 0.06rem 0.3rem; border-radius: 7px; font-size: 0.8rem; }
+.easy-part-temp { font-size: 1.2rem; line-height: 1; color: var(--text-strong); font-variant-numeric: tabular-nums; }
+.easy-part .easy-score { min-width: 2.4em; padding: 0.06rem 0.3rem; border-radius: var(--radius-small); font-size: 0.85rem; }
 .easy-part.is-empty .easy-part-facts { visibility: hidden; }
 
 /* A phone: the day and its high and low on one line, then the three parts
@@ -1053,15 +1057,15 @@ body:has(#fsi-card[hidden]) .ev-clock .source { display: none; }
   }
   .easy-day .when { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.5rem; }
   .easy-day .when .name { font-size: 1rem; }
-  .easy-day .when .date { font-size: 0.74rem; }
+  .easy-day .when .date { font-size: 0.75rem; }
   .easy-day .when .date .role { display: inline; margin-left: 0.35rem; }
   .easy-day .easy-temps { display: flex; align-items: baseline; gap: 0.4rem; }
-  .easy-temps .hi { font-size: 1.15rem; }
-  .easy-temps .lo { font-size: 0.95rem; }
-  .easy-part-sky { font-size: 2.2rem; }
-  .easy-part-temp { font-size: 1.05rem; }
-  .easy-part .easy-score { font-size: 0.76rem; }
-  .easy-part small { font-size: 0.68rem; }
+  .easy-temps .hi { font-size: 1.2rem; }
+  .easy-temps .lo { font-size: 1rem; }
+  .easy-part-sky { font-size: 2rem; }
+  .easy-part-temp { font-size: 1rem; }
+  .easy-part .easy-score { font-size: 0.75rem; }
+  .easy-part small { font-size: 0.75rem; }
 }
 
 /* The tall tiles of the one-screen view: everything follows the tile's
@@ -1094,7 +1098,7 @@ body:has(#fsi-card[hidden]) .ev-clock .source { display: none; }
   vertical-align: -0.08em;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3 1.8 20.6h20.4Z' fill='%23e53935' stroke='%23fff' stroke-width='2' stroke-linejoin='round' paint-order='stroke'/%3E%3Cpath d='M12 9.2v5.2' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3Ccircle cx='12' cy='17.6' r='1.35' fill='%23fff'/%3E%3C/svg%3E") center / contain no-repeat;
 }
-.fsi-card .fsi-text.is-safety .fsi-advice { font-weight: 800; }
+.fsi-card .fsi-text.is-safety .fsi-advice { font-weight: var(--bold); }
 @media (min-width: 1340px) {
   .view-easy .ev-cols.is-live .fsi-label { font-size: clamp(1.5rem, 4.8cqh, 2.6rem); line-height: 1.12; }
 }
@@ -1140,7 +1144,6 @@ body.event-page { --mascot-size: clamp(140px, 36vw, 230px); }
   .view-easy .ev-cols.is-live #fsi-card { padding-block: 0.8rem; }
   .view-easy .ev-cols.is-live .fsi-text { padding: 0.4rem 0.8rem 0.5rem; }
   .view-easy .ev-cols.is-live .fsi-cond { padding-block: 0.6rem; }
-  .view-easy .ev-cols.is-live #bring-card { padding-block: 0.8rem; }
 }
 /* A narrow tile (five days or more side by side): the part's name and its
    rain one above the other in every part, rather than wrapping in some. */
@@ -1167,7 +1170,7 @@ body.event-page { --mascot-size: clamp(140px, 36vw, 230px); }
   padding: 0;
   list-style: none;
   font-family: var(--font-body);
-  font-size: 0.9rem;
+  font-size: 0.85rem;
   line-height: 1.2;
   letter-spacing: 0;
   white-space: nowrap;
@@ -1177,9 +1180,9 @@ body.event-page { --mascot-size: clamp(140px, 36vw, 230px); }
 /* Plain lines, not the chips the list was before (style.css). */
 .event-page .fsi-costs .cost { display: flex; align-items: baseline; gap: 0.4rem; padding: 0; border-radius: 0; background: none; }
 /* The cause in the card's ink, a little quieter than its points. */
-.event-page .fsi-costs .cost-name { font-weight: 600; opacity: 0.85; }
-.event-page .fsi-costs .cost-points { font-weight: 800; font-variant-numeric: tabular-nums; }
-.event-page .fsi-costs .cost-more { font-weight: 600; opacity: 0.75; }
+.event-page .fsi-costs .cost-name { font-weight: var(--bold); opacity: 0.85; }
+.event-page .fsi-costs .cost-points { font-weight: var(--bold); font-variant-numeric: tabular-nums; }
+.event-page .fsi-costs .cost-more { font-weight: var(--bold); opacity: 0.75; }
 /* Under the number: one line, wrapping only if it must. */
 .event-page .fsi-costs.is-under {
   display: flex;
@@ -1193,3 +1196,8 @@ body.event-page { --mascot-size: clamp(140px, 36vw, 230px); }
 @media (min-width: 1340px) {
   .view-easy .ev-cols.is-live .fsi-costs { font-size: clamp(0.8rem, 2.6cqh, 1.25rem); }
 }
+
+/* The Crystal ball and Climate tab start on the same edge as the forecast
+   (2026-12-21): their cards have no ground of their own on the event page,
+   so their padding only pushed the words 20 px in. */
+.page[data-page='crystal'] > .card:is(.lr-slots, .lr-card, .ev-status) { padding-inline: 0; }

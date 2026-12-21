@@ -127,6 +127,9 @@ def prepare(span: Span) -> bool:
     # Data that is only stale (an EC46 run old) still answers while it is
     # refreshed; only a place with nothing yet waits.
     usable = "climate" not in kinds and all(state.get(k, key) is not None for k in ("ec46", "seas5"))
+    if state._low_spec():
+        # Low spec mode (app/switches.py): what is stored, nothing new.
+        return usable
     with _lock:
         if key in _running:
             return usable
@@ -152,7 +155,12 @@ def outlook(span: Span, profile: Any, lang: str = "en") -> Dict[str, Any]:
     if not settings.longrange.enabled or not days:
         return out
     if not prepare(span):
-        out["preparing"] = True
+        from app.longrange import state  # noqa: PLC0415
+
+        if state._low_spec():
+            out["low_spec"] = True  # nothing is coming: no "preparing" that never ends
+        else:
+            out["preparing"] = True
         return out
     try:
         result = lr_outlook.compute(span, days, profile, lang)
@@ -160,7 +168,12 @@ def outlook(span: Span, profile: Any, lang: str = "en") -> Dict[str, Any]:
         logger.exception("Widget long range for %s failed", span.slug)
         return out
     if result is None:
-        out["preparing"] = True
+        from app.longrange import state  # noqa: PLC0415
+
+        if state._low_spec():
+            out["low_spec"] = True
+        else:
+            out["preparing"] = True
         return out
     out.update(result)
     out["available"] = bool(result["weeks"])

@@ -128,9 +128,18 @@ class FSIConfig(_Section):
 class APISettings(_Section):
     """Public API behaviour."""
 
-    #: Requests per minute per client for /api/*. The data is cached, so this
-    #: only exists to stop one consumer crowding out the site and the board.
+    #: Requests per minute per client for the public API (/api/v1, /api/health)
+    #: and for the site's other /api/ endpoints when called from outside its
+    #: pages. The data is cached, so this only exists to stop one consumer
+    #: crowding out the site and the board.
     rate_limit_per_minute: int = 100
+    #: The same for the site's own pages calling its undocumented /api/
+    #: endpoints (map fields, the summary, the nav): a bucket of its own, so a
+    #: page load never eats an API user's allowance, and far higher, since a
+    #: maps page asks 28 times and a con's Wi-Fi is one address for hundreds.
+    #: Still a ceiling per address, because "from our pages" is the browser's
+    #: word, which a script can imitate (app/ratelimit.py). 0: no ceiling.
+    site_rate_limit_per_minute: int = 3000
     #: Set false to serve only the pages and the internal endpoints.
     public_api_enabled: bool = True
 
@@ -631,6 +640,8 @@ def load_settings(
         settings.forecast_hours = int(hours)
     if limit := os.environ.get("EFW_RATE_LIMIT"):
         settings.api.rate_limit_per_minute = int(limit)
+    if site_limit := os.environ.get("EFW_SITE_RATE_LIMIT"):
+        settings.api.site_rate_limit_per_minute = int(site_limit)
     if events_file := os.environ.get("EFW_EVENTS"):
         settings.events.file = events_file
     if public_url := os.environ.get("EFW_PUBLIC_URL"):

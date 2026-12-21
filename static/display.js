@@ -1,10 +1,176 @@
 /* Info kiosk (ConOps board). Reads the same /api/summary as the main page,
    refreshes itself, and is meant to be left open fullscreen.
 
-   Always English: staff on shift are international, and the board should not
-   change language because a visitor switched it on the public site. */
+   English unless asked otherwise (2026-12-21): staff on shift are
+   international, so the browser's own language does not switch it. German
+   when the board's address says ?lang=de, or when this browser picked German
+   on the public site (the language switch, efw.lang). */
 
-EFW_I18N.force('en');
+const KIOSK_LANG = (() => {
+  const asked = new URLSearchParams(location.search).get('lang');
+  if (asked === 'de' || asked === 'en') return asked;
+  let stored = null;
+  try {
+    stored = localStorage.getItem('efw.lang');
+  } catch (error) {
+    stored = null; // storage blocked: English
+  }
+  return stored === 'de' ? 'de' : 'en';
+})();
+EFW_I18N.force(KIOSK_LANG);
+
+/* The board's own words. German written for people at a con, not translated
+   word for word; con words (Fursuit, Partial, Fullsuit) stay as they are. */
+const KIOSK_STRINGS = {
+  en: {
+    'page.title': 'Info kiosk',
+    'page.weatherFor': 'Weather for {name}',
+    'boot.loading': 'Loading weather data…',
+    'boot.failed': 'Could not load weather data: {error}. Retrying…',
+    'index.suited': 'Fursuiting index',
+    'index.plain': 'Outdoor index',
+    'nofc.head': 'No forecast yet',
+    'nofc.opens': 'The forecast opens on {date}.',
+    'suit.fullsuit': 'Full suit',
+    'suit.partial': 'Partial',
+    'suit.partialLong': 'Partial suit',
+    'suit.fullpartial': 'Full partial',
+    'suit.none': 'No suit',
+    'suit.yours': 'Your suit',
+    'suit.ring': 'Index by suit',
+    'now.heading': 'Right now',
+    'now.forecastFor': 'Forecast for {time}',
+    'now.backSoon': 'Back to live shortly',
+    'now.lastReading': 'Last reading {time}',
+    'cond.humidity': 'Humidity',
+    'cond.wetbulb': 'Wet-bulb',
+    'cond.dewpoint': 'Dew point',
+    'cond.wind': 'Wind',
+    'cond.gusts': 'Gusts',
+    'cond.gustsTo': 'gusts {value}',
+    'cond.rain1h': 'Rain, 1 h',
+    'cond.rain': 'Rain',
+    'cond.chance': 'Chance of rain',
+    'alerts.head': 'Warnings & advisories',
+    'alerts.label': 'Warnings and advisories',
+    'alerts.none': 'No warnings right now.',
+    'alerts.more': '+{n} more',
+    'pollen.badge': 'Pollen',
+    'pollen.grains': '{n} grains/m³',
+    'pollen.forecast': 'DWD forecast, not a measurement',
+    'chart.head': 'Forecast, next 24 hours',
+    'chart.easy': 'Hour by hour',
+    'chart.label': 'Hourly fursuiting index',
+    'legend.good': 'Good for suiting',
+    'legend.avoid': 'Avoid',
+    'days.head': 'Day by day',
+    'days.today': 'Today',
+    'days.tomorrow': 'Tomorrow',
+    'days.good': 'Good {hours}',
+    'days.noGood': 'No good hours',
+    'days.avoid': 'Avoid {hours}',
+    'days.best': 'Best {score} at {time}',
+    'part.morning': 'Morning',
+    'part.afternoon': 'Afternoon',
+    'part.evening': 'Evening',
+    'qr.label': 'Scan for the full forecast on your phone',
+    'qr.code': 'QR code',
+    'foot.powered': 'Powered by',
+    'foot.observed': 'Observed {time}',
+    'foot.observedOld': 'Observed {time}, {age} ago',
+    'foot.updated': 'Updated {time}',
+    'foot.missing': 'Missing: {what}',
+    'foot.notUpdated': 'Not updated: {what}',
+    'foot.failed': 'Update failed at {time}',
+    'foot.lastKnown': 'Showing the last known data',
+    'credits.head': 'Data',
+    'credits.publicDomain': 'Public domain',
+  },
+  de: {
+    'page.title': 'Infokiosk',
+    'page.weatherFor': 'Wetter für {name}',
+    'boot.loading': 'Wetterdaten werden geladen…',
+    'boot.failed': 'Wetterdaten nicht erreichbar: {error}. Neuer Versuch gleich…',
+    'index.suited': 'Fursuiting Index',
+    'index.plain': 'Draußen-Index',
+    'nofc.head': 'Noch keine Vorhersage',
+    'nofc.opens': 'Die Vorhersage startet am {date}.',
+    'suit.fullsuit': 'Fullsuit',
+    'suit.partial': 'Partial',
+    'suit.partialLong': 'Partial',
+    'suit.fullpartial': 'Full Partial',
+    'suit.none': 'Ohne Suit',
+    'suit.yours': 'Dein Suit',
+    'suit.ring': 'Index je Suit',
+    'now.heading': 'Jetzt gerade',
+    'now.forecastFor': 'Vorhersage für {time}',
+    'now.backSoon': 'Gleich wieder live',
+    'now.lastReading': 'Letzte Messung {time}',
+    'cond.humidity': 'Luftfeuchte',
+    'cond.wetbulb': 'Feuchtkugel',
+    'cond.dewpoint': 'Taupunkt',
+    'cond.wind': 'Wind',
+    'cond.gusts': 'Böen',
+    'cond.gustsTo': 'Böen {value}',
+    'cond.rain1h': 'Regen, 1 h',
+    'cond.rain': 'Regen',
+    'cond.chance': 'Regenrisiko',
+    'alerts.head': 'Warnungen & Hinweise',
+    'alerts.label': 'Warnungen und Hinweise',
+    'alerts.none': 'Gerade keine Warnungen.',
+    'alerts.more': '+{n} weitere',
+    'pollen.badge': 'Pollen',
+    'pollen.grains': '{n} Pollen/m³',
+    'pollen.forecast': 'Vorhersage des DWD, keine Messung',
+    'chart.head': 'Vorhersage, nächste 24 Stunden',
+    'chart.easy': 'Stunde für Stunde',
+    'chart.label': 'Fursuiting Index pro Stunde',
+    'legend.good': 'Gut zum Suiten',
+    'legend.avoid': 'Meiden',
+    'days.head': 'Tag für Tag',
+    'days.today': 'Heute',
+    'days.tomorrow': 'Morgen',
+    'days.good': 'Gut {hours}',
+    'days.noGood': 'Keine guten Stunden',
+    'days.avoid': 'Meiden {hours}',
+    'days.best': 'Am besten {score} um {time}',
+    'part.morning': 'Vormittag',
+    'part.afternoon': 'Nachmittag',
+    'part.evening': 'Abend',
+    'qr.label': 'Scannen für die ganze Vorhersage auf dem Handy',
+    'qr.code': 'QR-Code',
+    'foot.powered': 'Powered by',
+    'foot.observed': 'Gemessen {time}',
+    'foot.observedOld': 'Gemessen {time}, vor {age}',
+    'foot.updated': 'Aktualisiert {time}',
+    'foot.missing': 'Fehlt: {what}',
+    'foot.notUpdated': 'Nicht aktualisiert: {what}',
+    'foot.failed': 'Aktualisierung um {time} fehlgeschlagen',
+    'foot.lastKnown': 'Zu sehen sind die letzten Daten',
+    'credits.head': 'Daten',
+    'credits.publicDomain': 'Gemeinfrei',
+  },
+};
+
+/** One of the board's own words, in the board's language. */
+function K(key, vars) {
+  const table = KIOSK_STRINGS[KIOSK_LANG] || KIOSK_STRINGS.en;
+  let value = table[key] !== undefined ? table[key] : KIOSK_STRINGS.en[key];
+  if (value === undefined) value = key;
+  if (vars) for (const [name, part] of Object.entries(vars)) value = value.replace(`{${name}}`, part);
+  return value;
+}
+
+/** Dates in the board's language: "Monday 21 Dec" or "Montag, 21. Dez.". */
+const DATE_LOCALE = KIOSK_LANG === 'de' ? 'de-DE' : 'en-GB';
+
+/** The fixed words in display.html (data-k, data-k-label for aria-label). */
+function applyKiosk() {
+  document.documentElement.lang = KIOSK_LANG;
+  for (const el of document.querySelectorAll('[data-k]')) el.textContent = K(el.dataset.k);
+  for (const el of document.querySelectorAll('[data-k-label]')) el.setAttribute('aria-label', K(el.dataset.kLabel));
+}
+applyKiosk();
 
 const REFRESH_MS = 5 * 60 * 1000;
 const HOURS_AHEAD = 24;
@@ -74,6 +240,8 @@ function clockPair(value) {
   const h12 = at
     .toLocaleTimeString('en-US', Z({ hour: 'numeric', minute: '2-digit' }))
     .replace(':00', '');
+  // German boards read the 24-hour clock only: "5 PM" means nothing there.
+  if (KIOSK_LANG === 'de' && !twelve()) return h24;
   return twelve() ? `${h12} (${h24})` : `${h24} (${h12})`;
 }
 
@@ -95,7 +263,7 @@ function tick() {
   const now = new Date();
   setText('clock', clock24(now));
   // The month short: the suit chips under the title need the width.
-  setText('date', now.toLocaleDateString('en-GB', Z({ weekday: 'long', day: 'numeric', month: 'short' })));
+  setText('date', now.toLocaleDateString(DATE_LOCALE, Z({ weekday: 'long', day: 'numeric', month: 'short' })));
 }
 setInterval(tick, 1000);
 tick();
@@ -104,7 +272,7 @@ tick();
 
 /* A tile of its own under Right now: official DWD warnings and the
    furcasters' own, one row each, with when, where and who. On a quiet day it
-   stays on the board with nothing in it, so the board keeps its shape. */
+   says so in one line (display.html .alerts-none), never an empty box. */
 
 /** Rows a portrait board shows before it says "+N more". */
 const PORTRAIT_ALERTS = 2;
@@ -168,11 +336,11 @@ function renderAlerts(data) {
       card: FW_WARN.card({
         kind: warning.kind,
         color: warning.advance ? '#e53935' : EFW.isHazard(warning) ? warning.color : '#8f76f4',
-        title: warning.event_en || warning.event,
+        title: KIOSK_LANG === 'de' ? warning.event || warning.event_en : warning.event_en || warning.event,
         start: warning.start,
         end: warning.end,
         author: 'DWD',
-      }, { lang: 'en', official: true, danger: EFW.isHazard(warning) }),
+      }, { lang: KIOSK_LANG, official: true, danger: EFW.isHazard(warning) }),
     });
   }
   // The furcasters' own warnings (static/warncard.js): theirs, not DWD's,
@@ -181,7 +349,7 @@ function renderAlerts(data) {
     rows.push({
       order: 1,
       start: item.start || '',
-      card: FW_WARN.card(item, { lang: 'en', plain: true }),
+      card: FW_WARN.card(item, { lang: KIOSK_LANG, plain: true }),
     });
   }
   for (const reading of data.pollen || []) {
@@ -189,9 +357,9 @@ function renderAlerts(data) {
     rows.push({
       order: 4,
       start: '',
-      badge: 'Pollen',
+      badge: K('pollen.badge'),
       title: `${EFW_I18N.T(`pollen.${reading.key}`)} ${EFW_I18N.T(`pollen.level.${reading.level}`).toLowerCase()}`,
-      details: [`${fmt(reading.value, 0)} grains/m³`, 'DWD forecast, not a measurement'],
+      details: [K('pollen.grains', { n: fmt(reading.value, 0) }), K('pollen.forecast')],
       tone: reading.color,
       kind: 'is-pollen is-advisory',
     });
@@ -233,7 +401,7 @@ function fitAlerts() {
     rows[i].hidden = true;
     dropped += 1;
   }
-  if (dropped) setText('alerts-more', `+${dropped} more`);
+  if (dropped) setText('alerts-more', K('alerts.more', { n: dropped }));
 }
 
 /* ------------------------------------------------------- suits, in turn */
@@ -243,15 +411,20 @@ function fitAlerts() {
    its own as it comes round, and the chips under the score say all three at
    once. ?suit= holds the board on one, as it always did. */
 const SUITS = [
-  { key: 'fullsuit', name: 'Full suit' },
-  { key: 'partial', name: 'Partial', long: 'Partial suit' },
-  { key: 'none', name: 'No suit' },
+  { key: 'fullsuit', name: K('suit.fullsuit') },
+  { key: 'partial', name: K('suit.partial'), long: K('suit.partialLong') },
+  { key: 'none', name: K('suit.none') },
 ];
-const SUIT_NAMES = { fullsuit: 'Full suit', fullpartial: 'Full partial', partial: 'Partial suit', none: 'No suit' };
+const SUIT_NAMES = {
+  fullsuit: K('suit.fullsuit'),
+  fullpartial: K('suit.fullpartial'),
+  partial: K('suit.partialLong'),
+  none: K('suit.none'),
+};
 const SUIT_TURN_MS = 10 * 1000;
 
 const heldSuit = new URLSearchParams(location.search).get('suit');
-const suits = heldSuit ? [{ key: heldSuit, name: SUIT_NAMES[heldSuit] || 'Your suit' }] : SUITS;
+const suits = heldSuit ? [{ key: heldSuit, name: SUIT_NAMES[heldSuit] || K('suit.yours') }] : SUITS;
 
 const payloads = {}; // suit key -> its last good /api/summary
 let suitIndex = 0;
@@ -340,7 +513,7 @@ function scheduleTurn() {
 function renderSuits() {
   const host = $('suits');
   if (!host) return;
-  host.hidden = suits.length < 2;
+  host.hidden = suits.length < 2 || document.body.classList.contains('no-forecast');
   if (host.hidden) return;
   host.style.setProperty('--turn', `${SUIT_TURN_MS}ms`);
   host.classList.toggle('is-held', Boolean(picked) || Date.now() < suitHeldUntil);
@@ -378,15 +551,30 @@ function renderSuits() {
   });
 }
 
+/** An event the forecast has not reached: no score, no suit chips, no empty
+    bars, but one calm line, and when the forecast opens if the answer says. */
+function showNoForecast(data) {
+  const none = !data.fsi && !(data.fsi_series || []).length;
+  document.body.classList.toggle('no-forecast', none);
+  const tile = $('nofc');
+  if (tile) tile.hidden = !none;
+  const opens = data.event && data.event.opens_at ? new Date(data.event.opens_at) : null;
+  const when = opens && !Number.isNaN(opens.getTime()) && opens.getTime() > Date.now()
+    ? opens.toLocaleDateString(EFW_I18N.locale(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: (data.event && data.event.timezone) || undefined })
+    : '';
+  setText('nofc-note', when ? K('nofc.opens', { date: when }) : '');
+}
+
 /** Put one suit on the board: the score, the bars and the days are its own;
     the weather, the warnings and the clock are everybody's. */
 function showSuit(animate) {
   const data = payloads[activeSuit().key];
   if (!data) return;
   latest = data;
+  showNoForecast(data);
   if (data.bands) EFW.setBands(data.bands);
   // Out of suit the same number is an outdoor index.
-  setText('index-name', data.profile && data.profile.suited === false ? 'Outdoor index' : 'Fursuiting index');
+  setText('index-name', K(data.profile && data.profile.suited === false ? 'index.plain' : 'index.suited'));
   // Say whose bars these are whenever it is not simply "a full suit".
   const note = suits.length > 1 || activeSuit().key !== 'fullsuit' ? activeSuit().long || activeSuit().name : '';
   setText('chart-suit', note);
@@ -548,7 +736,7 @@ function quantity(value, digits, unit) {
     label over a value in the grid beside it. An item is
     [label, value, digits, unit, note], the note a smaller line underneath. */
 function fillConditions(lead, items) {
-  EFW.paintSky($('cond-icon'), lead.icon);
+  EFW.paintSky($('cond-icon'), lead.icon, '', lead.night);
   setText('cond-text', lead.text || '–');
   const temp = $('cond-temp');
   if (temp) {
@@ -579,16 +767,16 @@ function fillConditions(lead, items) {
 function observedConditions(current, fsi) {
   const weather = current.weather || {};
   return {
-    lead: { icon: weather.icon, text: weather.text, temperature: current.temperature },
+    lead: { icon: EFW.daySky(current) || weather.icon, text: weather.text, temperature: current.temperature, night: EFW.isDark(current) },
     items: [
-      ['Humidity', current.humidity, 0, '%'],
+      [K('cond.humidity'), current.humidity, 0, '%'],
       // Named for what they are: both read below the air temperature, so
       // "Feels like" on either of them looked like a fault on a muggy evening.
-      ['Wet-bulb', tempOf(fsi && fsi.wetbulb), 1, tempUnit()],
-      ['Dew point', tempOf(fsi && fsi.dewpoint), 1, tempUnit()],
-      ['Wind', windOf(current.wind_speed_kmh), 0, windUnit()],
-      ['Gusts', windOf(current.wind_gust_kmh), 0, windUnit()],
-      ['Rain, 1 h', rainOf(current.precipitation), rainDigits(), EFW_I18N.rainUnit()],
+      [K('cond.wetbulb'), tempOf(fsi && fsi.wetbulb), 1, tempUnit()],
+      [K('cond.dewpoint'), tempOf(fsi && fsi.dewpoint), 1, tempUnit()],
+      [K('cond.wind'), windOf(current.wind_speed_kmh), 0, windUnit()],
+      [K('cond.gusts'), windOf(current.wind_gust_kmh), 0, windUnit()],
+      [K('cond.rain1h'), rainOf(current.precipitation), rainDigits(), EFW_I18N.rainUnit()],
     ],
   };
 }
@@ -597,16 +785,35 @@ function forecastConditions(entry) {
   const weather = entry.weather || {};
   const gust = entry.wind_gust_kmh;
   return {
-    lead: { icon: weather.icon, text: weather.text, temperature: entry.temperature },
+    lead: { icon: EFW.daySky(entry) || weather.icon, text: weather.text, temperature: entry.temperature, night: EFW.isDark(entry) },
     items: [
-      ['Humidity', entry.humidity, 0, '%'],
-      ['Wet-bulb', tempOf(entry.wetbulb), 1, tempUnit()],
-      ['Dew point', tempOf(entry.dewpoint), 1, tempUnit()],
-      ['Wind', windOf(entry.wind_speed_kmh), 0, windUnit(), typeof gust === 'number' ? `gusts ${windOf(gust)}` : ''],
-      ['Rain', rainOf(entry.precipitation), rainDigits(), EFW_I18N.rainUnit()],
-      ['Chance of rain', entry.precipitation_prob, 0, '%'],
+      [K('cond.humidity'), entry.humidity, 0, '%'],
+      [K('cond.wetbulb'), tempOf(entry.wetbulb), 1, tempUnit()],
+      [K('cond.dewpoint'), tempOf(entry.dewpoint), 1, tempUnit()],
+      [K('cond.wind'), windOf(entry.wind_speed_kmh), 0, windUnit(), typeof gust === 'number' ? K('cond.gustsTo', { value: windOf(gust) }) : ''],
+      [K('cond.rain'), rainOf(entry.precipitation), rainDigits(), EFW_I18N.rainUnit()],
+      [K('cond.chance'), entry.precipitation_prob, 0, '%'],
     ],
   };
+}
+
+/* An observation older than this is called out, quietly (2026-12-21): the
+   footer said "Observed 17:00" beside "Updated 20:32" and nothing more. */
+const OLD_READING_MS = 100 * 60 * 1000; // DWD's hourly report is often 80 min late
+
+/** How old the reading is, in ms (0 when it carries no time). */
+function observationAge(current) {
+  const at = new Date(current.time || current.time_local).getTime();
+  return Number.isFinite(at) ? Math.max(0, Date.now() - at) : 0;
+}
+
+/** "3 h" or "2 h 30 min" -- the same in both languages. */
+function ageText(ms) {
+  const minutes = Math.round(ms / 60000);
+  const h = Math.floor(minutes / 60);
+  const m = Math.round((minutes % 60) / 10) * 10;
+  if (h >= 6 || m === 0 || m === 60) return `${m === 60 ? h + 1 : h} h`;
+  return `${h} h ${m} min`;
 }
 
 /** Show the observation, or the hour of whichever bar was tapped. */
@@ -618,23 +825,30 @@ function showConditions() {
   renderSuits();
 
   if (entry) {
-    setText('conditions-head', `Forecast for ${clockPair(entry.time)}`);
-    setText('conditions-note', 'Back to live shortly');
+    setText('conditions-head', K('now.forecastFor', { time: clockPair(entry.time) }));
+    setText('conditions-note', K('now.backSoon'));
     const shownNow = forecastConditions(entry);
     fillConditions(shownNow.lead, shownNow.items);
     return;
   }
 
-  setText('conditions-head', 'Right now');
+  setText('conditions-head', K('now.heading'));
   const current = latest && latest.current;
   // No station and time line: the footer says when the reading is from, and
   // the board has no room for small print. What does
   // get a line is your own sensor at the venue, when one has reported.
   const venue = (latest && latest.measurements) || [];
   const reading = venue[0];
+  // A reading more than an hour and a half old says so, quietly: "Right now"
+  // over a report from the afternoon would be a small lie.
+  const old = current && observationAge(current) > OLD_READING_MS;
   setText(
     'conditions-note',
-    reading ? `${reading.label || reading.sensor_id}: ${fmt(tempOf(reading.temperature_c), 1, ` ${tempUnit()}`)}` : ''
+    reading
+      ? `${reading.label || reading.sensor_id}: ${fmt(tempOf(reading.temperature_c), 1, ` ${tempUnit()}`)}`
+      : old
+        ? K('now.lastReading', { time: clock24(current.time_local || current.time) })
+        : ''
   );
   if (current) {
     const shownNow = observedConditions(current, latest.fsi);
@@ -642,7 +856,8 @@ function showConditions() {
   }
   // The simple board's rain: what was measured, else the hour's chance.
   if (current && typeof current.precipitation === 'number') {
-    setText('cond-rain', `${fmt(rainOf(current.precipitation), rainDigits())} ${EFW_I18N.rainUnit()}💧`);
+    setText('cond-rain', `${fmt(rainOf(current.precipitation), rainDigits())} ${EFW_I18N.rainUnit()}`);
+    $('cond-rain').append(EFW.drop());
   } else {
     const hour = EFW.outlook(latest && latest.fsi_series, 1, 0)[0];
     fillRain($('cond-rain'), hour && hour.precipitation_prob);
@@ -743,8 +958,8 @@ function renderLegend() {
   for (const { color, label } of EFW.bands()) item('chip', color, label);
   if (simple) return; // no bars to underline
   // The two lines under the bars, set apart from the colours of the bars.
-  item('line is-good', '', 'Good for suiting');
-  item('line is-avoid', '', 'Avoid');
+  item('line is-good', '', K('legend.good'));
+  item('line is-avoid', '', K('legend.avoid'));
 }
 
 /* ------------------------------------------------------------ next days */
@@ -768,8 +983,9 @@ function dayNames(date) {
   const at = new Date(EFW_I18N.dayBegins(date) + 12 * 3600e3);
   const near = date === today || date === tomorrow;
   return {
-    name: date === today ? 'Today' : date === tomorrow ? 'Tomorrow' : at.toLocaleDateString('en-GB', Z({ weekday: 'long' })),
-    date: at.toLocaleDateString('en-GB', Z({ ...(near ? { weekday: 'short' } : {}), day: 'numeric', month: 'short' })),
+    name: date === today ? K('days.today') : date === tomorrow ? K('days.tomorrow') : at.toLocaleDateString(DATE_LOCALE, Z({ weekday: 'long' })),
+    near,
+    date: at.toLocaleDateString(DATE_LOCALE, Z({ ...(near ? { weekday: 'short' } : {}), day: 'numeric', month: 'short' })),
   };
 }
 
@@ -816,7 +1032,8 @@ function skyText(host, weather) {
 function fillRain(host, p) {
   if (!host) return host;
   const known = typeof p === 'number' && p >= 10;
-  host.textContent = known ? `${Math.round(p)}%💧` : '';
+  host.textContent = known ? `${Math.round(p)}%` : '';
+  if (known) host.append(EFW.drop());
   return host;
 }
 
@@ -837,7 +1054,7 @@ function renderEasyHours() {
     const hour = easyPart('easy-hour');
     hour.append(
       easyPart('easy-when', twelve() ? hourOnly(entry.time) : clock24(entry.time)),
-      EFW.paintSky(easyPart('easy-sky'), entry.icon),
+      EFW.paintSky(easyPart('easy-sky'), EFW.daySky(entry), '', EFW.isDark(entry)),
       easyPart('easy-temp', fmt(tempOf(entry.temperature), 0, '°')),
       fillRain(easyPart('easy-rain'), entry.precipitation_prob),
       scorePill(entry.score, false)
@@ -846,7 +1063,7 @@ function renderEasyHours() {
   }
 }
 
-const DAY_PARTS = [['Morning', 6, 12], ['Afternoon', 12, 18], ['Evening', 18, 24]];
+const DAY_PARTS = [[K('part.morning'), 6, 12], [K('part.afternoon'), 12, 18], [K('part.evening'), 18, 24]];
 const WET_SKY = /[\u{1F326}\u{1F327}\u{1F328}\u{1F9CA}\u2744\u26C8]/u;
 
 /** The sky that stands for some hours, as on the event page (app.js, skyFor):
@@ -885,7 +1102,8 @@ function renderEasyDays(data) {
       const part = easyPart('easy-part');
       const chances = entries.map((entry) => rain.get(EFW.hourStart(entry.time))).filter((p) => typeof p === 'number');
       part.append(
-        EFW.paintSky(easyPart('easy-sky'), skyFor(entries) || '–'),
+        // Its sky counted by day, drawn by night when most of its hours are dark.
+        EFW.paintSky(easyPart('easy-sky'), skyFor(entries.map((entry) => ({ icon: EFW.daySky(entry) }))) || '–', '', entries.length ? entries.filter((entry) => EFW.isDark(entry)).length * 2 > entries.length : null),
         easyPart('easy-label', label),
         fillRain(easyPart('easy-rain'), chances.length ? Math.max(...chances) : null)
       );
@@ -916,7 +1134,7 @@ function renderDays(data) {
   const covered = (data.daily || []).filter((day) => day.date >= today && day.hour_count >= 3);
   tile.classList.remove('is-single');
   host.innerHTML = '';
-  setText('days-head', 'Day by day');
+  setText('days-head', K('days.head'));
   if (simple) {
     renderEasyDays(data);
     return;
@@ -976,10 +1194,10 @@ function renderDays(data) {
       plan.append(span);
     };
     if (!day.fsi_good_all_day) {
-      if (good.length) line('good', `Good ${good.map(hours).join(', ')}`);
-      else line('none', 'No good hours');
+      if (good.length) line('good', K('days.good', { hours: good.map(hours).join(', ') }));
+      else line('none', K('days.noGood'));
     }
-    if (avoid.length) line('avoid', `Avoid ${avoid.map(hours).join(', ')}`);
+    if (avoid.length) line('avoid', K('days.avoid', { hours: avoid.map(hours).join(', ') }));
 
     row.append(when, cond, temps, score, miniStrip(day), plan);
     host.append(row);
@@ -1023,8 +1241,7 @@ function renderEventDay(data, day, own) {
 
   const names = dayNames(day.date);
   const span = from !== null && to !== null ? `, ${clock24(from)}–${clock24(to)}` : '';
-  const near = names.name === 'Today' || names.name === 'Tomorrow';
-  setText('days-head', `${near ? names.name : `${names.name} ${names.date}`}${span}`);
+  setText('days-head', `${names.near ? names.name : `${names.name} ${names.date}`}${span}`);
 
   const card = document.createElement('div');
   card.className = 'event-day';
@@ -1045,8 +1262,8 @@ function renderEventDay(data, day, own) {
   const tMax = typeof summary.temp_max === 'number' ? summary.temp_max : day.temp_max;
   const tMin = typeof summary.temp_min === 'number' ? summary.temp_min : day.temp_min;
   fact('temps', `<b>${fmt(tempOf(tMax), 0, '°')}</b> ${fmt(tempOf(tMin), 0, '°')}`);
-  if (typeof summary.precipitation_prob === 'number') fact('fact', `<small>Rain</small> ${fmt(summary.precipitation_prob, 0)}<small>%</small>`);
-  if (typeof summary.gust_max === 'number') fact('fact', `<small>Gusts</small> ${fmt(windOf(summary.gust_max), 0)}<small>${windUnit()}</small>`);
+  if (typeof summary.precipitation_prob === 'number') fact('fact', `<small>${K('cond.rain')}</small> ${fmt(summary.precipitation_prob, 0)}<small>%</small>`);
+  if (typeof summary.gust_max === 'number') fact('fact', `<small>${K('cond.gusts')}</small> ${fmt(windOf(summary.gust_max), 0)}<small>${windUnit()}</small>`);
   const score = typeof summary.score === 'number' ? summary.score : day.fsi_avg;
   facts.append(scorePill(score, true));
   card.append(facts);
@@ -1083,7 +1300,7 @@ function renderEventDay(data, day, own) {
     for (const entry of series) if (entry.score > top.score) top = entry;
     const best = document.createElement('p');
     best.className = 'ev-best';
-    best.textContent = `Best ${top.score.toFixed(1)} at ${clock24(top.time)}`;
+    best.textContent = K('days.best', { score: top.score.toFixed(1), time: clock24(top.time) });
     card.append(best);
   }
   host.append(card);
@@ -1136,6 +1353,31 @@ function fitDays() {
     chartMin -= 1;
     grid.style.setProperty('--chart-min', `${chartMin}vh`);
   }
+}
+
+/* The first draw comes before the header's logo, the QR code and the font
+   have loaded, and the grid shrinks when they do: the days measured then
+   overflowed (the third day cut in half until the first turn of the suits,
+   2026-12-21). So whenever the grid itself changes size, measure again. Only
+   the grid's own box is watched: settle() moves rows inside it, never it. */
+let gridWatch = null;
+function watchGrid() {
+  const grid = document.querySelector('.grid');
+  if (gridWatch || !grid || !window.ResizeObserver) return;
+  let timer = null;
+  let last = '';
+  gridWatch = new ResizeObserver((entries) => {
+    const box = entries[0].contentRect;
+    const size = `${Math.round(box.width)}x${Math.round(box.height)}`;
+    if (size === last) return;
+    last = size;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      reserveScoreText();
+      settle();
+    }, 120);
+  });
+  gridWatch.observe(grid);
 }
 
 /** Once everything is drawn: the warnings and the days are cut to what fits.
@@ -1207,7 +1449,7 @@ function qrSvg(text, share) {
   const quiet = 2; // with the white card round it, the quiet zone scanners want
   const size = n + quiet * 2;
   const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-quiet} ${-quiet} ${size} ${size}" role="img" aria-label="QR code">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-quiet} ${-quiet} ${size} ${size}" role="img" aria-label="${K('qr.code')}">` +
     `<rect x="${-quiet}" y="${-quiet}" width="${size}" height="${size}" fill="#fff"/>` +
     `<g class="qr-dots">${dots.join('')}</g>` +
     `<g class="qr-eyes">${eyes}</g>` +
@@ -1268,13 +1510,40 @@ function renderBrand(event) {
   }
 }
 
-/** "WeatherMFF" with a small "weatherfur" under it, as on the event's page;
-    an event whose name is no single short word keeps "Weather for ...". */
-function renderTitle(word, name) {
+/** The logo says "Weather" and the con's wordmark (or the drawn FUR), so the
+    title beside it is the con's full name. */
+function renderTitle(word, name, fullName) {
+  renderLogo(word);
+  if ($('kiosk-logo')) {
+    const title = $('title');
+    title.classList.remove('is-wordmark');
+    title.textContent = fullName || name || 'Weatherfur';
+    return;
+  }
+  renderWordmark(word, name);
+}
+
+/** The con's wordmark where the logo's drawn FUR is (logo.css). */
+function renderLogo(word) {
+  const host = document.querySelector('#kiosk-logo .logo-turn');
+  if (!host) return;
+  const span = document.createElement('span');
+  span.className = word ? 'logo-word is-text' : 'logo-word is-drawn';
+  if (word) {
+    span.textContent = word;
+    span.style.setProperty('--n', String(Math.max(3, word.length)));
+  }
+  host.replaceChildren(span);
+}
+
+/** Before the logo: "WeatherMFF" with a small "weatherfur" under it, as on
+    the event's page; an event whose name is no single short word keeps
+    "Weather for ...". */
+function renderWordmark(word, name) {
   const title = $('title');
   title.classList.toggle('is-wordmark', Boolean(word));
   if (!word) {
-    title.textContent = name ? `Weather for ${name}` : 'Weatherfur';
+    title.textContent = name ? K('page.weatherFor', { name }) : 'Weatherfur';
     return;
   }
   const own = document.createElement('b');
@@ -1336,7 +1605,7 @@ function renderQr(data) {
    line. Without the stitching record (an event not open yet) it falls back
    to the payload's own credit list. */
 const LICENCE_ORDER = ['GeoNutzV', 'CC BY 4.0', 'CC BY-SA 4.0', 'Licence Ouverte 2.0', 'Public domain (US government)'];
-const LICENCE_SHORT = { 'Public domain (US government)': 'Public domain' };
+const LICENCE_SHORT = { 'Public domain (US government)': K('credits.publicDomain') };
 const DWD_LICENCE = 'GeoNutzV';
 
 function boardCredits(data) {
@@ -1397,7 +1666,7 @@ function renderCredits(data) {
   host.innerHTML = '';
   const head = document.createElement('span');
   head.className = 'credit-head';
-  head.textContent = 'Data';
+  head.textContent = K('credits.head');
   host.append(head);
   for (const group of groups) {
     const item = document.createElement('span');
@@ -1439,7 +1708,7 @@ function setFooter(parts, stale) {
 
 /** One suit's forecast. */
 async function fetchSuit(key, eventQuery) {
-  const response = await fetch(`/api/summary?lang=en${eventQuery}&suit=${encodeURIComponent(key)}`, {
+  const response = await fetch(`/api/summary?lang=${KIOSK_LANG}${eventQuery}&suit=${encodeURIComponent(key)}`, {
     cache: 'no-store',
   });
   if (!response.ok) throw new Error(`server ${response.status}`);
@@ -1484,11 +1753,11 @@ async function load() {
       tick();
     }
     const name = event.short_name || event.name;
-    renderTitle(event.wordmark, name);
-    document.title = name ? `Weather for ${name} – Weatherfur` : 'Info kiosk – Weatherfur';
+    renderTitle(event.wordmark, name, event.name);
+    document.title = `${name ? K('page.weatherFor', { name }) : K('page.title')} – Weatherfur`;
     simple = VIEW ? VIEW === 'simple' : Boolean(event.kiosk && event.kiosk.view === 'simple');
     document.body.classList.toggle('is-simple', simple);
-    setText('chart-head', simple ? 'Hour by hour' : 'Forecast, next 24 hours');
+    setText('chart-head', K(simple ? 'chart.easy' : 'chart.head'));
     renderBrand(event);
 
     // Unhide before drawing: the chart measures itself as it draws, and inside
@@ -1506,6 +1775,7 @@ async function load() {
     renderCredits(data);
     renderAlerts(data);
     showSuit(false);
+    watchGrid();
     // The first answer starts the turns; a refresh leaves them be, so the
     // lit chip's line and the turn stay together.
     if (!turnTimer) scheduleTurn();
@@ -1513,20 +1783,24 @@ async function load() {
     renderEasterEgg(first.fsi && first.fsi.easter_egg);
 
     const parts = [];
-    if (data.current) parts.push(`Observed ${clockPair(data.current.time_local)}`);
-    parts.push(`Updated ${clockPair(new Date())}`);
-    if (data.degraded.length) parts.push(`⚠️ Missing: ${data.degraded.join(', ')}`);
+    if (data.current) {
+      const age = observationAge(data.current);
+      const time = clockPair(data.current.time_local);
+      parts.push(age > OLD_READING_MS ? K('foot.observedOld', { time, age: ageText(age) }) : K('foot.observed', { time }));
+    }
+    parts.push(K('foot.updated', { time: clockPair(new Date()) }));
+    if (data.degraded.length) parts.push(K('foot.missing', { what: data.degraded.join(', ') }));
     const failed = results.filter((result) => result.error).map((result) => result.suit.name);
-    if (failed.length) parts.push(`⚠️ Not updated: ${failed.join(', ')}`);
+    if (failed.length) parts.push(K('foot.notUpdated', { what: failed.join(', ') }));
     setFooter(parts, data.degraded.length || failed.length);
   } catch (error) {
     // Keep the last good screen up rather than blanking the display; only the
     // footer admits that the data has stopped updating.
     console.error('EFW display refresh failed', error);
     if ($('screen') && $('screen').hidden !== false) {
-      setText('boot', `Could not load weather data: ${error.message}. Retrying…`);
+      setText('boot', K('boot.failed', { error: error.message }));
     } else {
-      setFooter([`⚠️ Update failed at ${clockPair(new Date())}`, 'Showing the last known data'], true);
+      setFooter([K('foot.failed', { time: clockPair(new Date()) }), K('foot.lastKnown')], true);
     }
   }
 }

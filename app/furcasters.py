@@ -16,6 +16,11 @@ role "furcaster").
 A furcaster can also send a warning out as a notification (``notify``,
 2026-12-04, an experiment): apps and feed readers then get it from
 ``/api/v1/furcaster-warnings`` and its RSS feed (``app/api_v1.py``).
+
+The desk can send a test notification (2026-12-13, for debugging): it goes
+the same way, says it is a test, never shows on the pages, the kiosk or the
+widget, and is gone after a few minutes. The desk is told what each channel
+did with it (``send_test``).
 """
 
 from __future__ import annotations
@@ -97,6 +102,9 @@ LONGEST = timedelta(days=4)
 #: One that has not begun yet is a pre-warning, and at most this far ahead:
 #: beyond it, it is a forecast (the user, 2026-12-04).
 FURTHEST = timedelta(hours=6)
+#: A test notification is gone after this long: long enough for an app that
+#: polls once a minute to pick it up, short enough that nobody acts on it.
+TEST_LASTS = timedelta(minutes=5)
 
 _lock = threading.RLock()
 _legacy: Optional[Path] = None
@@ -159,9 +167,23 @@ def _items(now: datetime) -> List[Dict[str, Any]]:
         _adopt_legacy()
         content.drop_warnings_ended_before((now - KEEP).isoformat())
         items = content.warning_rows()
+        # A test that ran out has nothing left to show: it goes at once.
+        for item in [i for i in items if _test_over(i, now)]:
+            content.delete_warning(item["id"])
+            items.remove(item)
     for item in items:
         item["level"] = level_of(item.get("level"))
     return items
+
+
+def _test_over(item: Dict[str, Any], now: datetime) -> bool:
+    """A test notification whose minutes are up (or whose end is unreadable)."""
+    if not item.get("test"):
+        return False
+    try:
+        return _when(item["end"]) <= now
+    except (KeyError, ValueError, TypeError):
+        return True
 
 
 def _find(warning_id: str, now: datetime) -> Dict[str, Any]:
@@ -178,7 +200,8 @@ def all_warnings(now: Optional[datetime] = None) -> List[Dict[str, Any]]:
     """Every warning not yet dropped, the newest first: for the furcasters'
     and the admin's own lists."""
     now = now or datetime.now(timezone.utc)
-    items = _items(now)
+    # A test notification is no warning to manage: the desk reports it apart.
+    items = [item for item in _items(now) if not item.get("test")]
     for item in items:
         item["color"] = LEVELS[item["level"]]["color"]
         item["level_label"] = LEVELS[item["level"]]["label"]
@@ -188,9 +211,9 @@ def all_warnings(now: Optional[datetime] = None) -> List[Dict[str, Any]]:
 
 def public(slug: str, now: Optional[datetime] = None) -> List[Dict[str, Any]]:
     """What the pages show for one event: the warnings still to end, soonest
-    first, as the reader needs them."""
+    first, as the reader needs them. Never a test notification."""
     try:
-        return _standing(slug, now or datetime.now(timezone.utc))
+        return _standing(slug, now or datetime.now(timezone.utc), tests=False)
     except content.ContentError as exc:
         logger.error("%s", exc)
         return []
@@ -198,15 +221,16 @@ def public(slug: str, now: Optional[datetime] = None) -> List[Dict[str, Any]]:
 
 def notices(slug: str, now: Optional[datetime] = None) -> List[Dict[str, Any]]:
     """Those of them sent out as notifications. Raises ContentError when they
-    cannot be read: an app would take an empty list for "all over"."""
-    return [w for w in _standing(slug, now or datetime.now(timezone.utc)) if w["notify"]]
+    cannot be read: an app would take an empty list for "all over". A test
+    from the desk is among them, marked ``test``."""
+    return [w for w in _standing(slug, now or datetime.now(timezone.utc), tests=True) if w["notify"]]
 
 
-def _standing(slug: str, now: datetime) -> List[Dict[str, Any]]:
+def _standing(slug: str, now: datetime, tests: bool) -> List[Dict[str, Any]]:
     shown = []
     faces = {who["name"]: who for who in profiles()}
     for item in _items(now):
-        if item.get("event") != slug:
+        if item.get("event") != slug or (item.get("test") and not tests):
             continue
         try:
             # One called off before it began ends at its own start (end_now).
@@ -235,6 +259,7 @@ def _standing(slug: str, now: datetime) -> List[Dict[str, Any]]:
                 "active": _when(item["start"]) <= now,
                 "source": "furcaster",
                 "notify": bool(item.get("notify")),
+                "test": bool(item.get("test")),
                 "updated": item.get("updated") or item.get("created") or item["start"],
             }
         )
@@ -358,6 +383,113 @@ def delete(warning_id: str) -> None:
             raise HTTPException(status_code=404, detail="No such warning")
 
 
+# ---------------------------------------------------------------- a test notification
+
+
+class NoticeTest(BaseModel):
+    event: str = Field(min_length=1, max_length=80)
+    author: str = Field(min_length=1, max_length=40)
+
+
+def _channel(key: str, name: str, state: str, why: str, url: str = "") -> Dict[str, str]:
+    """One line of the desk's report: sent, skipped or failed, and why."""
+    return {"id": key, "name": name, "state": state, "why": why, "url": url}
+
+
+def _store_test(body: NoticeTest, now: datetime) -> Dict[str, Any]:
+    """The test itself, stored like a warning with the notify tick. An earlier
+    test for the same event goes first: one at a time is enough."""
+    found = events.get(body.event)
+    if found is None:
+        raise HTTPException(status_code=422, detail="No such event")
+    end = now + TEST_LASTS
+    gone = end.astimezone(found.tz).strftime("%H:%M")
+    author = " ".join(body.author.split())
+    item = {
+        "id": f"fwtest{secrets.token_hex(4)}",
+        "event": body.event,
+        "kind": "other",
+        "level": "green",
+        "title": "Test notification, please ignore",
+        "text": f"{author} at the furcaster desk is checking that notifications arrive. "
+        f"Nothing has happened. It is gone at {gone}.",
+        "start": now.isoformat(),
+        "end": end.isoformat(),
+        "author": author,
+        "created": now.isoformat(),
+        "updated": now.isoformat(),
+        "notify": True,
+        "test": True,
+    }
+    with _lock:
+        for old in _items(now):
+            if old.get("test") and old.get("event") == body.event:
+                content.delete_warning(old["id"])
+        content.put_warning(item)
+    logger.info("Furcaster test notification %s for %s by %s", item["id"], item["event"], author)
+    return item
+
+
+def _check_feeds(request: Request, item: Dict[str, Any]) -> List[Dict[str, str]]:
+    """Read the test back through what apps and feed readers are served:
+    the same functions as /api/v1/furcaster-warnings and its RSS feed."""
+    from xml.etree import ElementTree as ET  # noqa: PLC0415
+
+    from app import api_v1, schemas, warnfeed  # noqa: PLC0415  (api_v1 imports this module)
+
+    # On this site, where the desk is: the public address may be another
+    # instance's (a test copy of the live site).
+    query = f"?event={item['event']}"
+    api_url, rss_url = f"/api/v1/furcaster-warnings{query}", f"/api/v1/furcaster-warnings.rss{query}"
+    if not config.settings.api.public_api_enabled:
+        off = "The public API is off on this site (api.public_api_enabled), so there is nothing to follow."
+        return [_channel("api", "Apps", "skipped", off), _channel("rss", "RSS feed", "skipped", off)]
+    try:
+        payload = api_v1._notices(request, item["event"])  # noqa: SLF001  (the endpoint's own reader)
+    except HTTPException as exc:
+        why = f"The feed answered {exc.status_code}: {exc.detail}"
+        return [_channel("api", "Apps", "failed", why, api_url), _channel("rss", "RSS feed", "failed", why, rss_url)]
+    out = []
+    try:
+        answer = schemas.FurcasterWarnings.model_validate(payload)
+        mine = [w for w in answer.warnings if w.id == item["id"]]
+        if mine and mine[0].test:
+            out.append(_channel("api", "Apps", "sent", "In the feed apps follow, marked as a test. "
+                                "They see it within a minute.", api_url))
+        else:
+            out.append(_channel("api", "Apps", "failed", "It is not in the feed apps follow.", api_url))
+    except ValueError as exc:
+        out.append(_channel("api", "Apps", "failed", f"The feed would not be valid: {exc}", api_url))
+    try:
+        guids = [g.text or "" for g in ET.fromstring(warnfeed.rss(payload)).iter("guid")]
+        if any(g.startswith(f"{item['id']}-") for g in guids):
+            out.append(_channel("rss", "RSS feed", "sent", "In the RSS feed, titled as a test. "
+                                "Readers show it when they next look.", rss_url))
+        else:
+            out.append(_channel("rss", "RSS feed", "failed", "It is not in the RSS feed.", rss_url))
+    except (ET.ParseError, KeyError, ValueError) as exc:
+        out.append(_channel("rss", "RSS feed", "failed", f"The feed could not be built: {exc}", rss_url))
+    return out
+
+
+def send_test(request: Request, body: NoticeTest) -> Dict[str, Any]:
+    """A test notification: stored, read back through every channel, and
+    reported channel by channel. Weatherfur pushes nothing itself (apps and
+    feed readers come and look), which the report says too, so nobody waits
+    for a buzz that cannot come."""
+    now = datetime.now(timezone.utc)
+    item = _store_test(body, now)
+    try:
+        channels = _check_feeds(request, item)
+    except content.ContentError as exc:
+        logger.error("%s", exc)
+        why = f"The warnings cannot be read: {exc}"
+        channels = [_channel("api", "Apps", "failed", why), _channel("rss", "RSS feed", "failed", why)]
+    channels.append(_channel("push", "Push", "skipped", "This site sends no push of its own. "
+                             "Apps that follow the feed notify on their own."))
+    return {"id": item["id"], "event": item["event"], "start": item["start"], "end": item["end"], "channels": channels}
+
+
 def postable_events(now: Optional[datetime] = None) -> List[Dict[str, Any]]:
     """The events a warning can be for: those not over yet, soonest first."""
     now = now or datetime.now(timezone.utc)
@@ -467,6 +599,13 @@ def end_warning(warning_id: str, _role: str = Depends(_furcaster)) -> Response:
 def delete_warning(warning_id: str, _role: str = Depends(_furcaster)) -> Response:
     delete(warning_id)
     return _no_store({"deleted": warning_id})
+
+
+@router.post("/test-notification")
+def test_notification(body: NoticeTest, request: Request, _role: str = Depends(_furcaster)) -> Response:
+    """Sent like a warning with the tick, marked as a test, gone in minutes.
+    Taken down early with DELETE /warnings/{id}."""
+    return _no_store(send_test(request, body), status=201)
 
 
 # ---------------------------------------------------------------- models (2026-11-24)

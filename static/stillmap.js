@@ -215,22 +215,13 @@
     return null;
   }
 
-  /** A ball's rim: its events' colours as slices, in order. */
-  function ring(colors) {
-    const list = colors.filter(Boolean);
-    if (!list.length) return 'none';
-    const step = 100 / list.length;
-    return `conic-gradient(${list.map((c, i) => `${c} ${(i * step).toFixed(2)}% ${((i + 1) * step).toFixed(2)}%`).join(', ')})`;
-  }
-
-  /** A ball: a ring in its events' colours, the count in the middle, the
+  /** A ball: the count in the middle (its rim is one ink, home.css), the
       name under it. A continent on the globe, or a country whose cities
       would sit on top of one another. */
   function ballNode(spec) {
     const ball = el('button', `sm-ball${spec.className ? ` ${spec.className}` : ''}`);
     ball.type = 'button';
     const n = spec.count;
-    ball.style.setProperty('--ring', ring(spec.colors || []));
     ball.style.setProperty('--size', `${(2.3 + Math.min(2.2, Math.sqrt(n) * 0.55)).toFixed(2)}rem`);
     if (!n) ball.classList.add('is-empty');
     const disc = el('i', 'sm-ball-disc');
@@ -283,7 +274,7 @@
   }
 
   /** The globe: one ball per continent (balls: {key, name, sub, lat, lon,
-      count, colors, aria}), turned by host.fwView; place() moves them. */
+      count, aria}), turned by host.fwView; place() moves them. */
   function globe(host, balls, options) {
     const opts = options || {};
     closePop(host);
@@ -443,7 +434,6 @@
             name,
             sub: opts.countLabel ? opts.countLabel(all.length) : String(all.length),
             count: all.length,
-            colors: all.map((e) => eventColor(e, opts)),
             aria: `${name}: ${all.map((e) => e.name).join(', ')}`,
             className: 'is-country',
           });

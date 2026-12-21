@@ -47,7 +47,7 @@ from app.meteo import (
 )
 from app.models import OBSERVED_SOURCES, FSIResult, WeatherPoint
 from app.profiles import SuitProfile
-from app.weather_codes import is_thunderstorm
+from app.weather_codes import describe as describe_code, is_thunderstorm, wet_rate
 
 #: (minimum score, i18n key, colour). Checked from the top down.
 #:
@@ -299,7 +299,16 @@ def _precipitation_score(
 ) -> Tuple[float, str]:
     profile = profile or profiles.default()
     exposure = profile.exposure("rain")
-    rate = point.precipitation or 0.0
+    # A station that says it is raining but measures no amount (a METAR's
+    # "-RA", most POI hours) was read as dry: 0 mm at no stated chance, a 10,
+    # while the forecast for the same hour said "Bad" (2026-12-21, Paris). The
+    # report is the observation; its code stands in for the missing amount.
+    reported = (
+        point.precipitation is None
+        and point.source in OBSERVED_SOURCES
+        and wet_rate(point.weather_code) is not None
+    )
+    rate = wet_rate(point.weather_code) if reported else (point.precipitation or 0.0)
     rate_score = _wet_hour_score(rate, exposure)
 
     # Rain with no probability beside it is one of two things. An observation
@@ -311,7 +320,7 @@ def _precipitation_score(
     # read as "measured".
     unknown = point.precipitation_prob is None and rate > 0.0
     observed = unknown and point.source in OBSERVED_SOURCES
-    if unknown:
+    if unknown or reported:
         probability = 1.0
     else:
         # The square root of the chance, not the chance itself: being caught out
@@ -322,7 +331,10 @@ def _precipitation_score(
         chance = min(100.0, max(0.0, point.precipitation_prob or 0.0)) / 100.0
         probability = sqrt(chance) if exposure >= 1.0 else chance ** _blend(1.0, 0.5, exposure)
     score = (1.0 - probability) * 10.0 + probability * rate_score
-    if observed:
+    if reported:
+        what = describe_code(point.weather_code, True, lang)["text"]
+        reasons = [t(lang, "reason.rainreported", what=what, rate=f"{rate:.1f}")]
+    elif observed:
         reasons = [t(lang, "reason.rainmeasured", rate=f"{rate:.1f}")]
     elif unknown:
         reasons = [t(lang, "reason.rainnoprob", rate=f"{rate:.1f}")]

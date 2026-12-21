@@ -158,7 +158,7 @@
       heroNext: 'What this means in a suit',
       heroWait: 'Fetching the climate of the cons.',
 
-      yearTitle: 'The whole year at a glance',
+      yearTitle: 'A normal year there',
       yearLead: 'A climate diagram of the con\'s place. Red: each month\'s average temperature. Blue: its rain. Where the red line rises above a bar, that month is dry. The shaded column is your con.',
       suitTitle: 'Heat in a suit can make you seriously ill',
       suitLead: 'A fursuit is like a thick fur coat with a hat over your face. It holds the heat in and keeps sweat from drying, and drying sweat is how your body cools down. A warm day outside or a packed hall inside can be enough.',
@@ -198,8 +198,8 @@
       nextEnd: 'It is not too late. Which of these futures we get is still open, and what is decided in this decade shapes it for a very long time.',
       nextWait: 'Working out the futures for this con (a few seconds).',
 
-      knowTitle: 'How we know',
-      knowLead: 'This page stands on public science. The main sources, each in short, with links.',
+      knowTitle: 'Where this comes from',
+      knowLead: 'All of it is public. These are the main sources.',
       knowNote: 'Every con\'s numbers, the world map with all scenarios, how far ahead anyone can see, and the method with its sources.',
       knowWorld: 'The world map, all scenarios',
       foldTitle: 'All the numbers and the method',
@@ -235,8 +235,8 @@
       rowNow: 'Now', row2050: 'Around 2050', row2100: 'Towards 2100',
       nextSpread: 'Towards 2100: {best} on the optimistic path, {worst} in the worst case.',
 
-      briefTitle: 'The facts in brief',
-      briefLead: 'Each one checked against the report it comes from.',
+      briefTitle: 'What has changed already',
+      briefLead: 'The link after each one is the report it is from.',
       f1Big: '11 of 11', f1: 'The last 11 years, 2015 to 2025, were the 11 warmest ever measured.',
       f2: 'Europe is about {eu} warmer than before industrial times, the world about {world}. No continent warms faster.',
       f3Big: '×4', f3: 'In Germany, days of {t30} or more are four times as common as in the 1950s, days of {t25} or more twice as common.',
@@ -247,9 +247,9 @@
       f8Big: '16', f8: 'In 2024 the average person had 16 extra days of health-threatening heat, caused by climate change.',
       f9Big: '46 %', f9: 'Renewables made nearly half of Europe\'s electricity in 2025. The switch is well under way.',
       k7Title: 'The yearly check-ups',
-      k7Text: 'The facts in brief come from the reports that take the climate\'s pulse every year: the WMO\'s State of the Global Climate, Copernicus\' European State of the Climate, the German weather service DWD, the Lancet Countdown on health and climate change, and a study of Europe\'s heat deaths in Nature Medicine.',
+      k7Text: 'The list of what has changed comes from the reports that appear every year: the WMO\'s State of the Global Climate, Copernicus\' European State of the Climate, the German weather service DWD, the Lancet Countdown on health and climate change, and a study of Europe\'s heat deaths in Nature Medicine.',
       k7a: 'WMO 2025', k7b: 'Copernicus, Europe 2025', k7c: 'DWD (German)', k7d: 'Lancet Countdown 2025', k7e: 'Nature Medicine',
-      bigHeat: 'days in 100 reach {t} or more around {con}: today, and towards 2100 on this path. Warm in a T-shirt, hot in a fursuit.',
+      bigHeat: 'days in 100 reach {t} or more around {con}: today, and towards 2100 on this path. Warm in a T\u2011shirt, hot in a fursuit.',
       bigFrost: 'nights in 100 fall below {t} around {con}: today, and towards 2100 on this path.',
       of100: 'in 100',
       dotsHeat: '{name}: {n} of 100 days reach {t} or more, {hot} of them {t30}',
@@ -389,7 +389,7 @@
       heroNext: 'Was das im Suit bedeutet',
       heroWait: 'Das Klima der Cons wird geholt.',
 
-      yearTitle: 'Das ganze Jahr auf einen Blick',
+      yearTitle: 'Ein normales Jahr dort',
       yearLead: 'Ein Klimadiagramm vom Ort der Con, wie aus der Schule. Rot: die mittlere Temperatur jedes Monats. Blau: der Niederschlag. Wo die rote Linie über einen Balken steigt, ist der Monat trocken. Die schattierte Spalte ist deine Con.',
       suitTitle: 'Hitze im Suit kann dich ernsthaft krank machen',
       suitLead: 'Ein Fursuit ist wie ein dicker Pelzmantel mit einer Mütze über dem Gesicht. Er hält die Wärme drin und lässt den Schweiß nicht trocknen, und trocknender Schweiß ist das, womit dein Körper sich abkühlt. Ein warmer Tag draußen oder eine volle Halle drinnen kann reichen.',
@@ -429,8 +429,8 @@
       nextEnd: 'Es ist nicht zu spät. Welche dieser Zukünfte es wird, ist noch offen, und was in diesem Jahrzehnt entschieden wird, prägt das für sehr lange Zeit.',
       nextWait: 'Die Zukünfte für diese Con werden berechnet (ein paar Sekunden).',
 
-      knowTitle: 'Woher wir das wissen',
-      knowLead: 'Diese Seite steht auf öffentlicher Wissenschaft. Die wichtigsten Quellen, jede kurz, mit Links.',
+      knowTitle: 'Woher das kommt',
+      knowLead: 'Alles davon ist öffentlich. Das sind die wichtigsten Quellen.',
       knowNote: 'Die Zahlen jeder Con, die Weltkarte mit allen Szenarien, wie weit man vorausschauen kann, und die Methode mit ihren Quellen.',
       knowWorld: 'Die Weltkarte, alle Szenarien',
       foldTitle: 'Alle Zahlen und die Methode',
@@ -466,8 +466,8 @@
       rowNow: 'Heute', row2050: 'Um 2050', row2100: 'Gegen 2100',
       nextSpread: 'Gegen 2100: {best} auf dem optimistischen Pfad, {worst} im schlimmsten Fall.',
 
-      briefTitle: 'Die Fakten in Kürze',
-      briefLead: 'Jeder einzelne geprüft an dem Bericht, aus dem er stammt.',
+      briefTitle: 'Was sich schon geändert hat',
+      briefLead: 'Der Link dahinter führt zum Bericht, aus dem es stammt.',
       f1Big: '11 von 11', f1: 'Die letzten 11 Jahre, 2015 bis 2025, waren die 11 wärmsten seit Beginn der Messungen.',
       f2: 'Europa ist etwa {eu} wärmer als vor der Industrialisierung, die Welt etwa {world}. Kein Kontinent erwärmt sich schneller.',
       f3Big: '×4', f3: 'In Deutschland gibt es viermal so viele Tage ab {t30} wie in den 1950er-Jahren und doppelt so viele ab {t25}.',
@@ -478,7 +478,7 @@
       f8Big: '16', f8: '2024 hatte jeder Mensch im Schnitt 16 zusätzliche Tage mit gesundheitsgefährdender Hitze, verursacht durch den Klimawandel.',
       f9Big: '46 %', f9: 'Erneuerbare lieferten 2025 fast die Hälfte von Europas Strom. Der Wandel ist in vollem Gang.',
       k7Title: 'Die jährlichen Bestandsaufnahmen',
-      k7Text: 'Die Fakten in Kürze stammen aus den Berichten, die jedes Jahr den Puls des Klimas messen: State of the Global Climate der WMO, European State of the Climate von Copernicus, der Deutsche Wetterdienst, der Lancet Countdown zu Gesundheit und Klimawandel und eine Studie zu Europas Hitzetoten in Nature Medicine.',
+      k7Text: 'Die Liste der Änderungen stammt aus den Berichten, die jedes Jahr erscheinen: State of the Global Climate der WMO, European State of the Climate von Copernicus, der Deutsche Wetterdienst, der Lancet Countdown zu Gesundheit und Klimawandel und eine Studie zu Europas Hitzetoten in Nature Medicine.',
       k7a: 'WMO 2025', k7b: 'Copernicus, Europa 2025', k7c: 'DWD', k7d: 'Lancet Countdown 2025', k7e: 'Nature Medicine',
       bigHeat: 'von 100 Tagen erreichen rund um {con} {t} oder mehr: heute, und gegen 2100 auf diesem Pfad. Warm im T-Shirt, heiß im Fursuit.',
       bigFrost: 'von 100 Nächten fallen rund um {con} unter {t}: heute, und gegen 2100 auf diesem Pfad.',
@@ -906,18 +906,17 @@
      red there means cold to warm, and on this ladder it would say the far
      future is warmer, not that it is a different kind of answer. The site's
      own colours instead: the forecast's blue, the crystal ball's violet,
-     the climate's orange. Each rung's centre sits on its colour; the
-     stripes in between move from one to the next. */
+     then the climate's slate (2026-12-21; it was orange, through magenta
+     and pink, all of them the index's hues: theme.css, colour roles). The
+     further ahead, the less colour. Each rung's centre sits on its colour;
+     the stripes in between move from one to the next. */
 
-  /* Hue, saturation, lightness, blended round the colour wheel (violet runs
-     on through magenta and pink into orange, rather than through the dull
-     rose a straight mix of the two makes). Hues past 360 are that wheel
-     turning on. */
+  /* Hue, saturation, lightness, blended in a straight line. */
   const LADDER_ANCHORS = [
     [1.5, [216, 100, 72]], // the forecast: the site's blue (--blue, #6fa8ff)
     [5.5, [238, 92, 71]], // sub-seasonal: blue into violet
     [9.5, [258, 90, 66]], // seasonal, the super crystal ball (--lr-violet, #8b5cf6)
-    [13.5, [385, 95, 53]], // climate (--cl-orange, #f97316; hue 25)
+    [13.5, [226, 16, 60]], // climate: slate, the colour drained out (--later)
   ];
   /* A fixed wobble in lightness, stripe by stripe: what makes it read as
      stripes rather than one smooth band. The same every time. */
@@ -953,7 +952,7 @@
     const box = el('section', 'cl-ladder-wrap');
     box.append(el('h2', 'cl-section-title', S('ladderTitle')), el('p', 'cl-section-note', S('ladderNote')));
     const row = el('div', 'cl-ladder');
-    // Four stripes per rung, blue through violet to orange across the four.
+    // Four stripes per rung, blue through violet to slate across the four.
     const rungs = [['forecast', 4, 0], ['subseasonal', 2, 4], ['seasonal', 1, 8], ['climate', 4, 12]];
     rungs.forEach(([kind, skill, first], i) => {
       const n = i + 1;

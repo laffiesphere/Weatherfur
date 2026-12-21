@@ -99,7 +99,14 @@ def status(
         logger.exception("Long-range outlook for %s failed", getattr(event, "slug", "?"))
         return out
     if result is None:
-        out["preparing"] = True
+        from app.longrange import state  # noqa: PLC0415
+
+        # In the admin's low spec mode nothing new is fetched (app/switches.py):
+        # say so rather than "preparing" for good.
+        if state._low_spec():
+            out["low_spec"] = True
+        else:
+            out["preparing"] = True
         return out
     out.update(result)
     out["available"] = bool(result["weeks"])

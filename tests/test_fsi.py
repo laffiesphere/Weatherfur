@@ -138,7 +138,7 @@ def test_light_rain_pulls_an_otherwise_perfect_hour_down_to_fair():
             precipitation_prob=39.0,
         )
     )
-    assert drizzle.label == "Fair"
+    assert drizzle.label == "Okay"
     # The rain sub-score, not the mean, is what said so.
     assert drizzle.score == drizzle.subscores["precipitation"]["score"]
 
@@ -151,7 +151,7 @@ def test_the_rain_ceiling_scales_with_how_wet_the_hour_is():
     soaked = fsi.compute(point(precipitation=5.0, precipitation_prob=100.0, **mild))
 
     assert soaked.score < wet.score < damp.score < dry.score
-    assert [dry.label, damp.label, wet.label, soaked.label] == ["Excellent", "Fair", "Poor", "Bad"]
+    assert [dry.label, damp.label, wet.label, soaked.label] == ["Excellent", "Okay", "Poor", "Bad"]
 
 
 def test_a_chance_of_rain_costs_something_on_its_own():

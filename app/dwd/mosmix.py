@@ -43,6 +43,7 @@ ELEMENTS = {
     "Neff": ("cloud_cover", lambda v: v),  # % (effective cloud cover)
     "RR1c": ("precipitation", lambda v: v),  # mm/h
     "R101": ("precipitation_prob", lambda v: v),  # %
+    "wwT": ("thunder_prob", lambda v: v),  # % thunderstorm in the hour; often all "-"
     "Rad1h": ("solar_radiation", lambda v: v / 3.6),  # kJ/m^2 per h -> W/m^2
     "SunD1": ("sunshine_minutes", lambda v: v / 60.0),  # s -> min
     "VV": ("visibility", lambda v: v),  # m

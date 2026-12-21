@@ -76,3 +76,31 @@ def describe(code: Optional[int], is_day: bool = True, lang: str = "en") -> Dict
 
 def is_thunderstorm(code: Optional[int]) -> bool:
     return code is not None and 95 <= int(code) <= 99
+
+
+#: About how much falls in an hour of each wet code, in mm. For a station that
+#: reports rain without measuring it (a METAR "-RA", most POI hours): "light
+#: rain" is under 2.5 mm/h by the WMO's own classes, and a suit is soaked long
+#: before that, so the light codes sit low in their class, not at its top.
+WET_RATES: Dict[int, float] = {
+    51: 0.1, 53: 0.3, 55: 0.6, 56: 0.1, 57: 0.5,
+    61: 0.5, 63: 2.0, 65: 6.0, 66: 0.5, 67: 3.0,
+    71: 0.3, 73: 1.0, 75: 3.0, 77: 0.1,
+    80: 1.0, 81: 3.0, 82: 8.0, 85: 0.5, 86: 2.0,
+    95: 2.0, 96: 4.0, 99: 8.0,
+}
+
+#: The same by decade, for a ww code the table above does not list.
+_WET_BY_DECADE = {5: 0.2, 6: 1.0, 7: 0.5, 8: 1.0, 9: 2.0}
+
+
+def wet_rate(code: Optional[int]) -> Optional[float]:
+    """The rough rate of a code that means something is falling *now*
+    (drizzle, rain, snow, showers, thunder: ww 50-99), else None. Codes 20-29
+    ("rain in the past hour") are not wet now and answer None."""
+    if code is None:
+        return None
+    code = int(code)
+    if code in WET_RATES:
+        return WET_RATES[code]
+    return _WET_BY_DECADE.get(code // 10) if 50 <= code <= 99 else None

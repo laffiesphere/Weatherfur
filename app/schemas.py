@@ -85,7 +85,7 @@ class FsiNow(BaseModel):
     """The headline number. Small on purpose: made for bots and widgets."""
 
     score: float = Field(ge=0, le=10, examples=[6.9])
-    band: str = Field(description="Translated band name", examples=["Fair"])
+    band: str = Field(description="Translated band name", examples=["Okay"])
     band_key: str = Field(examples=["fair"])
     color: str
     advice: str
@@ -137,6 +137,11 @@ class ForecastHour(BaseModel):
     wind_gust_kn: Optional[float] = Field(default=None, description=KNOTS)
     precipitation_mm: Optional[float] = None
     precipitation_probability: Optional[float] = None
+    thunder_probability: Optional[float] = Field(
+        default=None,
+        description="Chance of a thunderstorm in %: an ensemble's share of members with "
+        "a thunderstorm, or MOSMIX's own. Null where no source says, which is most models",
+    )
     weather: Weather
 
 
@@ -164,6 +169,11 @@ class DailyEntry(BaseModel):
     temperature_min_c: Optional[float] = None
     precipitation_mm: Optional[float] = None
     precipitation_probability: Optional[float] = None
+    thunder_probability: Optional[float] = Field(
+        default=None,
+        description="Highest chance of a thunderstorm in any hour of the day, in %: an ensemble's share of members with "
+        "a thunderstorm, or MOSMIX's own. Null where no source says, which is most models",
+    )
     wind_speed_kmh: Optional[float] = None
     wind_gust_kmh: Optional[float] = None
     wind_speed_mph: Optional[float] = Field(default=None, description=MPH)
@@ -247,6 +257,11 @@ class FurcasterWarning(BaseModel):
     end: AwareDatetime
     active: bool = Field(description="False for a pre-warning: it has not begun yet, at most 6 hours ahead")
     author: str
+    test: bool = Field(
+        default=False,
+        description="A test a furcaster sent from the desk to check that notifications arrive. "
+        "Nothing has happened: show it as a test, or not at all. Gone within minutes",
+    )
 
 
 class WarnedEvent(BaseModel):
@@ -333,6 +348,11 @@ class PointHour(BaseModel):
     temperature_c: Optional[float] = None
     precipitation_probability: Optional[float] = None
     precipitation_mm: Optional[float] = None
+    thunder_probability: Optional[float] = Field(
+        default=None,
+        description="Chance of a thunderstorm in %: an ensemble's share of members with "
+        "a thunderstorm, or MOSMIX's own. Null where no source says, which is most models",
+    )
     wind_speed_kmh: Optional[float] = None
     wind_gust_kmh: Optional[float] = None
     weather: Optional[Weather] = None

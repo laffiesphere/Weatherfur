@@ -16,6 +16,7 @@ window.EFW_MASCOT = (function () {
     const host = document.createElement('div');
     host.className = 'mascot';
     host.setAttribute('aria-hidden', 'true');
+    host.hidden = true; // until a picture is asked for
     const img = document.createElement('img');
     img.alt = '';
     img.decoding = 'async';
@@ -24,13 +25,24 @@ window.EFW_MASCOT = (function () {
     panel.append(host);
 
     let current = '';
+    let off = false; // switched off in config.json (hide)
 
     return {
       /** Show the picture for this band. Loaded before it replaces the old one,
-          so the corner is never empty in between. */
+          so the corner is never empty in between. The stand-in drawing
+          (placeholder.svg, a dashed box) is never shown: a band nobody drew
+          leaves the corner empty (2026-12-21). */
       show(url, band) {
         host.dataset.band = band || '';
-        if (!url || url === current) return;
+        const stand = !url || /(^|\/)placeholder\.svg$/.test(url);
+        host.hidden = off || stand;
+        panel.classList.toggle('has-mascot', !host.hidden);
+        if (stand) {
+          current = '';
+          img.removeAttribute('src');
+          return;
+        }
+        if (url === current) return;
         current = url;
         const next = new Image();
         next.onload = () => {
@@ -52,7 +64,9 @@ window.EFW_MASCOT = (function () {
         next.src = url;
       },
       hide(hidden) {
-        host.hidden = Boolean(hidden);
+        off = Boolean(hidden);
+        host.hidden = off || !current;
+        panel.classList.toggle('has-mascot', !host.hidden);
       },
     };
   }

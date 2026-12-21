@@ -1,5 +1,7 @@
 Meteocons by Bas Milius, https://github.com/basmilius/meteocons
 (@meteocons/svg-static 0.1.0, style "fill"; only the viewBox was cut closer)
+(mostly-clear-night, partly-cloudy-night and partly-cloudy-night-rain were put
+ together here from the set's own moon and its day icons, 2026-12-21)
 
 MIT License
 

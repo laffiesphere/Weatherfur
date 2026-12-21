@@ -9,7 +9,7 @@ window.EFW = (function () {
   let SCALE = [
     { min: 8.5, key: 'excellent', color: '#40ad3e', label: 'Excellent' },
     { min: 7.0, key: 'good', color: '#7cc243', label: 'Good' },
-    { min: 5.0, key: 'fair', color: '#ffd633', label: 'Fair' },
+    { min: 5.0, key: 'fair', color: '#ffd633', label: 'Okay' },
     { min: 3.0, key: 'poor', color: '#ff8a3d', label: 'Poor' },
     { min: 0.0, key: 'bad', color: '#f13ca3', label: 'Bad' },
   ];
@@ -587,7 +587,7 @@ window.EFW = (function () {
       .map((warning) => {
         const name = warning.event_en || warning.event;
         // Fog gets its own glyph rather than the alarm sign: listed, not raised.
-        const mark = isHazard(warning) ? '⚠' : '🌫';
+        const mark = isHazard(warning) ? '⚠' : '≈';
         return {
           start: warning.start,
           end: warning.end,
@@ -777,18 +777,93 @@ window.EFW = (function () {
     '⛈': 'thunderstorms-overcast-rain',
   };
 
-  /** Put the sky into ``host``; it is as large as the host's text. */
-  function paintSky(host, icon, text) {
+  /* The Meteocons, as they come (settled 2026-12-21, ab.js "sky"; our own
+     drawings from round 7 stay in static/icons/drawn, unused for the sky). */
+  const skyPath = (name) => `/icons/weather/${name}.svg`;
+
+  /* By night the moon (2026-12-21: at night "now" showed a sun, and December
+     evenings suns). The server picks a moon by a fixed clock (06:00-21:00 is
+     day); here the sun itself decides, at the place, so a winter evening
+     is dark and a summer one light. The night icons with a cloud are put
+     together from the set's own moon (static/icons/weather/LICENSE). */
+  const NIGHT = {
+    'clear-day': 'clear-night',
+    'mostly-clear-day': 'mostly-clear-night',
+    'partly-cloudy-day': 'partly-cloudy-night',
+    'partly-cloudy-day-rain': 'partly-cloudy-night-rain',
+  };
+  const DAY = Object.keys(NIGHT).reduce((map, key) => Object.assign(map, { [NIGHT[key]]: key }), {});
+  /* The sky by its weather code, by day: the server's night emoji lose the
+     difference between a few clouds and many (code 2 is "overcast" by night). */
+  const CODE_SKY = { 0: '☀', 1: '🌤', 2: '⛅', 61: '🌦', 80: '🌦' };
+
+  let place = null; // {latitude, longitude} of the page's forecast
+  function setPlace(where) {
+    place = where && Number.isFinite(where.latitude) && Number.isFinite(where.longitude) ? where : null;
+  }
+
+  /** How high the sun stands, in degrees, at `ms` over a place: the low-precision
+      solar position of SunCalc and NOAA (static/sun.js has the rise and set). */
+  function sunAltitude(ms, latitude, longitude) {
+    const RAD = Math.PI / 180;
+    const d = ms / 86400000 - 0.5 + 2440588 - 2451545;
+    const M = RAD * (357.5291 + 0.98560028 * d);
+    const L = M + RAD * (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M)) + RAD * 102.9372 + Math.PI;
+    const tilt = RAD * 23.4397;
+    const dec = Math.asin(Math.sin(tilt) * Math.sin(L));
+    const ra = Math.atan2(Math.sin(L) * Math.cos(tilt), Math.cos(L));
+    const H = RAD * (280.16 + 360.9856235 * d) + RAD * longitude - ra;
+    const phi = RAD * latitude;
+    return Math.asin(Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(H)) / RAD;
+  }
+
+  /** Whether an hour is dark: the data's own is_day when it has one, else the
+      sun at the middle of the hour. Null when neither can say. */
+  function isDark(entry) {
+    if (!entry) return null;
+    if (typeof entry.is_day === 'boolean' || entry.is_day === 0 || entry.is_day === 1) return !entry.is_day;
+    if (!place || !entry.time) return null;
+    return sunAltitude(hourStart(entry.time) + HOUR_MS / 2, place.latitude, place.longitude) < -0.833;
+  }
+
+  /** The sky of an hour as the day would draw it: by its weather code where
+      it has one, so hours by day and by night can be counted together. */
+  function daySky(entry) {
+    const code = entry && entry.weather && entry.weather.code;
+    const icon = String((entry && (entry.icon || (entry.weather && entry.weather.icon))) || '').replace(/\uFE0F/g, '');
+    if (CODE_SKY[code]) return CODE_SKY[code];
+    return icon === '🌙' ? '☀' : icon;
+  }
+
+  /** The drop behind a chance of rain, drawn, never an emoji. */
+  function drop() {
+    const mark = document.createElement('span');
+    mark.className = 'drop-mark';
+    mark.setAttribute('aria-hidden', 'true');
+    return mark;
+  }
+
+  /** Put the sky into ``host``; it is as large as the host's text. With
+      ``night`` true the moon's version, with false the sun's; left out, the
+      icon as it is. */
+  function paintSky(host, icon, text, night) {
     if (!host) return host;
     host.textContent = '';
-    const name = SKY[String(icon || '').replace(/\uFE0F/g, '')];
+    let name = SKY[String(icon || '').replace(/\uFE0F/g, '')];
+    if (name && night === true) name = NIGHT[name] || name;
+    else if (name && night === false) name = DAY[name] || name;
+    // has-sky / is-night-sky: the day theme puts each drawn sky on a small
+    // block of sky blue (night icons on a deeper one); plain.css, 2026-12-21.
+    host.classList.toggle('has-sky', !!name);
+    // A night sky with no night drawing (overcast, snow) is still dark.
+    host.classList.toggle('is-night-sky', !!name && (night === true || /night/.test(name)));
     if (!name) {
       host.textContent = icon || '';
       return host;
     }
     const img = document.createElement('img');
     img.className = 'sky-img';
-    img.src = `/icons/weather/${name}.svg`;
+    img.src = skyPath(name);
     img.alt = text || '';
     img.draggable = false;
     if (text) host.title = text;
@@ -798,6 +873,11 @@ window.EFW = (function () {
 
   return {
     paintSky,
+    setPlace,
+    sunAltitude,
+    isDark,
+    daySky,
+    drop,
     scoreColor,
     tempColor,
     rainColor,

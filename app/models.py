@@ -42,6 +42,10 @@ class WeatherPoint:
     cloud_cover: Optional[float] = None  # %
     precipitation: Optional[float] = None  # mm in the hour
     precipitation_prob: Optional[float] = None  # %
+    #: Chance of a thunderstorm in the hour (%): an ensemble's share of
+    #: members with a thunderstorm code, or MOSMIX's own (wwT). None when no
+    #: source says, which is most deterministic models.
+    thunder_prob: Optional[float] = None  # %
     precipitation_24h: Optional[float] = None  # mm
     solar_radiation: Optional[float] = None  # W/m^2
     sunshine_minutes: Optional[float] = None  # min in the hour

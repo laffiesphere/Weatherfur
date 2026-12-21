@@ -1,0 +1,98 @@
+/* The logo (2026-12-14): the owner's drawing, made into static/brand/ by
+   tools/build_brand.py. Its lines are masks filled with --logo-ink, so one
+   file is dark by day and light by night, and an event's colours carry.
+
+     <span class="logo">
+       <span class="logo-art"></span>
+       <span class="logo-turn"><span class="logo-word is-drawn"></span></span>
+     </span>
+
+   is-drawn  the drawn FUR and .org: Weatherfur itself.
+   is-text   another con's name, written in the drawing's green box, as
+             <span class="logo-word is-text" style="--n: 3">MFF</span>
+             (--n: its length, so a long name gets smaller letters).
+             app/main.py writes it into an event's pages; overview.js turns
+             it with the featured con on the front page; display.js on the
+             kiosk.
+
+   Positions are the drawing's own pixels, a 1677 px square:
+     the name's area  340..1600 across, 1100..1677 down (NAME_AREA)
+     the green box    340..1469 across, 1215..1640 down */
+
+.logo {
+  --logo-ink: var(--text-strong, currentColor);
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: var(--logo-size, 4.5rem);
+  aspect-ratio: 1;
+}
+.logo-art {
+  position: absolute;
+  inset: 0;
+  background: var(--logo-ink);
+  -webkit-mask: url("/brand/logo-blank.svg") center / 100% 100% no-repeat;
+  mask: url("/brand/logo-blank.svg") center / 100% 100% no-repeat;
+}
+/* (340 / 1677, 1100 / 1677, 1260 / 1677, 577 / 1677) */
+.logo-turn {
+  position: absolute;
+  left: 20.27%;
+  top: 65.59%;
+  width: 75.13%;
+  height: 34.41%;
+  display: grid;
+  overflow: hidden;
+  container-type: size;
+}
+.logo-word { grid-area: 1 / 1; min-width: 0; }
+.logo-word.is-drawn {
+  background: var(--logo-ink);
+  -webkit-mask: url("/brand/logo-name.svg") center / 100% 100% no-repeat;
+  mask: url("/brand/logo-name.svg") center / 100% 100% no-repeat;
+}
+/* Plain bold capitals, as big as the green box lets them be. */
+.logo-word.is-text {
+  align-self: start;
+  justify-self: start;
+  margin-top: 19.93cqh;   /* (1215 - 1100) / 577 */
+  width: 89.6cqw;         /* (1469 - 340) / 1260 */
+  height: 73.66cqh;       /* (1640 - 1215) / 577 */
+  display: grid;
+  place-items: center;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  font-weight: var(--bold);
+  font-size: min(80cqh, calc(128cqw / var(--n, 3)));
+  line-height: 1;
+  /* Centre the capitals, not the line (which has room for descenders). */
+  text-box: trim-both cap alphabetic;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--logo-ink);
+}
+/* The name turning over: up for the next con, down for the one before. */
+.logo-turn .is-entering { animation: logo-in 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.logo-turn .is-leaving { animation: logo-out 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) forwards; }
+@keyframes logo-in { from { transform: translateY(calc(var(--dir, 1) * 100%)); opacity: 0; } }
+@keyframes logo-out { to { transform: translateY(calc(var(--dir, 1) * -100%)); opacity: 0; } }
+
+/* ---------- Where it stands ---------- */
+
+/* The top bar (and its copy in the phone's drawer): the logo is the name.
+   The words stay for screen readers (and for the scripts that set them),
+   out of sight. */
+.brand:has(.logo) { --logo-size: 6rem; gap: 0; }
+.brand:has(.logo) .brand-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (max-width: 699px) {
+  .brand:has(.logo) { --logo-size: 4rem; }
+}
+
+/* The footer: "Powered by" and the logo. */
+.footer-name .logo { --logo-size: 5.5rem; }

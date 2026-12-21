@@ -9,7 +9,10 @@ A picked colour gives its hue and how strong it is, never its lightness: the
 ground and the text keep the lightness of the neutral theme, and the accent is
 moved until it reads on them. So no pick, however dark or bright, can make a
 page unreadable, by day or by night. The index's own colours (green to pink)
-are never touched: they mean something.
+are never touched: they mean something. And an accent whose hue is one of
+theirs is worn quietly (2026-12-21, the owner: an event's orange and a bad
+score's looked the same): it keeps its hue and loses most of its strength,
+so a button never reads as a score. Blue, cyan and violet keep it all.
 
 Colours are worked out in OKLCH, where the same lightness looks equally light
 in every hue.
@@ -54,6 +57,14 @@ NIGHT_CHROMA = {"950": 0.026, "900": 0.03, "850": 0.032, "800": 0.036, "700": 0.
                 "400": 0.03, "300": 0.024, "200": 0.014, "100": 0.008}
 DAY_CHROMA = {"950": 0.06, "900": 0.014, "850": 0.026, "800": 0.032, "700": 0.06, "600": 0.045,
               "400": 0.03, "300": 0.03, "200": 0.028, "100": 0.022}
+
+#: The index's hues (app/fsi.py, BANDS, in OKLCH: green, yellow, orange,
+#: pink) and the red of a warning between pink and orange.
+INDEX_HUES = (143.0, 134.0, 94.0, 51.0, 351.0, 25.0)
+#: An accent this close to one of them (degrees) keeps only QUIET of its
+#: strength; from NEAR to FAR away more and more of it; past FAR all of it.
+NEAR, FAR = 18.0, 40.0
+QUIET = 0.05
 
 #: Text on its ground (WCAG AA).
 READABLE = 4.5
@@ -133,6 +144,16 @@ def contrast(one: str, two: str) -> float:
     return (high + 0.05) / (low + 0.05)
 
 
+def clear_of_index(colour: LCH) -> LCH:
+    """The colour, quiet if its hue is one of the index's."""
+    light, chroma, hue = colour
+    away = min(abs((hue - h + 180) % 360 - 180) for h in INDEX_HUES)
+    if away >= FAR or chroma <= QUIET:
+        return colour
+    share = max(0.0, (away - NEAR) / (FAR - NEAR))
+    return light, QUIET + (chroma - QUIET) * share, hue
+
+
 def _readable(colour: LCH, grounds: List[str], step: float) -> str:
     """The colour, made lighter (step > 0) or darker until it reads on every
     one of the grounds."""
@@ -156,7 +177,7 @@ def _scale(neutral: Dict[str, str], most: Dict[str, float], ground: LCH) -> Dict
 
 def palette(look: Dict[str, str]) -> Dict[str, Dict[str, str]]:
     """Every token of the look, by night and by day."""
-    accent, ground = lch(look["accent"]), lch(look["ground"])
+    accent, ground = clear_of_index(lch(look["accent"])), lch(look["ground"])
     tinted = look["style"] != "accent"
     night = _scale(NIGHT, NIGHT_CHROMA, ground) if tinted else dict(NIGHT)
     day = _scale(DAY, DAY_CHROMA, ground) if tinted else dict(DAY)

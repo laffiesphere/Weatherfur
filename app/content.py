@@ -349,7 +349,8 @@ def prune_images(referenced: Iterable[str], older_than_s: float = 30 * 86400) ->
                 keep.update(image_ids(text))
         except sqlite3.OperationalError:
             pass  # not a hub
-        # Fanart pieces and the owner's reference sheets (app/fanart.py).
+        # Fanart pieces and the owner's reference sheets (legacy/mascot-page):
+        # the page is gone, the pictures are kept.
         try:
             for (image_id,) in db.execute("SELECT image FROM fanart_pieces UNION SELECT image FROM fanart_refs").fetchall():
                 keep.add(image_id)

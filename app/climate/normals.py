@@ -159,6 +159,10 @@ def ensure(event: Any) -> bool:
     file = path(event.latitude, event.longitude)
     if file.exists():
         return False
+    from app.longrange import state  # noqa: PLC0415
+
+    if state._low_spec():
+        return False  # the admin's low spec mode (app/switches.py): nothing new
     with _lock:
         if file in _busy:
             return True
@@ -188,6 +192,10 @@ def for_event(event: Any) -> Dict[str, Any]:
     body = _read(path(event.latitude, event.longitude))
     if body is None:
         preparing = ensure(event)
+        from app.longrange import state  # noqa: PLC0415
+
+        if not preparing and state._low_spec():
+            return {"available": False, "preparing": False, "low_spec": True}
         return {"available": False, "preparing": preparing}
     months = body["months"]
     temps = [m["t"] for m in months if m["t"] is not None]

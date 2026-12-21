@@ -308,6 +308,9 @@
     events: [],
     hub: true,
     pollen: 'auto',
+    // Low spec mode (2026-12-21, app/switches.py): the choice and what is saved.
+    lowSpec: false,
+    lowSpecSaved: false,
     pin: null,
     map: null,
     domain: null,
@@ -361,6 +364,8 @@
       venue: venueOut(),
       hub_listed: inst.hub,
       pollen: inst.pollen,
+      // For the review's estimate only; saved through /switches.
+      low_spec: inst.lowSpec,
       note: $('inst-note').value.trim(),
     };
   }
@@ -512,6 +517,8 @@
       instChainIn(cur.sources || null);
       inst.mayswitch = Boolean(cur.furcasters_may_switch);
       inst.pollen = cur.pollen || 'auto';
+      inst.lowSpecSaved = Boolean(data.switches && data.switches.low_spec);
+      inst.lowSpec = inst.lowSpecSaved;
       const v = cur.venue || {};
       inst.venue = { event: v.event || '', name: v.name || '', latitude: v.latitude === undefined ? '' : String(v.latitude), longitude: v.longitude === undefined ? '' : String(v.longitude), image: v.image || '' };
       // The saved venue follows its event: renamed, moved or a new picture.
@@ -540,6 +547,7 @@
       $('setup-hello').hidden = Boolean(data.set_up);
       $('inst-furcasters').checked = inst.mayswitch;
       showPollen();
+      showLowSpec();
       renderInstance();
       instMap();
       showVenue();
@@ -561,6 +569,12 @@
 
   function instChanged() {
     inst.dirty = true;
+    reviewSoon();
+    renderChainParts();
+  }
+
+  /* The server's look at the choice as it stands: costs, problems. */
+  function reviewSoon() {
     clearTimeout(inst.timer);
     inst.timer = setTimeout(async () => {
       try {
@@ -572,7 +586,6 @@
         say($('inst-message'), problem.message, 'error');
       }
     }, 250);
-    renderChainParts();
   }
 
   /* ---------- the map ----------
@@ -893,6 +906,31 @@
     if (groups[''].length) parts.push(`none for ${groups[''].join(', ')} (${inst.pollen === 'dwd' ? 'outside Germany' : 'outside Europe'})`);
     say.textContent = `${inst.pollen === 'auto' ? 'DWD in Germany, CAMS for the rest of Europe. ' : ''}Here: ${parts.join('; ')}.`;
   }
+  /* Low spec mode (2026-12-21): what it leaves out, from the server
+     (switches.OFF); the bar at the side shows the data use before and after. */
+  function showLowSpec() {
+    const sw = (inst.data && inst.data.switches) || {};
+    $('lowspec-on').checked = inst.lowSpec;
+    $('lowspec-word').textContent = inst.lowSpec ? 'On' : 'Off';
+    const list = $('lowspec-off');
+    list.innerHTML = '';
+    for (const item of sw.low_spec_off || []) {
+      const li = el('li');
+      li.append(el('b', null, item.name), document.createTextNode(`: ${item.what}`));
+      list.append(li);
+    }
+    list.classList.toggle('is-on', inst.lowSpec);
+    $('lowspec-kept').textContent = sw.low_spec_kept
+      ? `${inst.lowSpec ? 'Off now' : 'Turned off when on'}: the list above. Never touched: ${sw.low_spec_kept}.`
+      : '';
+  }
+  $('lowspec-on').addEventListener('change', () => {
+    inst.lowSpec = $('lowspec-on').checked;
+    showLowSpec();
+    refreshBar();
+    reviewSoon();
+  });
+
   for (const radio of document.querySelectorAll('input[name=pollen_source]')) {
     radio.addEventListener('change', () => {
       inst.pollen = radio.value;
@@ -1351,6 +1389,7 @@
     );
     $('use-note').textContent = `For ${est.places || 1} place${(est.places || 1) === 1 ? '' : 's'} (the events in the area, at least one), counting the models in the chain. ` +
       'Open-Meteo is what this instance does now. The last tile is what fetching the producers’ own files would cost instead: only DWD ICON has a fetcher so far, off unless switched on in config.json, and the save panel counts it only then.' +
+      (est.low_spec ? ' Counted as low spec mode fetches: each model a new run at most every 3 hours.' : '') +
       (was !== est ? ' Where a value changes, the saved one comes first.' : '');
     const problems = $('inst-problems');
     problems.innerHTML = '';
@@ -1362,7 +1401,7 @@
 
   /* Changes on Area and models a person made (not "never set up"). */
   function modelsUnsaved() {
-    return (Boolean(inst.data) && (Boolean(inst.dirty) || A.maps.dirty())) || Object.keys(evc.pending).length > 0;
+    return (Boolean(inst.data) && (Boolean(inst.dirty) || A.maps.dirty() || inst.lowSpec !== inst.lowSpecSaved)) || Object.keys(evc.pending).length > 0;
   }
 
   /* The bar: what is unsaved, and what it does to the data use. */
@@ -1375,6 +1414,8 @@
     const chains = Object.keys(evc.pending).length;
     if (chains) parts.push(`${chains} event chain${chains === 1 ? '' : 's'}`);
     if (mapDirty) parts.push('maps');
+    const lowDirty = inst.lowSpec !== inst.lowSpecSaved;
+    if (lowDirty) parts.push(inst.lowSpec ? 'low spec mode on' : 'low spec mode off');
     const state = $('bar-state');
     state.textContent = parts.length ? 'Not saved yet' : 'All saved';
     $('bar-what').textContent = parts.length ? parts.join(', ').replace(/^./, (c) => c.toUpperCase()) : '';
@@ -1393,16 +1434,18 @@
       }
       return sum;
     };
-    const mapsWas = A.maps.perDay('saved');
-    const mapsNow = A.maps.perDay('now');
-    const filesNow = inst.data.native_enabled ? iconFiles() : 0;
+    // Low spec mode draws no public maps and pauses DWD's own files.
+    const mapsWas = inst.lowSpecSaved ? 0 : A.maps.perDay('saved');
+    const mapsNow = inst.lowSpec ? 0 : A.maps.perDay('now');
+    const filesWas = inst.data.native_enabled && !inst.lowSpecSaved ? iconFiles() : 0;
+    const filesNow = inst.data.native_enabled && !inst.lowSpec ? iconFiles() : 0;
     const rows = [
       ['Forecast calls', om(was).calls_per_day, om(est).calls_per_day, (v) => `${number.format(v)}/day`, 'calls'],
       ['Forecast data', om(was).mb_per_day, om(est).mb_per_day, (v) => `${mb(v)}/day`, 'mb'],
     ];
     if (A.maps.loaded()) rows.push(['Maps, at most', mapsWas, mapsNow, (v) => `${mb(v)}/day`, 'mb']);
-    if (inst.data.native_enabled) rows.push(['DWD ICON files', filesNow, filesNow, (v) => `${mb(v)}/day`, 'mb']);
-    const totalWas = (om(was).mb_per_day || 0) + mapsWas + filesNow;
+    if (inst.data.native_enabled) rows.push(['DWD ICON files', filesWas, filesNow, (v) => `${mb(v)}/day`, 'mb']);
+    const totalWas = (om(was).mb_per_day || 0) + mapsWas + filesWas;
     const totalNow = (om(est).mb_per_day || 0) + mapsNow + filesNow;
     rows.push(['In all, a month', totalWas * 30, totalNow * 30, (v) => `up to ${mb(v)}`, 'mbMonth']);
     const host = $('bar-use');
@@ -1459,8 +1502,20 @@
     const message = $('inst-message');
     const saveInst = Boolean(inst.dirty) || !inst.data.set_up;
     const saveMaps = A.maps.dirty();
+    const saveLow = inst.lowSpec !== inst.lowSpecSaved;
     const done = [];
     try {
+      // First, so it holds even if the area cannot be saved yet.
+      if (saveLow) {
+        const sw = await api('/switches', { method: 'PUT', body: { low_spec: inst.lowSpec } });
+        inst.lowSpecSaved = Boolean(sw.low_spec);
+        inst.data.switches = sw;
+        if (!saveInst) inst.savedEst = inst.data.estimate;
+        done.push(inst.lowSpecSaved
+          ? 'Low spec mode is on: the maps, the European radar and new long-range and climate data stop now.'
+          : 'Low spec mode is off: everything is fetched again as visitors ask.');
+        showLowSpec();
+      }
       const chains = Object.keys(evc.pending);
       for (const slug of chains) {
         const raw = inst.events.find((item) => item.slug === slug);

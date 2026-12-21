@@ -1,0 +1,63 @@
+/* The broadcast banner (2026-12-21, app/broadcast.py, static/broadcast.js):
+   a thin strip under the top bar, on every public page (not the kiosk:
+   owner 2026-12-21).
+   No pills, no boxes in boxes: one strip, a drawn icon, the words.
+
+   info         neutral ink on a quiet ground
+   maintenance  the site's calm blue
+   critical     deep red with white text, in both themes (owner
+                2026-12-21: red, not white). */
+.fw-broadcast {
+  --bc-edge: clamp(1rem, 2.5vw, 2rem);
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  margin: 0 calc(-1 * var(--gutter, 0px));
+  padding: 0.55rem var(--bc-edge);
+  font-size: 0.92rem;
+  line-height: 1.4;
+  color: var(--text-strong);
+  background: color-mix(in srgb, var(--text) 8%, var(--bg, var(--backdrop-base)));
+  border-bottom: 1px solid color-mix(in srgb, var(--text) 20%, transparent);
+}
+.fw-broadcast[hidden] { display: none; }
+.fw-bc-maintenance {
+  background: color-mix(in srgb, var(--blue) 16%, var(--bg, var(--backdrop-base)));
+  border-bottom: 2px solid var(--blue);
+}
+.fw-bc-critical {
+  color: #fff;
+  background: #b3191b;
+  border-bottom: 0;
+}
+.fw-bc-icon { flex: none; width: 1.3rem; height: 1.3rem; margin-top: 0.1rem; }
+.fw-bc-icon svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.fw-bc-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.fw-bc-body b { font-weight: var(--bold, 700); }
+.fw-bc-when { white-space: normal; }
+.fw-bc-body a { color: inherit; text-decoration: underline; text-underline-offset: 0.15em; font-weight: var(--bold, 700); }
+.fw-bc-body a:focus-visible, .fw-bc-close:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.fw-bc-close {
+  flex: none;
+  width: 1.7rem;
+  height: 1.7rem;
+  margin: -0.15rem 0 0;
+  padding: 0.25rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.75;
+}
+.fw-bc-close:hover { opacity: 1; }
+.fw-bc-close svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+
+/* The info kiosk: read from a distance, sized to the screen, not dismissable. */
+.fw-broadcast.is-kiosk {
+  flex: none;
+  margin: 0 0 var(--gap, 1vmin);
+  padding: 1.2vmin 1.8vmin;
+  font-size: clamp(1rem, 2.1vmin, 2rem);
+  border-radius: var(--corner, 3px);
+}
+.fw-broadcast.is-kiosk .fw-bc-icon { width: 1.4em; height: 1.4em; }

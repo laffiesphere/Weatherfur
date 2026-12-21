@@ -7,8 +7,9 @@
      Events (a menu: all events, then each one) | How it works | Furcasters
      | Climate | For organisers (a menu) | Staff (a menu, home network only)
 
-   Climate (2026-11-28) is orange, like the page it leads to, and the event
-   page's tab row gets a Climate tab to that event's card on it.
+   Climate (2026-11-28) gets a Climate tab in the event page's tab row, to
+   that event's card. It is no longer orange (2026-12-21): the index owns
+   its orange (theme.css, colour roles).
 
    The weather guide left the bar on 2026-11-28 (the user): it is now the
    "Description of the site", the first entry under For organisers.
@@ -29,8 +30,8 @@
   const STRINGS = {
     en: {
       events: 'Events', allEvents: 'All events', how: 'How it works', guide: 'Description of the site',
-      furcasters: 'Furcasters', mascot: 'Mascot', organisers: 'For organisers', widget: 'Widget for your site',
-      api: 'Weather API', display: 'Info kiosk', join: 'Join the project', discord: 'Ideas? Discord', staff: 'Staff',
+      furcasters: 'Furcasters', organisers: 'For organisers', widget: 'Widget for your site',
+      api: 'WeatherFur API', display: 'Info kiosk', join: 'Join the project', discord: 'Ideas? Discord', staff: 'Staff',
       admin: 'Admin', desk: 'Furcaster desk', staffNote: 'Only on the home network',
       menu: 'Menu', close: 'Close', live: 'Live now', sample: 'Sample', thisPage: 'This page',
       forecast: 'Forecast', radar: 'Rain radar', maps: 'Model maps',
@@ -38,8 +39,8 @@
     },
     de: {
       events: 'Events', allEvents: 'Alle Events', how: 'So funktioniert es', guide: 'Beschreibung der Seite',
-      furcasters: 'Furcaster', mascot: 'Maskottchen', organisers: 'Für Veranstalter', widget: 'Widget für deine Seite',
-      api: 'Wetter-API', display: 'Info-Kiosk', join: 'Beim Projekt mitmachen', discord: 'Ideen? Discord', staff: 'Team',
+      furcasters: 'Furcaster', organisers: 'Für Veranstalter', widget: 'Widget für deine Seite',
+      api: 'WeatherFur API', display: 'Info-Kiosk', join: 'Beim Projekt mitmachen', discord: 'Ideen? Discord', staff: 'Team',
       admin: 'Admin', desk: 'Furcaster-Pult', staffNote: 'Nur im Heimnetz',
       menu: 'Menü', close: 'Schließen', live: 'Läuft gerade', sample: 'Beispiel', thisPage: 'Diese Seite',
       forecast: 'Vorhersage', radar: 'Regenradar', maps: 'Modellkarten',
@@ -87,9 +88,6 @@
       // how their warnings work stays in the guide, linked from that page.
       { key: 'how', label: S('how'), href: `/guide#${guideLang()}-how`, current: false },
       { key: 'furcasters', label: S('furcasters'), href: '/furcasters', current: path === '/furcasters' },
-      // The community's own corner (2026-12-13): the mascot's reference
-      // sheets and shared art (named Mascot the same day; was Fanart).
-      { key: 'mascot', label: S('mascot'), href: '/mascot', current: path === '/mascot' || path === '/mascot/edit' },
       { key: 'climate', label: S('climate'), href: '/climate', climate: true, current: path === '/climate' },
       {
         key: 'organisers',
@@ -97,7 +95,8 @@
         items: [
           { label: S('guide'), href: '/guide', current: path === '/guide' },
           { label: S('widget'), href: '/widget', current: path === '/widget' },
-          { label: S('api'), href: '/api-docs', current: path === '/api-docs' || path === '/docs' },
+          // Gone while the admin has the WeatherFur API off (app/switches.py).
+          ...(data && data.api === false ? [] : [{ label: S('api'), href: '/api-docs', current: path === '/api-docs' || path === '/docs' }]),
           { label: S('display'), href: '/display' },
           { label: S('join'), href: onHome ? '#run' : '/#run' },
         ].concat(discordUrl(data) ? [{ label: S('discord'), href: discordUrl(data), external: true }] : []),
@@ -204,6 +203,9 @@
       panel.hidden = false;
       openMenu = { button, panel };
     });
+    // A link to a part of this page (All events, #events) leaves the page
+    // where it is: the menu closes behind it.
+    panel.addEventListener('click', (event) => { if (event.target.closest('a')) closeMenus(); });
     wrap.append(button, panel);
     return wrap;
   }
@@ -335,6 +337,14 @@
     const end = bar.querySelector('.topbar-end') || bar;
     // The same "Support the project!" on every page, where the page has none.
     const tip = data && data.tip_url;
+    // A page with its own (the front, the event page) shows it now too, not
+    // when its forecast has come: the bar must not change after it is drawn.
+    const ownTip = end.querySelector('#tips');
+    if (ownTip && tip && /^https?:\/\//.test(tip)) {
+      const link = ownTip.querySelector('a');
+      if (link && link.getAttribute('href') === '#') link.href = tip;
+      ownTip.hidden = false;
+    }
     if (tip && /^https?:\/\//.test(tip) && !end.querySelector('.kofi')) {
       const a = el('a', 'kofi press is-kofi');
       a.href = tip;
@@ -396,6 +406,22 @@
     if (url) for (const a of document.querySelectorAll('a[data-discord]')) a.href = url;
   }
 
+  /* With the WeatherFur API switched off in the admin (2026-12-21, /api/nav
+     says api: false), every page's own links to its pages go: a footer
+     entry with its list item, a tab, and in running text the link becomes
+     its words. /widget stays: the widget is not the API. */
+  function hideApi(data) {
+    if (!data || data.api !== false) return;
+    for (const node of document.querySelectorAll('[data-api-hide]')) node.hidden = true;
+    for (const node of document.querySelectorAll('[data-api-off]')) node.textContent = node.dataset.apiOff;
+    for (const a of document.querySelectorAll('a[href^="/api-docs"], a[href="/docs"], a[href^="/docs#"]')) {
+      const item = a.closest('li');
+      if (item && item.textContent.trim() === a.textContent.trim()) item.hidden = true;
+      else if (a.closest('p, dd, td')) a.replaceWith(document.createTextNode(a.textContent));
+      else a.hidden = true;
+    }
+  }
+
   /* ---------- the language (2026-11-30) ----------
      Only the flag in use shows; a click on it opens the others as a list
      under it, a click on one of those picks it. The buttons stay the same
@@ -429,12 +455,95 @@
     });
   }
 
+  /* The bar is built at once (2026-12-21, the owner: it moved about while
+     the page loaded): from the last answer this browser saw, or from
+     nothing, and built again only if the server says otherwise. The staff
+     menu is never taken from the store; it comes with the answer, at the
+     end of the row, where it moves nothing. */
+  const CACHE = 'fw.nav';
+  function cached() {
+    try {
+      const data = JSON.parse(localStorage.getItem(CACHE) || 'null');
+      return data && Array.isArray(data.events) ? data : null;
+    } catch (error) {
+      return null;
+    }
+  }
+  function keep(data) {
+    try {
+      localStorage.setItem(CACHE, JSON.stringify(Object.assign({}, data, { staff: false })));
+    } catch (error) { /* private window: built from nothing next time */ }
+  }
+
+  /* The bar's real height as --topbar-h on <html> (2026-12-21): the CSS
+     used it for scroll-padding, sticky columns and the first screen, but
+     only the front page set it, and the guess (3.6rem) was a third of the
+     bar. Measured on every page, again whenever the bar changes size. */
+  function measureBar() {
+    const bar = document.querySelector('.topbar');
+    if (!bar) return;
+    const set = () => document.documentElement.style.setProperty('--topbar-h', `${Math.round(bar.getBoundingClientRect().height)}px`);
+    set();
+    if (window.ResizeObserver) new ResizeObserver(set).observe(bar);
+    else window.addEventListener('resize', set);
+  }
+
+  /* A page with no script of its own for the language (the API pages, the
+     widget page, the 404; lang-switch marked data-plain): the flag picks
+     it, the words with data-i18n follow, and "fw:lang" tells the page. */
+  function plainLang() {
+    const box = document.getElementById('lang-switch');
+    if (!box || !box.hasAttribute('data-plain') || !window.EFW_I18N) return;
+    const mark = () => {
+      for (const button of box.querySelectorAll('[data-lang]')) button.classList.toggle('active', button.dataset.lang === EFW_I18N.getLang());
+    };
+    EFW_I18N.apply();
+    mark();
+    box.addEventListener('click', (event) => {
+      const button = event.target.closest && event.target.closest('[data-lang]');
+      if (!button || button.dataset.lang === EFW_I18N.getLang()) return;
+      EFW_I18N.setLang(button.dataset.lang);
+      EFW_I18N.apply();
+      mark();
+      document.dispatchEvent(new CustomEvent('fw:lang'));
+    });
+  }
+
+  /* The broadcast banner (2026-12-21, static/broadcast.js): one strip under
+     the bar, for every page that has this bar. */
+  function loadBroadcast() {
+    if (window.FW_BROADCAST || document.getElementById('fw-bc-script')) return;
+    const css = document.createElement('link');
+    css.rel = 'stylesheet';
+    css.href = '/broadcast.css';
+    document.head.append(css);
+    const script = document.createElement('script');
+    script.id = 'fw-bc-script';
+    script.src = '/broadcast.js';
+    document.head.append(script);
+  }
+
   function start() {
+    loadBroadcast();
+    measureBar();
+    plainLang();
     langDrop();
+    lastData = cached() || { events: [], staff: false };
+    build(lastData);
     fetch('/api/nav', { credentials: 'same-origin' })
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null)
-      .then((data) => { lastData = data || { events: [], staff: false }; build(lastData); fillDiscord(lastData); });
+      .then((data) => {
+        if (data) {
+          keep(data);
+          if (JSON.stringify(data) !== JSON.stringify(lastData)) {
+            lastData = data;
+            rebuild();
+          }
+        }
+        fillDiscord(lastData);
+        hideApi(lastData);
+      });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();

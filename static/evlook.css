@@ -1,0 +1,269 @@
+/* How an event's forecast is drawn: see evlook.js. Type, space and thin
+   rules do the work; a colour is always the index. Three sizes of text
+   beside the big figures: 1.5rem, 1rem, 0.85rem. */
+
+.look[hidden] { display: none; }
+.look {
+  color: var(--text);
+  font-size: 1rem;
+  line-height: 1.45;
+  padding-top: 0.4rem;
+}
+.look p, .look h2 { margin: 0; }
+.look .lk-quiet, .look small { color: var(--muted); font-size: 0.85rem; font-weight: var(--plain); }
+.look b, .look strong { color: var(--text-strong); font-weight: var(--bold); }
+.lk-stamp {
+  display: inline-block;
+  flex: none;
+  min-width: 2.3em;
+  padding: 0.1em 0.3em;
+  border-radius: var(--stamp-r, 2px);
+  background: var(--surface-2);
+  line-height: 1.2;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.lk-sky { display: inline-grid; place-items: center; font-size: 2.6rem; line-height: 1; }
+
+/* The chance of rain and of a thunderstorm: a drawn drop or bolt and the
+   figure, in the rain's own colour (2026-12-21, the owner: the one colour
+   besides the index). Deeper by day so it reads on the white cards. */
+:root { --rain-text: #7cc8ff; }
+:root[data-theme='light'] { --rain-text: #1c5fae; }
+.lk-chances { display: inline-flex; flex-wrap: wrap; gap: 0 0.7rem; }
+.lk-chance {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22em;
+  color: var(--rain-text);
+  font-weight: var(--plain);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.lk-mark { flex: none; width: 0.66em; height: 0.88em; fill: currentColor; }
+.lk-chance.is-thunder .lk-mark { width: 0.7em; }
+/* The detailed view's day rows: their chance of rain in the same colour. */
+.days-card .day .rain { color: var(--rain-text) !important; }
+
+/* ---------- now, then the summary in its box ---------- */
+
+/* Its own flat box, like a day's (2026-12-21, the owner: "summary in a box
+   under the Now"). */
+.lk-sum {
+  max-width: 44rem;
+  padding: 0.85rem 1.1rem 0.95rem;
+  border-radius: var(--radius);
+  background: var(--surface-1);
+}
+.lk-sum:empty { display: none; }
+.lk-sum .lk-when { font-size: 0.85rem; font-weight: var(--plain); line-height: 1.2; }
+.lk-sum-text { margin-top: 0.35rem; font-size: 1.1rem; line-height: 1.4; color: var(--text-strong); text-wrap: pretty; }
+.is-chart .lk-sum, .is-table .lk-sum { margin-top: 1.2rem; }
+
+.lk-top { display: flex; justify-content: space-between; gap: 1.5rem; }
+.lk-now {
+  display: grid;
+  grid-template-columns: minmax(0, 30rem) auto;
+  grid-template-areas: 'when when' 'words facts' 'words score';
+  justify-content: start;
+  gap: 0.6rem 2.5rem;
+  align-items: start;
+  flex: 1 1 auto;
+}
+.lk-readout { flex: 1 1 auto; }
+.lk-when { grid-area: when; color: var(--muted); }
+.lk-now-words { grid-area: words; align-self: start; }
+.lk-now-words h2 {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 3.4vw, 3.4rem);
+  font-weight: var(--bold);
+  line-height: 1.08;
+  letter-spacing: -0.01em;
+  color: var(--text-strong);
+  text-wrap: balance;
+}
+.lk-now-words p { margin-top: 0.35rem; font-size: 1.2rem; }
+.lk-now-words.is-safety p { font-weight: var(--bold); color: var(--text-strong); }
+.lk-now-facts { grid-area: facts; display: flex; align-items: center; gap: 0.6rem; }
+.lk-now-temp { font-size: 2.6rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.lk-now-more { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.05rem 0.4rem; line-height: 1.3; }
+.lk-now-more .lk-chance { align-self: center; }
+/* The index's name over its figure; "of 10" on the figure's own baseline. */
+.lk-now-score { grid-area: score; display: grid; justify-items: start; gap: 0.2rem; }
+.lk-index-name { color: var(--muted); font-size: 0.85rem; line-height: 1.2; }
+.lk-now-figure { display: flex; align-items: baseline; gap: 0.45rem; }
+.lk-of10 { color: var(--muted); white-space: nowrap; }
+.lk-now-score .lk-stamp { font-size: 1.5rem; }
+.lk-mascot { flex: none; width: 10rem; height: 8rem; object-fit: contain; }
+
+.lk-foot { display: grid; gap: 0.35rem; margin-top: 1rem; }
+
+/* ---------- the timetable ---------- */
+
+.lk-table { width: 100%; margin-top: 1.2rem; border-collapse: collapse; table-layout: fixed; }
+.lk-table thead td { width: 11rem; }
+.lk-table th { text-align: left; font-weight: var(--plain); vertical-align: middle; }
+.lk-table thead th { padding: 0 0 0.35rem; color: var(--muted); }
+.lk-table tbody tr { border-top: 1px solid var(--rule); }
+.lk-table tbody tr:last-child { border-bottom: 1px solid var(--rule); }
+.lk-table tbody th { width: 11rem; padding: 0.9rem 1rem 0.9rem 0; }
+.lk-day { display: grid; }
+.lk-day b { font-family: var(--font-display); font-size: 1.5rem; line-height: 1.15; }
+.lk-part { padding: 0.9rem 1rem 0.9rem 0; }
+.lk-part.is-over { opacity: 0.45; }
+.lk-cell {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: auto auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.7rem;
+  font-variant-numeric: tabular-nums;
+}
+.lk-temp { font-size: 1.5rem; min-width: 2ch; }
+.lk-say { display: grid; line-height: 1.25; }
+.lk-hilo { width: 8rem; text-align: right !important; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lk-table tbody .lk-hilo b { font-size: 1.5rem; }
+.lk-table tbody .lk-hilo { line-height: 1.2; }
+.lk-table tbody .lk-hilo .lk-day-rain { display: flex; justify-content: flex-end; margin-top: 0.15rem; font-size: 0.85rem; }
+.lk-table tbody .lk-hilo .lk-day-temps { display: block; }
+
+/* ---------- the days as columns ---------- */
+
+/* The days share their rows (2026-12-21): a day, its rain and high and low,
+   then four lines for each part (name; temperature, index and rain; a
+   thunderstorm; the sky and its words), so a verdict that wraps or a
+   thunderstorm in one day keeps the parts level in all of them. */
+.lk-cols { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(9.2rem, 18rem); grid-template-rows: repeat(var(--lk-rows, 18), auto); row-gap: 0; overflow-x: auto; }
+.lk-col { display: grid; grid-row: span var(--lk-rows, 18); grid-template-rows: subgrid; row-gap: 0; align-content: start; padding: 0 0.2rem 0 1rem; border-left: 1px solid var(--rule); }
+.lk-col h3 { margin: 0 0 0.3rem; font-weight: var(--plain); }
+/* The day's rain, then its high and low, both at the right end: always two
+   lines, so the parts under them start level in every column. */
+.lk-col-hilo { display: grid; grid-template-rows: 1.4rem auto; color: var(--muted); font-size: 1.2rem; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.lk-col-hilo .lk-day-rain { justify-self: end; font-size: 1rem; }
+.lk-col-hilo .lk-day-temps { justify-self: end; white-space: nowrap; }
+.lk-col-hilo b { font-size: 1.5rem; }
+.lk-slots { display: contents; }
+/* A part: its name; the temperature and the index, the rain at the right
+   end; a thunderstorm under the rain; the sky and its words. */
+.lk-slot { display: grid; grid-row: span 4; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 0.5rem; }
+.lk-slot.is-over { opacity: 0.45; }
+.lk-slot-name { grid-area: 1 / 1 / 2 / -1; margin-top: 1.3rem; color: var(--muted); }
+.lk-col-hilo + .lk-slots > .lk-slot:first-child .lk-slot-name { margin-top: 0.6rem; }
+.lk-slot-line { grid-area: 2 / 1; margin-block: 0.15rem; display: flex; align-items: center; gap: 0.4rem; font-variant-numeric: tabular-nums; }
+.lk-slot-line .lk-temp { min-width: 1.45em; }
+.lk-slot > :nth-child(3) { grid-area: 2 / 2; justify-self: end; }
+.lk-slot-storm { grid-area: 3 / 2; justify-self: end; }
+.lk-slot-storm .lk-chance { margin-top: -0.15rem; }
+.lk-slot-say { grid-area: 4 / 1 / 5 / -1; align-self: start; margin-top: 0.15rem; display: flex; align-items: center; gap: 0.35rem; line-height: 1.25; }
+.lk-slot-say .lk-sky { font-size: 1.9rem; }
+
+/* Now large on the left, the days beside it. */
+.look.is-board { display: flex; flex-wrap: wrap; gap: 2rem clamp(1.5rem, 2vw, 4rem); align-items: start; }
+.is-board .lk-side { flex: 1 1 20rem; }
+/* The days go under "now" by themselves as soon as they do not all fit. */
+/* Its room counts the gaps between the days too (2026-12-21: without them
+   the fifth day was cut off at 1366 px and the row scrolled); where all the
+   days do not fit beside the side, they go under it. */
+.is-board .lk-cols { flex: 999 1 calc(var(--days, 5) * 9.2rem + (var(--days, 5) - 1) * 0.8rem); min-width: 0; max-width: 100%; }
+.lk-side { display: grid; gap: 1.2rem; }
+.is-board .lk-mascot { grid-area: pic; justify-self: end; width: 6.5rem; height: 6.5rem; }
+.is-board .lk-now { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'when when' 'words words' 'facts pic' 'score pic'; justify-content: stretch; gap: 0.7rem 1rem; align-items: center; }
+.is-board .lk-now > .lk-when { margin-bottom: -0.4rem; }
+.is-board .lk-now-words h2 { font-size: clamp(2.2rem, 3.2vw, 3.4rem); }
+.is-board .lk-now-facts .lk-sky { font-size: 3.4rem; }
+.is-board .lk-now-score .lk-stamp { font-size: 2.6rem; }
+
+/* ---------- the meteogram ---------- */
+
+/* The words change with the picked hour: room for two lines of them, so the
+   chart under them never moves. The words and the figures side by side, close
+   (2026-12-21, the owner: too spaced out). */
+.is-chart .lk-now { min-height: 8.6rem; align-content: start; }
+.is-chart .lk-now-words { padding-top: 0.15rem; }
+@media (min-width: 760px) {
+  .is-chart .lk-now { grid-template-columns: minmax(0, 30rem) minmax(17rem, auto); }
+  .is-chart .lk-top { justify-content: flex-start; gap: 2.5rem; }
+  .is-chart .lk-readout { flex: 0 1 auto; }
+}
+.is-chart .lk-now-words h2 { font-size: clamp(1.8rem, 2.6vw, 2.4rem); }
+.lk-chart { margin-top: 1.2rem; overflow-x: auto; overflow-y: hidden; min-height: 380px; }
+.lk-chart svg { display: block; touch-action: pan-x pan-y; cursor: crosshair; font-family: var(--font-body); }
+.lk-c-name { fill: var(--text-strong); font: var(--bold) 1.35rem var(--font-display); }
+.lk-c-date { fill: var(--muted); font-size: 0.85rem; }
+.lk-c-day { stroke: var(--text); stroke-opacity: 0.22; }
+.lk-c-day.is-midnight { stroke-dasharray: 3 4; }
+.lk-c-rain { fill: #4a8fd0; opacity: 0.42; }
+.lk-c-temp { fill: none; stroke: var(--text-strong); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.lk-c-hi, .lk-c-lo, .lk-c-score { text-anchor: middle; font-variant-numeric: tabular-nums; }
+.lk-c-hi { fill: var(--text-strong); font-size: 1.2rem; font-weight: var(--bold); }
+.lk-c-lo { fill: var(--muted); font-size: 1rem; }
+.lk-c-hi, .lk-c-lo { paint-order: stroke; stroke: var(--surface-0); stroke-width: 4px; stroke-linejoin: round; }
+.lk-c-score { font-size: 1rem; font-weight: var(--bold); }
+.lk-c-past { fill: var(--surface-0); opacity: 0.6; }
+.lk-c-now { stroke: var(--now); stroke-width: 2; }
+.lk-c-cursor { stroke: var(--text-strong); stroke-width: 1; }
+
+.lk-chart rect { shape-rendering: crispEdges; }
+
+/* ---------- a phone ---------- */
+
+@media (max-width: 759px) {
+  .lk-now { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'when' 'words' 'facts' 'score'; gap: 0.6rem; }
+  .lk-top .lk-now-score { max-width: calc(100% - 7rem); line-height: 1.25; }
+  .lk-top { position: relative; }
+  .lk-mascot { width: 6.5rem; height: 5.5rem; }
+  .lk-top .lk-mascot { position: absolute; right: 0; bottom: 0; }
+
+  /* The day's name over its three parts. */
+  .lk-table, .lk-table tbody, .lk-table tr { display: block; }
+  .lk-table thead tr, .lk-table tbody tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 0.4rem; }
+  .lk-table thead { display: block; }
+  .lk-table thead td, .lk-table thead .lk-hilo { display: none; }
+  .lk-table tbody tr { padding: 0.8rem 0 0.9rem; }
+  .lk-table tbody th { grid-column: 1 / 4; width: auto; padding: 0 0 0.5rem; }
+  .lk-table tbody .lk-hilo { grid-area: 1 / 4; width: auto; }
+  .lk-part { padding: 0; }
+  /* The date under the day's name on every day, short name or long
+     (2026-12-21: "Wednesday" pushed its date onto a line of its own). */
+  .lk-day small { white-space: nowrap; }
+  /* No room kept for longer words: on a phone it left a gap over the summary. */
+  .is-chart .lk-now { min-height: 0; }
+  .lk-cell { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.2rem 0.4rem; }
+  .lk-cell .lk-stamp { justify-self: start; }
+  .lk-cell .lk-say { grid-column: 1 / -1; }
+  .lk-cell .lk-sky { grid-row: 1 / 3; font-size: 1.7rem; }
+  .lk-cell .lk-temp { font-size: 1.2rem; line-height: 1.1; }
+  .lk-say-head { display: none; }
+}
+
+/* A sample before its own dates says what the days are (app.js, previewNote). */
+.lk-note { max-width: 52rem; margin: 0 0 0.4rem; color: var(--muted); }
+.is-board > .lk-note { flex: 0 0 100%; max-width: none; margin-bottom: -1rem; }
+
+/* "During the event" (the detailed view's day rows): the high and low as a
+   plain bar, no colours that read as the index; the hours gone by pale, as
+   on the meteogram, not darkened. */
+.days-card .temp-range .track i { background: color-mix(in srgb, var(--text) 50%, transparent); }
+.days-card .pill-past { background: color-mix(in srgb, var(--surface-0) 62%, transparent); }
+
+/* Back from a picked hour: words, in the line that says which hour. */
+.lk-back { padding: 0; border: 0; background: none; color: var(--link); font: inherit; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+.lk-back::before { content: ' '; }
+
+/* Every day stands on its own flat box (settled 2026-12-21, ab.js "boxes"). */
+.lk-cols { gap: 0.8rem; }
+.look .lk-col { padding: 1rem 0.75rem 1rem 0.9rem; border: 0; border-radius: var(--radius); background: var(--surface-1); }
+/* The timetable (phones only since the board was settled): one box a day,
+   its three parts inside it, the part names over them in line. */
+.look .lk-table tbody tr { margin-bottom: 0.5rem; padding-inline: 0.9rem; border: 0; border-radius: var(--radius); background: var(--surface-1); }
+.look .lk-table thead tr { padding-inline: 0.9rem; }
+/* Smaller laptops: two-digit degrees and the score still share a line. */
+@media (min-width: 760px) and (max-width: 1700px) {
+  .is-board .lk-slot-line { gap: 0.3rem; }
+}
+
+/* The detailed view: the hour's readings under the meteogram start on the
+   page's left edge and level with "During the event" beside them, not
+   inset by the padding of a card that no longer has a background
+   (2026-12-21, the owner: too spaced out). */
+.has-look .fsi-card { padding: 0; }

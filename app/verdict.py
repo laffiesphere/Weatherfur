@@ -31,13 +31,13 @@ from __future__ import annotations
 import zlib
 from collections import Counter
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 from zoneinfo import ZoneInfo
 
 from app import fsi, profiles
 from app.i18n import normalise, t
-from app.meteo import wind_chill
+from app.meteo import is_daylight, wind_chill
 from app.models import FSIResult, WeatherPoint
 from app.profiles import SuitProfile
 
@@ -46,6 +46,10 @@ from app.profiles import SuitProfile
 #: Parts of a day by the place's clock, as the event page draws them
 #: (static/app.js, DAY_PARTS).
 DAY_PARTS: Tuple[Tuple[str, int, int], ...] = (("morning", 6, 12), ("afternoon", 12, 18), ("evening", 18, 24))
+
+#: The night after a day: midnight to six of the NEXT calendar day (2026-12-21,
+#: the owner), so its hours come from the following day's entries.
+NIGHT_PART: Tuple[str, int, int] = ("night", 0, 6)
 
 #: Moves the pick along by part, so the morning and the afternoon of one day
 #: do not both open with the same words when the weather stays the same.
@@ -1106,15 +1110,24 @@ def day_parts(
     profile: Optional[SuitProfile] = None,
     tz: Optional[ZoneInfo] = None,
     seed: str = "",
+    night_entries: Optional[Iterable[Dict[str, Any]]] = None,
+    where: Optional[Tuple[float, float]] = None,
 ) -> List[Dict[str, Any]]:
-    """Morning, afternoon and evening of one day's hours, each with its index
-    (mean and lowest), its temperatures and its verdict. Always the three
-    parts, in order; a part the hours do not reach has ``hours: 0`` and Nones."""
+    """Morning, afternoon, evening and the night after, of one day's hours,
+    each with its index (mean and lowest), its temperatures and its verdict.
+    Always the four parts, in order; a part the hours do not reach has
+    ``hours: 0`` and Nones. ``night_entries`` are the hours of the next
+    calendar day from 00:00 to 06:00 (the night is the lowest temperature,
+    which ``temp_min`` carries). With ``where`` (latitude, longitude) each
+    part says whether it is ``dark``: the sun below the horizon at the middle
+    of most of its hours, worked out here from the place and the time and
+    never taken from a forecast source (2026-12-21, the owner)."""
     entries = list(entries)
+    night = list(night_entries or [])
     out: List[Dict[str, Any]] = []
-    for key, start, end in DAY_PARTS:
+    for key, start, end in DAY_PARTS + (NIGHT_PART,):
         hours = []
-        for entry in entries:
+        for entry in (night if key == "night" else entries):
             moment = datetime.fromisoformat(entry["time"])
             hour = (moment.astimezone(tz) if tz else moment).hour
             if start <= hour < end and _number(entry.get("score")) is not None:
@@ -1133,5 +1146,18 @@ def day_parts(
             "temp_max": round(max(temps), 1) if temps else None,
             "temp_min": round(min(temps), 1) if temps else None,
             "verdict": for_hours(hours, lang, profile, tz, seed, key) if hours else None,
+            "dark": _part_dark(hours, where),
         })
     return out
+
+
+def _part_dark(hours: List[Dict[str, Any]], where: Optional[Tuple[float, float]]) -> Optional[bool]:
+    """Whether most of a part's hours are dark at the place: the sun's height
+    at the middle of each hour (app/meteo.py). None without hours or a place."""
+    if not hours or where is None:
+        return None
+    dark = sum(
+        not is_daylight(datetime.fromisoformat(h["time"]) + timedelta(minutes=30), where[0], where[1])
+        for h in hours
+    )
+    return dark * 2 > len(hours)

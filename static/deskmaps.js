@@ -419,7 +419,10 @@
   function play(on) {
     playing = on;
     clearTimeout(timer);
-    $('dm-play').textContent = on ? '❚❚' : '▶';
+    // Drawn, not typed: iOS shows the pause character as a coloured emoji.
+    $('dm-play').innerHTML = on
+      ? '<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false" style="display:block;margin:auto"><rect x="3.4" y="2.6" width="3.3" height="10.8" rx="0.8" fill="currentColor"/><rect x="9.3" y="2.6" width="3.3" height="10.8" rx="0.8" fill="currentColor"/></svg>'
+      : '<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false" style="display:block;margin:auto"><path d="M4.5 2.6v10.8L13.2 8z" fill="currentColor"/></svg>';
     $('dm-play').setAttribute('aria-pressed', String(on));
     if (on) next();
   }

@@ -37,7 +37,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app import auth, config, content, events, furcasters, hublink, images, instance, logbuffer, look, maps, measurements, observing, service
+from app import auth, config, content, events, furcasters, hublink, images, instance, logbuffer, look, maps, measurements, observing, service, switches
 from app.config import settings
 from app.dwd import stations
 from app.worker import worker as native_worker
@@ -504,6 +504,9 @@ class InstanceIn(BaseModel):
     pollen: Optional[str] = Field(default=None, max_length=8)
     #: Feedback totals for the hub (2026-12-13): off unless True. None keeps it.
     share_feedback: Optional[bool] = None
+    #: Only for the review's estimate (2026-12-21): the costs as low spec mode
+    #: would fetch. Saved through PUT /switches, never here; None = as saved.
+    low_spec: Optional[bool] = None
 
     def boxes(self) -> List[List[float]]:
         if self.areas:
@@ -531,6 +534,7 @@ def _instance_payload() -> Dict[str, Any]:
         hub_url=HUB_URL,
         discord_url=settings.site.discord_url,
         native_enabled=_native_enabled(),
+        switches=switches.describe(),
     )
     return out
 
@@ -556,7 +560,7 @@ def review_instance(body: InstanceIn, _role: str = Depends(_admin)) -> Response:
     # its problems, which the page shows. The 422 it was came out as "The
     # server answered 422" while the admin dragged a box too large.
     try:
-        return _no_store(instance.review(body.boxes(), body.allowed, body.sources or None, body.venue))
+        return _no_store(instance.review(body.boxes(), body.allowed, body.sources or None, body.venue, body.low_spec))
     except instance.InstanceError as exc:
         return _no_store({"problems": [str(exc)], "invalid": True})
 
@@ -579,6 +583,31 @@ def undo_instance(index: int, _role: str = Depends(_admin)) -> Response:
     except (instance.InstanceError, ModelError) as exc:
         raise HTTPException(422, str(exc)) from None
     return _no_store(_instance_payload())
+
+
+class SwitchesIn(BaseModel):
+    #: Each on its own: one left out (None) stays as it is (app/switches.py).
+    public_api: Optional[bool] = None
+    low_spec: Optional[bool] = None
+
+
+@router.get("/switches")
+def get_switches(_role: str = Depends(_admin)) -> Response:
+    """The WeatherFur API and low spec mode (2026-12-21)."""
+    return _no_store(switches.describe())
+
+
+@router.put("/switches")
+def put_switches(body: SwitchesIn, _role: str = Depends(_admin)) -> Response:
+    try:
+        switches.save(public_api=body.public_api, low_spec=body.low_spec, by="admin")
+    except content.ContentError as exc:
+        raise HTTPException(503, str(exc)) from None
+    if body.low_spec is not None:
+        # The event pages' payloads carry the radar list and the outlook:
+        # worked out again, so the change shows within a page load.
+        instance._clear_forecasts()  # noqa: SLF001 - the same "show it now" as a chain change
+    return _no_store(switches.describe())
 
 
 class HubLinkIn(BaseModel):

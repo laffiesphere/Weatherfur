@@ -1,14 +1,14 @@
 /* The furcaster desk: writing a warning (part of the desk, see desk-core.js).
 
-   Templates first: one tap fills everything, then Post. Under them the
-   fields, in the order a furcaster thinks: how serious (the traffic light:
-   green good to know, yellow take care, red act now), what about, the
-   words, when. A preview shows the card exactly as the pages will, and the
-   Post button stays at the foot of the part. Changing a posted warning
-   uses the same form (edit, called from desk-live.js).
-
-   The A/B "desk-start" (ab.js): with "templates" the fields stay folded
-   until a template or "Write your own" is tapped. ES2018. */
+   Templates first, in sections by what they are about (the kind groups
+   the server sends: Storms, Rain and water, ...): one tap fills everything,
+   then Post. Until then only the templates show; a template or "Write your
+   own" opens the fields, in the order a furcaster thinks: how serious (the
+   traffic light: green good to know, yellow take care, red act now), what
+   about, the words, when. A preview shows the card exactly as the pages
+   will, and the Post button stays at the foot of the part. Changing a
+   posted warning uses the same form (edit, called from desk-live.js).
+   ES2018. */
 (function () {
   'use strict';
 
@@ -35,7 +35,8 @@
     { level: 'yellow', kind: 'heat', hours: 6, title: 'Heat: short suit rounds', text: 'Suit in short rounds, drink often, use the headless lounge.' },
     { level: 'red', kind: 'heat', hours: 4, title: 'Strong heat: no fullsuits outside', text: 'Stay in the shade or indoors. Breaks every 20 minutes.' },
     { level: 'yellow', kind: 'ice', hours: 6, title: 'Slippery ground outside', text: 'Paws have little grip. Walk slowly, use the gritted paths.' },
-    { level: 'green', kind: 'other', hours: 2, title: 'All clear again', text: 'The weather has settled. Enjoy the con.' },
+    // Its own section, last: "Anything else" would hide the all clear.
+    { level: 'green', kind: 'other', hours: 2, title: 'All clear again', text: 'The weather has settled. Enjoy the con.', section: 'All clear' },
   ];
 
   /** The kinds most posts are about, first, with a line icon each. */
@@ -50,7 +51,6 @@
     ice: '<path d="M4 18h16"/><path d="M9 15c-1-2 .5-4 2-4.5M14 8.5a1.5 1.5 0 1 0 0-.01"/><path d="M11 10.5l3.5 3.5L17 13"/>',
     fog: '<path d="M4 9h16M6 13h14M4 17h12M8 5h8"/>',
     other: '<circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/>',
-    write: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
   };
 
   function icon(id) {
@@ -93,29 +93,45 @@
     $('post-button').focus({ preventScroll: true });
   }
 
+  /** A section: a small heading over its row of template buttons. */
+  function section(name, templates, extraClass) {
+    const box = el('section', `dk-tpl-sec${extraClass ? ` ${extraClass}` : ''}`);
+    box.append(el('h3', 'dk-sec-head', name));
+    const row = el('div', 'dk-tpl-grid');
+    for (const t of templates) row.append(templateButton(t));
+    box.append(row);
+    return box;
+  }
+
+  /** The templates sorted into the server's kind groups, in its order; a
+      template may name its own section. With no groups (an old server) they
+      stay together. */
+  function sections() {
+    const out = [];
+    for (const group of D.state.session.kinds || []) {
+      const ids = group.kinds.map((k) => k.id);
+      const mine = TEMPLATES.filter((t) => !t.section && ids.indexOf(t.kind) !== -1);
+      if (mine.length) out.push([group.group, mine]);
+    }
+    const own = {};
+    for (const t of TEMPLATES) {
+      if (t.section) (own[t.section] = own[t.section] || []).push(t);
+    }
+    for (const name of Object.keys(own)) out.push([name, own[name]]);
+    return out.length ? out : [['Templates', TEMPLATES]];
+  }
+
   function renderTemplates() {
     const host = $('templates');
     host.innerHTML = '';
-    host.append(el('p', 'dk-field-label', 'Templates'));
-    const row = el('div', 'dk-tpl-grid');
-    for (const t of TEMPLATES) row.append(templateButton(t));
-    // Only seen with desk-start = templates: the fields are folded till then.
-    const own = el('button', 'dk-tpl is-own');
-    own.type = 'button';
-    own.append(icon('write'), el('span', 'dk-tpl-words', 'Write your own'));
-    own.addEventListener('click', () => {
-      openFields();
-      form.title.focus();
-    });
-    row.append(own);
-    host.append(row);
+    for (const [name, templates] of sections()) host.append(section(name, templates));
   }
 
   /** Beside the templates, the last warnings posted from this desk: one tap
       fills the form with them again, starting now, for as long as they ran. */
   function renderRecent(warnings) {
     const host = $('templates');
-    const old = host.querySelector('.dk-recent');
+    const old = host.querySelector('.is-recent');
     if (old) old.remove();
     const seen = {};
     const recent = (warnings || [])
@@ -129,19 +145,18 @@
       })
       .slice(0, 4);
     if (!recent.length) return;
-    const box = el('div', 'dk-recent');
-    box.append(el('p', 'dk-field-label', 'Recent'));
-    const row = el('div', 'dk-tpl-grid');
-    for (const w of recent) {
+    const again = recent.map((w) => {
       const hours = Math.max(1, Math.min(96, Math.round((new Date(w.end) - new Date(w.start)) / 3600000)));
-      row.append(templateButton({ level: w.level, kind: w.kind, hours, title: w.title, text: w.text || '' }));
-    }
-    box.append(row);
-    host.append(box);
+      return { level: w.level, kind: w.kind, hours, title: w.title, text: w.text || '' };
+    });
+    host.append(section('Recent', again, 'is-recent'));
   }
 
+  /** The fields open; Cancel folds them away again. */
   function openFields() {
     $('pane-write').classList.add('is-open');
+    $('post-cancel').hidden = false;
+    D.say($('post-done'), '');
   }
 
   /* ---------- how serious: the traffic light ---------- */
@@ -406,8 +421,11 @@
       if (editing) await D.api(`/warnings/${encodeURIComponent(editing)}`, { method: 'PUT', body });
       else await D.api('/warnings', { method: 'POST', body });
       const sent = body.notify ? ' Apps and feed readers get it at their next look.' : '';
-      D.say(message, (editing ? 'Changed. The pages show the new version.' : 'Posted. It is on the pages now.') + sent, 'ok');
+      const done = (editing ? 'Changed. The pages show the new version.' : 'Posted. It is on the pages now.') + sent;
+      // The fields fold away with the Post bar: the word goes over the templates.
+      D.say(message, '');
       clearForm();
+      D.say($('post-done'), done, 'ok');
       D.emit('changed');
     } catch (problem) {
       D.say(message, `Not posted: ${problem.message}`, 'error');
@@ -438,6 +456,7 @@
     $('pane-write').classList.add('is-open', 'is-editing');
     for (const b of document.querySelectorAll('.dk-tpl.on')) b.classList.remove('on');
     D.say($('post-message'), '');
+    D.say($('post-done'), '');
     timesChanged();
     preview();
     if (D.show) D.show('write');
@@ -460,6 +479,10 @@
     $('post-cancel').addEventListener('click', () => {
       clearForm();
       D.say($('post-message'), '');
+    });
+    $('write-own').addEventListener('click', () => {
+      openFields();
+      form.title.focus();
     });
     form.title.addEventListener('input', () => {
       titleAuto = !form.title.value.trim();

@@ -329,10 +329,16 @@ def review(
     allowed: Sequence[str],
     sources_raw: Optional[Dict[str, Any]],
     venue_raw: Optional[Dict[str, Any]] = None,
+    low_spec: Optional[bool] = None,
 ) -> Dict[str, Any]:
     """Everything the setup page shows for a choice, saved or not: each
     model's coverage and cost, the chain's warnings, the totals. ``area`` is
-    one box or a list of boxes."""
+    one box or a list of boxes. ``low_spec`` counts the costs as low spec
+    mode fetches (app/switches.py); None takes the saved switch."""
+    if low_spec is None:
+        from app import switches  # noqa: PLC0415
+
+        low_spec = switches.low_spec()
     boxes = _areas(area)
     area = boxes if len(boxes) > 1 else boxes[0]
     places = places_in(boxes)
@@ -372,7 +378,7 @@ def review(
                 "domain_share": round(share, 4) if share is not None else None,
                 "too_much_of_domain": share is not None and share > MAX_DOMAIN_SHARE,
                 "allowed": model.id in allowed,
-                "openmeteo": usage.openmeteo_cost(model, count),
+                "openmeteo": usage.openmeteo_cost(model, count, low_spec),
                 "native": usage.native_cost(model, area),
             }
         )
@@ -418,8 +424,9 @@ def review(
         "max_domain_share": MAX_DOMAIN_SHARE,
         "places": places,
         "models": rows,
-        "estimate": usage.estimate(area, chosen, count),
-        "estimate_allowed": usage.estimate(area, list(allowed), count),
+        "estimate": usage.estimate(area, chosen, count, low_spec),
+        "estimate_allowed": usage.estimate(area, list(allowed), count, low_spec),
+        "low_spec": bool(low_spec),
         "problems": problems,
         "warnings": warnings,
     }

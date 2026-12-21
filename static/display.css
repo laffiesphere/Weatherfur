@@ -72,7 +72,7 @@ body {
   margin: 0;
   min-width: 0;
   font-family: var(--font-display);
-  font-weight: 600;
+  font-weight: var(--bold);
   font-size: 4.2vmin;
   line-height: 1.1;
   white-space: nowrap;
@@ -116,7 +116,7 @@ body {
   height: 12.5vmin;
   padding: 0.5vmin;
   background: #fff;
-  border-radius: 1.8vmin;
+  border-radius: 0.5vmin;
   box-shadow: 0 0 0 0.35vmin color-mix(in srgb, var(--accent) 45%, transparent);
 }
 .qr-code svg { display: block; width: 100%; height: 100%; }
@@ -140,12 +140,12 @@ body {
 .clock {
   font-family: var(--font-display);
   font-size: 5.8vmin;
-  font-weight: 600;
+  font-weight: var(--bold);
   line-height: 1;
   color: var(--accent);
 }
 /* Sentence case (clean round 2026-12-13): no capitals for a label. */
-.date { font-size: 2.1vmin; font-weight: 700; color: var(--muted); }
+.date { font-size: 2.1vmin; font-weight: var(--plain); color: var(--muted); }
 
 /* ---------- warnings & advisories ---------- */
 
@@ -167,7 +167,7 @@ body {
   display: grid;
   gap: 0.3vmin;
   padding: 0.8vmin 1.6vmin 0.8vmin 1.8vmin;
-  border-radius: 1.3vmin;
+  border-radius: 0.5vmin;
   /* No stripe (clean round 2026-12-13): the wash and the filled badge carry
      the colour, as on the warning cards. */
   background: color-mix(in srgb, var(--tone) 17%, transparent);
@@ -189,7 +189,7 @@ body {
   background: var(--tone);
   color: var(--tone-ink);
   font-size: 1.65vmin;
-  font-weight: 800;
+  font-weight: var(--bold);
   white-space: nowrap;
   transform: translateY(-0.2vmin);
 }
@@ -197,7 +197,7 @@ body {
   min-width: 0;
   font-family: var(--font-display);
   font-size: 2.5vmin;
-  font-weight: 600;
+  font-weight: var(--bold);
   line-height: 1.2;
   /* Two lines of a long name, then an ellipsis. */
   display: -webkit-box;
@@ -212,14 +212,14 @@ body {
   flex-wrap: wrap;
   gap: 0.2vmin 2.4vmin;
   font-size: 1.85vmin;
-  font-weight: 700;
+  font-weight: var(--plain);
   color: var(--muted);
 }
 .alert-detail span:first-child { color: var(--text); }
 
 /* A warning: the card every page shows, at the board's size
    (warncard.css). */
-.alerts .wcard { font-size: 2vmin; padding: 0.5em 0.9em; border-radius: 1.3vmin; }
+.alerts .wcard { font-size: 2vmin; padding: 0.5em 0.9em; border-radius: 0.5vmin; }
 .alerts .wcard[hidden] { display: none; }
 .alerts .wcard-title { font-size: 1.25em; }
 .alerts .wcard-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -281,6 +281,9 @@ body {
 .alerts-tile .tile-head { margin-bottom: 0.8vmin; }
 /* Portrait: no height to spare, so only when there is something in it. */
 .alerts-tile.is-empty { display: none; }
+/* The quiet day's line: only in an empty tile, in the muted voice. */
+.alerts-none { display: none; margin: 0; font-size: 2.2vmin; color: var(--muted); }
+.alerts-tile.is-empty .alerts-none { display: block; }
 /* The easter egg replaces the conditions while it is on: there is no spare
    row on a board that fills the screen exactly. */
 .egg { grid-area: conditions; }
@@ -292,7 +295,7 @@ body {
   display: flex;
   flex-direction: column;
   padding: var(--tile-pad);
-  border-radius: 2.4vmin;
+  border-radius: 0.5vmin;
   background: var(--card);
   border: 1px solid var(--glass-edge);
   box-shadow: var(--shadow);
@@ -315,7 +318,7 @@ body {
   margin: 0;
   font-family: var(--font-display);
   font-size: 2.8vmin;
-  font-weight: 600;
+  font-weight: var(--bold);
   color: var(--text);
 }
 .tile-note { font-size: 2vmin; color: var(--muted); }
@@ -336,23 +339,32 @@ body {
   backdrop-filter: none;
   transition: background-color 400ms ease;
 }
-/* Room on the right for the mascot, which only covers the tile's top: the
-   heading and the band keep clear of it, the advice below may run under it. */
-.score-tile .tile-head,
-.score-tile .band { margin-right: calc(var(--mascot-size) * 1.05 + 0.4vmin); }
+/* Room on the right for the mascot, only when there is one: it stands
+   inside the tile now (2026-12-21), clear of the suits above and of the
+   words beside the number. Without a drawing the tile keeps its full width. */
+.score-tile.has-mascot { padding-right: calc(var(--mascot-size) + 4vmin); }
+.score-tile.has-mascot .score-row { flex-wrap: wrap; }
 .score-tile h2 { color: var(--ink, var(--text)); opacity: 0.85; }
 
 .score-row { display: flex; align-items: center; gap: 1vmin 3vmin; min-height: 0; }
+
+/* No forecast yet: the tile stays the board's own colour and says so calmly;
+   there is nothing to turn through, nothing to read at a glance. */
+.nofc[hidden] { display: none; }
+.nofc-head { margin: 0; font-family: var(--font-display); font-size: 5vmin; font-weight: var(--bold); line-height: 1.1; color: var(--text); }
+.nofc-note { margin: 1vmin 0 0; font-size: 2.6vmin; color: var(--muted); }
+.nofc-note:empty { display: none; }
+.no-forecast .score-row, .no-forecast .conditions-tile, .no-forecast .suits { display: none; }
 .score-text { flex: 1; min-width: 0; }
 
 .score { display: flex; align-items: baseline; line-height: 0.95; font-family: var(--font-display); }
-.score #score { font-size: 19vmin; font-weight: 600; letter-spacing: -0.03em; }
+.score #score { font-size: 19vmin; font-weight: var(--bold); letter-spacing: -0.03em; }
 .score .of { font-size: 4.6vmin; opacity: 0.7; margin-left: 0.6vmin; }
 
 /* The band name is the headline for staff glancing across the room. */
 /* Sized down by display.js (fitBand) until the longest band name fits. */
-.band { font-family: var(--font-display); font-size: 7.8vmin; font-weight: 600; line-height: 1.02; white-space: nowrap; }
-.advice { margin: 1.2vmin 0 0; font-size: 2.9vmin; font-weight: 700; opacity: 0.92; }
+.band { font-family: var(--font-display); font-size: 7.8vmin; font-weight: var(--bold); line-height: 1.02; white-space: nowrap; }
+.advice { margin: 1.2vmin 0 0; font-size: 2.9vmin; font-weight: var(--bold); opacity: 0.92; }
 
 /* ---------- conditions ---------- */
 
@@ -379,17 +391,17 @@ body {
   grid-area: temp;
   font-family: var(--font-display);
   font-size: 6.4vmin;
-  font-weight: 600;
+  font-weight: var(--bold);
   line-height: 1;
   color: var(--text-strong);
   white-space: nowrap;
 }
-.cond-temp .unit { font-size: 0.45em; font-weight: 600; margin-left: 0.3vmin; color: var(--muted); vertical-align: 0.9em; }
+.cond-temp .unit { font-size: 0.45em; font-weight: var(--plain); margin-left: 0.3vmin; color: var(--muted); vertical-align: 0.9em; }
 .cond-text {
   grid-area: text;
   margin-top: 0.6vmin;
   font-size: 2.4vmin;
-  font-weight: 700;
+  font-weight: var(--bold);
   line-height: 1.2;
   color: var(--text);
   /* Two lines rather than an ellipsis: "Light rain shower" is the point. */
@@ -409,7 +421,7 @@ body {
 .cond-grid .item { min-width: 0; }
 .cond-grid dt {
   font-size: 1.9vmin;
-  font-weight: 700;
+  font-weight: var(--plain);
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
@@ -422,9 +434,9 @@ body {
   white-space: nowrap;
   color: var(--text-strong);
 }
-.cond-grid .num { font-size: 3.6vmin; font-weight: 600; }
-.cond-grid .unit { font-size: 1.9vmin; font-weight: 600; color: var(--muted); margin-left: 0.5vmin; }
-.cond-grid small { display: block; font-family: var(--font-body); font-size: 1.7vmin; font-weight: 700; color: var(--muted); }
+.cond-grid .num { font-size: 3.6vmin; font-weight: var(--bold); }
+.cond-grid .unit { font-size: 1.9vmin; font-weight: var(--plain); color: var(--muted); margin-left: 0.5vmin; }
+.cond-grid small { display: block; font-family: var(--font-body); font-size: 1.7vmin; font-weight: var(--plain); color: var(--muted); }
 
 /* Showing a picked hour rather than the observation: say so, and outline the
    tile so nobody walking past reads a forecast as the current weather. */
@@ -455,11 +467,11 @@ body {
   padding: 4.6vmin 1vmin 5.6vmin;
   position: relative;
   background: var(--inset);
-  border-radius: 1.6vmin;
+  border-radius: 0.5vmin;
 }
 
 .timeline .hour { flex: 1; position: relative; height: 100%; display: flex; align-items: flex-end; }
-.timeline .hour > .fsi-bar { position: relative; width: 100%; background: var(--c); border-radius: 0.8vmin 0.8vmin 0 0; min-height: 4px; }
+.timeline .hour > .fsi-bar { position: relative; width: 100%; background: var(--c); border-radius: 0.3vmin 0.3vmin 0 0; min-height: 4px; }
 .timeline .wx {
   position: absolute;
   top: -3.6vmin;
@@ -498,14 +510,14 @@ body {
   background: var(--now);
 }
 
-.timeline.is-pickable .hour { cursor: pointer; border-radius: 0.8vmin; }
+.timeline.is-pickable .hour { cursor: pointer; border-radius: 0.4vmin; }
 .timeline.is-pickable .hour:hover { background: color-mix(in srgb, var(--text) 12%, transparent); }
 .timeline .hour:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
 .timeline .hour.is-selected {
   background: color-mix(in srgb, var(--text) 18%, transparent);
   outline: 2px solid var(--text);
   outline-offset: 1px;
-  border-radius: 0.8vmin;
+  border-radius: 0.4vmin;
 }
 
 /* Read from across the room: heavier and larger than a caption usually is. */
@@ -516,7 +528,7 @@ body {
   left: 50%;
   transform: translateX(-50%);
   font-size: 2.1vmin;
-  font-weight: 800;
+  font-weight: var(--plain);
   color: var(--muted);
 }
 .timeline .empty { color: var(--muted); align-self: center; }
@@ -530,7 +542,7 @@ body {
   right: 0;
   text-align: center;
   font-size: 1.55vmin;
-  font-weight: 900;
+  font-weight: var(--bold);
   letter-spacing: -0.03em;
   line-height: 1;
   white-space: nowrap;
@@ -550,11 +562,11 @@ body {
   z-index: 3;
   transform: translate(-50%, calc(-100% - 0.8vmin));
   padding: 0 0.6vmin;
-  border-radius: 0.8vmin;
+  border-radius: 0.4vmin;
   background: rgb(6 8 12 / 72%);
   color: #fff;
   font-size: 1.9vmin;
-  font-weight: 800;
+  font-weight: var(--bold);
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -562,7 +574,7 @@ body {
 }
 .timeline .temp-tag.is-low { transform: translate(-50%, 0.8vmin); }
 
-.legend { margin: 1.2vmin 0 0; font-size: 1.9vmin; font-weight: 700; color: var(--muted); display: flex; gap: 0.6vmin 2.4vmin; align-items: center; flex-wrap: wrap; }
+.legend { margin: 1.2vmin 0 0; font-size: 1.9vmin; font-weight: var(--plain); color: var(--muted); display: flex; gap: 0.6vmin 2.4vmin; align-items: center; flex-wrap: wrap; }
 .legend-item { display: inline-flex; align-items: center; gap: 0.7vmin; }
 .chip { width: 1.7vmin; height: 1.7vmin; border-radius: 0.4vmin; background: var(--c); display: inline-block; }
 
@@ -617,9 +629,9 @@ body {
   line-height: var(--warn-row-h);
   text-align: center;
   text-overflow: ellipsis;
-  border-radius: 1vmin;
+  border-radius: 0.5vmin;
   font-size: 1.9vmin;
-  font-weight: 800;
+  font-weight: var(--bold);
   white-space: nowrap;
   overflow: hidden;
   padding: 0 0.8vmin;
@@ -634,7 +646,7 @@ body {
   height: 100%;
   line-height: var(--warn-row-h);
   font-size: 1.9vmin;
-  font-weight: 800;
+  font-weight: var(--bold);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -690,29 +702,29 @@ body {
   align-items: center;
   gap: 0.5vmin 2vmin;
   padding: 0.6vmin 1.4vmin;
-  border-radius: 1.4vmin;
+  border-radius: 0.5vmin;
   background: color-mix(in srgb, #fff 4%, transparent);
   font-size: 2.1vmin;
-  font-weight: 700;
+  font-weight: var(--bold);
 }
 .days .day.is-today { background: color-mix(in srgb, var(--link) 9%, transparent); }
 .days .when { grid-area: when; display: grid; }
-.days .name { font-family: var(--font-display); font-weight: 600; font-size: 2.6vmin; line-height: 1.1; }
-.days .date { font-size: 1.7vmin; font-weight: 700; color: var(--muted); }
+.days .name { font-family: var(--font-display); font-weight: var(--bold); font-size: 2.6vmin; line-height: 1.1; }
+.days .date { font-size: 1.7vmin; font-weight: var(--plain); color: var(--muted); }
 .days .cond { grid-area: cond; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .days .temps { grid-area: temps; text-align: right; color: var(--muted); }
-.days .temps b { color: var(--text); font-family: var(--font-display); font-weight: 600; font-size: 2.5vmin; }
+.days .temps b { color: var(--text); font-family: var(--font-display); font-weight: var(--bold); font-size: 2.5vmin; }
 .days .avg {
   grid-area: avg;
   justify-self: end;
   padding: 0.1vmin 1.2vmin;
-  border-radius: 999px;
+  border-radius: var(--corner);
   background: var(--c, transparent);
   color: var(--c-ink, var(--text));
   font-size: 1.9vmin;
   white-space: nowrap;
 }
-.days .avg { font-weight: 900; min-width: 6vmin; text-align: center; }
+.days .avg { font-weight: var(--bold); min-width: 6vmin; text-align: center; }
 
 /* The day's hours as thin bars on their own dark strip, so every band colour
    stays distinguishable. */
@@ -723,7 +735,7 @@ body {
   align-items: flex-end;
   gap: 0.25vmin;
   padding: 0.4vmin;
-  border-radius: 0.8vmin;
+  border-radius: 0.4vmin;
   background: var(--inset);
 }
 .days .mini i { flex: 1; background: var(--c); border-radius: 0.3vmin 0.3vmin 0 0; }
@@ -744,15 +756,15 @@ body {
   align-items: center;
   gap: 1vmin 3.2vmin;
   font-size: 2.6vmin;
-  font-weight: 700;
+  font-weight: var(--bold);
 }
 .ev-facts .cond { margin-right: auto; min-width: 0; font-size: 2.8vmin; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ev-facts > * { flex: none; }
 .ev-facts > .cond { flex: 0 1 auto; }
 .ev-facts .temps { color: var(--muted); }
-.ev-facts .temps b { color: var(--text); font-family: var(--font-display); font-weight: 600; font-size: 3.2vmin; }
-.ev-facts .fact { font-family: var(--font-display); font-weight: 600; font-size: 3vmin; color: var(--text-strong); }
-.ev-facts .fact small { font-family: var(--font-body); font-size: 1.7vmin; font-weight: 800; color: var(--muted); }
+.ev-facts .temps b { color: var(--text); font-family: var(--font-display); font-weight: var(--bold); font-size: 3.2vmin; }
+.ev-facts .fact { font-family: var(--font-display); font-weight: var(--bold); font-size: 3vmin; color: var(--text-strong); }
+.ev-facts .fact small { font-family: var(--font-body); font-size: 1.7vmin; font-weight: var(--plain); color: var(--muted); }
 .ev-facts .fact small:first-child { margin-right: 0.8vmin; }
 .ev-facts .fact small:last-child { margin-left: 0.4vmin; }
 .ev-facts .avg { font-size: 2.6vmin; padding: 0.4vmin 1.8vmin; min-width: 19vmin; text-align: center; white-space: nowrap; }
@@ -764,7 +776,7 @@ body {
   gap: 0.6vmin;
   height: 20vmin;
   padding: 1vmin 1vmin 4vmin;
-  border-radius: 1.4vmin;
+  border-radius: 0.5vmin;
   background: var(--inset);
 }
 .ev-hour { flex: 1; position: relative; height: 100%; display: flex; align-items: flex-end; }
@@ -774,7 +786,7 @@ body {
   display: block;
   width: 100%;
   background: var(--c);
-  border-radius: 0.8vmin 0.8vmin 0 0;
+  border-radius: 0.3vmin 0.3vmin 0 0;
 }
 .ev-hour i b {
   position: absolute;
@@ -783,7 +795,7 @@ body {
   right: 0;
   text-align: center;
   font-size: 1.9vmin;
-  font-weight: 900;
+  font-weight: var(--bold);
 }
 .ev-hour span {
   position: absolute;
@@ -791,11 +803,11 @@ body {
   left: 50%;
   transform: translateX(-50%);
   font-size: 2vmin;
-  font-weight: 800;
+  font-weight: var(--plain);
   color: var(--muted);
 }
 .ev-hour.is-past i { filter: grayscale(1); opacity: 0.4; }
-.ev-best { margin: 0; font-size: 2.1vmin; font-weight: 700; color: var(--good-text); }
+.ev-best { margin: 0; font-size: 2.1vmin; font-weight: var(--bold); color: var(--good-text); }
 
 /* ---------- the suits, in turn ---------- */
 
@@ -832,12 +844,12 @@ body {
   gap: 0.8vmin;
   padding: 0.6vmin 1.5vmin 0.6vmin 1.1vmin;
   border: 1px solid var(--glass-edge);
-  border-radius: 999px;
+  border-radius: var(--corner);
   background: var(--surface-2);
   color: var(--text);
   font: inherit;
   font-size: 1.9vmin;
-  font-weight: 800;
+  font-weight: var(--bold);
   white-space: nowrap;
   box-shadow: 0 0.4vmin 1.2vmin rgb(0 0 0 / 35%);
   transition: background-color 400ms ease, color 400ms ease;
@@ -850,7 +862,7 @@ body {
   border-radius: 50%;
   background: var(--c, transparent);
 }
-.suit b { font-family: var(--font-display); font-size: 2.3vmin; font-weight: 600; }
+.suit b { font-family: var(--font-display); font-size: 2.3vmin; font-weight: var(--bold); }
 .suit.is-on { background: var(--c, var(--accent)); border-color: transparent; color: var(--c-ink, #10141a); }
 .suit.is-on i { box-shadow: 0 0 0 0.25vmin var(--c-ink, #10141a); }
 /* How long until the next suit, as a line filling under the front chip. */
@@ -882,14 +894,17 @@ button.suit { cursor: pointer; }
 
 /* ---------- the mascot ---------- */
 
-/* A still picture (or GIF) in the score tile's top right corner, a third of
-   it above the edge. Anchored right, growing leftwards. */
+/* A still picture (or GIF) at the score tile's right end, inside it and
+   centred on its height: hanging over the top edge it covered the suits'
+   chips (2026-12-21). Anchored right, growing leftwards. Only a real drawing
+   shows: the dashed stand-in never does (mascot.js). */
 .mascot {
   position: absolute;
-  top: calc(var(--mascot-size) * -0.3);
-  right: 1.5vmin;
-  width: calc(var(--mascot-size) * 1.25);
-  height: var(--mascot-size);
+  top: 50%;
+  transform: translateY(-50%);
+  right: 2vmin;
+  width: var(--mascot-size);
+  height: min(var(--mascot-size), calc(100% - 3vmin));
   z-index: 5;
   pointer-events: none;
 }
@@ -906,7 +921,7 @@ button.suit { cursor: pointer; }
 /* ---------- easter egg ---------- */
 
 .egg { align-items: center; }
-.egg video { max-height: 26vh; max-width: 100%; border-radius: 1.6vmin; }
+.egg video { max-height: 26vh; max-width: 100%; border-radius: 0.5vmin; }
 
 /* ---------- footer ---------- */
 
@@ -917,7 +932,7 @@ button.suit { cursor: pointer; }
   align-items: center;
   gap: 1vmin 3vmin;
   font-size: 1.8vmin;
-  font-weight: 700;
+  font-weight: var(--plain);
   color: var(--muted);
 }
 .foot-left { display: flex; flex-wrap: wrap; gap: 0 2.4vmin; }
@@ -938,9 +953,9 @@ button.suit { cursor: pointer; }
   padding: 0.1vmin 0.7vmin;
   /* A tone, not an outline (clean round 2026-12-13). */
   background: color-mix(in srgb, currentColor 16%, transparent);
-  border-radius: 0.6vmin;
+  border-radius: 0.4vmin;
   font-size: 1.3vmin;
-  font-weight: 700;
+  font-weight: var(--plain);
   color: var(--muted);
 }
 .foot-right .credit-names { grid-column: 3; color: var(--text); }
@@ -952,7 +967,7 @@ button.suit { cursor: pointer; }
 /* The same tiles in two columns: score and conditions on the left, the chart
    down the whole right-hand side. */
 @media (orientation: landscape) {
-  :root { --mascot-size: 22vmin; }
+  :root { --mascot-size: 14vmin; } /* the left column is narrow */
   .grid {
     grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.25fr);
     /* Right now takes what it needs; the warnings get the rest of the left
@@ -963,7 +978,12 @@ button.suit { cursor: pointer; }
       'conditions chart'
       'alerts chart';
   }
-  .alerts-tile.is-empty { display: flex; }
+  /* A quiet day (2026-12-21): one line, the heading and "No warnings right
+     now" side by side, and Right now takes the height the empty box held. */
+  .alerts-tile.is-empty { display: flex; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0.4vmin 2vmin; }
+  .alerts-tile.is-empty .tile-head { margin-bottom: 0; }
+  .alerts-tile.is-empty .alerts { display: none; }
+  .grid:has(.alerts-tile.is-empty) { grid-template-rows: auto minmax(0, 1fr) auto; }
   /* No height to spare for the days on a screen lying down: the chart takes
      the whole right-hand column instead. */
   .days-tile { display: none; }
@@ -1019,7 +1039,7 @@ button.suit { cursor: pointer; }
   width: 8vmin;
   height: 8vmin;
   object-fit: contain;
-  border-radius: 1.6vmin;
+  border-radius: 0.5vmin;
   box-shadow: 0 0.4vmin 1.6vmin rgb(0 0 0 / 45%);
 }
 .ev-logo[hidden] { display: none; }
@@ -1054,8 +1074,8 @@ button.suit { cursor: pointer; }
    "WeatherMFF" like the event's page, its logo in the code, the site's own
    name in the footer, the site's weather pictures. */
 .top .title.is-wordmark { display: block; background: none; -webkit-text-fill-color: currentColor; color: var(--text-strong); font-size: 4.4vmin; white-space: nowrap; }
-.title.is-wordmark b { color: var(--accent); font-weight: 700; }
-.title.is-wordmark small { display: block; font-size: 1.7vmin; font-weight: 600; letter-spacing: 0.03em; color: var(--muted); }
+.title.is-wordmark b { color: var(--accent); font-weight: var(--bold); }
+.title.is-wordmark small { display: block; font-size: 1.7vmin; font-weight: var(--plain); letter-spacing: 0.03em; color: var(--muted); }
 .qr-code.has-logo .qr-logo-bg { fill: #fff; }
 .qr-code img.qr-logo { width: calc(var(--qr-logo, 20%) * 0.94); height: calc(var(--qr-logo, 20%) * 0.94); object-fit: contain; border-radius: 0.5vmin; }
 .foot-own { display: grid; gap: 0.2vmin; }
@@ -1075,30 +1095,30 @@ button.suit { cursor: pointer; }
 .is-simple .cond-lead { display: flex; align-items: center; justify-content: space-around; gap: 2vmin; }
 .is-simple .cond-icon { font-size: 11vmin; }
 .is-simple .cond-temp { font-size: 10vmin; }
-.is-simple .cond-rain { display: block; font-family: var(--font-display); font-size: 6vmin; font-weight: 600; color: var(--text-strong); white-space: nowrap; }
+.is-simple .cond-rain { display: block; font-family: var(--font-display); font-size: 6vmin; font-weight: var(--bold); color: var(--text-strong); white-space: nowrap; }
 .is-simple .cond-rain:empty { display: none; }
 
 .is-simple .easy-hours { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-bottom: 1.2vmin; }
 .easy-hour { display: grid; justify-items: center; align-content: start; gap: 0.7vmin; }
-.easy-when { font-size: 2.1vmin; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.easy-when { font-size: 2.1vmin; font-weight: var(--plain); color: var(--muted); white-space: nowrap; }
 .easy-sky { font-size: 6.4vmin; line-height: 1; }
-.easy-temp { font-family: var(--font-display); font-size: 3.6vmin; font-weight: 600; line-height: 1; color: var(--text-strong); }
+.easy-temp { font-family: var(--font-display); font-size: 3.6vmin; font-weight: var(--bold); line-height: 1; color: var(--text-strong); }
 /* Keeps its line without rain, so the scores stay level. */
-.easy-rain { min-height: 1.3em; font-size: 1.9vmin; font-weight: 800; line-height: 1.3; color: var(--rain); white-space: nowrap; }
+.easy-rain { min-height: 1.3em; font-size: 1.9vmin; font-weight: var(--bold); line-height: 1.3; color: var(--rain); white-space: nowrap; }
 .easy-hour .avg {
   min-width: 8vmin;
   padding: 0.3vmin 0.8vmin;
-  border-radius: 1.1vmin;
+  border-radius: 0.5vmin;
   background: var(--c, var(--surface-2));
   color: var(--c-ink, var(--text));
   font-size: 3vmin;
-  font-weight: 900;
+  font-weight: var(--bold);
   line-height: 1.2;
   text-align: center;
 }
 
 .is-simple .grid { grid-template-rows: auto auto auto auto minmax(0, 1fr); }
-.is-simple .days { flex: 1; min-height: 0; align-content: space-between; }
+.is-simple .days { flex: 1; min-height: 0; align-content: start; }
 .is-simple .days .day {
   grid-template-columns: 21vmin repeat(3, minmax(0, 1fr)) 15vmin;
   grid-template-rows: auto auto;
@@ -1116,7 +1136,7 @@ button.suit { cursor: pointer; }
 .easy-part .easy-rain { align-self: start; }
 .easy-part.is-over { opacity: 0.35; }
 /* The hours as one bar: the colour says it, no heights to read. */
-.is-simple .days .mini { grid-area: auto; grid-column: 1 / -1; height: 1.6vmin; gap: 0; padding: 0; border-radius: 99px; overflow: hidden; }
+.is-simple .days .mini { grid-area: auto; grid-column: 1 / -1; height: 1.6vmin; gap: 0; padding: 0; border-radius: var(--corner); overflow: hidden; }
 .is-simple .days .mini i { height: 100% !important; border-radius: 0; }
 
 /* Standing on its end with warnings up: the second day before the legend. */
@@ -1146,3 +1166,14 @@ button.suit { cursor: pointer; }
   .is-simple .days .temps b { font-size: 3.4vmin; }
   .easy-part .easy-sky { font-size: 4.2vmin; }
 }
+
+/* The site's logo before the con's (2026-12-14, logo.css): as tall as the
+   title block, ink in the board's own text colour. */
+.kiosk-logo { --logo-size: 13vmin; }
+@media (orientation: portrait) { .kiosk-logo { --logo-size: 11vmin; } }
+.foot-powered { display: inline-flex; align-items: center; gap: 0.8vmin; }
+.foot-powered .logo { --logo-size: 6vmin; }
+
+/* No forecast yet, simple board: the one calm tile, full width, nothing empty beside it. */
+.is-simple.no-forecast .chart-tile, .is-simple.no-forecast .days-tile { display: none; }
+.is-simple.no-forecast .score-tile { grid-column: 1 / -1; }

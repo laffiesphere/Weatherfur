@@ -102,3 +102,47 @@ def wind_chill(temp_c: float, wind_speed_ms: Optional[float]) -> float:
         return temp_c
     factor = kmh ** 0.16
     return round(13.12 + 0.6215 * temp_c - 11.37 * factor + 0.3965 * temp_c * factor, 1)
+
+
+def solar_elevation(moment: "datetime", latitude: float, longitude: float) -> float:
+    """The sun's height above the horizon in degrees, at an aware instant.
+
+    NOAA's general solar position formulas (the "fractional year" series):
+    good to a fraction of a degree, which is all a day or night icon needs.
+    """
+    from datetime import timezone  # noqa: PLC0415 - only this helper needs it
+
+    utc = moment.astimezone(timezone.utc)
+    hour = utc.hour + utc.minute / 60.0 + utc.second / 3600.0
+    gamma = 2.0 * math.pi / 365.0 * (utc.timetuple().tm_yday - 1 + (hour - 12.0) / 24.0)
+    eqtime = 229.18 * (
+        0.000075
+        + 0.001868 * math.cos(gamma)
+        - 0.032077 * math.sin(gamma)
+        - 0.014615 * math.cos(2 * gamma)
+        - 0.040849 * math.sin(2 * gamma)
+    )
+    decl = (
+        0.006918
+        - 0.399912 * math.cos(gamma)
+        + 0.070257 * math.sin(gamma)
+        - 0.006758 * math.cos(2 * gamma)
+        + 0.000907 * math.sin(2 * gamma)
+        - 0.002697 * math.cos(3 * gamma)
+        + 0.00148 * math.sin(3 * gamma)
+    )
+    true_solar_minutes = hour * 60.0 + eqtime + 4.0 * longitude
+    hour_angle = math.radians(true_solar_minutes / 4.0 - 180.0)
+    lat = math.radians(latitude)
+    cos_zenith = math.sin(lat) * math.sin(decl) + math.cos(lat) * math.cos(decl) * math.cos(hour_angle)
+    return 90.0 - math.degrees(math.acos(max(-1.0, min(1.0, cos_zenith))))
+
+
+#: Sunrise and sunset as almanacs count them: the sun's upper edge on the
+#: horizon, refraction included.
+SUNRISE_ELEVATION = -0.833
+
+
+def is_daylight(moment: "datetime", latitude: float, longitude: float) -> bool:
+    """Whether the sun is up at ``moment`` at that place."""
+    return solar_elevation(moment, latitude, longitude) > SUNRISE_ELEVATION

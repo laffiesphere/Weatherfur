@@ -144,6 +144,15 @@ def _stale(kind: str, key: str = "") -> bool:
     return hours is None or hours >= settings.longrange.refresh_hours
 
 
+def _low_spec() -> bool:
+    from app import switches  # noqa: PLC0415
+
+    try:
+        return switches.low_spec()
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def cycle(now: Optional[datetime] = None, say: Callable[[str], None] = logger.info) -> List[str]:
     """One look at what is needed; fetch what is missing or old. Returns
     what was done, for ``python -m app.cli longrange``."""
@@ -165,11 +174,16 @@ def cycle(now: Optional[datetime] = None, say: Callable[[str], None] = logger.in
             logger.warning("Long range: %s failed: %s", label, exc)
             done.append(f"{label} FAILED: {exc}")
 
-    if settings.longrange.regimes and _stale("regimes"):
+    # The admin's low spec mode (app/switches.py): no new outlook; only an
+    # event's own ERA5 climate, fetched once ever, below.
+    lean = _low_spec()
+    if lean:
+        say("long range: low spec mode, no new outlook")
+    if not lean and settings.longrange.regimes and _stale("regimes"):
         attempt("regimes", lambda: put("regimes", "", regimes.from_chart(sources.ecmwf_chart(regimes.PRODUCT))))
-    if get("nao_climate") is None:
+    if not lean and get("nao_climate") is None:
         attempt("nao climate", lambda: put("nao_climate", "", nao.build_climate()))
-    if get("nao_climate") is not None:
+    if not lean and get("nao_climate") is not None:
         if _stale("nao_ec46"):
             attempt("nao ec46", lambda: put("nao_ec46", "", nao.forecast_ec46(get("nao_climate"))))
         if _stale("nao_seas5"):
@@ -179,7 +193,7 @@ def cycle(now: Optional[datetime] = None, say: Callable[[str], None] = logger.in
     for target in targets:
         event = target["event"]
         key = place_key(event.latitude, event.longitude)
-        if key not in seen:
+        if key not in seen and not lean:
             seen.add(key)
             if _stale("ec46", key):
                 attempt(f"ec46 {key}", lambda: put("ec46", key, sources.ec46_weekly(event.latitude, event.longitude, event.timezone)))

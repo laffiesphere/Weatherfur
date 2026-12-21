@@ -170,12 +170,24 @@ class Event:
         return word if len(word) <= 12 and not re.search(r"\s", word) else ""
 
     def local_dates(self) -> List[date]:
-        """The event's own days, in its timezone."""
+        """The event's own days, in its timezone.
+
+        A last night that runs on past midnight (Friday 18:00 to Sunday
+        02:00) does not make Sunday a day of its own: two hours before
+        anyone is up belong to Saturday night (see ``core_hours``)."""
         first = self.start.astimezone(self.tz).date()
         if self.one_sitting:
             return [first]
         last = (self.end - timedelta(microseconds=1)).astimezone(self.tz).date()
+        if not self.all_day and last > first and self._ends_in_small_hours():
+            last -= timedelta(days=1)
         return [first + timedelta(days=n) for n in range((last - first).days + 1)]
+
+    def _ends_in_small_hours(self) -> bool:
+        """Ends after midnight but before the day begins (DAY_FROM)."""
+        local = self.end.astimezone(self.tz)
+        midnight = datetime.combine(local.date(), time(0), tzinfo=self.tz)
+        return midnight < local <= midnight + timedelta(hours=DAY_FROM)
 
     def days(self) -> List[Dict[str, Any]]:
         """Every day the page covers, with its role: arrival, the event days
@@ -248,6 +260,10 @@ class Event:
         hi = datetime.combine(day, time(0), tzinfo=tz) + timedelta(hours=DAY_TO)
         hi = hi.astimezone(timezone.utc)
         if not self.all_day:
+            # The last night runs on to the end, past midnight if it does:
+            # those hours are the event's, not the next morning's.
+            if day == self.local_dates()[-1] and self.end > hi:
+                hi = self.end
             lo, hi = max(lo, self.start), min(hi, self.end)
             if hi <= lo:  # an evening event: its own hours, whatever they are
                 lo, hi = self.start, self.end
@@ -827,7 +843,7 @@ def outlook(event: Event, lang: str, profile: SuitProfile, now: Optional[datetim
         info["status"] = "unavailable"
         return info
 
-    series = service.scored_series(raw.get("points") or [], lang, profile, place.tz)
+    series = service.scored_series(raw.get("points") or [], lang, profile, place.tz, where=(place.latitude, place.longitude))
     days, summary = day_outlook(subject, series, lang, profile, service.hour_now())
     info["days"] = days
     info["summary"] = summary
@@ -968,7 +984,27 @@ def page_summary(
     # Only the days the forecast really reaches: the last day of the MOSMIX
     # run is a stub of an hour or two, and it belongs to the long-range list.
     covered = {day["date"] for day in days if day["source"] == "forecast"}
-    payload["daily"] = [day for day in payload.get("daily") or [] if day["date"] in covered]
+    # A day whose hours run on past midnight (a dance from 20:00 to 02:00,
+    # a con's last night) keeps the next calendar day too, which holds its
+    # small hours: the chart and "During the event" go on to the end, not to
+    # 24:00. That day says whose hours it carries (``continues``).
+    continues: Dict[str, str] = {}
+    for day in days:
+        if day["source"] != "forecast" or not day.get("to"):
+            continue
+        last = (datetime.fromisoformat(day["to"]) - timedelta(microseconds=1)).date()
+        start = date.fromisoformat(day["date"])
+        for n in range(1, (last - start).days + 1):
+            spill = (start + timedelta(days=n)).isoformat()
+            if spill not in covered:
+                continues.setdefault(spill, day["date"])
+    daily = []
+    for entry in payload.get("daily") or []:
+        if entry["date"] in covered:
+            daily.append(entry)
+        elif entry["date"] in continues:
+            daily.append({**entry, "continues": continues[entry["date"]]})
+    payload["daily"] = daily
     payload["event"] = info
     return payload
 
@@ -1136,7 +1172,7 @@ def featured(
         points = raw.get("points") or []
         # The con's days hour by hour, for the bars under the card.
         if info.get("days"):
-            scored = service.scored_series(points, lang, profile, place.tz)
+            scored = service.scored_series(points, lang, profile, place.tz, where=(place.latitude, place.longitude))
             out["day_hours"] = _day_slots(event, scored)
             out["event_hours"] = _event_hours(info.get("days") or [], scored)
         by_suit: Dict[str, Any] = {}
@@ -1151,7 +1187,7 @@ def featured(
                 outfits.append((",".join(sorted(chosen)) or "-", profiles.from_parts(chosen)))
         for key, suit in outfits:
             if has_days:
-                series = service.scored_series(points, lang, suit, place.tz)
+                series = service.scored_series(points, lang, suit, place.tz, where=(place.latitude, place.longitude))
                 _days, stats = day_outlook(event, series, lang, suit, now, verdicts=False)
                 result = stats and {k: stats[k] for k in ("score", "label", "color", "band_key")}
             else:

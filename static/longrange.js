@@ -48,7 +48,7 @@ window.FW_LONGRANGE = (function () {
       'lr.sum.then': 'In {from} to {to} these days were {d} cooler and scored {score}.',
       'lr.sum.thenSame': 'In {from} to {to} these days scored {score}.',
       'lr.hiLo': 'Usual high by day and low at night',
-      'lr.rainDays': '{n} of {days} days',
+      'lr.rainDays': 'Rain on {n} of {days} days',
       'lr.ranges': 'What to expect of a day',
       'lr.rangeHigh': 'High by day',
       'lr.rangeLow': 'Low at night',
@@ -217,6 +217,18 @@ window.FW_LONGRANGE = (function () {
       'lr.disclaimer': 'An early look. Still uncertain this far ahead.',
       'lr.slotsNote': 'Point at a day or a tile for more.',
       'lr.fsiTypical': 'FSI typical',
+      'lr.fsi': 'FSI',
+      'lr.about': '≈{n}',
+      'lr.fold.more': 'More detail',
+      'lr.fold.moreHint': 'how often each score came up in past years',
+      'lr.fold.moreHintFull': 'how often each score came up, a usual day, week by week',
+      'lr.fold.moreHintClimate': 'how these days are changing',
+      'lr.fold.moreHintClimateFull': 'how these days are changing, a usual day',
+      'lr.fold.thenHint': 'in numbers, and the year here at a glance',
+      'lr.fold.bigHint': 'the weather patterns over the Atlantic',
+      'lr.fold.bigHintFull': 'the weather patterns over the Atlantic, and the NAO',
+      'lr.fold.howHint': 'where the numbers come from, and when the hourly forecast opens',
+      'lr.opensWhy': 'The hourly forecast opens once it reaches the first day of the event. The date is an estimate: each new run reaches a little further.',
       'lr.temp': 'Temperature',
       'lr.rain': 'Precipitation',
       'lr.pressure': 'Pressure',
@@ -530,15 +542,18 @@ window.FW_LONGRANGE = (function () {
     return block;
   }
 
-  /** Far ahead there is only climate, so the detail is the climate's: the same
-      days then, now and by 2050, and where it is from. */
-  function climateDetail(host, event, suit) {
+  /** Far ahead there is only climate, so the detail is the climate's. Since
+      2026-12-21 it lives in the summary's closed folds (slots: "Then, now
+      and by 2050", "How this is made"), so the card under it stays empty
+      and hidden. */
+  function climateDetail(host) {
     host.innerHTML = '';
-    const lr = event.long_range || {};
-    host.classList.remove('is-crystal_ball', 'is-long_range');
-    host.classList.add('is-super_crystal_ball', 'is-climate');
-    const table = el('div', 'lr-eras');
-    host.append(el('h2', null, L('lr.then.title')), table);
+    host.classList.remove('is-crystal_ball', 'is-long_range', 'is-super_crystal_ball', 'is-climate');
+    return false;
+  }
+
+  /** The same days then, now and by 2050, as a table. */
+  function eraTable(table, event, suit) {
     erasOf(event, suit).then((periods) => {
       const shown = periods.filter((p) => p.facts);
       if (shown.length < 2) {
@@ -570,22 +585,6 @@ window.FW_LONGRANGE = (function () {
       }
       table.append(t);
     });
-    // The climate diagram of the con's place (climdiagram.js, the same one
-    // as on /climate): twelve months at a glance, the con's month shaded.
-    if (window.FW_CLIMDIAGRAM && event.slug) {
-      const diagram = el('div', 'lr-climdiagram');
-      host.append(diagram);
-      FW_CLIMDIAGRAM.draw(diagram, event.slug);
-    }
-    const how = el('div', 'lr-how');
-    how.append(el('b', null, L('lr.how')));
-    const climate = lr.climate || {};
-    if (climate.years) how.append(el('p', null, L('lr.methodClimate', { from: climate.years[0], to: climate.years[1] })));
-    const list = el('ul', 'lr-credits');
-    for (const credit of lr.credits || []) if (credit.indexOf('SEAS5') === -1) list.append(el('li', null, credit));
-    how.append(list);
-    host.append(how);
-    return true;
   }
 
   /** The NAO as a gauge from -2 to +2: where the members' mean sits, and
@@ -654,12 +653,12 @@ window.FW_LONGRANGE = (function () {
     const event = opts.event || {};
 
     const head = el('div', 'lr-head');
-    const context0 = lr.context || {};
-    if (crystal && opts.detail && opts.easy) {
-      // Simple: only the big picture, as maps.
-      if (!lr.available || !context0.regimes) return false;
-      host.append(el('h2', null, L('lr.bigPicture')), regimesBlock(context0.regimes, event, true));
-      return true;
+    if (opts.detail) {
+      // The detail under the summary (the weeks, the sources, the big
+      // picture) moved into the summary's closed folds on 2026-12-21 (slots),
+      // so this card stays empty and hidden.
+      host.classList.remove(`is-${tier}`);
+      return false;
     }
     if (crystal && !opts.detail) head.insertAdjacentHTML('afterbegin', ball(tier));
     const titles = el('div', 'lr-titles');
@@ -936,7 +935,7 @@ window.FW_LONGRANGE = (function () {
     const picture = el('span', 'fw-sky-icon');
     if (m.climate) {
       const img = el('img', 'sky-img');
-      img.src = '/icons/weather/thermometer-sun.svg';
+      img.src = '/icons/drawn/thermometer.svg';
       img.alt = '';
       picture.append(img);
     } else {
@@ -954,7 +953,7 @@ window.FW_LONGRANGE = (function () {
       const p = Math.round(m.wetDay * 100);
       rain.append(
         document.createTextNode(m.conDays > 1 ? L('lr.rainDays', { n: wetDays(m), days: m.conDays }) : `${p}%`),
-        el('span', 'fw-drop', '💧')
+        EFW.drop()
       );
       rain.title = L('lr.f.wetDays', { p });
     }
@@ -971,34 +970,38 @@ window.FW_LONGRANGE = (function () {
     return now ? Object.assign({}, m, { high: now.facts.tmax_mean, low: now.facts.tmin_mean, wetDay: now.facts.wet_days }) : m;
   }
 
-  /** The outlook in a few plain sentences: the score, the temperatures, how
-      many of the con's days are rainy, and which way ECMWF leans. */
+  /** The outlook in a few plain sentences: the temperatures, how many of
+      the con's days are rainy, and which way ECMWF leans. The score is the
+      tile right under it, so it is not said twice (2026-12-21: the first
+      view short, the owner asked for less reading). */
   function summary(event, m, suit) {
     const box = el('div', 'lr-sum');
     const text = el('p');
     box.append(el('b', null, L('lr.sum.head')), text);
-    text.textContent = sentences(m).join(' ');
+    text.textContent = sentences(m, true).join(' ');
     if (m.climate) {
       erasOf(event, suit).then((periods) => {
-        const then = periods.find((p) => p.key === 'then');
-        const now = periods.find((p) => p.key === 'now');
-        const say = sentences(climateNumbers(m, periods));
-        if (then && now && then.facts && now.facts) {
-          const d = (now.facts.tmax_mean - then.facts.tmax_mean) * (EFW_I18N.getUnit() === 'F' ? 1.8 : 1);
-          say.push(L(d >= 0.5 ? 'lr.sum.then' : 'lr.sum.thenSame', {
-            from: then.years[0], to: then.years[1], d: `${d.toFixed(1)}°`, score: Number(then.stats.median).toFixed(1),
-          }));
-        }
-        text.textContent = say.join(' ');
+        text.textContent = sentences(climateNumbers(m, periods), true).join(' ');
       });
     }
     return box;
   }
 
-  function sentences(m) {
+  /** How the same days were back then, in a sentence (the climate's). */
+  function thenLine(periods) {
+    const then = periods.find((p) => p.key === 'then');
+    const now = periods.find((p) => p.key === 'now');
+    if (!(then && now && then.facts && now.facts)) return '';
+    const d = (now.facts.tmax_mean - then.facts.tmax_mean) * (EFW_I18N.getUnit() === 'F' ? 1.8 : 1);
+    return L(d >= 0.5 ? 'lr.sum.then' : 'lr.sum.thenSame', {
+      from: then.years[0], to: then.years[1], d: `${d.toFixed(1)}°`, score: Number(then.stats.median).toFixed(1),
+    });
+  }
+
+  function sentences(m, noScore) {
     const say = [];
     const degrees = (t) => EFW_I18N.temp(t, 0).replace(' ', '\u00a0');
-    if (typeof m.score === 'number') say.push(L('lr.sum.score', { score: m.score.toFixed(1), label: m.label }));
+    if (typeof m.score === 'number' && !noScore) say.push(L('lr.sum.score', { score: m.score.toFixed(1), label: m.label }));
     if (typeof m.high === 'number' && typeof m.low === 'number') say.push(L('lr.sum.temps', { hi: degrees(m.high), lo: degrees(m.low) }));
     if (typeof m.wetDay === 'number') {
       const p = Math.round(m.wetDay * 100);
@@ -1192,7 +1195,8 @@ window.FW_LONGRANGE = (function () {
     const words = el('div', 'fw-gate-words');
     words.append(el('b', 'fw-gate-title', L('lr.gateTitle')));
     words.append(countTo(el('span', 'fw-gate-count'), opensAt(event), 'lr.opensIn', 'lr.opensSoon'));
-    words.append(el('span', 'fw-gate-text', L(isClimate(event) ? 'lr.climateGate' : 'lr.gateText')));
+    // Why it opens when it does is in "How this is made" (2026-12-21, the
+    // owner: no explanation nobody asked for up front).
     box.append(words);
     return box;
   }
@@ -1252,7 +1256,7 @@ window.FW_LONGRANGE = (function () {
     head.append(el('h2', null, L(m.climate ? 'lr.title.super_crystal_ball' : 'lr.title.crystal_ball')));
     host.classList.toggle('is-climate', m.climate);
     if (m.climate && event.slug) {
-      const more = el('a', 'press is-small is-primary is-climate', `${L('lr.climateMore')} →`);
+      const more = el('a', 'press is-small is-primary is-climate', L('lr.climateMore'));
       more.href = `/climate#${event.slug}`;
       head.append(more);
     }
@@ -1261,28 +1265,154 @@ window.FW_LONGRANGE = (function () {
     const suit = window.FW_SUIT ? FW_SUIT.token(FW_SUIT.get()) : '';
     host.append(summary(event, m, suit));
 
-    const now = el('div', 'lr-s-now fw-main has-days');
+    // The answer: the words above, the score and the usual day here. The
+    // "around" sign says it is a typical value, not a forecast (the owner's
+    // pick for the front page's board, 2026-12-21).
+    const now = el('div', 'lr-s-now fw-main');
     const tile = el('div', 'lr-s-tile fw-main-score');
     if (m.color) {
       tile.style.setProperty('--c', m.color);
       tile.style.setProperty('--c-ink', ink(m.color));
     }
     tile.append(
-      el('small', null, L('lr.fsiTypical')),
-      el('b', null, typeof m.score === 'number' ? m.score.toFixed(1) : '…'),
+      el('small', null, L('lr.fsi')),
+      el('b', null, typeof m.score === 'number' ? L('lr.about', { n: m.score.toFixed(1) }) : '…'),
       el('span', null, m.label)
     );
+    tile.title = L('lr.fsiTypical');
     tip(tile, null);
     now.append(tile);
     now.append(skyOf(m, event, suit));
-    const days = el('div', 'lr-s-days fw-main-days');
-    days.append(panel(event, m, suit));
-    now.append(days);
     host.append(now);
     host.append(el('p', 'lr-s-note', L(m.climate ? 'lr.climateNote' : 'lr.disclaimer')));
-    const more = options.easy ? null : ranges(m);
-    if (more) host.append(more);
+
+    // Everything else waits behind a closed line for whoever wants it
+    // (2026-12-21, the owner: "too much info dropping, too much unasked
+    // explanation; offer it, but only to who searches for it"). Nothing is
+    // drawn or fetched for a fold until it is opened.
+    const lr = event.long_range || {};
+    const context = lr.context || {};
+    const folds = el('div', 'lr-drawers');
+    folds.append(moreFold(event, m, suit, options.easy));
+    if (m.climate && !options.easy && event.slug) folds.append(thenFold(event, suit));
+    if (!m.climate && lr.available && (context.regimes || (context.nao && !options.easy))) {
+      folds.append(bigFold(context, event, options.easy));
+    }
+    folds.append(howFold(event, m));
+    host.append(folds);
     return true;
+  }
+
+  /** A closed line that opens onto more: its name, a few words on what is
+      inside, and the inside drawn the first time it opens. */
+  // Which folds the reader opened: the tab is drawn again now and then (a
+  // suit, a refresh), and an open fold must not snap shut under them.
+  const openDrawers = {};
+
+  function drawer(name, hint, fill, key) {
+    const box = el('details', 'lr-drawer');
+    const head = el('summary');
+    head.append(el('b', null, name));
+    if (hint) head.append(el('span', null, hint));
+    const body = el('div', 'lr-drawer-body');
+    box.append(head, body);
+    let filled = false;
+    const show = () => {
+      if (filled) return;
+      filled = true;
+      fill(body);
+    };
+    box.addEventListener('toggle', () => {
+      if (key) openDrawers[key] = box.open;
+      if (box.open) show();
+    });
+    if (key && openDrawers[key]) {
+      box.open = true;
+      show();
+    }
+    return box;
+  }
+
+  /** More detail: how often each band came up (far ahead, how these days
+      are changing), and in the detailed view a usual day and the weeks. */
+  function moreFold(event, m, suit, easy) {
+    const hint = m.climate
+      ? (easy ? 'lr.fold.moreHintClimate' : 'lr.fold.moreHintClimateFull')
+      : (easy ? 'lr.fold.moreHint' : 'lr.fold.moreHintFull');
+    return drawer(L('lr.fold.more'), L(hint), (body) => {
+      if (m.climate) {
+        const lead = el('p', 'lr-drawer-lead');
+        body.append(lead);
+        erasOf(event, suit).then((periods) => {
+          const line = thenLine(periods);
+          if (line) lead.textContent = line;
+          else lead.remove();
+        });
+      }
+      body.append(panel(event, m, suit));
+      if (easy) return;
+      const usual = ranges(m);
+      if (usual) body.append(usual);
+      const weeks = ((event.long_range || {}).weeks) || [];
+      if (!m.climate && weeks.length) {
+        const list = el('div', 'lr-weeks');
+        for (const week of weeks) list.append(weekRow(week, BANDS, true));
+        body.append(el('h3', null, L('lr.detail')), list);
+      }
+    }, `${event.slug}|more`);
+  }
+
+  /** Far ahead, in the detailed view: the same days then, now and by 2050,
+      and the year at the con's place as a climate diagram. */
+  function thenFold(event, suit) {
+    return drawer(L('lr.then.title'), L('lr.fold.thenHint'), (body) => {
+      const table = el('div', 'lr-eras');
+      body.append(table);
+      eraTable(table, event, suit);
+      if (window.FW_CLIMDIAGRAM) {
+        const diagram = el('div', 'lr-climdiagram');
+        body.append(diagram);
+        FW_CLIMDIAGRAM.draw(diagram, event.slug);
+      }
+    }, `${event.slug}|then`);
+  }
+
+  /** The big picture: the weather regimes as maps, and in the detailed view
+      how they were made, a small model to watch and the NAO. */
+  function bigFold(context, event, easy) {
+    return drawer(L('lr.bigPicture'), L(easy || !context.nao ? 'lr.fold.bigHint' : 'lr.fold.bigHintFull'), (body) => {
+      if (context.regimes) body.append(regimesBlock(context.regimes, event, easy));
+      if (context.nao && !easy) body.append(naoBlock(context.nao));
+    }, `${event.slug}|big`);
+  }
+
+  /** How this is made: when the hourly forecast opens and why, the method,
+      what it is based on, ECMWF's own charts, the credits. */
+  function howFold(event, m) {
+    return drawer(L('lr.how'), L('lr.fold.howHint'), (body) => {
+      const lr = event.long_range || {};
+      const weeks = lr.weeks || [];
+      const context = lr.context || {};
+      const climate = lr.climate || {};
+      if (opensAt(event)) body.append(el('p', null, L('lr.opensWhy')));
+      const onlyClimate = m.climate || weeks.every((w) => w.basis === 'climate');
+      if (climate.years) {
+        body.append(el('p', null, L(onlyClimate ? 'lr.methodClimate' : 'lr.method', { from: climate.years[0], to: climate.years[1] })));
+      }
+      if (!m.climate) {
+        if (context.nao) body.append(el('p', null, L('lr.naoMethod')));
+        if (weeks.length) body.append(sources(weeks));
+        const charts = chartLinks(weeks);
+        if (charts) body.append(charts);
+      }
+      const credits = (lr.credits || []).filter((c) => !m.climate || c.indexOf('SEAS5') === -1);
+      if (!m.climate && context.regimes) credits.push('Weather regimes: ECMWF, CC BY 4.0');
+      if (credits.length) {
+        const list = el('ul', 'lr-credits');
+        for (const credit of credits) list.append(el('li', null, credit));
+        body.append(list);
+      }
+    }, `${event.slug}|how`);
   }
 
   /** A list row's crystal ball: a small orb and the week's verdict. */

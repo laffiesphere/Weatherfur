@@ -7,7 +7,7 @@
 
 .docs-ref { --column: 1080px; }
 
-.ref-intro { margin: 0 0 0.9rem; color: var(--muted); font-size: 0.92rem; }
+.ref-intro { margin: 0 0 0.9rem; color: var(--muted); font-size: 0.85rem; }
 .ref-intro b { color: var(--text-strong); }
 .ref-card { padding: 0.4rem 1.2rem 1.2rem; }
 .ref-loading { color: var(--muted); }
@@ -47,15 +47,15 @@ html.dark-mode .swagger-ui { background: transparent; color: var(--text); font-f
 html.dark-mode .swagger-ui .opblock-tag {
   border-bottom: 1px solid var(--glass-edge);
   color: var(--text-strong);
-  font-size: 1.25rem;
-  font-weight: 700;
+  font-size: 1.2rem;
+  font-weight: var(--bold);
   padding: 0.9rem 0 0.6rem;
   margin: 0 0 0.4rem;
 }
 .swagger-ui .opblock-tag small {
   color: var(--muted);
-  font-size: 0.86rem;
-  font-weight: 400;
+  font-size: 0.85rem;
+  font-weight: var(--plain);
   padding: 0 0 0 0.9rem;
 }
 html.dark-mode .swagger-ui .opblock-tag svg { fill: var(--muted); }
@@ -64,7 +64,7 @@ html.dark-mode .swagger-ui .opblock-tag svg { fill: var(--muted); }
 /* One operation: a quiet row with the method as a coloured pill. */
 html.dark-mode .swagger-ui .opblock {
   margin: 0 0 0.45rem;
-  border-radius: var(--radius-small, 10px);
+  border-radius: var(--radius-small);
   box-shadow: none;
   background: color-mix(in srgb, var(--op, var(--accent)) 7%, var(--card));
   border: 1px solid color-mix(in srgb, var(--op, var(--accent)) 35%, var(--glass-edge));
@@ -76,16 +76,16 @@ html.dark-mode .swagger-ui .opblock {
 html.dark-mode .swagger-ui .opblock .opblock-summary-method {
   background: var(--op);
   color: #0b1220;
-  border-radius: 999px;
+  border-radius: var(--corner);
   min-width: 4.2rem;
-  font-size: 0.78rem;
-  font-weight: 800;
+  font-size: 0.85rem;
+  font-weight: var(--bold);
   padding: 0.3rem 0;
   text-shadow: none;
 }
 html.dark-mode .swagger-ui .opblock .opblock-summary-path,
-html.dark-mode .swagger-ui .opblock .opblock-summary-path a { color: var(--text-strong); font-size: 0.95rem; }
-html.dark-mode .swagger-ui .opblock .opblock-summary-description { color: var(--muted); font-size: 0.88rem; }
+html.dark-mode .swagger-ui .opblock .opblock-summary-path a { color: var(--text-strong); font-size: 1rem; }
+html.dark-mode .swagger-ui .opblock .opblock-summary-description { color: var(--muted); font-size: 0.85rem; }
 html.dark-mode .swagger-ui .opblock .opblock-section-header {
   background: color-mix(in srgb, #000 18%, transparent);
   box-shadow: none;
@@ -108,9 +108,9 @@ html.dark-mode .swagger-ui .opblock .highlight-code pre.microlight,
 html.dark-mode .swagger-ui .opblock pre.microlight {
   background: var(--n-950, #0e1116) !important;
   border: 1px solid var(--glass-edge);
-  border-radius: 8px;
+  border-radius: var(--radius-small);
   font-family: var(--font-mono);
-  font-weight: 500;
+  font-weight: var(--plain);
 }
 html.dark-mode .swagger-ui table thead tr td,
 html.dark-mode .swagger-ui table thead tr th { border-bottom-color: var(--glass-edge); color: var(--muted); }
@@ -126,7 +126,7 @@ html.dark-mode .swagger-ui select {
   background: var(--inset);
   border: 1px solid var(--glass-edge);
   color: var(--text-strong);
-  border-radius: 8px;
+  border-radius: var(--radius-small);
 }
 html.dark-mode .swagger-ui .model-box,
 html.dark-mode .swagger-ui .models,
@@ -135,7 +135,7 @@ html.dark-mode .swagger-ui .responses-inner h4,
 html.dark-mode .swagger-ui .responses-inner h5 { color: var(--text-strong); }
 
 /* Buttons: pill-shaped like the rest of the site. */
-.swagger-ui .btn { border-radius: 999px; box-shadow: none; font-weight: 700; }
+.swagger-ui .btn { border-radius: var(--corner); box-shadow: none; font-weight: var(--bold); }
 html.dark-mode .swagger-ui .btn { border-color: var(--press-rim, var(--glass-edge)); color: var(--text-strong); }
 html.dark-mode .swagger-ui .btn.execute { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 html.dark-mode .swagger-ui .btn.cancel { border-color: #e5484d; color: #ff8a8d; }

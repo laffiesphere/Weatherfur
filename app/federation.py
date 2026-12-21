@@ -1034,6 +1034,13 @@ class Reader:
                 refresh_due()
             except Exception:  # noqa: BLE001 - the thread must outlive one bad cycle
                 logger.exception("Hub: reading the instances failed")
+            try:
+                # Verified events: each one's proof read again once a day (app/verify.py).
+                from app import verify  # noqa: PLC0415
+
+                verify.recheck_due()
+            except Exception:  # noqa: BLE001
+                logger.exception("Hub: re-checking the verified events failed")
             self.last_cycle = datetime.now(timezone.utc).isoformat(timespec="seconds")
             self._stop.wait(self.POLL_S)
 

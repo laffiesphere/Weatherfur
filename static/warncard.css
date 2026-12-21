@@ -37,17 +37,17 @@
 
 .wcard-body { display: grid; gap: 0.2em; min-width: 0; flex: 1; }
 .wcard-time { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.6em; font-size: 0.9em; color: var(--muted); font-variant-numeric: tabular-nums; }
-.wcard-time b { color: var(--text-strong); font-weight: 800; }
-.wcard-title { color: var(--text-strong); font-size: 1.1em; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+.wcard-time b { color: var(--text-strong); font-weight: var(--bold); }
+.wcard-title { color: var(--text-strong); font-size: 1.1em; font-weight: var(--bold); line-height: 1.25; overflow-wrap: anywhere; }
 .wcard-text { font-size: 0.95em; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; }
 .wcard-who { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 0.4em; margin-top: 0.15em; font-size: 0.85em; color: var(--muted); }
-.wcard-name { display: inline-flex; align-items: center; gap: 0.35em; color: var(--text-strong); font-weight: 700; }
+.wcard-name { display: inline-flex; align-items: center; gap: 0.35em; color: var(--text-strong); font-weight: var(--bold); }
 a.wcard-name { text-decoration: none; }
 a.wcard-name:hover { text-decoration: underline; }
 .wcard-face { width: 1.9em; height: 1.9em; border-radius: 50%; object-fit: cover; background: #fff; }
 
 /* One line of it: front page and widget. */
-.wline { display: inline-flex; align-items: center; gap: 0.8em; font-size: 0.9rem; text-align: left; }
+.wline { display: inline-flex; align-items: center; gap: 0.8em; font-size: 0.85rem; text-align: left; }
 .wline-words { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.6em; min-width: 0; }
 .wline .wcard-icon { width: 2.3em; height: 2.3em; padding: 0.2em; border-radius: 0.6em; }
 .wline .wcard-sign { width: 1.3em; height: 1.3em; right: -0.35em; bottom: -0.1em; }

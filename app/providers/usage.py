@@ -29,7 +29,11 @@ KB = 1024
 MB = 1024 * 1024
 
 #: Gzipped Open-Meteo answers, measured 2026-11-24 (Berlin, Paris, London).
-OPENMETEO_ANSWER_KB = {"nwp": 4.5, "ensemble": 2.5}
+#: The ensembles re-measured 2026-12-21, since their answers carry every
+#: member's weather code beside its rain (the thunderstorm chance): 11 days,
+#: Berlin and Paris, 2.4-3.9 KB ICON-D2-EPS, 4.9-6.9 ICON-EU-EPS, 8.0 AIFS
+#: ENS, 8.7-9.4 ECMWF ENS. Rain alone was 2.6-5.9 KB.
+OPENMETEO_ANSWER_KB = {"nwp": 4.5, "ensemble": 6.5}
 #: The run check: /data/<meta>/static/meta.json, every 10 minutes per model.
 OPENMETEO_META_KB = 1.2
 OPENMETEO_META_PER_DAY = 144
@@ -190,13 +194,18 @@ def _runs_per_day(model: Model, every_h: Optional[int] = None) -> float:
     return 24.0 / max(model.update_h, every_h or model.update_h)
 
 
-def openmeteo_cost(model: Model, places: int) -> Dict[str, Any]:
+#: Low spec mode (app/switches.py) checks for a new run every 3 hours, so a
+#: model is fetched at most 8 times a day per place.
+LOW_SPEC_EVERY_H = 3
+
+
+def openmeteo_cost(model: Model, places: int, low_spec: bool = False) -> Dict[str, Any]:
     if model.family == "dwd_mosmix":
         return {"calls_per_day": 0, "mb_per_day": 0.9, "note": "MOSMIX always comes from DWD"}
-    runs = _runs_per_day(model)
+    runs = _runs_per_day(model, LOW_SPEC_EVERY_H if low_spec else None)
     calls = runs * places
     kb = calls * OPENMETEO_ANSWER_KB["ensemble" if model.kind == "ensemble" else "nwp"]
-    kb += OPENMETEO_META_PER_DAY * OPENMETEO_META_KB
+    kb += (24 / LOW_SPEC_EVERY_H if low_spec else OPENMETEO_META_PER_DAY) * OPENMETEO_META_KB
     return {"calls_per_day": int(round(calls)), "mb_per_day": round(kb / KB, 2)}
 
 
@@ -234,8 +243,9 @@ def native_cost(model: Model, area: Sequence[float], every_h: Optional[int] = No
     return out
 
 
-def estimate(area: Sequence[float], model_ids: Sequence[str], places: int) -> Dict[str, Any]:
-    """Per model and in total, both routes, for ``places`` points to forecast."""
+def estimate(area: Sequence[float], model_ids: Sequence[str], places: int, low_spec: bool = False) -> Dict[str, Any]:
+    """Per model and in total, both routes, for ``places`` points to forecast.
+    ``low_spec``: as the admin's low spec mode fetches (fewer runs a day)."""
     places = max(1, places)
     rows: List[Dict[str, Any]] = []
     om_calls = 0
@@ -243,7 +253,7 @@ def estimate(area: Sequence[float], model_ids: Sequence[str], places: int) -> Di
     native_mb = 0.0
     for model_id in model_ids:
         model = catalogue.get(model_id)
-        om = openmeteo_cost(model, places)
+        om = openmeteo_cost(model, places, low_spec)
         nat = native_cost(model, area)
         om_calls += om["calls_per_day"]
         om_mb += om["mb_per_day"]
@@ -252,6 +262,7 @@ def estimate(area: Sequence[float], model_ids: Sequence[str], places: int) -> Di
         rows.append({"model": model_id, "name": model.name, "openmeteo": om, "native": nat})
     return {
         "places": places,
+        "low_spec": bool(low_spec),
         "models": rows,
         "openmeteo": {
             "calls_per_day": om_calls,

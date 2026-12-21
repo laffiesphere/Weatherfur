@@ -80,7 +80,15 @@ def status(event: Any, profile: Any = None, lang: str = "en") -> Dict[str, Any]:
         logger.exception("Climate for %s failed", event.slug)
         return out
     if result is None:
-        out["preparing"] = True
+        from app.longrange import state  # noqa: PLC0415
+
+        if state._low_spec():
+            # Low spec mode (app/switches.py): nothing for this place is
+            # coming, so the page says the view is off, not "preparing".
+            out["disabled"] = True
+            out["low_spec"] = True
+        else:
+            out["preparing"] = True
         return out
     out.update(result)
     out["available"] = True

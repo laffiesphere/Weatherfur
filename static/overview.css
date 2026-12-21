@@ -10,8 +10,8 @@
 .ov-hero .title { white-space: normal; }
 .ov-tagline {
   margin: 0.35rem 0 0;
-  font-size: 1.08rem;
-  font-weight: 600;
+  font-size: 1rem;
+  font-weight: var(--bold);
   color: var(--text-strong);
 }
 .ov-intro { margin: 0.35rem 0 0; color: var(--muted); max-width: 46rem; }
@@ -34,11 +34,11 @@
 .ov-section-head h2 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.15rem;
-  font-weight: 650;
+  font-size: 1.2rem;
+  font-weight: var(--bold);
   color: var(--text-strong);
 }
-.card-note { margin: 0; font-size: 0.84rem; color: var(--muted); }
+.card-note { margin: 0; font-size: 0.85rem; color: var(--muted); }
 .ov-empty { margin: 0; color: var(--muted); }
 
 /* ---------- Badges, chips ---------- */
@@ -47,12 +47,12 @@
 .ov-badge {
   display: inline-block;
   padding: 0.08rem 0.5rem;
-  border-radius: 999px;
+  border-radius: var(--corner);
   border: 1px solid var(--glass-edge);
   background: var(--surface-2);
   color: var(--muted);
-  font-size: 0.7rem;
-  font-weight: 700;
+  font-size: 0.75rem;
+  font-weight: var(--plain);
   letter-spacing: 0.04em;
   /* no capitals (clean round) */
 }
@@ -77,14 +77,14 @@
   align-items: baseline;
   gap: 0.3rem;
   padding: 0.15rem 0.6rem;
-  border-radius: 999px;
+  border-radius: var(--corner);
   background: var(--c);
   color: var(--c-ink);
-  font-weight: 700;
+  font-weight: var(--bold);
   font-size: 0.85rem;
   white-space: nowrap;
 }
-.ov-score b { font-variant-numeric: tabular-nums; font-size: 0.95rem; }
+.ov-score b { font-variant-numeric: tabular-nums; font-size: 1rem; }
 .ov-score.is-empty { background: var(--surface-2); color: var(--muted); }
 
 .ov-meta {
@@ -92,13 +92,13 @@
   flex-wrap: wrap;
   gap: 0.1rem 0.9rem;
   margin: 0.15rem 0 0;
-  font-size: 0.86rem;
+  font-size: 0.85rem;
   color: var(--muted);
 }
 .ov-tbc { font-style: italic; }
 .ov-via { color: var(--muted); }
 
-.ov-status { margin: 0.5rem 0 0; font-size: 0.86rem; font-weight: 600; color: var(--muted); }
+.ov-status { margin: 0.5rem 0 0; font-size: 0.85rem; font-weight: var(--plain); color: var(--muted); }
 .ov-status.status-live { color: var(--good-text); }
 .ov-status.status-locked::before,
 .ov-status.status-longrange::before {
@@ -121,8 +121,8 @@
   align-items: center;
   gap: 0.4rem;
   margin: 0;
-  font-size: 0.72rem;
-  font-weight: 800;
+  font-size: 0.75rem;
+  font-weight: var(--bold);
   letter-spacing: 0.14em;
   /* no capitals (clean round) */
   color: var(--eyebrow);
@@ -134,24 +134,24 @@
   z-index: 2;
   display: inline-block;
   padding: 0.35rem 0.9rem;
-  border-radius: 999px;
+  border-radius: var(--corner);
   background: var(--accent);
   color: var(--accent-ink);
-  font-weight: 700;
-  font-size: 0.9rem;
+  font-weight: var(--bold);
+  font-size: 0.85rem;
   text-decoration: none;
 }
 .ov-go:hover { filter: brightness(1.08); }
-.ov-site { position: relative; z-index: 2; font-weight: 700; font-size: 0.9rem; }
+.ov-site { position: relative; z-index: 2; font-weight: var(--bold); font-size: 0.85rem; }
 
 /* ---------- Conventions ---------- */
 
-.ov-logo { width: 3.4rem; height: 3.4rem; border-radius: 12px; object-fit: contain; background: var(--surface-2); }
+.ov-logo { width: 3.4rem; height: 3.4rem; border-radius: var(--radius); object-fit: contain; background: var(--surface-2); }
 .ov-row-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.12rem;
-  font-weight: 650;
+  font-size: 1.2rem;
+  font-weight: var(--bold);
   line-height: 1.25;
 }
 .ov-row-title a { color: var(--text-strong); text-decoration: none; }
@@ -174,17 +174,17 @@
   scrollbar-width: thin;
 }
 .ov-day { flex: 0 0 auto; display: grid; justify-items: center; gap: 0.15rem; min-width: 3rem; }
-.ov-day-name { font-size: 0.74rem; font-weight: 700; color: var(--muted); }
+.ov-day-name { font-size: 0.75rem; font-weight: var(--plain); color: var(--muted); }
 .ov-day-box {
   display: grid;
   place-items: center;
   width: 3rem;
   height: 2.1rem;
-  border-radius: 8px;
+  border-radius: var(--radius-small);
   background: var(--c, var(--surface-2));
   color: var(--c-ink, var(--muted));
-  font-weight: 800;
-  font-size: 0.9rem;
+  font-weight: var(--bold);
+  font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
 }
 .ov-day-box.is-longrange {
@@ -199,7 +199,7 @@
   width: 2.5rem;
   height: 1.7rem;
   margin-top: 0.2rem;
-  font-size: 0.8rem;
+  font-size: 0.85rem;
 }
 
 /* ---------- Events: one row each ---------- */
@@ -240,15 +240,15 @@
   place-items: center;
   width: 2.6rem;
   height: 2.6rem;
-  border-radius: 10px;
+  border-radius: var(--radius-small);
   background: var(--surface-2);
   text-decoration: none;
   overflow: hidden;
 }
 .ov-row-icon img { width: 100%; height: 100%; object-fit: contain; }
 .ov-row-icon.is-date { line-height: 1.05; align-content: center; gap: 0.05rem; }
-.ov-row-icon.is-date b { font-size: 1.05rem; color: var(--text-strong); }
-.ov-row-icon.is-date span { font-size: 0.62rem; font-weight: 700; color: var(--muted); }
+.ov-row-icon.is-date b { font-size: 1rem; color: var(--text-strong); }
+.ov-row-icon.is-date span { font-size: 0.75rem; font-weight: var(--plain); color: var(--muted); }
 
 .ov-row-title {
   display: flex;
@@ -259,19 +259,19 @@
   font-size: 1rem;
 }
 .ov-row-title .ov-badges { margin: 0; }
-.ov-row .ov-meta { margin-top: 0.1rem; font-size: 0.82rem; }
+.ov-row .ov-meta { margin-top: 0.1rem; font-size: 0.85rem; }
 .ov-row-weather { display: flex; justify-content: flex-end; }
-.ov-row-weather .ov-status { margin: 0; font-size: 0.8rem; text-align: right; }
+.ov-row-weather .ov-status { margin: 0; font-size: 0.85rem; text-align: right; }
 
 /* In a row the days are small: name, box, rain, nothing else. */
 .ov-row .ov-day { min-width: 2.4rem; gap: 0.1rem; }
-.ov-row .ov-day-box { width: 2.4rem; height: 1.6rem; font-size: 0.78rem; border-radius: 6px; }
+.ov-row .ov-day-box { width: 2.4rem; height: 1.6rem; font-size: 0.85rem; border-radius: var(--radius-small); }
 .ov-row .ov-day.role-arrival .ov-day-box,
 .ov-row .ov-day.role-departure .ov-day-box { width: 2.4rem; height: 1.6rem; margin-top: 0; opacity: 0.72; }
 .ov-day-name { line-height: 1.1; }
-.ov-row .ov-day-name { font-size: 0.66rem; }
-.ov-day-rain { font-size: 0.66rem; line-height: 1.1; color: var(--muted); min-height: 0.75rem; font-variant-numeric: tabular-nums; }
-.ov-day-rain.is-wet { color: var(--text); font-weight: 700; }
+.ov-row .ov-day-name { font-size: 0.75rem; }
+.ov-day-rain { font-size: 0.75rem; line-height: 1.1; color: var(--muted); min-height: 0.75rem; font-variant-numeric: tabular-nums; }
+.ov-day-rain.is-wet { color: var(--text); font-weight: var(--bold); }
 
 .ov-site-icon {
   position: relative;
@@ -303,14 +303,14 @@
   margin: 1.2rem 0 0.4rem;
 }
 .tips p { margin: 0.15rem 0; max-width: 38rem; }
-.tips-heading { font-weight: 700; color: var(--text-strong); }
+.tips-heading { font-weight: var(--bold); color: var(--text-strong); }
 .tips-button {
   display: inline-block;
   padding: 0.45rem 1rem;
-  border-radius: 999px;
+  border-radius: var(--corner);
   border: 1px solid var(--accent);
   color: var(--accent);
-  font-weight: 700;
+  font-weight: var(--bold);
   text-decoration: none;
   white-space: nowrap;
 }
@@ -322,13 +322,13 @@
 .suit-presets button,
 .suit-customise {
   padding: 0.4rem 0.9rem;
-  border-radius: 999px;
+  border-radius: var(--corner);
   border: 1px solid var(--glass-edge);
   background: var(--surface-2);
   color: var(--text);
   font: inherit;
-  font-size: 0.9rem;
-  font-weight: 700;
+  font-size: 0.85rem;
+  font-weight: var(--bold);
   cursor: pointer;
 }
 .suit-presets button:hover { border-color: var(--accent); }
@@ -368,14 +368,14 @@
 .suit-art .decor { fill: none; stroke: var(--muted); pointer-events: none; }
 .suit-art title { pointer-events: none; }
 
-.suit-hint { margin: 0 0 0.5rem; font-size: 0.86rem; color: var(--muted); }
+.suit-hint { margin: 0 0 0.5rem; font-size: 0.85rem; color: var(--muted); }
 .suit-parts { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
 .suit-parts label {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
   cursor: pointer;
-  font-weight: 600;
+  font-weight: var(--bold);
 }
 .suit-parts input { width: 1.05rem; height: 1.05rem; }
 
@@ -392,7 +392,7 @@
    (2026-12-07: no line of when and where under it any more). */
 .ev-title-row { display: flex; align-items: center; gap: 0.8rem; min-width: 0; }
 .ev-title-row .title { flex: 0 1 auto; min-width: 0; }
-.ev-logo-link { display: block; flex: none; width: clamp(2.6rem, 6vw, 3.4rem); border-radius: 12px; overflow: hidden; }
+.ev-logo-link { display: block; flex: none; width: clamp(2.6rem, 6vw, 3.4rem); border-radius: var(--radius); overflow: hidden; }
 .ev-logo-link[hidden] { display: none; }
 .ev-logo-link .ov-logo { display: block; width: 100%; height: auto; aspect-ratio: 1; }
 .ev-title-row .ov-badges { flex: none; margin: 0; }
@@ -404,7 +404,7 @@
   width: 2.3rem;
   height: 2.3rem;
   margin-left: -0.3rem;
-  border-radius: 999px;
+  border-radius: var(--corner);
   color: var(--link);
   background: color-mix(in srgb, var(--text) 7%, transparent);
   transition: background 0.15s ease;
@@ -416,7 +416,7 @@
 /* Who the scores are for: the three choices in a bar, like the board's. */
 .suit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; margin: 0 0 1rem; }
 .suit-bar[hidden] { display: none; }
-.suit-bar-k { font-size: 0.85rem; font-weight: 700; color: var(--muted); }
+.suit-bar-k { font-size: 0.85rem; font-weight: var(--plain); color: var(--muted); }
 .suit-bar .suit-picker { display: contents; }
 /* One segmented control, like the language switch; "Customise" a quiet word
    beside it. */
@@ -425,18 +425,18 @@
   flex-wrap: nowrap;
   gap: 0;
   border: 1px solid var(--glass-edge);
-  border-radius: 999px;
+  border-radius: var(--corner);
   overflow: hidden;
   background: color-mix(in srgb, var(--surface-2) 60%, transparent);
 }
-.suit-bar .suit-presets button { border: 0; border-radius: 0; background: none; padding: 0.38rem 0.85rem; font-size: 0.86rem; }
+.suit-bar .suit-presets button { border: 0; border-radius: 0; background: none; padding: 0.38rem 0.85rem; font-size: 0.85rem; }
 .suit-bar .suit-presets button.active { background: var(--accent); color: var(--accent-ink); }
 .suit-bar .suit-customise {
   padding: 0.2rem 0.1rem;
   border: 0;
   background: none;
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: 0.85rem;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -444,7 +444,7 @@
 .suit-bar .suit-body { flex-basis: 100%; margin-top: 0.4rem; }
 
 /* The partner's own words, closed until asked for. */
-.ev-about > summary { cursor: pointer; font-weight: 700; color: var(--text); }
+.ev-about > summary { cursor: pointer; font-weight: var(--bold); color: var(--text); }
 .ev-about[open] > summary { margin-bottom: 0.6rem; }
 .ev-blurb { margin: 0; color: var(--muted); }
 .ev-blurb[hidden] { display: none; }
@@ -470,9 +470,9 @@
 .cond-lead .source { grid-area: when; justify-self: start; margin-top: 0.5rem; color: var(--text); }
 .cond-lead .source.is-measured { background: color-mix(in srgb, var(--text) 10%, transparent); }
 .cond-icon { grid-area: icon; font-size: 3.2rem; line-height: 1; }
-.cond-temp { grid-area: temp; font-size: 2.6rem; font-weight: 700; line-height: 1; color: var(--text-strong); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cond-temp { grid-area: temp; font-size: 2.6rem; font-weight: var(--bold); line-height: 1; color: var(--text-strong); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cond-temp .unit { margin-left: 0.15rem; font-size: 0.45em; vertical-align: 0.95em; color: var(--muted); }
-.cond-text { grid-area: text; margin-top: 0.25rem; font-weight: 700; color: var(--text); }
+.cond-text { grid-area: text; margin-top: 0.25rem; font-weight: var(--bold); color: var(--text); }
 .cond-grid {
   margin: 0;
   display: grid;
@@ -482,8 +482,8 @@
   border-left: 1px solid var(--glass-edge);
 }
 .cond-grid dt {
-  font-size: 0.7rem;
-  font-weight: 800;
+  font-size: 0.75rem;
+  font-weight: var(--plain);
   letter-spacing: 0.06em;
   /* no capitals (clean round) */
   color: var(--muted);
@@ -493,9 +493,9 @@
   hyphens: manual;
 }
 .cond-grid dd { margin: 0.15rem 0 0; color: var(--text-strong); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.cond-grid .num { font-size: 1.45rem; font-weight: 700; }
-.cond-grid .unit { margin-left: 0.25rem; font-size: 0.78rem; font-weight: 700; color: var(--muted); }
-.cond-grid small { margin-left: 0.35rem; font-size: 0.78rem; font-weight: 700; color: var(--muted); }
+.cond-grid .num { font-size: 1.5rem; font-weight: var(--bold); }
+.cond-grid .unit { margin-left: 0.25rem; font-size: 0.85rem; font-weight: var(--plain); color: var(--muted); }
+.cond-grid small { margin-left: 0.35rem; font-size: 0.85rem; font-weight: var(--plain); color: var(--muted); }
 /* A second line under the value (the chance of rain), kept even when empty
    so "now" and a picked hour are the same height. */
 .cond-grid small.below { display: block; margin: 0.1rem 0 0; min-height: 1.1em; white-space: nowrap; }
@@ -511,7 +511,7 @@
   border: 1.5px dotted color-mix(in srgb, var(--accent) 60%, transparent);
   border-radius: var(--radius-small, 12px);
   color: var(--text);
-  font-size: 0.9rem;
+  font-size: 0.85rem;
 }
 .ev-preview[hidden] { display: none; }
 
@@ -523,13 +523,13 @@
 .ev-lr-days { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.5rem; }
 .ev-lr-day {
   padding: 0.2rem 0.6rem;
-  border-radius: 8px;
+  border-radius: var(--radius-small);
   border: 1.5px dashed var(--glass-edge);
   color: var(--muted);
-  font-size: 0.8rem;
-  font-weight: 700;
+  font-size: 0.85rem;
+  font-weight: var(--plain);
 }
-.ev-longrange { margin: 0.8rem 0 0; font-size: 0.86rem; color: var(--muted); }
+.ev-longrange { margin: 0.8rem 0 0; font-size: 0.85rem; color: var(--muted); }
 .ev-longrange b { color: var(--text); }
 
 
@@ -541,8 +541,8 @@
 .fsi-card .why { margin-top: 0.8rem; }
 .fsi-card .why > summary {
   cursor: pointer;
-  font-size: 0.86rem;
-  font-weight: 800;
+  font-size: 0.85rem;
+  font-weight: var(--bold);
   color: var(--ink, var(--text));
   opacity: 0.85;
 }
@@ -552,20 +552,20 @@
 /* ---------- What to bring ---------- */
 
 .bring { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.45rem; margin: 0.75rem 0 0; }
-.bring-k { margin-right: 0.2rem; font-size: 0.8rem; font-weight: 700; color: var(--muted); }
+.bring-k { margin-right: 0.2rem; font-size: 0.85rem; font-weight: var(--plain); color: var(--muted); }
 .bring-item {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
   padding: 0.22rem 0.6rem;
-  border-radius: 999px;
+  border-radius: var(--corner);
   background: var(--surface-2);
   border: 1px solid var(--glass-edge);
-  font-size: 0.82rem;
-  font-weight: 600;
+  font-size: 0.85rem;
+  font-weight: var(--bold);
 }
-.bring-item.is-none { color: var(--muted); font-weight: 500; }
-.bring-when { color: var(--muted); font-weight: 500; }
+.bring-item.is-none { color: var(--muted); font-weight: var(--plain); }
+.bring-when { color: var(--muted); font-weight: var(--plain); }
 .bring-when:empty { display: none; }
 /* Its own card (before the event): the heading says it, so no "Bring" label,
    and one item a line with its days beside it. */
@@ -587,29 +587,29 @@
 
 .guide-page .site-header .title { white-space: normal; }
 .guide-main { max-width: var(--column); margin: 0 auto; }
-.guide-toc { display: flex; flex-wrap: wrap; gap: 0.3rem 1.1rem; font-weight: 700; font-size: 0.9rem; }
+.guide-toc { display: flex; flex-wrap: wrap; gap: 0.3rem 1.1rem; font-weight: var(--bold); font-size: 0.85rem; }
 .guide .card h2 { margin-bottom: 0.6rem; }
 .guide .card p { margin: 0.5rem 0 0; }
 .guide-dl { margin: 0; display: grid; gap: 0.8rem; }
-.guide-dl dt { font-weight: 700; color: var(--text-strong); }
-.guide-dl dt span { margin-left: 0.4rem; font-weight: 600; font-size: 0.8rem; color: var(--muted); }
+.guide-dl dt { font-weight: var(--bold); color: var(--text-strong); }
+.guide-dl dt span { margin-left: 0.4rem; font-weight: var(--plain); font-size: 0.85rem; color: var(--muted); }
 .guide-dl dd { margin: 0.15rem 0 0; color: var(--text); }
 /* Term on the left, meaning on the right; stacked on phones. */
 .guide-kv { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.75rem 1.4rem; }
-.guide-kv dt { font-weight: 700; color: var(--text-strong); }
+.guide-kv dt { font-weight: var(--bold); color: var(--text-strong); }
 .guide-kv dd { margin: 0; color: var(--text); }
-.guide-kv dt span { display: block; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+.guide-kv dt span { display: block; font-size: 0.85rem; font-weight: var(--plain); color: var(--muted); }
 @media (max-width: 560px) {
   .guide-kv { grid-template-columns: minmax(0, 1fr); gap: 0.15rem; }
   .guide-kv dd { margin-bottom: 0.65rem; }
 }
-.guide-note { padding: 0.6rem 0.8rem; border-radius: var(--radius-small); background: var(--surface-2); font-size: 0.92rem; }
+.guide-note { padding: 0.6rem 0.8rem; border-radius: var(--radius-small); background: var(--surface-2); font-size: 0.85rem; }
 .guide-list { margin: 0.6rem 0 0; padding-left: 1.2rem; display: grid; gap: 0.4rem; }
 /* /attributions: name | what it is used for, licence (static/attributions.js). */
 .attr-list { margin: 0; display: grid; grid-template-columns: minmax(12rem, 22rem) minmax(0, 1fr); gap: 0.7rem 1.4rem; }
-.attr-list dt { font-weight: 700; color: var(--text-strong); }
+.attr-list dt { font-weight: var(--bold); color: var(--text-strong); }
 .attr-list dd { margin: 0; display: flex; flex-wrap: wrap; gap: 0.2rem 0.7rem; align-items: baseline; }
-.attr-licence { font-size: 0.82rem; color: var(--muted); white-space: nowrap; }
+.attr-licence { font-size: 0.85rem; color: var(--muted); white-space: nowrap; }
 .attr-licence a { color: inherit; }
 .attr-loading { color: var(--muted); }
 #attr-groups { display: grid; gap: 1rem; margin-top: 1rem; }
@@ -632,14 +632,14 @@
   display: grid;
   place-items: center;
   padding: 0.25rem 0;
-  border-radius: 8px;
+  border-radius: var(--radius-small);
   background: var(--c);
   color: var(--c-ink);
-  font-weight: 800;
+  font-weight: var(--bold);
   font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
 }
-.guide-bandlist span:last-child { color: var(--muted); font-size: 0.9rem; }
+.guide-bandlist span:last-child { color: var(--muted); font-size: 0.85rem; }
 @media (max-width: 560px) {
   .guide-bandlist li { grid-template-columns: 5rem 1fr; }
   .guide-bandlist span:last-child { grid-column: 1 / -1; }
@@ -691,7 +691,7 @@
    Customise button. A/B on the test site (static/ab.js, "Event page").
    ====================================================================== */
 .ev-tabs a { display: inline-grid; justify-items: center; line-height: 1.15; }
-.ev-tabs .tab-sub { display: none; font-size: 0.7rem; font-weight: 700; opacity: 0.75; }
+.ev-tabs .tab-sub { display: none; font-size: 0.75rem; font-weight: var(--bold); opacity: 0.75; }
 .ev-tabs a.is-off { opacity: 0.45; cursor: not-allowed; filter: grayscale(1); }
 .ev-tabs a.is-off:hover { background: none; color: var(--muted); }
 .ev-tabs a[data-page-link='crystal'].active { background: linear-gradient(135deg, #7c3aed, #a855f7); color: #fff; }
@@ -719,7 +719,7 @@ body[data-page='radar'] .suit-body, body[data-page='maps'] .suit-body { display:
 }
 .ev-to-crystal { margin-left: 0.5rem; }
 .suit-outfit-btn, .suit-outfit-btn:hover { text-decoration: none; }
-.suit-outfit-btn .suit-customise-label { text-decoration: none; font-weight: 800; }
+.suit-outfit-btn .suit-customise-label { text-decoration: none; font-weight: var(--bold); }
 .suit-bar .suit-customise.suit-outfit-btn { text-decoration: none; color: var(--text-strong); }
 
 /* Settled 2026-11-24: the tabs and, right of them, who the scores are for
@@ -738,12 +738,12 @@ body[data-page='radar'] .suit-body, body[data-page='maps'] .suit-body { display:
   margin: 0;
   padding: 0 0.95rem;
   border: 1px solid var(--glass-edge);
-  border-radius: 999px;
+  border-radius: var(--corner);
   background: var(--surface-2);
   box-shadow: none;
   transform: none;
-  font-size: 0.88rem;
-  font-weight: 800;
+  font-size: 0.85rem;
+  font-weight: var(--bold);
 }
 .suit-bar .suit-customise.suit-outfit-btn:hover { border-color: var(--accent); }
 .suit-bar .suit-customise.suit-outfit-btn[aria-expanded='true'] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
@@ -758,9 +758,9 @@ body[data-page='radar'] .suit-body, body[data-page='maps'] .suit-body { display:
 
 /* The description of the site (2026-11-28): two parts, their headings
    between the cards; the contents grouped the same way; commands as blocks. */
-.guide-toc-head { flex-basis: 100%; margin: 0.3rem 0 -0.1rem; font-size: 0.74rem; font-weight: 800; letter-spacing: 0.08em; color: var(--muted); }
+.guide-toc-head { flex-basis: 100%; margin: 0.3rem 0 -0.1rem; font-size: 0.75rem; font-weight: var(--plain); letter-spacing: 0.08em; color: var(--muted); }
 .guide-toc-head:first-child { margin-top: 0; }
-.guide-part { margin: 2.2rem 0 0.2rem; padding-left: 0.2rem; font-size: 1.35rem; color: var(--text-strong); }
+.guide-part { margin: 2.2rem 0 0.2rem; padding-left: 0.2rem; font-size: 1.5rem; color: var(--text-strong); }
 .guide .card h3 { margin: 1.1rem 0 0.2rem; font-size: 1rem; color: var(--text-strong); }
 .guide .card code { font: 0.86em var(--font-mono); overflow-wrap: anywhere; }
 .guide-code {
@@ -776,7 +776,7 @@ body[data-page='radar'] .suit-body, body[data-page='maps'] .suit-body { display:
 }
 .guide .card .guide-code code { font: inherit; overflow-wrap: normal; }
 .guide ol.guide-list { padding-left: 1.4rem; }
-.guide-links { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; font-weight: 700; }
+.guide-links { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; font-weight: var(--bold); }
 
 /* ======================================================================
    The event page on a phone (2026-11-30, the user's mobile pass).
@@ -841,7 +841,7 @@ body[data-page='radar'] .suit-body, body[data-page='maps'] .suit-body { display:
     top: calc(var(--bar-h, 3.4rem) + 0.25rem);
     bottom: auto;
     right: var(--gutter, 1rem);
-    font-size: 0.6rem;
+    font-size: 0.75rem;
     opacity: 0.8;
   }
   /* ---------- The header, tighter ---------- */
@@ -865,7 +865,7 @@ body[data-page='radar'] .suit-body, body[data-page='maps'] .suit-body { display:
     width: auto;
     margin: 0;
     padding: 0.25rem;
-    border-radius: 14px;
+    border-radius: var(--radius);
     overflow: visible;
   }
   .ev-tabrow .site-nav.ev-tabs a {
@@ -874,15 +874,15 @@ body[data-page='radar'] .suit-body, body[data-page='maps'] .suit-body { display:
     align-content: center;
     min-width: 0;
     padding: 0.42rem 0.25rem;
-    border-radius: 10px;
-    font-size: 0.8rem;
+    border-radius: var(--radius-small);
+    font-size: 0.85rem;
     line-height: 1.15;
     text-align: center;
     white-space: normal;
   }
   /* The closed Forecast tab keeps saying when it opens, small, under its name. */
   .ev-tabrow .ev-tabs a.is-off.is-opening { display: grid; gap: 0.15rem; }
-  .ev-tabrow .ev-tabs a.is-opening .tab-sub { padding: 0 0.35rem; font-size: 0.6rem; white-space: normal; }
+  .ev-tabrow .ev-tabs a.is-opening .tab-sub { padding: 0 0.35rem; font-size: 0.75rem; white-space: normal; }
   /* Only the icon, until it is pressed: then the three choices beside it
      and the figure under the row. */
   .suit-bar .suit-presets { display: none; }
@@ -891,7 +891,7 @@ body[data-page='radar'] .suit-body, body[data-page='maps'] .suit-body { display:
     height: 2.6rem;
     padding: 0;
     justify-content: center;
-    border-radius: 12px;
+    border-radius: var(--radius);
   }
   .suit-bar .suit-customise.suit-outfit-btn .suit-customise-label { display: none; }
   .suit-bar .suit-customise.suit-outfit-btn .outfit-icon { width: 1.45rem; height: 1.45rem; }
@@ -908,7 +908,7 @@ body[data-page='radar'] .suit-body, body[data-page='maps'] .suit-body { display:
     gap: 0.6rem;
     margin: -0.2rem 0 1rem;
   }
-  .ev-jump .press { flex: 1 1 9rem; justify-content: center; text-align: center; font-size: 0.9rem; }
+  .ev-jump .press { flex: 1 1 9rem; justify-content: center; text-align: center; font-size: 0.85rem; }
   .ev-jump [hidden] { display: none; }
   #forecast-card { order: 4; }
   #days-card { order: 5; }

@@ -84,3 +84,24 @@ def test_an_event_page_says_its_own_name():
     assert "Weather<b>A&lt;b&gt;&amp;C</b><small>weatherfur</small>" in page
     plain = main._event_html("index.html", events._parse_event(_raw(short_name="A Dance Night"))).body.decode()  # noqa: SLF001
     assert main.WORDMARK in plain
+
+
+def test_the_index_hues_are_the_index_bands():
+    from app.fsi import BANDS
+
+    for _min, _key, colour in BANDS:
+        hue = look.lch(colour)[2]
+        assert min(abs((hue - h + 180) % 360 - 180) for h in look.INDEX_HUES) < 2
+
+
+@pytest.mark.parametrize("pick", ("#f97316", "#ff8a3d", "#e89648", "#40ad3e", "#ffd633", "#f13ca3", "#d9363e"))
+def test_an_accent_in_an_index_hue_is_worn_quietly(pick):
+    for name in ("night", "day"):
+        accent = look.lch(look.palette({"style": "accent", "accent": pick, "ground": pick})[name]["--blue"])
+        assert accent[1] <= look.QUIET + 0.01
+
+
+@pytest.mark.parametrize("pick", ("#314b77", "#18356c", "#2f6fdb", "#8b5cf6", "#0891b2"))
+def test_an_accent_clear_of_the_index_keeps_its_colour(pick):
+    accent = look.lch(look.palette({"style": "accent", "accent": pick, "ground": pick})["night"]["--blue"])
+    assert accent[1] >= min(look.lch(pick)[1], 0.08) - 0.01

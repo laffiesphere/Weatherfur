@@ -418,6 +418,33 @@ database; the native worker; the long-range refresher; the logins),
   against observations, including the index itself.
 - **Health:** each model's run age against its cadence, and failures.
 
+### Two site switches (2026-12-21)
+
+Code: `app/switches.py`, kept in `admin.sqlite` (`meta`, key `site.switches`),
+apart from the instance's area and models so an undo there never flips them.
+Admin: `GET/PUT /admin/api/switches`.
+
+- **WeatherFur API** (`public_api`, on by default; System tab, saved at once).
+  Off: `/api/v1` (fsi, current, forecast, daily, warnings, scale, overview,
+  point) and `/openapi.json` answer 404 JSON `{"api": "off"}`; `/api-docs`,
+  `/docs` and their files the site's 404 page. `/api/nav` says `api: false`
+  and `nav.js` drops the links (menus, footers, tabs; in running text the link
+  becomes words). Not touched, because none of it is a third party reading
+  the weather: the site's own pages, the widget and the kiosk (they read
+  `/api/summary`, `/api/embed`, `/api/featured` and the like, never
+  `/api/v1`), `/api/v1/manifest` (the hub; its own switch), the furcasters'
+  warning feeds, `/api/v1/measurements` (the venue's sensors). `api.public_api_enabled`
+  in config.json still wins.
+- **Low spec mode** (`low_spec`, off; Forecast models tab, saved with the side
+  bar, which shows the data use before and after). Off while on: the public
+  model maps (`/api/maps` answers an empty offer with `low_spec`, the map
+  pictures 404; the furcaster desk keeps its maps), OPERA radar (DWD/NOAA
+  radar and lightning stay, the browser fetches those), new EC46/SEAS5/regimes/NAO,
+  new climate-view data, the native ICON worker, and run checks every 10
+  minutes (every 3 hours instead). Kept: the event forecast and its chain,
+  "right now", official and furcaster warnings, pollen in the score, the hub.
+  Pages say "off to save data" instead of "preparing".
+
 ## Each instance chooses its area and models (2026-11-24)
 
 Code: `app/instance.py`, `app/providers/usage.py`, `app/providers/health.py`;
@@ -605,6 +632,91 @@ on :8796, :8797 and :8795.
 Not done yet: signed manifests (the instance's key recorded when it is
 added, against a lapsed or taken-over domain); an alias when two slugs
 clash; the hub's map of instances by venue.
+
+### Hub and federation: Verification (2026-12-21)
+
+Anyone can run Weatherfur in Docker and call an event "Eurofurence". The hub
+therefore vouches, per event, that the con's own staff run its page: a small
+drawn tick beside the name (event page title, front page rows, featured card),
+in the text's colour, with a popover ("Verified: run by the con's own staff.
+weatherfur.org checked on 21 Dec 2026 that eurofurence.org points here.") and
+a link to the hub's public record. Code: `app/verify.py`, `static/verify.js`,
+the admin's Verified tab (`app/admin_ui/admin-verify.js`). Tests:
+`tests/test_verify.py`.
+
+**The proof** is that the con's official website points at the instance. The
+hub's admin enters the official domain (a suggestion comes from the event's
+*approved* website: a website change is gated). The con publishes either
+`https://<domain>/.well-known/weatherfur.json`:
+
+```json
+{"weatherfur": 1,
+ "instances": [{"url": "https://weather.example-con.org", "events": ["example-con-2027"]}]}
+```
+
+(read first: machine-checkable, and nothing else on a site can be mistaken
+for it), or a link `<a href="https://weather.example-con.org">` (or to its
+`/e/<slug>`) on its front page or on a page the admin names, on the domain.
+Both are read with `federation.fetch` (public addresses only, HTTPS, no
+redirects, 32 KB for the file, 512 KB for the page, no compressed answers);
+the file is parsed field by field (https URLs only, slugs by the slug
+pattern, at most 20 entries), the page's `<a href>` values compared after
+normalising (scheme, host, port, path; a lookalike host never matches).
+
+**The admin decides.** A passing check is not the tick: "Verify" gives it
+(an instance's event only while its check passes; the hub's own events also
+directly, method `admin`), "Revoke" takes it away, a new domain revokes it.
+Kept in `hub_verify` (admin database): domain, page, verified, method, the
+instance address it was verified for, first verified, last checked, last
+good check, failures in a row, last result, a log of 30 lines.
+
+**Kept true.** The hub's reader (`federation.Reader`) re-reads every verified
+proof once a day. A failed day counts; after `GRACE_FAILURES` (3) in a row
+the tick goes and the log says why; a good day resets the count. "Check now"
+in the admin never counts a failure (three clicks are not three days). The
+public record is withheld when the event is not shown on the hub (pending,
+rejected, its instance withdrawn or stale) or when the instance's address on
+the hub's list is no longer the one verified.
+
+**Only from home.** Every verify endpoint for the admin
+(`/admin/api/verify...`) uses `verify._guard`: `auth.from_home` (a private or
+loopback address *and* none of CF-Connecting-IP, CF-Ray, X-Forwarded-For,
+X-Real-IP, Forwarded), then the admin login, then `hub.enabled`. Unlike the
+rest of /admin it ignores `admin.lan_only`: turning that off does not open
+verification to the tunnel. Public: `/api/v1/verify/<slug>` (the record,
+nothing the admin typed before the tick, no log), `/api/v1/verified` (the
+ticks of the listed events), `/verify/<slug>` (the record as a page). Both API
+paths stay up with the WeatherFur API switched off (`switches.API_EXEMPT`).
+
+**Other instances never claim it themselves.** An instance that is not the
+hub asks the hub's `/api/v1/verify/<slug>` for its own events only, with the
+same guarded fetch, in the background, cached 6 hours (a failed read retried
+after an hour, the last good answer kept up to 3 days). It shows the tick only
+when the hub says `verified: true` for *its own* `site.public_url`, and the
+tick links to the hub's record (`/verify/<slug>` there; on an instance that
+path redirects to the hub). A rogue copy can draw a tick, but one click shows
+the hub's record with the real address. The simpler option (never a tick on
+instances, only on the hub) was weighed: the con's own instance is exactly
+where people meet the page, so it gets the tick, from the hub only.
+
+### Broadcast message (2026-12-21)
+
+One message at a time for everybody (`app/broadcast.py`, kept in the admin
+database's `meta` table, written in the admin's Broadcast section). Level
+info, maintenance or critical; English and optional German; plain text only,
+length-limited. It is shown from a chosen time until its end or until it is
+cleared, and a planned window (start and end) is told to each visitor in
+their own time zone. **Visitors** get a thin strip under the top bar of every
+page and on the kiosk (`static/broadcast.js`, loaded by `nav.js`, read from
+`/api/broadcast`, dismissable per message except critical). **Instance
+operators** are addressed only by a hub: `/api/v1/broadcast/operators` (open
+with the WeatherFur API switched off, like the verify records). An instance
+reads it with the guarded fetch, cached 6 hours (retry after 1 hour, last good
+answer kept 3 days, as for the tick), re-checks every field, and shows it only
+at the top of its own LAN-only admin, never to its visitors. Managing it is
+`/admin/api/broadcast`: on a hub only straight from the home network
+(whatever `admin.lan_only` says, as Verification), elsewhere like the rest of
+the admin.
 
 ## Phases
 

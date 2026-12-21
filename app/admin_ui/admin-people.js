@@ -1,12 +1,9 @@
-/* People (clean round 2026-12-13): four sections about the people around
+/* People (clean round 2026-12-13): three sections about the people around
    the site, each a page of its own in the sidebar.
 
      Warnings    what the furcasters posted: end one now, or delete it
                  (/admin/api/furcasters, app/furcasters.py).
      Furcasters  their shared password: set it, or close their desk.
-     Mascot      the mascot (fanart) panel, its own file
-                 (app/admin_ui/fanart.js, by that page's author), mounted here.
-                 Called Fanart until 2026-12-13; "#fanart" still opens it.
      Feedback    how happy people were with each event's forecast (1 to 5),
                  and what they wrote (/admin/api/feedback, app/feedback.py).
 
@@ -93,28 +90,6 @@
 
   A.section('warnings', { show: loadFurcasters, counts: loadFurcasters });
   A.section('furcasters', { show: loadFurcasters });
-
-  /* ------------------------------------------------------------ mascot (was fanart) */
-
-  /* The panel brings its own markup and styles (under .fx). Mounting again
-     reads everything again, so opening the section always shows the queue
-     as it is now. */
-  function showMascot() {
-    // The panel's code keeps the name fanart (app/admin_ui/fanart.js).
-    const panel = window.FW_FANART_ADMIN;
-    $('mascot-missing').hidden = Boolean(panel);
-    if (panel) panel.mount($('mascot-admin'));
-    mascotCount();
-  }
-
-  /** How many shared pieces wait for a yes, beside Mascot in the sidebar. */
-  function mascotCount() {
-    fetch('/admin/api/fanart', { credentials: 'same-origin' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => A.count('mascot', data && data.counts ? data.counts.pending : 0), () => {});
-  }
-
-  A.section('mascot', { show: showMascot, counts: mascotCount });
 
   /* ------------------------------------------------------------ feedback (2026-12-13: the slider) */
 

@@ -22,9 +22,9 @@
 
 .cd { margin: 0; display: grid; gap: 0.6rem; }
 .cd-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 1rem; }
-.cd-place { font-size: 1.05rem; color: var(--text-strong); }
+.cd-place { font-size: 1rem; color: var(--text-strong); }
 .cd-year { color: var(--text); }
-.cd-period { color: var(--muted); font-size: 0.86rem; }
+.cd-period { color: var(--muted); font-size: 0.85rem; }
 .cd-svg { display: block; width: 100%; height: auto; overflow: visible; }
 .cd-grid { stroke: var(--cd-grid); stroke-width: 1; }
 .cd-zero { stroke: color-mix(in srgb, var(--text) 35%, transparent); stroke-width: 1.2; }
@@ -32,7 +32,7 @@
 .cd-axis-t { fill: var(--cd-temp); }
 .cd-axis-p { fill: var(--cd-rain); }
 .cd-month { font-size: 12px; fill: var(--muted); }
-.cd-month.is-con { fill: var(--text-strong); font-weight: 700; }
+.cd-month.is-con { fill: var(--text-strong); font-weight: var(--bold); }
 .cd-con { fill: var(--cd-con); }
 .cd-bar { fill: var(--cd-rain); opacity: 0.85; }
 .cd-bar.is-squeezed { fill: var(--cd-rain-deep); opacity: 1; }
@@ -43,7 +43,7 @@
 .cd-hit { fill: transparent; }
 .cd-hit:hover { fill: color-mix(in srgb, var(--text) 5%, transparent); }
 
-.cd-legend { margin: 0; display: flex; flex-wrap: wrap; gap: 0.3rem 1.1rem; font-size: 0.88rem; color: var(--text); }
+.cd-legend { margin: 0; display: flex; flex-wrap: wrap; gap: 0.3rem 1.1rem; font-size: 0.85rem; color: var(--text); }
 .cd-key { display: inline-flex; align-items: center; gap: 0.4rem; }
 .cd-key i { display: inline-block; width: 0.9rem; height: 0.9rem; border-radius: 3px; }
 .cd-key .is-temp { height: 0.22rem; border-radius: 2px; background: var(--cd-temp); }
@@ -51,7 +51,7 @@
 .cd-key .is-dry { background: var(--cd-dry); }
 .cd-key .is-future { height: 0; border-top: 2px dashed var(--cd-temp); opacity: 0.7; border-radius: 0; }
 .cd-key .is-con { background: var(--cd-con); }
-.cd-note { margin: 0; font-size: 0.8rem; color: var(--muted); line-height: 1.45; }
+.cd-note { margin: 0; font-size: 0.85rem; color: var(--muted); line-height: 1.45; }
 
 .cd-wait { display: flex; align-items: center; gap: 0.7rem; margin: 0; color: var(--muted); min-height: 6rem; }
 .cd-spinner { flex: none; width: 1.1rem; height: 1.1rem; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--cd-rain) 40%, transparent); border-top-color: var(--cd-temp); animation: cd-spin 0.9s linear infinite; }

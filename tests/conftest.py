@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from app import auth, content, furcasters, observing, store
+from app import auth, content, furcasters, observing, ratelimit, store
 from app.config import settings
 
 
@@ -17,6 +17,9 @@ def _own_store(tmp_path, monkeypatch):
     auth.use(tmp_path / "auth.json")
     furcasters.use(tmp_path / "furcaster_warnings.json")
     auth.login_limiter.reset()
+    # Every limiter starts empty: the API's shared one used to carry one test's
+    # calls into the next, which then met a 429 that had nothing to do with it.
+    ratelimit.reset_all()
     monkeypatch.setenv("EFW_WORKER", "0")
     # No test asks NOAA or DWD's directory listing: no METARs, and every
     # DWD station is taken to publish reports (as before 2026-11-21).

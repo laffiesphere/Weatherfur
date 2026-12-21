@@ -121,7 +121,7 @@
     const p = day.summary && day.summary.precipitation_prob;
     const line = el('span', 'ov-day-rain');
     if (typeof p === 'number' && day.source !== 'past') {
-      line.textContent = `💧${Math.round(p)}%`;
+      line.textContent = `${Math.round(p)}%`;
       line.title = T('ov.rainTitle', { p: Math.round(p) });
       if (p >= 50) line.classList.add('is-wet');
     }
@@ -133,13 +133,12 @@
     const today = event.status === 'live' ? todayIn(event.timezone) : null;
     const strip = el('ol', 'ov-days');
     strip.setAttribute('aria-label', T('ev.daysHeading'));
-    for (const day of event.days || []) {
+    for (const day of shownDays(event.days, todayIn(event.timezone))) {
       const item = el('li', `ov-day role-${day.role}${today && day.date === today ? ' is-today' : ''}`);
       const box = el('span', 'ov-day-box');
       const detail = paintBox(box, day);
       item.title = `${roleName(day)}, ${dayLabel(day.date, { day: 'numeric', month: 'short' })}: ${detail}`;
-      // The day's weather icon, shown only by the ab "dayface" icon variant.
-      const icon = el('span', 'ov-day-icon', day.source === 'forecast' && day.icon ? day.icon : '');
+      const icon = EFW.paintSky(el('span', 'ov-day-icon'), day.source === 'forecast' && day.icon ? day.icon : '');
       icon.setAttribute('aria-hidden', 'true');
       item.append(el('span', 'ov-day-name', dayLabel(day.date)), icon, box, rainLine(day));
       setTip(item, forecastTip(day));
@@ -184,10 +183,10 @@
       preview.title = T('ov.previewNote', { date: opensOn(event) });
       row.append(preview);
     } else if (event.status === 'live' && !crystal) {
-      // Happening now: a pulsing dot and how far along it is (picked 2026-11-23).
+      // Happening now: how far along it is (the pulsing dot went 2026-12-20).
       const live = el('span', 'ov-live');
       live.title = T('status.live');
-      live.append(el('i', 'ov-live-dot'), document.createTextNode(liveInfo(event).text));
+      live.append(liveInfo(event).text);
       row.append(live);
     }
     if (event.sample) {
@@ -314,6 +313,7 @@
     mountSlide(card, slide, dir);
     const event = (data.events || []).find((e) => list[feat.index] && e.slug === list[feat.index].slug);
     turnBrand((event && event.wordmark) || 'fur', dir);
+    turnLogo((event && event.wordmark) || 'fur', dir);
     feat.redraw = slide.afterMount || null;
     if (feat.redraw) feat.redraw();
     scheduleFeatured();
@@ -338,6 +338,33 @@
     olds[olds.length - 1].className = 'is-leaving';
     next.className = 'is-entering';
     setTimeout(() => { olds[olds.length - 1].remove(); }, FEAT_SLIDE_MS);
+  }
+
+  /** The logo in the top bar says the same: its own drawn FUR for
+      Weatherfur, another con's name written into the same place (logo.css). */
+  function turnLogo(word, dir) {
+    const host = document.querySelector('.topbar .logo-turn');
+    if (!host) return;
+    const drawn = word.toLowerCase() === 'fur';
+    const last = host.lastElementChild;
+    if (last && (drawn ? last.classList.contains('is-drawn') : last.textContent === word)) return;
+    const next = el('span', `logo-word ${drawn ? 'is-drawn' : 'is-text'}`, drawn ? '' : word);
+    // The longer the name, the smaller its letters (logo.css).
+    if (!drawn) next.style.setProperty('--n', String(Math.max(3, word.length)));
+    host.style.setProperty('--dir', dir < 0 ? '-1' : '1');
+    host.append(next);
+    const olds = Array.prototype.slice.call(host.children, 0, -1);
+    if (still()) {
+      olds.forEach((o) => o.remove());
+      return;
+    }
+    olds.slice(0, -1).forEach((o) => o.remove());
+    const leaving = olds[olds.length - 1];
+    if (leaving) {
+      leaving.classList.add('is-leaving');
+      setTimeout(() => { leaving.remove(); }, FEAT_SLIDE_MS);
+    }
+    next.classList.add('is-entering');
   }
 
   function goFeatured(index, dir) {
@@ -443,14 +470,10 @@
     dots.innerHTML = '';
     list.forEach((block, i) => {
       const event = (feat.data.events || []).find((e) => e.slug === block.slug) || {};
-      const dot = el('button', `feat-dot${i === feat.index ? ' is-on' : ''}`);
+      const dot = el('button', `feat-name${i === feat.index ? ' is-on' : ''}`, event.short_name || event.name || block.slug);
       dot.type = 'button';
       dot.setAttribute('aria-label', event.name || block.slug);
-      dot.title = event.short_name || event.name || '';
-      if (i === feat.index) {
-        dot.setAttribute('aria-current', 'true');
-        dot.style.setProperty('--ms', `${turnMs() || FEAT_TURN_MS}ms`);
-      }
+      if (i === feat.index) dot.setAttribute('aria-current', 'true');
       dot.addEventListener('click', () => { if (i !== feat.index) goFeatured(i, i > feat.index ? 1 : -1); });
       dots.append(dot);
     });
@@ -505,7 +528,7 @@
       actions.append(swap);
     }
     const go = el('a', `press is-primary is-small feat-go${climate ? ' is-climate' : crystal ? ' is-crystal' : ''}`,
-      `${climate ? FW_LONGRANGE.L('lr.climateMore') : T('home.fullForecast')} →`);
+      climate ? FW_LONGRANGE.L('lr.climateMore') : T('home.fullForecast'));
     go.href = climate && !event.remote ? `/climate#${event.slug}` : pageLink(event);
     actions.append(go);
     const btns = el('div', 'feat-btns');
@@ -634,9 +657,17 @@
     const lead = leadIn(all, today);
     if (lead) wrap.append(lead);
     const list = el('ol', 'con-days-list');
-    for (const day of all) list.append(conDay(day, today));
+    for (const day of shownDays(all, today)) list.append(conDay(day, today));
     wrap.append(list);
     return wrap;
+  }
+
+  /** The days worth a tile: a day that is over has no forecast left, so
+      its tile was an empty grey box ("Sun –" for the arrival day once the
+      con had begun, 2026-12-21). Those go; the rest keep their places. */
+  function shownDays(days, today) {
+    const kept = (days || []).filter((day) => !(day.source === 'past' || (today && day.date < today && !(day.summary && typeof day.summary.score === 'number'))));
+    return kept.length ? kept : days || [];
   }
 
   /** "in 12 days" before the first day; nothing once the con has begun. */
@@ -681,9 +712,18 @@
     const tile = el('div', `feat-score is-soft fw-main-score${typical ? ' is-typical' : ''}`);
     if (color) tint(tile, color);
     else tile.classList.add('is-empty');
+    // A typical value (the crystal ball) says "FSI" and wears the "around"
+    // sign: ≈8.5 (2026-12-21, the owner; it said "FSI typical").
+    // The sign smaller and raised, beside the number rather than as wide as
+    // a digit: "≈8.5" at full size ran out of the tile (2026-12-21).
+    const shown = typeof score === 'number' ? Number(score).toFixed(1) : '…';
+    const num = el('b', 'feat-score-num');
+    if (typical && shown !== '…') {
+      num.append(el('i', 'feat-score-approx', '≈'), document.createTextNode(shown));
+    } else num.textContent = shown;
     tile.append(
       el('small', 'feat-score-head', head),
-      el('b', 'feat-score-num', typeof score === 'number' ? Number(score).toFixed(1) : '…'),
+      num,
       el('span', 'feat-score-label', label || '')
     );
     return tile;
@@ -706,18 +746,17 @@
     const weather = (now && now.weather) || {};
     const p = now ? now.precipitation_prob : null;
     const box = el('div', 'fw-main-facts fw-sky');
-    const icon = EFW.paintSky(el('span', 'fw-sky-icon'), weather.icon, weather.text || T('home.factWeather'));
+    const icon = EFW.paintSky(el('span', 'fw-sky-icon'), (now && EFW.daySky(now)) || weather.icon, weather.text || T('home.factWeather'), EFW.isDark(now));
     const temp = el('b', 'fw-sky-temp', now && typeof now.temperature === 'number' ? EFW_I18N.temp(now.temperature, 0) : '…');
     const rain = el('span', 'fw-sky-rain');
     if (now && now.observed) {
       // A measurement says what fell, a forecast what is likely.
       if (typeof now.precipitation === 'number') {
-        rain.append(document.createTextNode(EFW_I18N.rain(now.precipitation)), el('span', 'fw-drop', '💧'));
+        rain.append(document.createTextNode(EFW_I18N.rain(now.precipitation)), EFW.drop());
         rain.title = T('now.fell', { mm: EFW_I18N.rain(now.precipitation) });
       }
     } else if (typeof p === 'number') {
-      const drop = el('span', 'fw-drop', '💧');
-      drop.setAttribute('aria-hidden', 'true');
+      const drop = EFW.drop();
       rain.append(document.createTextNode(`${Math.round(p)}%`), drop);
       rain.title = T('home.rainChance', { p: Math.round(p) });
       rain.setAttribute('aria-label', `${T('home.factRain')}: ${rain.title}`);
@@ -791,11 +830,16 @@
         const inner = el(partner.page ? 'a' : 'span', 'trust-link');
         if (partner.page) inner.href = partner.page;
         if (round) inner.tabIndex = -1;
-        const logo = el('img', 'trust-logo');
-        logo.src = partner.logo || '/partners/placeholder.svg';
-        logo.alt = '';
-        logo.loading = 'lazy';
-        inner.append(logo, el('span', 'trust-name', partner.name));
+        // No dashed stand-in for a partner without a logo (2026-12-21, the
+        // owner): the name alone.
+        if (realLogo(partner.logo)) {
+          const logo = el('img', 'trust-logo');
+          logo.src = partner.logo;
+          logo.alt = '';
+          logo.loading = 'lazy';
+          inner.append(logo);
+        }
+        inner.append(el('span', 'trust-name', partner.name));
         item.append(inner);
         track.append(item);
       }
@@ -1617,14 +1661,23 @@
     return { text, frac };
   }
 
+  /** A logo someone drew: not missing, not the dashed placeholder. */
+  function realLogo(src) {
+    return Boolean(src) && !/(^|\/)placeholder\.svg(\?|$)/.test(src);
+  }
+
   function iconLink(event, className) {
     const link = el('a', className);
     link.href = pageLink(event);
     link.tabIndex = -1; // the name is the link for the keyboard; this is for the mouse
     link.setAttribute('aria-hidden', 'true');
-    if (event.tier === 'convention') {
+    const own = event.partner && event.partner.logo;
+    // A con without a logo of its own shows its date like the other events,
+    // never the dashed placeholder (2026-12-21, the owner; as evlook.js,
+    // embed.js and the event page's title already do).
+    if (event.tier === 'convention' && realLogo(own)) {
       const logo = el('img');
-      logo.src = (event.partner && event.partner.logo) || '/partners/placeholder.svg';
+      logo.src = own;
       logo.alt = '';
       logo.loading = 'lazy';
       link.append(logo);
@@ -1683,7 +1736,7 @@
       row.classList.add('is-live');
     }
     if (event.website) {
-      const site = external(event.website, '↗', 'ov-site ov-site-icon press is-round');
+      const site = external(event.website, T('ov.website'), 'ov-site ov-site-icon press is-round');
       site.setAttribute('aria-label', `${T('ov.website')}: ${event.name}`);
       site.title = T('ov.website');
       row.append(site);
@@ -1700,13 +1753,17 @@
      to click. Back to the globe from the bar or the map; a search finds an
      event by name, city or country from anywhere.
 
-     A dot's colour says what the event can be told: the score's colour once
-     the forecast reaches it, the crystal ball's violet before that, and the
-     climate's orange more than a month out (the "super crystal ball", which
-     is mostly climate). */
+     A dot wears the score's colour once the hourly forecast reaches the
+     event, and slate (--later, theme.css) before that, whether the weekly
+     outlook or the climate is all there is (2026-12-21: the climate's
+     orange and the crystal ball's violet sat beside the index's orange and
+     pink, and a continent's ring mixed them into mud). A continent's ring
+     is one ink colour: its count says how many. */
 
-  const CLIMATE_C = '#f97316';
-  const CRYSTAL_C = '#8b5cf6';
+  /** The slate of "no hourly forecast yet", as the canvas needs it. */
+  function laterColor() {
+    return getComputedStyle(document.documentElement).getPropertyValue('--later').trim() || '#8a94a2';
+  }
   const CONTINENTS = [
     { key: 'EU', lat: 50, lon: 14 },
     { key: 'NA', lat: 44, lon: -100 },
@@ -1757,23 +1814,36 @@
     }
   }
 
-  /** What the event's dot says: climate, crystal ball, or its score. */
+  /** What the event's dot says: its score, or slate before the forecast. */
   function eventColor(event) {
-    const lr = event.long_range;
-    const tier = lr && lr.tier;
     const crystal = window.FW_LONGRANGE && FW_LONGRANGE.crystalFirst(event);
     const color = event.summary && event.summary.color;
     if (!crystal && color && event.status !== 'locked' && event.status !== 'longrange') return color;
-    if (tier === 'super_crystal_ball') return CLIMATE_C;
-    if (tier === 'crystal_ball' || tier === 'long_range') return CRYSTAL_C;
-    if (event.status === 'locked') return CLIMATE_C;
-    return color || CRYSTAL_C;
+    return laterColor();
   }
 
   /** Biggest first; without a head count, by date after them. */
   function byAttendance(a, b) {
     const n = (e) => Number(e.attendance) || 0;
     return (n(b) - n(a)) || (new Date(a.start) - new Date(b.start));
+  }
+
+  /** The list's order, picked under the search (2026-12-21) and kept in
+      localStorage: attendees (the default), date (next first) or name. */
+  const SORT_KEY = 'fw-events-sort';
+  const SORTS = {
+    attendance: byAttendance,
+    date: (a, b) => (new Date(a.start) - new Date(b.start)) || byAttendance(a, b),
+    name: (a, b) => String(a.name || '').localeCompare(String(b.name || ''), EFW_I18N.getLang(), { sensitivity: 'base' }),
+  };
+  let exSort = 'attendance';
+  try {
+    const kept = localStorage.getItem(SORT_KEY);
+    if (kept && SORTS[kept]) exSort = kept;
+  } catch (error) { /* no storage: the default */ }
+
+  function bySort(a, b) {
+    return (SORTS[exSort] || byAttendance)(a, b);
   }
 
   function fold(text) {
@@ -1799,7 +1869,7 @@
     if (ex.level === 'search') list = (events || []).filter((e) => matches(e, ex.query));
     else if (ex.level === 'continent') list = list.filter((e) => continentOf(e) === ex.continent);
     else if (ex.level === 'country') list = list.filter((e) => (e.location.country || '') === ex.country);
-    return list.slice().sort(byAttendance);
+    return list.slice().sort(bySort);
   }
 
   function continentStats(events) {
@@ -1823,9 +1893,6 @@
     const row = el('article', 'ov-row ex-continent');
     row.dataset.continent = stat.key;
     const ballIcon = el('span', 'ex-ball');
-    ballIcon.style.setProperty('--ring', stat.members.length
-      ? `conic-gradient(${stat.members.map((e, i, all) => `${eventColor(e)} ${(i / all.length) * 100}% ${((i + 1) / all.length) * 100}%`).join(', ')})`
-      : 'none');
     ballIcon.append(el('b', null, String(stat.members.length)));
     const body = el('div', 'ov-row-body');
     const title = el('h3', 'ov-row-title');
@@ -1883,6 +1950,8 @@
     if (reset) reset.hidden = atWorld;
   }
 
+  const LIST_ALL = 14; // up to so many events the list shows them all at once
+
   function renderEvents(data) {
     const host = $('events-list');
     host.innerHTML = '';
@@ -1890,8 +1959,31 @@
     const events = data.events || [];
     if (ex.level === 'world') {
       host.classList.add('is-world');
-      if (!located(events).length && !events.length) host.append(el('p', 'ov-empty', T('ov.noEvents')));
-      for (const stat of continentStats(events)) host.append(continentRow(stat));
+      if (!events.length) host.append(el('p', 'ov-empty', T('ov.noEvents')));
+      // A continent without events is no row of the list (2026-12-20). Few
+      // enough events and they are all here, each under its continent;
+      // more, and a continent is one row to open.
+      const stats = continentStats(events).filter((stat) => stat.members.length);
+      for (const stat of stats) {
+        if (events.length > LIST_ALL) {
+          host.append(continentRow(stat));
+          continue;
+        }
+        const head = el('h3', 'ex-group');
+        const open = el('button', null, stat.name);
+        open.type = 'button';
+        open.addEventListener('click', () => goContinent(stat.key));
+        head.append(open);
+        host.append(head);
+        for (const event of levelEvents(stat.members)) host.append(eventRow(event));
+      }
+      if (events.length && stats.length < CONTINENTS.length) {
+        const more = el('p', 'ex-elsewhere', `${T('ex.elsewhere')} `);
+        const join = el('a', null, T('ex.yours'));
+        join.href = '/#run';
+        more.append(join);
+        host.append(more);
+      }
       return;
     }
     host.classList.remove('is-world');
@@ -1923,13 +2015,12 @@
   });
 
   function globeBalls(events) {
-    return continentStats(events).map((stat) => ({
+    return continentStats(events).filter((stat) => stat.members.length).map((stat) => ({
       key: stat.key,
       name: stat.name,
       lat: stat.lat,
       lon: stat.lon,
       count: stat.members.length,
-      colors: stat.members.map(eventColor),
       sub: stat.members.length ? countLine(stat.members).join(', ') : T('ex.none'),
       aria: `${stat.name}: ${stat.members.length ? stat.members.map((e) => e.name).join(', ') : T('ex.none')}`,
     }));
@@ -2063,7 +2154,9 @@
       const leaving = host.classList.contains('is-leaving');
       if (!spin.visible || spin.held || leaving || document.hidden) {
         // Resting: the flight to "Your con" starts from the view as it is.
-        if (spin.last && initWorld.redraw) initWorld.redraw();
+        // Only the flying globe is brought up to it (initWorld.sync): a full
+        // redraw here rewrote the scroll keyframes in mid-scroll.
+        if (spin.last && initWorld.sync) initWorld.sync();
         spin.last = 0;
         return;
       }
@@ -2105,6 +2198,15 @@
       } else spin.visible = true;
     }
     document.addEventListener('visibilitychange', () => { if (!document.hidden) spinGlobe(); });
+    const sort = $('ex-sort');
+    if (sort) {
+      sort.value = exSort;
+      sort.addEventListener('change', () => {
+        exSort = SORTS[sort.value] ? sort.value : 'attendance';
+        try { localStorage.setItem(SORT_KEY, exSort); } catch (error) { /* kept for this visit only */ }
+        if (latest) renderEvents(latest);
+      });
+    }
     if (search) {
       let timer = null;
       search.addEventListener('input', () => {
@@ -2173,17 +2275,13 @@
       item.append(chip, document.createTextNode(band.label));
       host.append(item);
     }
-    // The violet ball means the crystal ball, here and only here in the list.
-    const crystal = el('span', 'item is-crystal');
-    const L = window.FW_LONGRANGE ? FW_LONGRANGE.L : T;
-    crystal.append(el('span', 'lr-orb-mini'), document.createTextNode(L('lr.legendOutlook')));
-    host.append(crystal);
-    // Orange: more than a month out, mostly climate (2026-11-29).
-    const climate = el('span', 'item is-climate');
+    // Slate: no hourly forecast yet, only the weekly outlook or the climate
+    // (2026-12-21; they had a violet and an orange of their own).
+    const later = el('span', 'item is-later');
     const chip = el('span', 'chip');
-    chip.style.setProperty('--c', CLIMATE_C);
-    climate.append(chip, document.createTextNode(T('ex.legendClimate')));
-    host.append(climate);
+    chip.style.setProperty('--c', 'var(--later)');
+    later.append(chip, document.createTextNode(T('ex.legendLater')));
+    host.append(later);
   }
 
   /* ------------------------------------------------------------ page */
@@ -2336,16 +2434,6 @@
     window.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
 
-    if (!window.IntersectionObserver) return;
-    root.classList.add('js-reveal');
-    const seen = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        entry.target.classList.add('is-in');
-        seen.unobserve(entry.target);
-      }
-    }, { threshold: 0.12 });
-    for (const node of document.querySelectorAll('[data-reveal]')) seen.observe(node);
   }
 
   /* ------------------------------------------------------------ fourteen days */
@@ -2721,6 +2809,7 @@
     let spin = 0; // degrees turned at rest, kept within ±180
     let push = 0;
     let catSince = null;
+    let catOn = false;
     let lastT = 0;
     function licked(now) {
       if (catSince === null) return false;
@@ -2758,14 +2847,27 @@
       const slot = box(slotMap);
       const host = box(mapHost);
       const globe = box(slotGlobe);
+      // Beside the list the map is sticky (home.css, 2026-12-21). By the
+      // time the globe flies the list has gone by and the map rests at the
+      // foot of its row: measure it there, wherever it is stuck right now.
+      if (getComputedStyle(slotMap).position === 'sticky' && slotMap.parentElement) {
+        const row = slotMap.parentElement.getBoundingClientRect();
+        const shift = row.bottom + y - slot.height - slot.top;
+        slot.top += shift;
+        host.top += shift;
+      }
       const mv = mapHost.fwView || { lon0: 12, lat0: 51, ox: host.width / 2, oy: host.height / 2, radius: host.width * 3 };
       const size = Math.min(globe.width, globe.height || globe.width);
       const vh = window.innerHeight;
       const maxScroll = document.documentElement.scrollHeight - vh;
       // The flight, as scroll positions: from the globe's place showing at
       // the foot of the window to it in the middle, or the page's end.
+      // The middle is that of the window below the top bar, which covers
+      // its top (scrolled to "Your con", the globe sat short of its place).
+      const bar = document.querySelector('.topbar');
+      const barH = bar ? Math.min(bar.offsetHeight, vh / 3) : 0;
       const from = globe.top - vh;
-      const to = Math.min(globe.top + size / 2 - vh / 2, maxScroll - 1);
+      const to = Math.min(globe.top + size / 2 - (vh + barH) / 2, maxScroll - 1);
       place = {
         slot,
         size,
@@ -2799,10 +2901,18 @@
       mapCanvas.style.transformOrigin = `${v.cx}px ${v.cy}px`;
     }
 
-    /** The whole globe, large, facing as the map faces (plus any turn). */
+    /** The whole globe, large, facing as the map faces (plus any turn).
+        Its pins and lines are drawn at the size they have once it is
+        scaled down into its place (dpr = BIG / radius), so the resting
+        globe that takes over there looks the same: the pins used to grow
+        threefold at that moment, a visible blink (2026-12-21). */
+    let bigKey = '';
+    const bigKeyNow = () => `${place.map.lon0}|${place.map.lat0}|${spin}|${pins.length}|${place.radius}`;
     function drawBig() {
-      const { ctx, dpr } = sized(bigGlobe, BIG * 2, BIG * 2, 1);
-      FW_WORLD.draw(ctx, { cx: BIG * dpr, cy: BIG * dpr, radius: BIG * dpr, lon0: place.map.lon0 + spin, lat0: place.map.lat0 }, { pins, sea: 1, gridAlpha: 0.22, dpr });
+      const { ctx } = sized(bigGlobe, BIG * 2, BIG * 2, 1);
+      const k = BIG / Math.max(1, place.radius);
+      FW_WORLD.draw(ctx, { cx: BIG, cy: BIG, radius: BIG, lon0: place.map.lon0 + spin, lat0: place.map.lat0 }, { pins, sea: 1, gridAlpha: 0.22, dpr: k });
+      bigKey = bigKeyNow();
       bigGlobe.style.left = `${place.globePage.x - BIG}px`;
       bigGlobe.style.top = `${place.globePage.y - BIG}px`;
     }
@@ -2879,31 +2989,42 @@
         mapHost.style.setProperty('--names', String(f.names));
       }
       mapHost.classList.toggle('is-leaving', q > 0.1);
-      // Well away from its place, the globe faces as the map does again.
-      if (!home && spin !== 0 && t < 0.4) {
-        spin = 0;
-        drawBig();
-      }
-      // At rest beside "Your con": the turning globe and the cat.
-      const arrived = t >= 1;
+      // Well away from its place, the globe faces as the map does again:
+      // only where the flying globe is still fully transparent (it fades
+      // in from q 0.28), so the jump back is never seen.
+      if (!home && spin !== 0 && q < 0.25) spin = 0;
+      // The flying globe faces as the map does when it left (the explorer's
+      // globe turns until then): drawn once as it sets off, not every frame.
+      if (!home && q > 0.1 && bigKey !== bigKeyNow()) drawBig();
+      // At rest beside "Your con": the turning globe. Drawn before it is
+      // shown, so it never shows a turn from its last visit.
+      const arrived = t >= 0.99; // the last hundredth moves it less than a pixel
       if (arrived !== home) {
         home = arrived;
+        if (arrived) drawGlobe();
         globeCanvas.hidden = !arrived;
         bigGlobe.style.visibility = arrived ? 'hidden' : '';
-        slotGlobe.classList.toggle('is-home', arrived);
-        if (arrived) {
+        if (!arrived && bigKey !== bigKeyNow()) {
+          // Leaving: the flight's globe takes the turn the resting one had.
+          drawBig();
+        }
+      }
+      // The cat, with some slack: it comes when the globe arrives and goes
+      // only once the globe is well on its way back, so scrolling about at
+      // the end no longer fades it in and out (2026-12-21).
+      if (cat && cat.preload === 'none' && t > 0.3) cat.preload = 'auto'; // ready by the time it is shown
+      const catNow = arrived ? true : (t < 0.85 ? false : catOn);
+      if (catNow !== catOn) {
+        catOn = catNow;
+        slotGlobe.classList.toggle('is-home', catOn);
+        if (catOn) {
           catSince = performance.now();
-          // Fetched and played only now. With reduced motion it stays on
-          // its poster frame.
+          // Played only now. With reduced motion it stays on its poster frame.
           if (cat && cat.play && motion) {
             const started = cat.play();
             if (started && started.catch) started.catch(() => {});
           }
         } else if (cat && cat.pause) cat.pause();
-        if (!arrived && spin !== 0) {
-          // Leaving: the flight's globe takes the turn the resting one had.
-          drawBig();
-        }
       }
     }
 
@@ -2920,13 +3041,10 @@
         spin -= dt * (DRIFT + push);
         if (spin < -180) spin += 360;
         drawGlobe();
-      } else if (!home && Math.abs(spin) > 0.05) {
-        // Away from its place the globe turns back to face as the map does,
-        // so the map and the globe meet again.
-        spin *= Math.exp(-dt * 4);
-        if (Math.abs(spin) <= 0.05) spin = 0;
-        drawBig();
       }
+      // Away from its place it no longer turns back frame by frame: that
+      // redrew the 1400 px flying globe on every frame of the scroll and
+      // made it jump. update() turns it back where it cannot be seen.
       if (turning) frame = requestAnimationFrame(turn);
     }
 
@@ -2980,6 +3098,8 @@
       }
     };
     initWorld.redraw = soon;
+    // Cheap: the flying globe brought up to the map's view, no measuring.
+    initWorld.sync = () => { if (ready && place) update(); };
     // The map alone, for a view that changes every frame (the events'
     // explorer flying between levels, the globe turning): no measuring.
     initWorld.paint = () => {
@@ -3025,21 +3145,13 @@
      forecast. So the partners move from under the card to under the events
      (the same element, so everything wired to it stays); a wider window
      puts them back. (The button that folded "How it works" and the rest
-     away went with those parts, 2026-12-13.)
-     The sun and moon move too (2026-12-13): on a wide screen they hang in
-     the sky under the top bar's right end, but on a phone that is where
-     the first line sits, and the bar has no room left beside the name and
-     the flag. So there they end that line: "Be prepared for the weather",
-     then the sun or the moon. */
+     away went with those parts, 2026-12-13.) */
   let phoneLayout = null;
 
   function initPhoneLayout() {
     const hero = $('top');
     const events = $('events');
     const trust = document.querySelector('.hero .trust, .home-main > .trust');
-    const bar = document.querySelector('.topbar');
-    const line = document.querySelector('.hero-intro');
-    const sky = $('theme-toggle');
     const apply = () => {
       const phone = onPhone();
       if (phone === phoneLayout) return;
@@ -3047,10 +3159,8 @@
       phoneLayout = phone;
       if (phone) {
         if (events && trust) events.parentNode.insertBefore(trust, events.nextSibling);
-        if (line && sky) line.append(sky);
       } else if (!first) { // the page starts in its wide order
         if (hero && trust) hero.append(trust);
-        if (bar && sky) bar.parentNode.insertBefore(sky, bar.nextSibling);
       }
       // The globe and the map measure their places afresh.
       if (!first) window.dispatchEvent(new Event('resize'));
@@ -3061,23 +3171,6 @@
       if (query.addEventListener) query.addEventListener('change', apply);
       else if (query.addListener) query.addListener(apply);
     }
-  }
-
-  /** The sun's rays turn with the page, and it dips a little as you read. */
-  function initSky() {
-    const sky = $('theme-toggle');
-    if (!sky || still()) return;
-    let frame = null;
-    window.addEventListener('scroll', () => {
-      if (frame) return;
-      frame = requestAnimationFrame(() => {
-        frame = null;
-        const y = window.scrollY;
-        const end = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-        sky.style.setProperty('--sky-turn', `${(y * 0.12).toFixed(1)}deg`);
-        sky.style.setProperty('--sky-dip', `${((y / end) * 14).toFixed(1)}px`);
-      });
-    }, { passive: true });
   }
 
   /** False for a part switched off in overview.html (hidden attribute). */
@@ -3094,7 +3187,6 @@
     const howOn = partOn('how');
     const aheadOn = partOn('ahead');
     applyAttributes();
-    initSky();
     initParts();
     initPhoneLayout();
     if (howOn) {

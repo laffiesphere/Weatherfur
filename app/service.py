@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import math
 from collections import Counter
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from typing import Any, Dict, List, Optional, Tuple
@@ -20,8 +21,8 @@ from app.config import settings
 from app.dwd import mosmix, observations, pollen, radar
 from app import observing
 from app.dwd import warnings as dwd_warnings
-from app.meteo import beaufort, wind_direction_name
-from app.models import WeatherPoint, Warning
+from app.meteo import beaufort, is_daylight, wind_direction_name
+from app.models import OBSERVED_SOURCES, WeatherPoint, Warning
 from app.places import Place, venue
 from app.profiles import SuitProfile
 from app.providers import chain
@@ -52,8 +53,18 @@ def _scaled_max(values: List[Optional[float]], factor: float) -> Optional[float]
     return round(max(known) * factor, 1) if known else None
 
 
-def _is_day(moment: datetime, tz: Optional[ZoneInfo] = None) -> bool:
-    """Rough daylight test -- good enough for picking a sun or moon icon."""
+#: Where a forecast is for, as (latitude, longitude): enough to know when the
+#: sun is up there.
+Where = Optional[Tuple[float, float]]
+
+
+def _is_day(moment: datetime, tz: Optional[ZoneInfo] = None, where: Where = None) -> bool:
+    """Whether the sun is up, for a sun or a moon icon and the hour's
+    ``is_day``. With the place's coordinates it is the sun's real height
+    (sunset at 16:00 in a Berlin December, 22:00 in a Helsinki June); without
+    them the old rough guess, 06:00 to 21:00 local."""
+    if where is not None:
+        return is_daylight(moment, where[0], where[1])
     return 6 <= moment.astimezone(tz or _local_tz()).hour < 21
 
 
@@ -69,14 +80,16 @@ def hour_now() -> datetime:
 
 
 def _serialise_point(
-    point: WeatherPoint, lang: str = "en", tz: Optional[ZoneInfo] = None
+    point: WeatherPoint, lang: str = "en", tz: Optional[ZoneInfo] = None, where: Where = None
 ) -> Dict[str, Any]:
     tz = tz or _local_tz()
     data = point.to_dict()
     local = point.time.astimezone(tz)
     data["time_local"] = local.isoformat()
     data["hour"] = local.strftime("%H:%M")
-    data["weather"] = describe(point.weather_code, _is_day(point.time, tz), lang)
+    day = _is_day(point.time, tz, where)
+    data["is_day"] = day
+    data["weather"] = describe(point.weather_code, day, lang)
     data["beaufort"] = beaufort(point.wind_speed)
     data["wind_direction_name"] = wind_direction_name(point.wind_direction)
     if point.wind_speed is not None:
@@ -87,7 +100,7 @@ def _serialise_point(
 
 
 def _series_detail(
-    point: WeatherPoint, lang: str = "en", tz: Optional[ZoneInfo] = None
+    point: WeatherPoint, lang: str = "en", tz: Optional[ZoneInfo] = None, where: Where = None
 ) -> Dict[str, Any]:
     """The conditions behind one bar of the hourly chart.
 
@@ -98,10 +111,14 @@ def _series_detail(
     """
     tz = tz or _local_tz()
     local = point.time.astimezone(tz)
-    weather = describe(point.weather_code, _is_day(point.time, tz), lang)
+    day = _is_day(point.time, tz, where)
+    weather = describe(point.weather_code, day, lang)
     return {
         "time_local": local.isoformat(),
         "hour": local.strftime("%H:%M"),
+        # Sun up or down in this hour, for a night icon on the page: the
+        # place's real sunrise and sunset when the caller says where.
+        "is_day": day,
         "icon": weather["icon"],
         "weather": weather,
         "temperature": point.temperature,
@@ -115,6 +132,7 @@ def _series_detail(
         "wind_direction_name": wind_direction_name(point.wind_direction),
         "precipitation": point.precipitation,
         "precipitation_prob": point.precipitation_prob,
+        "thunder_prob": point.thunder_prob,
         "cloud_cover": point.cloud_cover,
     }
 
@@ -301,6 +319,7 @@ def _daily_summary(
     series: Optional[List[Dict[str, Any]]] = None,
     profile: Optional[SuitProfile] = None,
     seed: str = "",
+    where: Where = None,
 ) -> List[Dict[str, Any]]:
     """Group the hourly forecast into per-day cards.
 
@@ -340,7 +359,8 @@ def _daily_summary(
                 "color": _score_color(scores[p.time.isoformat()]),
                 "temperature": p.temperature,
                 # Icons above the bars show how the weather builds through the day.
-                "icon": describe(p.weather_code, _is_day(p.time, tz), lang)["icon"],
+                "icon": describe(p.weather_code, _is_day(p.time, tz, where), lang)["icon"],
+                "is_day": _is_day(p.time, tz, where),
             }
             for p in day_points
             if p.time.isoformat() in scores
@@ -379,6 +399,10 @@ def _daily_summary(
                 "precipitation": _total([p.precipitation for p in day_points]),
                 "precipitation_prob": max(
                     (p.precipitation_prob for p in day_points if p.precipitation_prob is not None),
+                    default=None,
+                ),
+                "thunder_prob": max(
+                    (p.thunder_prob for p in day_points if p.thunder_prob is not None),
                     default=None,
                 ),
                 "wind_speed_kmh": _mean(
@@ -420,7 +444,14 @@ def _daily_summary(
             ahead_hours = [scored_hours[p.time.isoformat()] for p, _score in scored]
             day_hours = [scored_hours[p.time.isoformat()] for p in day_points if p.time.isoformat() in scored_hours]
             days[-1]["verdict"] = verdict.for_hours(ahead_hours, lang, profile, tz, seed, "day")
-            days[-1]["day_parts"] = verdict.day_parts(day_hours, lang, profile, tz, seed)
+            # The night after the day is the next date's 00:00 to 06:00.
+            after = (datetime.fromisoformat(day) + timedelta(days=1)).date().isoformat()
+            night_hours = [
+                scored_hours[p.time.isoformat()]
+                for p in by_day.get(after, [])
+                if p.time.isoformat() in scored_hours and p.time.astimezone(tz).hour < 6
+            ]
+            days[-1]["day_parts"] = verdict.day_parts(day_hours, lang, profile, tz, seed, night_hours, where)
         if pollen_at is not None:
             loads = [load for load in (pollen_at(p.time) for p in day_points) if load]
             worst = min(loads, key=lambda load: load["score"], default=None)
@@ -664,6 +695,7 @@ def scored_series(
     profile: Optional[SuitProfile] = None,
     tz: Optional[ZoneInfo] = None,
     pollen_at: Optional[Any] = None,
+    where: Where = None,
 ) -> List[Dict[str, Any]]:
     """Every hour scored, with the conditions behind it -- see _series_detail.
 
@@ -676,7 +708,7 @@ def scored_series(
     for entry in series:
         point = detail.get(entry["time"])
         if point is not None:
-            entry.update(_series_detail(point, lang, tz))
+            entry.update(_series_detail(point, lang, tz, where))
     return series
 
 
@@ -778,7 +810,7 @@ def empty_summary(
 
 
 def _current_with_pressure(
-    current_point: Optional[WeatherPoint], points: List[WeatherPoint], lang: str, tz
+    current_point: Optional[WeatherPoint], points: List[WeatherPoint], lang: str, tz, where: Where = None
 ) -> Optional[Dict[str, Any]]:
     """"Now", with the air pressure and where it is heading.
 
@@ -789,7 +821,7 @@ def _current_with_pressure(
     """
     if current_point is None:
         return None
-    data = _serialise_point(current_point, lang, tz)
+    data = _serialise_point(current_point, lang, tz, where)
     now = hour_now()
     ahead = [p for p in points if p.time >= now and p.pressure is not None]
     if data.get("pressure") is None and ahead:
@@ -799,6 +831,40 @@ def _current_with_pressure(
         round(later.pressure - ahead[0].pressure, 1) if later is not None else None
     )
     return data
+
+
+def _rain_for_score(current_point: WeatherPoint, points: List[WeatherPoint]) -> WeatherPoint:
+    """The point "now" is scored on: the observation, unless it says nothing
+    at all about rain.
+
+    A station report without an amount *and* without a weather code (an own
+    sensor, a POI hour with gaps) used to score as dry: 0 mm at no stated
+    chance, a 10 for rain. The forecast's hour is the better guess then: its
+    amount and chance stand in, for the score only -- "current" still shows
+    what was measured. A report with a wet code is handled in the index itself
+    (fsi._precipitation_score); a dry code means dry, and is kept.
+    """
+    if (
+        current_point.source not in OBSERVED_SOURCES
+        or current_point.precipitation is not None
+        or current_point.weather_code is not None
+    ):
+        return current_point
+    hour = next(
+        (p for p in points if p.time == current_point.time and p.precipitation is not None),
+        None,
+    )
+    if hour is None:
+        return current_point
+    return replace(
+        current_point,
+        precipitation=hour.precipitation,
+        precipitation_prob=hour.precipitation_prob,
+        thunder_prob=hour.thunder_prob,
+        # Scored as the forecast it is, so the reason says "chance", not
+        # "measured".
+        source=hour.source,
+    )
 
 
 def build_summary(
@@ -870,14 +936,16 @@ def build_summary(
     loads = allergy.Loads(place, allergies) if allergies else None
     pollen_at = loads.at if loads else None
 
-    series = scored_series(points, lang, profile, tz, pollen_at)
+    where = (place.latitude, place.longitude)
+    series = scored_series(points, lang, profile, tz, pollen_at, where)
     scores = {entry["time"]: entry["score"] for entry in series}
 
     # Warnings ride alongside the score, they do not change it: they are marked
     # on the bars and listed for the reader to weigh themselves.
+    scored_now = _rain_for_score(current_point, points) if current_point else None
     current_fsi = (
-        fsi.compute(current_point, lang, profile, pollen_at(current_point.time) if pollen_at else None)
-        if current_point
+        fsi.compute(scored_now, lang, profile, pollen_at(scored_now.time) if pollen_at else None)
+        if scored_now
         else None
     )
     # The score in words that fit this hour's weather (app/verdict.py), next to
@@ -885,7 +953,7 @@ def build_summary(
     seed = verdict.seed_of(place.latitude, place.longitude)
     fsi_now = current_fsi.to_dict() if current_fsi else None
     if fsi_now is not None:
-        fsi_now["verdict"] = verdict.for_hour(verdict.entry_of(current_point, current_fsi), lang, profile, tz, seed)
+        fsi_now["verdict"] = verdict.for_hour(verdict.entry_of(scored_now, current_fsi), lang, profile, tz, seed)
 
     # A station without observations in the POI feed is not a fault worth a
     # notice: most MOSMIX stations have none, and "now" is then the forecast.
@@ -923,7 +991,7 @@ def build_summary(
             # one of the instance's own stations (app/observing.py).
             "observed": observed_station,
         },
-        "current": _current_with_pressure(current_point, points, lang, tz),
+        "current": _current_with_pressure(current_point, points, lang, tz, where),
         "fsi": fsi_now,
         "fsi_series": series,
         "best_window": _longest_run(points, scores, suitable=True, within_hours=24, tz=tz),
@@ -936,7 +1004,7 @@ def build_summary(
         # read. The old one stopped at +48 h and repeated 28 kB of it.
         "daily": _daily_summary(
             points, scores, forecast.get("extremes", {}), lang, tz, pollen_at,
-            series=series, profile=profile, seed=seed,
+            series=series, profile=profile, seed=seed, where=where,
         ),
         "warnings": [w.to_dict() for w in warning_list],
         # Which warning areas were watched, or None when there are none to

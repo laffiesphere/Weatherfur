@@ -15,7 +15,7 @@
   const REFRESH_MS = 10 * 60000;
 
   /* The server names the sky with an emoji; the pictures are the same
-     Meteocons the event page draws (chart.js SKY, static/icons/weather). */
+     Meteocons the event page has (chart.js SKY, static/icons/weather). */
   const SKY = {
     '☀': 'clear-day', '🌙': 'clear-night', '🌤': 'mostly-clear-day', '⛅': 'partly-cloudy-day',
     '☁': 'overcast', '🌫': 'fog', '🧊': 'sleet', '🌦': 'partly-cloudy-day-rain',
