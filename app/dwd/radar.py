@@ -72,6 +72,17 @@ def _inside(lat: float, lon: float, box: Tuple[float, float, float, float]) -> b
     return box[0] <= lat <= box[2] and box[1] <= lon <= box[3]
 
 
+def _low_spec() -> bool:
+    """The admin's low spec mode (app/switches.py) leaves out OPERA, the one
+    radar this server draws itself; the others the browser fetches."""
+    from app import switches  # noqa: PLC0415
+
+    try:
+        return switches.low_spec()
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def sources_for(lat: float, lon: float) -> List[Dict]:
     """The radars that cover a place, best first: DWD's own where it reaches
     (1 km, every 5 minutes, warnings alongside), then OPERA for the rest of
@@ -93,7 +104,7 @@ def sources_for(lat: float, lon: float) -> List[Dict]:
             "refresh_seconds": RADAR_TTL,
             "warnings": True,
         })
-    if radar.opera and opera.covers(lat, lon):
+    if radar.opera and not _low_spec() and opera.covers(lat, lon):
         found.append({
             "id": "opera",
             "kind": "tiles",
@@ -146,4 +157,13 @@ def radar_info(
         "sources": sources,
         "default": sources[0]["id"] if sources else None,
         "lightning": lightning.source_for(lat, lon),
+        # OPERA would cover the place but low spec mode leaves it out: the
+        # page says so instead of "no radar covers this place".
+        "low_spec": _opera_left_out(lat, lon),
     }
+
+
+def _opera_left_out(lat: float, lon: float) -> bool:
+    from app import opera  # noqa: PLC0415
+
+    return bool(settings.radar.opera and _low_spec() and opera.covers(lat, lon))

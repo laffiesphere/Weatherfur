@@ -282,7 +282,7 @@ def grid_of(crs_wkt: str, shape: Sequence[int], laea: Optional[Sequence[float]] 
 # ------------------------------------------------------------ ICON's cells
 
 #: Datasets on ICON's triangles -> the DWD product whose grid they are on.
-CELL_GRIDS = {"dwd_icon_d2_native": "icon-d2", "dwd_icon_eu_native": "icon-eu"}
+CELL_GRIDS = {"dwd_icon_d2_native": "icon-d2", "dwd_icon_eu_native": "icon-eu", "dwd_icon_global_native": "icon"}
 CELL_CHUNK = 1024
 #: Unwanted chunks read along rather than starting another request.
 CELL_GAP = 6

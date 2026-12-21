@@ -143,6 +143,7 @@ name = "DWD ICON (global)"
 family = "openmeteo"
 upstream = "icon_global"
 meta = "dwd_icon"
+maps = ["dwd_icon_global_native"]
 kind = "nwp"
 origin = "DWD"
 grid_km = 13

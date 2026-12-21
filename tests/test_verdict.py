@@ -363,20 +363,67 @@ def test_no_temperature_no_verdict():
 # ------------------------------------------------------------- day parts
 
 
-def test_day_parts_are_always_three_in_order():
+def test_day_parts_are_always_four_in_order():
     hours = [at(h, temperature=10 + h / 2, cloud_cover=10, weather_code=0) for h in range(8, 16)]
     profile = profiles.default()
     series = service.scored_series(hours, "en", profile, TZ)
     parts = verdict.day_parts(series, "en", profile, TZ, SEED)
-    assert [p["key"] for p in parts] == ["morning", "afternoon", "evening"]
-    assert [(p["from"], p["to"]) for p in parts] == [("06:00", "12:00"), ("12:00", "18:00"), ("18:00", "00:00")]
-    morning, afternoon, evening = parts
+    assert [p["key"] for p in parts] == ["morning", "afternoon", "evening", "night"]
+    assert [(p["from"], p["to"]) for p in parts] == [
+        ("06:00", "12:00"), ("12:00", "18:00"), ("18:00", "00:00"), ("00:00", "06:00")
+    ]
+    morning, afternoon, evening, night = parts
+    assert night["hours"] == 0 and night["verdict"] is None
     assert morning["hours"] == 4 and afternoon["hours"] == 4
     assert morning["verdict"]["headline"] and afternoon["score"] is not None
     assert evening == {
         "key": "evening", "from": "18:00", "to": "00:00", "hours": 0, "score": None, "score_min": None,
-        "color": None, "temp_max": None, "temp_min": None, "verdict": None,
+        "color": None, "temp_max": None, "temp_min": None, "verdict": None, "dark": None,
     }
+
+
+def test_day_parts_have_the_night_after_from_the_next_dates_small_hours():
+    profile = profiles.default()
+    day = [at(h, temperature=12, cloud_cover=10, weather_code=0) for h in range(8, 16)]
+    # The next calendar day's 00:00 to 06:00, plus an hour outside the night.
+    small = [at(h, temperature=4 + h, cloud_cover=90, weather_code=3, day=4) for h in (0, 1, 2, 3, 4, 5, 9)]
+    series = service.scored_series(day + small, "en", profile, TZ)
+    own = [e for e in series if datetime.fromisoformat(e["time"]).astimezone(TZ).day == day[0].time.astimezone(TZ).day]
+    night_in = [e for e in series if e not in own]
+    parts = verdict.day_parts(own, "en", profile, TZ, SEED, night_in)
+    night = parts[3]
+    assert night["key"] == "night" and (night["from"], night["to"]) == ("00:00", "06:00")
+    assert night["hours"] == 6  # the 09:00 hour is not part of the night
+    assert night["temp_min"] == 4 and night["verdict"]["headline"]
+
+
+def test_day_parts_say_dark_from_the_sun_at_the_place_not_the_forecast():
+    """A December evening far out is dark and a July noon is not, whatever
+    the hours' own is_day says (the series here is scored without a place)."""
+    profile = profiles.default()
+    where = (53.56, 9.98)
+
+    def parts_of(month: int, day: int):
+        points = [
+            WeatherPoint(time=datetime(2026, month, day, h, tzinfo=TZ).astimezone(timezone.utc),
+                         temperature=8.0, humidity=70.0, wind_speed=2.0, wind_gust=4.0, cloud_cover=60.0,
+                         precipitation=0.0, precipitation_prob=5.0, weather_code=3)
+            for h in range(6, 24)
+        ]
+        series = service.scored_series(points, "en", profile, TZ)
+        for entry in series:
+            entry["is_day"] = True  # a source that wrongly says day all night
+        return {p["key"]: p for p in verdict.day_parts(series, "en", profile, TZ, SEED, where=where)}
+
+    winter = parts_of(12, 28)
+    assert winter["evening"]["dark"] is True
+    assert winter["morning"]["dark"] is False or winter["morning"]["dark"] is True  # a bool, not None
+    assert winter["afternoon"]["dark"] is False
+    assert winter["night"]["dark"] is None  # no hours
+    summer = parts_of(7, 15)
+    assert summer["afternoon"]["dark"] is False
+    assert summer["evening"]["dark"] is False
+    assert verdict.day_parts([], "en", profile, TZ, SEED, where=where)[2]["dark"] is None
 
 
 # ------------------------------------------------------------- in the API
@@ -394,7 +441,7 @@ def test_the_event_page_carries_verdicts_beside_the_old_advice(catalogue, foreca
     assert all(entry["verdict"]["headline"] for entry in body["fsi_series"])
     for day in body["daily"]:
         assert day["verdict"]["situation"]
-        assert [p["key"] for p in day["day_parts"]] == ["morning", "afternoon", "evening"]
+        assert [p["key"] for p in day["day_parts"]] == ["morning", "afternoon", "evening", "night"]
     forecast_days = [d for d in body["event"]["days"] if d["source"] == "forecast"]
     assert forecast_days and all(d["summary"]["verdict"]["line"] for d in forecast_days)
     assert all(d["summary"]["advice"] for d in forecast_days)  # unchanged
@@ -423,7 +470,7 @@ def test_the_front_page_card_has_the_verdict_and_the_suit_comparison_stays_numbe
 def test_the_venue_summary_has_them_too(forecast):
     body = TestClient(app).get("/api/summary?suit=none").json()
     assert body["fsi"]["verdict"]["situation"]
-    assert body["daily"][0]["verdict"] and len(body["daily"][0]["day_parts"]) == 3
+    assert body["daily"][0]["verdict"] and len(body["daily"][0]["day_parts"]) == 4
     # The venue's hours stay lean: only the event page words every hour.
     assert "verdict" not in body["fsi_series"][0]
 

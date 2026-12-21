@@ -353,14 +353,21 @@ def forecast(place: Any, hours: int, sources: Optional[Sources] = None) -> Dict[
                 value = result["probability"].get(at) if result else None
                 if value is None:
                     continue
+                # The chance of a thunderstorm comes with the rain, from the
+                # same members (openmeteo.parse_thunder).
+                thunder = (result.get("thunder") or {}).get(at)
                 if _real(result, at):
                     updates["precipitation_prob"] = value
+                    if thunder is not None:
+                        updates["thunder_prob"] = thunder
                     probability_from.append((at, link.model, False))
                     break
-                stand_in = stand_in or (link.model, value)
+                stand_in = stand_in or (link.model, value, thunder)
             else:
                 if stand_in is not None:
                     updates["precipitation_prob"] = stand_in[1]
+                    if stand_in[2] is not None:
+                        updates["thunder_prob"] = stand_in[2]
                     probability_from.append((at, stand_in[0], True))
 
         # Cached points are shared between requests: never change them in place.

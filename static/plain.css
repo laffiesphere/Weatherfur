@@ -1,0 +1,467 @@
+/* The open page (2026-12-20, the owner: less like a generated site).
+
+   A part of a page is a heading, its content and a thin line before the
+   next part. No boxes in boxes, no glass, no shadows, no gradients, nothing
+   that lifts or fades in. Loaded last on every page for readers (not on the
+   kiosk, the widget, the desk or the admin), so it wins over the sheets
+   written while everything was a card.
+
+   Parts of a page stay in flat boxes, no edge (settled 2026-12-21, ab.js
+   "boxes" = cards; the open parts with a line between them went). */
+
+/* ---------- a part of a page ---------- */
+
+.card, .warning { box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.card { border: 0; }
+.card h2 { font-size: 1.5rem; }
+/* The ground is one flat colour: no drifting blobs behind it. */
+.backdrop i { display: none; }
+
+/* ---------- the top bar and the foot ---------- */
+
+/* A jump to a part of a page (a table of contents, #events) stops under
+   the bar, not behind it: nav.js measures the bar as --topbar-h. */
+html { scroll-padding-top: calc(var(--topbar-h, 7rem) + 0.5rem); }
+
+/* The top bar is see-through and blurs what scrolls under it (2026-12-21,
+   the owner: the bar that was white by day and by night was not liked). It
+   wears the page's own colours, light or dark. The one exception to "no
+   glass": a browser without backdrop-filter gets the page's ground, solid. */
+.topbar {
+  border-bottom: 0;
+  background: var(--backdrop-base);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .topbar {
+    background: color-mix(in srgb, var(--backdrop-base) 66%, transparent);
+    -webkit-backdrop-filter: blur(18px) saturate(170%);
+    backdrop-filter: blur(18px) saturate(170%);
+  }
+}
+/* Phones: no thin light line under the bar. The bar was 80.8 px high, and
+   the blur and the saturation at a fractional edge leave a hairline of the
+   bright page under it (seen on phones, not in a desktop browser): a whole
+   pixel height, no saturation boost, nothing drawn round it. */
+@media (max-width: 759px) {
+  .topbar {
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+    border: 0;
+    box-shadow: none;
+    outline: 0;
+  }
+  .topbar-inner { box-sizing: border-box; height: 5rem; padding-top: 0; padding-bottom: 0; }
+}
+.topbar .nav-panel { box-shadow: 0 10px 28px rgb(15 23 32 / 18%); }
+.topbar .kofi:focus-visible { outline-color: var(--text-strong); }
+.topbar .theme-btn { border: 0; background: none; }
+.topbar .theme-btn:hover { background: var(--surface-1); }
+.topbar .lang-switch, .topbar .lang-btn { border: 0; background: none; box-shadow: none; }
+.site-nav .nav-top { font-size: 1rem; color: var(--text); }
+.site-nav .nav-top.active, .nav-top.active { border-radius: 0; }
+.kofi, .kofi:hover { box-shadow: none; transform: none; filter: none; }
+.progress .fill { background: var(--accent); border-radius: 0; }
+
+/* Units in the footer: words, the chosen one underlined. */
+.unit-switch span[role='group'] { gap: 0.7rem; border: 0; background: none; overflow: visible; }
+.unit-switch button { padding: 0.1rem 0; }
+.unit-switch button.active { background: none; color: var(--text-strong); font-weight: var(--bold); box-shadow: inset 0 -2px 0 var(--text-strong); }
+
+/* A sample says so in words. */
+.ov-badge.is-sample { padding: 0; border: 0; background: none; color: var(--muted); font-size: 1rem; font-weight: var(--plain); }
+
+/* ---------- the event's page ---------- */
+
+/* The menu is a list of words; a greyed one says why when pointed at. */
+.ev-menu-icon { display: none !important; }
+.ev-menu a { border-radius: 0; background: none !important; font-size: 1rem; }
+.ev-menu a.active { box-shadow: inset 0 -2px 0 var(--text-strong); }
+.ev-menu a:not(.is-opening):not(.has-allergy) .tab-sub { display: none !important; }
+@media (min-width: 1340px) {
+  .ev-menu a { padding-left: 0; }
+  .ev-menu a.active { box-shadow: none; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.35em; }
+  /* The small line (the allergies chosen, when the forecast opens) under
+     the name: with the icons gone, the icon's column put it beside it. */
+  .ev-menu a:is(.has-allergy, .is-off, .is-opening) .tab-sub { grid-column: 1 / -1; white-space: normal; }
+  /* The allergy ticks open in the column, under their entry (app.js
+     placeAllergyPanel, 2026-12-21), not over the page beside it. */
+  .allergy-panel.is-in-menu {
+    position: static;
+    width: auto;
+    margin: 0 0 0.5rem;
+    padding: 0.1rem 0 0.4rem;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .allergy-panel.is-in-menu .allergy-title { display: none; }
+  .allergy-panel.is-in-menu .allergy-intro { font-size: 0.75rem; }
+  .allergy-panel.is-in-menu .allergy-item { padding-inline: 0; }
+}
+.ev-site { background: none; }
+.ev-clock-icon { display: none; }
+.view-easy .ev-clock .source { display: none; } /* "Now in ..." says it */
+
+/* The suit, Simple | Details: words too (the group itself: press.css). */
+.ev-tabrow .suit-bar .suit-presets,
+.ev-tools .press-group,
+.view-pair .press-group,
+.rg-bar .press-group {
+  height: auto !important;
+  padding: 0 !important;
+  gap: 1.1rem !important;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: none !important;
+}
+.ev-tabrow .suit-bar .suit-presets button,
+.ev-tools .press-group > button,
+.view-pair .press-group > button,
+.rg-bar .press-group > button {
+  height: auto !important;
+  padding: 0.25rem 0 !important;
+  border-radius: 0;
+  background: none !important;
+  color: var(--muted);
+  font-size: 1rem !important;
+  line-height: 1.3;
+}
+.ev-tabrow .suit-bar .suit-presets button.active,
+.ev-tools .press-group > button.active,
+.view-pair .press-group > button.active,
+.rg-bar .press-group > button.active {
+  color: var(--text-strong);
+  font-weight: var(--bold);
+  box-shadow: inset 0 -2px 0 var(--text-strong);
+}
+.ev-tabrow .suit-bar .suit-customise.suit-outfit-btn { border: 0; background: none; }
+/* Open, it is underlined like the chosen suit. It kept the old filled look's
+   white ink without the fill under it, so it went invisible on a click. */
+.ev-tabrow .suit-bar .suit-customise.suit-outfit-btn[aria-expanded='true'] {
+  color: var(--text-strong);
+  border-radius: 0;
+  box-shadow: inset 0 -2px 0 var(--text-strong);
+}
+
+/* Details: the meteogram (evlook.js) says the headline, the sky, the
+   temperature and the index of the hour; the card under it only the rest. */
+.has-look .ev-cols { margin-top: 2.4rem; }
+.has-look .ev-jump,
+.has-look .forecast-card,
+.has-look .fsi-card .fsi-head,
+.has-look .fsi-card .fsi-top,
+.has-look .fsi-card .mascot,
+.has-look .cond-icon, .has-look .cond-temp, .has-look .cond-rain, .has-look .cond-text { display: none !important; }
+.has-look .fsi-card { background: none; color: var(--text); --ink: var(--text); }
+.has-look .fsi-card .fsi-cond { margin: 0; padding: 0; border: 0; background: none; color: inherit; }
+.has-look .cond-lead { display: block; margin: 0 0 1rem; padding: 0; border: 0; }
+.has-look .cond-lead .source {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 1.5rem;
+  font-weight: var(--bold);
+  text-align: left;
+  opacity: 1;
+}
+.has-look .cond-lead .source::before { display: none; }
+.has-look .cond-grid { gap: 1rem 1.5rem; }
+.has-look .cond-grid .item { padding: 0; background: none; }
+.has-look .fsi-card .why { margin-top: 1.4rem; background: none; }
+/* Simple: all of it is in the look, except the days no forecast reaches. */
+.view-easy.has-look .ev-cols { display: block; height: auto; min-height: 0; margin-top: 0; }
+.view-easy.has-look .ev-col-side,
+.view-easy.has-look .mini-maps,
+.view-easy.has-look .days-card > :not(.ev-longrange) { display: none !important; }
+.view-easy.has-look .days-card { margin: 1.5rem 0 0; padding: 0; border: 0; }
+
+/* The days of the event, a line each. */
+.days-card .day,
+.days-card .day.is-open { border: 0; border-top: 1px solid var(--rule); border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.days-card .days { gap: 0; }
+.day-row { border-radius: 0; padding-inline: 0 !important; }
+.day .rain { background: none !important; color: var(--text) !important; padding: 0; }
+.mini-maps > * { border: 0; border-radius: 0; box-shadow: none; }
+.bring-list .bring-item, .bring .bring-item { border: 0; border-radius: 0; background: none; padding: 0.25rem 0; }
+
+/* ---------- the front page ---------- */
+
+.home .hero-grid {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: stretch;
+  align-content: start;
+  gap: 1.6rem;
+  min-height: 0 !important;
+  margin: 0;
+  padding: clamp(1rem, 4vh, 2.6rem) 0 0;
+  opacity: 1;
+  transform: none;
+}
+.home .hero { min-height: 0 !important; }
+.home .hero-intro { display: block; text-align: left; }
+.home .hero-title { font-size: clamp(2rem, 3.6vw, 3.2rem); line-height: 1.1; }
+.home .hero .feat { width: 100%; overflow: visible; }
+.feat-stage { margin-inline: 0; padding-inline: 0; }
+/* The events taking turns, by name. */
+.feat-arrow { display: none !important; }
+.feat-nav { position: static; justify-content: flex-start; margin: 0; }
+.feat-dots { position: static; justify-content: flex-start; flex-wrap: wrap; gap: 0.2rem 1.2rem; padding: 0; }
+.feat-name { padding: 0.2rem 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 1rem; cursor: pointer; }
+.feat-name:hover { color: var(--text-strong); }
+.feat-name:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.feat-name.is-on { color: var(--text-strong); font-weight: var(--bold); box-shadow: inset 0 -2px 0 var(--text-strong); }
+.feat-title { font-size: clamp(1.5rem, 2.4vw, 2rem); }
+/* A day is a column with a line before it, not a tile. */
+.con-days-list { gap: 0; }
+.con-day, .con-day.is-today { align-items: flex-start; padding: 0 0.4rem 0 0.9rem; border-left: 1px solid var(--rule); border-radius: 0; background: none; text-align: left; }
+.con-day-suit, .ov-day-box { border-radius: var(--stamp-r, 2px) !important; }
+.con-day-sky { margin-top: 0.3rem; }
+.con-day-temp { margin-bottom: 0.3rem; }
+
+.home .events-title, .home #run h2, .furcast-head h2 { font-size: clamp(1.5rem, 2.6vw, 2.2rem); }
+.home .ov-events { padding-top: 0 !important; border-top: 0 !important; }
+.ex-group { margin: 1.3rem 0 0.2rem; font-size: 1rem; font-weight: var(--plain); }
+.ex-group button { padding: 0; border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; }
+.ex-group button:hover { color: var(--text-strong); text-decoration: underline; }
+.ex-elsewhere { margin: 1rem 0 0; color: var(--muted); }
+.home .ov-row { padding-inline: 0 !important; border-radius: 0; background: none; }
+.home .ov-row + .ov-row { border-top: 1px solid var(--rule); }
+.ex-crumb { padding: 0.1rem 0; border: 0; border-radius: 0; background: none !important; }
+.ex-search { border-radius: var(--radius-small); }
+.home .events-map { border: 0 !important; padding: 0 !important; }
+
+/* The furcasters: their cards on a flat evening, no sunset behind them. */
+.furcast { background: var(--surface-1); color: var(--text); --fc-muted: var(--text); }
+.furcast::after { display: none; }
+.furcast .hero-kicker { display: none; }
+.furcast .press.is-primary { --press-bg: var(--accent); --press-ink: var(--accent-ink); }
+.furcast-inner.home-part { min-height: 0; padding-block: 3rem; }
+
+/* ---------- the crystal ball and the climate on it ---------- */
+
+.lr-slots, .lr-card { background: none !important; }
+
+@media (max-width: 759px) {
+  .con-day, .con-day.is-today { padding: 0 0.1rem 0 0.35rem; }
+  .home .hero-title { font-size: 1.9rem; }
+}
+
+/* ---------- second pass (2026-12-20) ---------- */
+
+.view-easy.has-look .ev-cols, .view-easy.has-look .ev-cols.is-live { display: block !important; height: auto !important; min-height: 0 !important; }
+.view-easy.has-look .days-card { flex: none !important; min-height: 0 !important; }
+/* "Why this score?" is the second voice of the card (2026-12-21, the owner:
+   greyer): all of it in the muted ink, at full opacity, so it stays >= 4.5:1. */
+.has-look .fsi-card .why, .has-look .fsi-card .why > summary, .has-look .fsi-card .why * { color: var(--muted); }
+.has-look .fsi-card .why :is(.subscores-head, .name, .num) { opacity: 1; }
+.has-look .fsi-card .why > summary { font-size: 1.2rem; font-weight: var(--bold); }
+.has-look .fsi-card .fsi-cond, .has-look .fsi-card .conditions { display: block; }
+.has-look .days-card .card-head { padding-inline: 0; }
+.day.role-arrival .day-row, .day.role-departure .day-row { opacity: 1; }
+
+
+/* The index now, in its own colour, like every other index on the site. */
+.home .feat .feat-score.is-soft { align-self: start; justify-items: start; min-width: 8.4rem; padding: 0.7rem 1rem; border: 0; border-radius: var(--stamp-r, 2px); background: var(--c, var(--surface-2)); color: var(--c-ink, var(--text)); text-align: left; }
+.home .feat .feat-score.is-soft * { color: inherit; opacity: 1; letter-spacing: 0; }
+.home .feat .fw-sky { align-content: start; justify-items: start; }
+/* "Rain on 2 of 5 days" (2026-12-21) is words: it may take two lines. */
+.fw-sky.is-typical .fw-sky-rain { white-space: normal; line-height: 1.15; }
+.home .feat .fw-main { align-items: start; }
+.home .feat .con-day, .home .feat .con-day.is-today { padding-block: 0; }
+.home .feat .con-day-suit { text-align: center; }
+.home .feat .feat-days { align-self: stretch; }
+.home .legend { justify-content: flex-start; }
+
+:root .furcast, :root:not([data-theme='light']) .furcast { background: var(--surface-1); color: var(--text); --fc-ink: var(--text-strong); --fc-muted: var(--text); }
+:root .furcast .furcast-inner, :root:not([data-theme='light']) .furcast .furcast-inner { background: none; }
+:root .furcast .press.is-primary, :root:not([data-theme='light']) .furcast .press.is-primary { --press-bg: var(--accent); --press-ink: var(--accent-ink); }
+
+/* Under way: words, no beating dot. */
+.ov-live, .ov-live.is-progress, .ov-live.is-edge { padding: 0; background: none; color: var(--text-strong); font-size: 1rem; }
+.ov-row.is-live .ov-day.is-today .ov-day-name { padding: 0; border-radius: 0; background: none; color: var(--text-strong); text-decoration: underline; text-underline-offset: 0.2em; }
+.ov-row.is-live .ov-day.is-today .ov-day-box { box-shadow: none; }
+.ov-day-box { opacity: 1 !important; }
+.ov-site-icon.press.is-round { width: auto; height: auto; background: none; color: var(--link); font-weight: var(--plain); font-size: 1rem; text-decoration: underline; text-underline-offset: 0.2em; }
+/* Long before the con there is no index yet, only what is usual: the colour
+   of that band as a mark before the word, not a hatched bar. */
+.home .lr-typ.is-box { height: auto; min-width: 0; padding: 0 0 0 1.1rem; border: 0; border-radius: 0; background: linear-gradient(var(--c, var(--muted)), var(--c, var(--muted))) left center / 0.7rem 0.7rem no-repeat; color: var(--text-strong); font-size: 1rem; font-weight: var(--plain); text-shadow: none; box-shadow: none; }
+
+@media (max-width: 759px) {
+  .ev-title-row { flex-wrap: wrap; }
+  .ev-menu a:first-child { padding-left: 0; }
+  /* The menu wraps on a phone (2026-12-21): as a row to slide it cut
+     "Forecast" at the left edge and hid "Allergies" past the right one.
+     Words in lines, each a full finger high, nothing past the edges. */
+  .ev-menu {
+    flex-wrap: wrap;
+    column-gap: 0.9rem;
+    row-gap: 0;
+    margin-inline: 0;
+    padding-inline: 0;
+    overflow: visible;
+  }
+  .ev-menu a { min-height: 2.5rem; padding: 0.2rem 0; }
+  #ev-menu-climate, #ev-menu-climate[hidden] + #display-link { margin-left: 0; }
+}
+
+/* While it loads: still shapes, no shine running over them. */
+.skeleton .sk-card { background: none; padding: 0; }
+.skeleton *, .feat-skeleton i { animation: none !important; background-image: none !important; }
+.skeleton span, .skeleton i, .sk-strip, .feat-skeleton i { background-color: var(--surface-1) !important; }
+.sk-lines, .sk-now, .sk-row { background: none !important; }
+
+/* ---------- the crystal ball and the climate ---------- */
+
+/* Drawn like the weather icons (tools/draw_icons.py), no glow. */
+.lr-orb-mini { border-radius: 0 !important; background: url('/icons/drawn/crystal-ball.svg') center / contain no-repeat !important; box-shadow: none !important; }
+.lr-orb-mini::before, .lr-orb-mini::after { display: none; }
+.lr-slots.card, .ev-status.card { border-top: 0; padding-top: 0.4rem; }
+/* When the hourly forecast opens: a sentence to read, not a notice. */
+.fw-gate, .lr-slots.is-climate .fw-gate { display: block; margin: 0 0 1.6rem; padding: 0; border: 0; background: none; box-shadow: none; color: var(--text); }
+.fw-gate .fw-opens-clock, .fw-gate .fw-gate-title { display: none; }
+.fw-gate-count { font-size: clamp(1.5rem, 2.6vw, 2.2rem); line-height: 1.15; }
+.fw-gate-text { max-width: 44rem; font-size: 1rem; }
+.lr-s-head h2, .lr-card h2, .lr-card.is-climate h2, .lr-slots.is-climate .lr-s-head h2 { background: none; color: var(--text-strong) !important; -webkit-text-fill-color: currentColor; font-size: 1.5rem; }
+.lr-sum { padding: 0; background: none; }
+.lr-sum b { display: none; }
+.lr-sum p { max-width: 46rem; font-size: 1.2rem; }
+.lr-slots .lr-s-tile, .lr-slots.is-climate .lr-s-tile { align-self: start; justify-items: start; min-width: 8.4rem; padding: 0.7rem 1rem; border: 0; border-radius: var(--stamp-r, 2px); background: var(--c, var(--surface-2)); box-shadow: none; text-align: left; }
+.lr-slots .lr-s-tile * { color: var(--c-ink, var(--ink-dark)) !important; opacity: 1; }
+.fw-panel, .fw-panel.is-climate { padding: 0 0 0 1.4rem; border: 0; border-left: 1px solid var(--rule); border-radius: 0; background: none; }
+.fw-panel.is-climate .fw-panel-head p { color: var(--text-strong); }
+.fw-era { border-color: transparent !important; padding-inline: 0 !important; }
+.lr-card { box-shadow: none !important; border-style: solid none none !important; }
+.lr-card::before, .lr-card::after { display: none !important; }
+.rg-card { border: 0; border-radius: 0; background: none; }
+.rg-card.is-leading { box-shadow: none; }
+.rg-card.is-leading > :first-child { text-decoration: underline; text-underline-offset: 0.25em; text-decoration-thickness: 2px; }
+.rg-card > :first-child { padding-inline: 0 !important; }
+.rg-card figcaption { padding-inline: 0; font-size: 1rem; }
+.lr-slots div[class*='fact'], .lr-slots .lr-days > * { background: none; }
+.press.is-climate, .press.is-primary.is-climate, .press.is-primary.is-crystal { --press-bg: var(--accent); --press-ink: var(--accent-ink); background: var(--press-bg); }
+
+.cl-sec-title { font-size: clamp(1.5rem, 2.6vw, 2.2rem); }
+.cl-year { align-items: start; }
+/* What has changed: a list to read down, the figure first. */
+.cl-brief-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 clamp(2rem, 5vw, 5rem); }
+.cl-brief-item { grid-template-columns: 6.5rem minmax(0, 1fr); align-items: baseline; gap: 0 1rem; padding: 0.9rem 0; border-top: 1px solid var(--rule); border-radius: 0; background: none; }
+.cl-brief-item .cl-brief-big, .cl-brief-item.is-hope .cl-brief-big { color: var(--text-strong); font-size: 1.5rem; letter-spacing: 0; }
+/* First aid keeps its two colours, as the line it stands under. */
+.cl-card { padding: 0.9rem 0 0; border-radius: 0; background: none; border-top: 1px solid var(--rule); }
+:root .cl-card.is-break { background: none; border-top: 4px solid #e8992c; }
+:root .cl-card.is-stroke { background: none; border-top: 4px solid #d9363e; }
+.cl-card.is-break h3, .cl-card.is-stroke h3 { color: var(--text-strong); }
+.cl-least { padding: 0; background: none !important; }
+.cl-known { gap: 1.8rem clamp(1.5rem, 3vw, 3rem); }
+.cl-known-card { padding: 0; background: none; }
+.cl-known-links a { color: var(--link); font-weight: var(--plain); }
+.cl-known-links a::after { content: none; }
+.cl-cue { padding: 0; background: none !important; color: var(--link); text-decoration: underline; text-underline-offset: 0.2em; }
+.cl-cue::after { content: none; }
+.cl-tag { padding: 0; background: none; color: var(--muted); }
+.cl-chip, .cl-chip.is-hot, .cl-link { padding: 0; background: none; color: var(--text); }
+.cl-link { color: var(--link); text-decoration: underline; }
+.cl-reason-icon { display: none; }
+.cl-rung { background: none !important; }
+#how-we-know-more { padding: 1rem 0; border-top: 1px solid var(--rule); border-radius: 0; background: none; }
+.cl-sec-lead { color: var(--text); }
+@media (max-width: 759px) {
+  .cl-brief-list { grid-template-columns: minmax(0, 1fr); }
+  .cl-brief-item { grid-template-columns: 5.2rem minmax(0, 1fr); }
+  .fw-panel, .fw-panel.is-climate { padding: 1rem 0 0; border-left: 0; border-top: 1px solid var(--rule); }
+}
+
+/* ---------- the guide, the other reading pages ---------- */
+
+h1.title, .title { background: none; -webkit-text-fill-color: currentColor; color: var(--text-strong); }
+.guide-note { padding: 0 0 0 1rem; border-left: 3px solid var(--rule); border-radius: 0; background: none; }
+.guide-code { border: 0; }
+.guide .card p, .guide .card dd { max-width: 46rem; }
+.guide .guide-toc p.guide-toc-head { max-width: none; letter-spacing: 0; }
+
+/* ---------- the event list, third pass ---------- */
+
+.home .lr-typ.is-box { display: inline-block; width: auto; text-align: left; justify-self: end; }
+.home .lr-count-big, .home .lr-count-big b { font-size: 1rem; }
+.home .lr-count-big b { color: var(--text-strong); }
+.home .feat .feat-days { align-self: start; }
+:root:not([data-theme='light']) .home { --globe-ocean: var(--n-850); --globe-ocean-hi: var(--n-850); --globe-land: var(--n-600); --globe-border: var(--n-950); --globe-grid: var(--n-700); --globe-shade: 0; }
+
+.cl-first { min-height: 0; padding: clamp(1.5rem, 6vh, 4rem) 0 clamp(2rem, 8vh, 5rem); }
+.cl-main.is-story { gap: 2.4rem; }
+.bring.is-short .bring-item:not(:last-child)::after { content: ','; }
+.bring.is-short { gap: 0 0.4rem; }
+.bring.is-short .bring-item { gap: 0; }
+.ov-day-icon { font-size: 1.2rem; line-height: 1.2; }
+.home .feat .fw-main { min-height: 0; grid-template-rows: auto; row-gap: 0; }
+.home .feat .feat-slide { align-content: start; }
+.lr-slots .lr-days > *, .lr-slots .lr-expect > * { padding: 0; }
+.lr-ranges dl > div { padding: 0 !important; background: none !important; }
+.lr-ranges dl { display: flex; flex-wrap: wrap; gap: 0.5rem 2.5rem; }
+
+/* Contrast on the day sky, 2026-12-20: the last texts under 4.5 to 1. */
+.disclaimer { opacity: 1 !important; }
+:root[data-theme='light'] .wbadge.is-info { background: #4b4590; color: #fff; }
+:root[data-theme='light'] .cl-dumb-head { color: #174f80; }
+:root[data-theme='light'] .cl-dumb-group.is-south .cl-dumb-head { color: #a31616; }
+:root:not([data-theme='light']) .cl-dumb-group.is-south .cl-dumb-head { color: #ff8a80; }
+.cl-pill-code { color: inherit; }
+.cl-cards > .is-break, .cl-cards > .is-stroke { background: none !important; }
+
+/* Tablets: score, sky, then the days under both; nothing reaches into them. */
+@media (max-width: 1260px) {
+  .home .feat .fw-main.has-days { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; gap: 1.1rem 1.5rem; min-height: 0; }
+  .home .feat .fw-main .fw-sky { display: flex; flex-wrap: wrap; align-items: center; align-self: center; gap: 0.6rem 1rem; }
+  .home .feat .feat-score { min-width: 9rem !important; }
+}
+@media (max-width: 380px) {
+  .view-easy .ev-tabrow, .ev-tabrow { flex-wrap: wrap; }
+  .ev-tabrow > .view-pair { margin-left: 0; }
+}
+@media (max-width: 760px) { .home .ov-row .lr-typ.is-box { justify-self: start; } }
+
+/* ---------- Phones: a finger's room (2026-12-21) ----------
+   Every control at least 40 px high where it is tapped. Small words keep
+   their size; the room is padding, or an invisible area round them. */
+@media (max-width: 759px) {
+  .topbar .nav-burger { width: 2.5rem; height: 2.5rem; }
+  .topbar .theme-btn { width: 2.5rem; height: 2.5rem; }
+  .topbar .lang-drop, .topbar-end > .lang-switch, .topbar-end:not(:has(.lang-switch))::after { height: calc(2.5rem + 2px); }
+  .topbar .lang-drop #lang-switch > button { height: 2.5rem; }
+  .ev-site { min-width: 2.5rem; min-height: 2.5rem; }
+  .feat .press.is-small, .docs-tabs > a { min-height: 2.5rem; }
+  .footer-discord a { min-height: 2.5rem; }
+  .feat-dots .feat-name { min-height: 2.5rem; }
+  .fcp-links .press { min-height: 2.5rem; }
+  /* The tables of contents: the same words, each line a finger high. */
+  .guide-toc, .docs-toc { row-gap: 0; }
+  .guide-toc a, .docs-toc a { display: inline-flex; align-items: center; min-height: 2.5rem; }
+  /* The model maps' hours: a grid a finger can hit, every hour still on show. */
+  .map-card .model-step .hours { grid-template-columns: repeat(auto-fill, minmax(3rem, 1fr)); gap: 2px; }
+  .map-card .model-step .hours button { min-height: 2.5rem; }
+  .map-card .model-step .play, .map-card .model-step .speed { min-width: 2.5rem; min-height: 2.5rem; }
+}
+
+/* The widget page's preview: the widget itself, no frame round it (2026-12-21,
+   no box in a box). The room on the right is kept for the drag grips. */
+.preview { padding: 0 1.4rem 0.6rem 0; border: 0; border-radius: 0; background: none; }
+
+/* Sky blocks (2026-12-21, the owner): in the day theme only, every drawn
+   weather icon sits on a small block of sky blue so white clouds read on the
+   pale page; night icons (moon) on a deeper evening blue. The night theme
+   shows the icons bare. paintSky (chart.js) sets .has-sky / .is-night-sky. */
+:root { --sky-block: #78b4e4; --sky-block-night: #34507a; }
+html[data-theme="light"] :is(.ov-day-icon, .con-day-sky, .fw-sky-icon, .lk-sky, .cond-icon, #cond-icon, .easy-sky, .easy-part-sky).has-sky {
+  background: var(--sky-block);
+  border-radius: var(--radius-small, 6px);
+  padding: 0.12em;
+}
+html[data-theme="light"] :is(.ov-day-icon, .con-day-sky, .fw-sky-icon, .lk-sky, .cond-icon, #cond-icon, .easy-sky, .easy-part-sky).has-sky.is-night-sky {
+  background: var(--sky-block-night);
+}
+html[data-theme="light"] :is(.ov-day-icon, .con-day-sky).has-sky { padding: 0; }

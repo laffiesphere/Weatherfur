@@ -119,7 +119,7 @@ a { color: var(--link); }
 .skeleton .sk-strip,
 .skeleton .sk-now span {
   display: block;
-  border-radius: 8px;
+  border-radius: var(--radius-small);
   background: linear-gradient(
     90deg,
     color-mix(in srgb, var(--text) 8%, transparent) 25%,
@@ -130,10 +130,10 @@ a { color: var(--link); }
   animation: sk-shimmer 1.5s ease-in-out infinite;
 }
 
-.skeleton .sk-score { width: 5.5rem; height: 4.2rem; border-radius: 12px; }
+.skeleton .sk-score { width: 5.5rem; height: 4.2rem; border-radius: var(--radius); }
 .skeleton .sk-lines i { height: 1.35rem; }
 .skeleton .sk-lines i.short { width: 55%; height: 1rem; }
-.skeleton .sk-strip { height: 170px; border-radius: 10px; }
+.skeleton .sk-strip { height: 170px; border-radius: var(--radius-small); }
 .skeleton .sk-now { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 0.9rem 1rem; }
 .skeleton .sk-now span { height: 2.6rem; }
 
@@ -153,33 +153,48 @@ a { color: var(--link); }
 /* ---------- Top bar ---------- */
 
 /* The pages of the site, the language, and the event, always within reach.
-   Frosted like the cards and stuck to the top of the window. */
+   Frosted like the cards and stuck to the top of the window.
+
+   One bar, in one place on every page (2026-12-21, the owner: it moved
+   around). It spans the window with the same edge everywhere, whatever
+   the page's own column, and nothing in it waits for a script: the menu
+   button's place is kept from the start and the page's fallback links are
+   hidden until nav.js has put the real entries in (it builds from the
+   last answer it saw, so usually before the first paint). Pages must not
+   size or move it themselves. */
 .topbar {
+  --bar-edge: clamp(1rem, 2.5vw, 2rem);
   position: sticky;
   top: 0;
   z-index: 1500;
   margin: 0 calc(-1 * var(--gutter));
-  padding: 0 var(--gutter);
+  padding: 0 var(--bar-edge);
   background: color-mix(in srgb, var(--backdrop-base) 62%, transparent);
   border-bottom: 1px solid var(--glass-edge);
   -webkit-backdrop-filter: blur(16px) saturate(140%);
   backdrop-filter: blur(16px) saturate(140%);
 }
 
-/* On a phone: the event and the language on one row, the pages on a row of
-   their own that scrolls sideways if it has to. */
+/* Below 1100 px: the menu button, the name, the end (the pages are in the
+   side panel). From 1100 px: the name, the pages, the end. */
 .topbar-inner {
-  max-width: var(--column);
-  margin: 0 auto;
+  max-width: none;
+  margin: 0;
   display: grid;
-  grid-template-columns: 1fr auto;
-  grid-template-areas:
-    'brand lang'
-    'nav nav';
+  grid-template-columns: 2.3rem auto minmax(0, 1fr);
+  grid-template-areas: 'menu brand lang';
   align-items: center;
   column-gap: 0.75rem;
   padding: 0.55rem 0 0.5rem;
 }
+.topbar-inner > .nav-burger { grid-area: menu; }
+.topbar .site-nav { display: none; }
+/* The page's own few links, before nav.js replaces them: never seen. */
+.topbar-inner:not([data-unified]) > .site-nav { visibility: hidden; }
+/* The language before nav.js folds it into its button: the button's room. */
+.topbar-end > .lang-switch { width: 3.4rem; height: 2.3rem; overflow: hidden; visibility: hidden; }
+/* A page in one language only keeps the room, so the rest stays put. */
+.topbar-end:not(:has(.lang-switch))::after { content: ''; flex: none; width: 3.4rem; height: 2.3rem; }
 
 .brand {
   grid-area: brand;
@@ -190,19 +205,22 @@ a { color: var(--link); }
   color: var(--text);
   text-decoration: none;
   font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 1.05rem;
+  font-weight: var(--bold);
+  font-size: 1rem;
   letter-spacing: 0.01em;
 }
 .brand-mark {
   width: 1.45rem;
   height: 1.45rem;
 }
+/* The face from the logo has more in it than the old outline: a size up
+   in the bar (2026-12-14). */
+.topbar .brand-mark { width: 2rem; height: 2rem; }
 .brand-name { color: var(--text-strong); white-space: nowrap; }
-.brand-name b { color: var(--accent); font-weight: 700; }
+.brand-name b { color: var(--accent); font-weight: var(--bold); }
 /* An event's page says WeatherMFF, with the site's own name small under it;
    the front page's last word rolls over with the featured card. */
-.brand-name small { display: block; font-size: 0.62rem; font-weight: 600; line-height: 1; letter-spacing: 0.03em; color: var(--muted); }
+.brand-name small { display: block; font-size: 0.75rem; font-weight: var(--plain); line-height: 1; letter-spacing: 0.03em; color: var(--muted); }
 .brand-name:has(small) { line-height: 1.2; }
 .brand-turn { display: inline-grid; min-width: 4.4em; overflow: hidden; vertical-align: bottom; }
 .brand-turn span { grid-area: 1 / 1; }
@@ -228,11 +246,11 @@ a { color: var(--link); }
 .site-nav a {
   flex: 0 0 auto;
   padding: 0.35rem 0.8rem;
-  border-radius: 999px;
+  border-radius: var(--corner);
   color: var(--muted);
   text-decoration: none;
-  font-weight: 700;
-  font-size: 0.88rem;
+  font-weight: var(--plain);
+  font-size: 0.85rem;
   white-space: nowrap;
   transition: background-color 160ms ease, color 160ms ease;
 }
@@ -274,26 +292,31 @@ a { color: var(--link); }
 :root.theme-turning .card,
 :root.theme-turning .topbar { transition: background-color 450ms ease, color 450ms ease, border-color 450ms ease; }
 
-/* Support the project: styled like Ko-fi's own button (its coral, a white
-   cup with a heart), a plain link to the page in site.tip_url. */
+/* Support the project: a plain link to the page in site.tip_url, with
+   Ko-fi's cup. Ink, no coral (2026-12-21): a red-pink button read as the
+   index's "Bad" (theme.css, colour roles). The cup is drawn in the text's
+   colour, its heart cut out of it. */
 .kofi {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
   padding: 0.3rem 0.85rem 0.3rem 0.6rem;
-  border-radius: 999px;
-  background: #ff5e5b;
-  color: #fff;
-  font-size: 0.82rem;
-  font-weight: 800;
+  border-radius: var(--corner);
+  background: var(--surface-2);
+  color: var(--text-strong);
+  font-size: 0.85rem;
+  font-weight: var(--bold);
   text-decoration: none;
   white-space: nowrap;
   box-shadow: 0 1px 0 rgb(0 0 0 / 25%);
   transition: filter 150ms ease, transform 150ms ease;
 }
 .kofi:hover { filter: brightness(1.08); transform: translateY(-1px); }
-.kofi:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.kofi:focus-visible { outline: 2px solid var(--text-strong); outline-offset: 2px; }
 .kofi-cup { width: 1.25rem; height: 1.25rem; flex: none; }
+.kofi-cup path:first-child { fill: currentColor; }
+.kofi-cup path:nth-child(2) { stroke: currentColor; }
+.kofi-cup path:last-child { fill: var(--backdrop-base); }
 .kofi-short { display: none; }
 @media (max-width: 520px) {
   .kofi-long { display: none; }
@@ -301,13 +324,12 @@ a { color: var(--link); }
 }
 
 @media (min-width: 760px) {
-  .topbar-inner {
-    grid-template-columns: auto 1fr auto;
-    grid-template-areas: 'brand nav lang';
-    column-gap: 1.25rem;
-    padding: 0.6rem 0;
-  }
+  .topbar-inner { column-gap: 1.25rem; padding: 0.6rem 0; }
   .site-nav { margin: 0; padding: 0; overflow: visible; }
+}
+@media (min-width: 1100px) {
+  .topbar-inner { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'brand nav lang'; }
+  .topbar .site-nav { display: flex; }
 }
 
 /* ---------- Title ---------- */
@@ -324,8 +346,8 @@ a { color: var(--link); }
   align-items: center;
   gap: 0.3rem;
   margin: 0 0 0.25rem;
-  font-size: 0.8rem;
-  font-weight: 800;
+  font-size: 0.85rem;
+  font-weight: var(--bold);
   letter-spacing: 0;
   color: var(--eyebrow);
 }
@@ -334,7 +356,7 @@ a { color: var(--link); }
 .title {
   margin: 0;
   font-family: var(--font-display);
-  font-weight: 600;
+  font-weight: var(--bold);
   /* Sized against the column: about one line's worth of a 26-letter title at
      every width, capped where it would start to shout. */
   font-size: clamp(1.15rem, 7.4cqi, 2.7rem);
@@ -354,7 +376,7 @@ a { color: var(--link); }
   .title { font-size: clamp(1.15rem, 6.8vw, 2.7rem); }
 }
 
-.subtitle { margin: 0.5rem 0 0; color: var(--muted); font-size: 0.9rem; }
+.subtitle { margin: 0.5rem 0 0; color: var(--muted); font-size: 0.85rem; }
 .stale { color: var(--notice); }
 
 /* ---------- Cards ---------- */
@@ -387,7 +409,7 @@ a { color: var(--link); }
   margin: 0;
   font-family: var(--font-display);
   font-size: 1.2rem;
-  font-weight: 600;
+  font-weight: var(--bold);
   letter-spacing: 0.005em;
   line-height: 1.25;
   color: var(--text);
@@ -422,11 +444,11 @@ a { color: var(--link); }
   gap: 0.35rem;
   flex: none;
   padding: 0.18rem 0.55rem 0.18rem 0.35rem;
-  border-radius: 999px;
+  border-radius: var(--corner);
   background: var(--level, #fb8c00);
   color: var(--level-ink, #10161d);
-  font-size: 0.74rem;
-  font-weight: 800;
+  font-size: 0.75rem;
+  font-weight: var(--bold);
   letter-spacing: 0.02em;
   line-height: 1.2;
 }
@@ -449,11 +471,11 @@ a { color: var(--link); }
   flex-wrap: wrap;
   gap: 0 0.9rem;
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: 0.85rem;
   margin: 0.2rem 0 0.45rem;
 }
-.warning p { margin: 0.35rem 0 0; font-size: 0.9rem; }
-.warning .official { font-weight: 700; }
+.warning p { margin: 0.35rem 0 0; font-size: 0.85rem; }
+.warning .official { font-weight: var(--bold); }
 .warning .instruction { color: var(--muted); }
 
 /* ---------- Fursuiting index (the panel takes the score colour) ---------- */
@@ -496,9 +518,9 @@ a { color: var(--link); }
   align-items: center;
   gap: 0.4rem;
   padding: 0.18rem 0.65rem 0.18rem 0.5rem;
-  border-radius: 999px;
-  font-size: 0.8rem;
-  font-weight: 800;
+  border-radius: var(--corner);
+  font-size: 0.85rem;
+  font-weight: var(--bold);
   line-height: 1.3;
   white-space: nowrap;
 }
@@ -520,10 +542,10 @@ a { color: var(--link); }
   background: none;
   color: inherit;
   font: inherit;
-  font-size: 0.8rem;
-  font-weight: 800;
+  font-size: 0.85rem;
+  font-weight: var(--bold);
   padding: 0.16rem 0.7rem;
-  border-radius: 999px;
+  border-radius: var(--corner);
   cursor: pointer;
 }
 .back-to-now:hover { background: color-mix(in srgb, var(--ink, #000) 12%, transparent); }
@@ -540,14 +562,14 @@ a { color: var(--link); }
 }
 
 .fsi-score { display: flex; align-items: baseline; font-family: var(--font-display); }
-.fsi-score .value { font-size: clamp(4.2rem, 6vw, 5.6rem); font-weight: 600; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.fsi-score .value { font-size: clamp(4.2rem, 6vw, 5.6rem); font-weight: var(--bold); line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .fsi-score .max { font-size: 1.2rem; opacity: 0.7; margin-left: 0.15rem; }
 
 .fsi-text { flex: 1 1 auto; min-width: 0; margin-right: calc(var(--mascot-size) * 0.95); container-type: inline-size; }
 /* One word that cannot wrap ("Ausgezeichnet"): it shrinks to the room beside
    the number rather than running into the mascot. */
-.fsi-label { margin: 0; font-family: var(--font-display); font-size: clamp(1.6rem, 2.4vw, 2.2rem); font-size: min(clamp(1.6rem, 2.4vw, 2.2rem), 13cqi); font-weight: 600; line-height: 1.1; }
-.fsi-advice { margin: 0.2rem 0 0; font-size: 0.98rem; font-weight: 600; opacity: 0.9; }
+.fsi-label { margin: 0; font-family: var(--font-display); font-size: clamp(1.6rem, 2.4vw, 2.2rem); font-size: min(clamp(1.6rem, 2.4vw, 2.2rem), 13cqi); font-weight: var(--bold); line-height: 1.1; }
+.fsi-advice { margin: 0.2rem 0 0; font-size: 1rem; font-weight: var(--bold); opacity: 0.9; }
 
 /* What took points off the hour on show: one quiet line of chips. */
 .fsi-costs {
@@ -556,24 +578,24 @@ a { color: var(--link); }
   align-items: center;
   gap: 0.3rem 0.4rem;
   margin: 0.75rem 0 0;
-  font-size: 0.86rem;
-  font-weight: 700;
+  font-size: 0.85rem;
+  font-weight: var(--bold);
 }
 .fsi-costs .k {
   margin-right: 0.15rem;
-  font-size: 0.72rem;
-  font-weight: 800;
+  font-size: 0.75rem;
+  font-weight: var(--bold);
   letter-spacing: 0;
   opacity: 0.72;
 }
 .fsi-costs .cost {
   padding: 0.08rem 0.55rem;
-  border-radius: 999px;
+  border-radius: var(--corner);
   background: color-mix(in srgb, var(--ink, #000) 14%, transparent);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.fsi-costs .cost small { font-size: 0.78rem; font-weight: 600; opacity: 0.85; }
+.fsi-costs .cost small { font-size: 0.85rem; font-weight: var(--bold); opacity: 0.85; }
 
 /* The weather of that hour, on the page's own plain ground inside the tinted
    card: the readings keep their colours whatever the score is. */
@@ -593,21 +615,21 @@ a { color: var(--link); }
   justify-content: space-between;
   gap: 1rem;
   margin: 1.1rem 0 0.35rem;
-  font-size: 0.72rem;
-  font-weight: 800;
+  font-size: 0.75rem;
+  font-weight: var(--bold);
   letter-spacing: 0;
   opacity: 0.72;
 }
 
 .subscores { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
-.subscores li { display: grid; grid-template-columns: 8.5rem 1fr 2.2rem; align-items: center; gap: 0.6rem; font-size: 0.86rem; }
-.subscores .name { font-weight: 600; opacity: 0.9; }
-.subscores .bar { background: color-mix(in srgb, var(--ink, #000) 18%, transparent); border-radius: 99px; height: 7px; overflow: hidden; }
-.subscores .fill { display: block; height: 100%; border-radius: 99px; background: currentColor; opacity: 0.85; transition: width 320ms ease; }
-.subscores .num { text-align: right; font-weight: 700; opacity: 0.9; }
+.subscores li { display: grid; grid-template-columns: 8.5rem 1fr 2.2rem; align-items: center; gap: 0.6rem; font-size: 0.85rem; }
+.subscores .name { font-weight: var(--bold); opacity: 0.9; }
+.subscores .bar { background: color-mix(in srgb, var(--ink, #000) 18%, transparent); border-radius: var(--corner); height: 7px; overflow: hidden; }
+.subscores .fill { display: block; height: 100%; border-radius: var(--corner); background: currentColor; opacity: 0.85; transition: width 320ms ease; }
+.subscores .num { text-align: right; font-weight: var(--bold); opacity: 0.9; }
 
-.explain { margin-top: 0.9rem; font-size: 0.86rem; }
-.explain summary { cursor: pointer; font-weight: 800; opacity: 0.85; }
+.explain { margin-top: 0.9rem; font-size: 0.85rem; }
+.explain summary { cursor: pointer; font-weight: var(--bold); opacity: 0.85; }
 .explain p { margin: 0.5rem 0 0; opacity: 0.9; }
 
 /* ---------- The weights, as a ring ---------- */
@@ -623,8 +645,8 @@ a { color: var(--link); }
 .weights { margin: 0.9rem 0 0; padding: 0; }
 
 .weights figcaption {
-  font-size: 0.72rem;
-  font-weight: 800;
+  font-size: 0.75rem;
+  font-weight: var(--bold);
   letter-spacing: 0;
   opacity: 0.75;
 }
@@ -651,9 +673,9 @@ a { color: var(--link); }
   border-radius: 3px;
   background: color-mix(in srgb, var(--ink, var(--text)) var(--step), transparent);
 }
-.weights-legend .pct { font-weight: 800; }
+.weights-legend .pct { font-weight: var(--bold); }
 
-.weights-note { font-size: 0.8rem; opacity: 0.8; }
+.weights-note { font-size: 0.85rem; opacity: 0.8; }
 
 /* ---------- The mascot ---------- */
 
@@ -773,7 +795,7 @@ a { color: var(--link); }
 
 /* Any bar can be clicked for the conditions behind it, so the whole column
    highlights -- the bar itself is often only a few pixels tall. */
-.timeline.is-pickable .hour { cursor: pointer; border-radius: 5px; }
+.timeline.is-pickable .hour { cursor: pointer; border-radius: var(--radius-small); }
 .timeline.is-pickable .hour:hover { background: color-mix(in srgb, var(--text) 12%, transparent); }
 .timeline .hour:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .timeline .hour.is-selected {
@@ -792,8 +814,8 @@ a { color: var(--link); }
   bottom: -1.35rem;
   left: 50%;
   transform: translateX(-50%);
-  font-size: 0.72rem;
-  font-weight: 700;
+  font-size: 0.75rem;
+  font-weight: var(--plain);
   color: var(--muted);
 }
 
@@ -806,7 +828,7 @@ a { color: var(--link); }
 }
 .forecast-card .timeline { height: 180px; padding: 0.6rem 0.55rem 1.5rem; }
 
-.legend { margin: 0.6rem 0 0; font-size: 0.8rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 0.35rem 0.9rem; align-items: center; }
+.legend { margin: 0.6rem 0 0; font-size: 0.85rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 0.35rem 0.9rem; align-items: center; }
 .legend .item { display: inline-flex; align-items: center; gap: 0.35rem; }
 .legend .item.is-temp .line {
   width: 1.2rem;
@@ -846,7 +868,7 @@ a { color: var(--link); }
 .parts-toggle[aria-expanded='true'] .parts-chev { transform: translateY(20%) rotate(-135deg); }
 .parts-body { display: grid; gap: 0.55rem; }
 .parts-body[hidden] { display: none; }
-.parts-key { color: var(--muted); font-size: 0.78rem; }
+.parts-key { color: var(--muted); font-size: 0.85rem; }
 .parts-key::before {
   content: '';
   display: inline-block;
@@ -864,11 +886,11 @@ a { color: var(--link); }
   gap: 1rem;
   margin: 0;
   padding: 0 0.55rem;
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   color: var(--text);
 }
 .parts-name small { color: var(--muted); }
-.parts-count { color: var(--muted); font-size: 0.76rem; }
+.parts-count { color: var(--muted); font-size: 0.75rem; }
 .parts-cells {
   display: flex;
   gap: 3px;
@@ -902,11 +924,11 @@ a { color: var(--link); }
   z-index: 3;
   transform: translate(-50%, calc(-100% - 6px));
   padding: 0 0.3rem;
-  border-radius: 6px;
+  border-radius: var(--radius-small);
   background: rgb(6 8 12 / 72%);
   color: #fff;
-  font-size: 0.7rem;
-  font-weight: 800;
+  font-size: 0.75rem;
+  font-weight: var(--bold);
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -920,8 +942,8 @@ a { color: var(--link); }
 .now { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 0.9rem 1rem; }
 /* German compounds run long -- "Feuchtkugeltemperatur" is one 21-letter word in
    an 8rem column. The label carries a soft hyphen; this is the backstop. */
-.now .item .k { font-size: 0.74rem; font-weight: 800; letter-spacing: 0; color: var(--muted); overflow-wrap: break-word; }
-.now .item .v { font-family: var(--font-display); font-size: 1.3rem; font-weight: 500; }
+.now .item .k { font-size: 0.75rem; font-weight: var(--plain); letter-spacing: 0; color: var(--muted); overflow-wrap: break-word; }
+.now .item .v { font-family: var(--font-display); font-size: 1.2rem; font-weight: var(--plain); }
 
 /* Sits in the run of the label rather than beside it, so a long German
    compound still wraps where it wants to and the (i) follows the last line. */
@@ -960,10 +982,10 @@ a { color: var(--link); }
   grid-column: 1 / -1;
   margin: 0;
   padding: 0.5rem 0.7rem;
-  border-radius: 8px;
+  border-radius: var(--radius-small);
   border-left: 3px solid currentColor;
   background: color-mix(in srgb, var(--ink, #000) 14%, transparent);
-  font-size: 0.86rem;
+  font-size: 0.85rem;
   line-height: 1.45;
 }
 
@@ -983,11 +1005,11 @@ a { color: var(--link); }
   gap: 0.8rem;
   margin-bottom: 1rem;
   padding: 0.8rem 0.95rem;
-  border-radius: 12px;
+  border-radius: var(--radius);
   border-left: 4px solid var(--link);
   background: color-mix(in srgb, var(--link) 8%, transparent);
 }
-.venue-where { margin: 0 0 0.5rem; font-size: 0.86rem; font-weight: 700; color: var(--text); }
+.venue-where { margin: 0 0 0.5rem; font-size: 0.85rem; font-weight: var(--bold); color: var(--text); }
 
 /* ---------- Daily rows ---------- */
 
@@ -1000,7 +1022,7 @@ a { color: var(--link); }
 .day {
   min-width: 0;
   border: 1px solid var(--glass-edge);
-  border-radius: 14px;
+  border-radius: var(--radius);
   background: color-mix(in srgb, var(--text) 3.5%, transparent);
   transition: background-color 160ms ease, border-color 160ms ease;
 }
@@ -1019,7 +1041,7 @@ a { color: var(--link); }
   margin: 0;
   padding: 0.6rem 0.9rem;
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--radius);
   background: none;
   color: inherit;
   font: inherit;
@@ -1032,25 +1054,25 @@ a { color: var(--link); }
 .day .when { grid-area: when; display: grid; min-width: 0; line-height: 1.15; }
 .day .when .name {
   font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 1.08rem;
+  font-weight: var(--bold);
+  font-size: 1rem;
   color: var(--text-strong);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .day .when .name .short { display: none; }
-.day .when .date { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.7rem; font-weight: 800; color: var(--muted); letter-spacing: 0; }
-.day .sky { grid-area: sky; font-size: 1.45rem; line-height: 1; text-align: center; }
+.day .when .date { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.75rem; font-weight: var(--plain); color: var(--muted); letter-spacing: 0; }
+.day .sky { grid-area: sky; font-size: 1.5rem; line-height: 1; text-align: center; }
 .day .day-pill { grid-area: pill; height: 14px; }
 .day .rain {
   grid-area: rain;
   justify-self: end;
   padding: 0.05rem 0.4rem;
-  border-radius: 999px;
+  border-radius: var(--corner);
   background: var(--r, transparent);
-  font-size: 0.8rem;
-  font-weight: 800;
+  font-size: 0.85rem;
+  font-weight: var(--bold);
   white-space: nowrap;
 }
 .day .rain.is-wet { color: var(--ink-dark); }
@@ -1061,17 +1083,17 @@ a { color: var(--link); }
   grid-template-columns: 2.1rem minmax(0, 1fr) 2.1rem;
   align-items: center;
   gap: 0.4rem;
-  font-weight: 800;
+  font-weight: var(--bold);
 }
 .temp-range .lo { color: var(--muted); text-align: right; }
 .temp-range .hi { color: var(--text-strong); }
 .temp-range .track {
   position: relative;
   height: 6px;
-  border-radius: 99px;
+  border-radius: var(--corner);
   background: color-mix(in srgb, var(--text) 12%, transparent);
 }
-.temp-range .track i { position: absolute; top: 0; bottom: 0; border-radius: 99px; }
+.temp-range .track i { position: absolute; top: 0; bottom: 0; border-radius: var(--corner); }
 
 .day .chevron {
   grid-area: chev;
@@ -1091,7 +1113,7 @@ a { color: var(--link); }
   flex-wrap: wrap;
   gap: 0.15rem 1.1rem;
   margin: 0 0 0.7rem;
-  font-size: 0.86rem;
+  font-size: 0.85rem;
   color: var(--muted);
 }
 
@@ -1102,7 +1124,7 @@ a { color: var(--link); }
   flex-wrap: wrap;
   align-items: center;
   gap: 0.35rem 1.2rem;
-  font-size: 0.86rem;
+  font-size: 0.85rem;
   color: var(--muted);
   margin-top: 0.7rem;
 }
@@ -1127,7 +1149,7 @@ a { color: var(--link); }
     padding: 0.6rem 0.75rem;
   }
   .temp-range { grid-template-columns: 1.8rem minmax(0, 1fr) 1.8rem; }
-  .day .rain { font-size: 0.74rem; }
+  .day .rain { font-size: 0.75rem; }
   .day-panel { padding: 0.15rem 0.7rem 0.75rem; }
 }
 
@@ -1137,7 +1159,7 @@ a { color: var(--link); }
   position: relative;
   display: block;
   min-width: 0;
-  border-radius: 999px;
+  border-radius: var(--corner);
   overflow: hidden;
   /* An hour with no forecast shows the track: hatched, not a colour. */
   background:
@@ -1167,12 +1189,12 @@ a { color: var(--link); }
    the map past the edge of its card to keep the shape. */
 .map-card #model-map { width: 100%; height: auto; aspect-ratio: 2.3 / 1; min-height: 280px; }
 /* Only added on touch screens, where one-finger dragging is off; see addMapHint. */
-.map-hint { margin: 0.45rem 0 0; font-size: 0.82rem; color: var(--muted); }
+.map-hint { margin: 0.45rem 0 0; font-size: 0.85rem; color: var(--muted); }
 .leaflet-container { border-radius: var(--radius-small); font: inherit; background: var(--map-bg); }
 .leaflet-container .leaflet-control-attribution {
   background: var(--map-credit-bg);
   color: var(--muted);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
 }
 .leaflet-container .leaflet-control-attribution a { color: var(--link); }
 /* The credits under the map (static/mapcredit.js): Leaflet's attribution
@@ -1184,7 +1206,7 @@ a { color: var(--link); }
   align-items: baseline;
   gap: 0.15rem 0.5rem;
   margin: 0.4rem 0 0;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   line-height: 1.4;
   color: var(--muted);
 }
@@ -1198,7 +1220,7 @@ a { color: var(--link); }
   box-shadow: none;
 }
 .map-credit .leaflet-control-attribution:empty { display: none; }
-.map-credit-label { font-weight: 700; letter-spacing: 0; font-size: 0.74rem; }
+.map-credit-label { font-weight: var(--bold); letter-spacing: 0; font-size: 0.75rem; }
 .map-credit a { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }
 .map-credit a:hover { color: var(--text); }
 .map-credit-more { margin-left: auto; }
@@ -1212,19 +1234,19 @@ a { color: var(--link); }
 /* Cities outside Germany: a dot and a name, like basemap.de's. */
 .fw-city { display: flex; align-items: center; gap: 0.3rem; white-space: nowrap; transform: translate(-3px, -50%); }
 .fw-city i { flex: 0 0 auto; width: 5px; height: 5px; border-radius: 50%; background: var(--map-city, #b8bec7); }
-.fw-city span { font-size: 0.72rem; font-weight: 600; color: var(--map-city, #b8bec7); text-shadow: 0 0 3px var(--map-halo, #000), 0 0 2px var(--map-halo, #000); }
-.fw-city.is-capital span { font-weight: 800; }
+.fw-city span { font-size: 0.75rem; font-weight: var(--bold); color: var(--map-city, #b8bec7); text-shadow: 0 0 3px var(--map-halo, #000), 0 0 2px var(--map-halo, #000); }
+.fw-city.is-capital span { font-weight: var(--bold); }
 
-.radar-controls { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin: 0.65rem 0 0; font-size: 0.88rem; color: var(--muted); }
+.radar-controls { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin: 0.65rem 0 0; font-size: 0.85rem; color: var(--muted); }
 .radar-controls label, .radar-head label { display: flex; align-items: center; gap: 0.4rem; cursor: pointer; }
 /* The time sits beside the title, the lightning switch at the far end. */
 .radar-head { justify-content: flex-start; column-gap: 0.55rem; }
-.radar-head label { margin-left: auto; font-size: 0.88rem; color: var(--muted); }
+.radar-head label { margin-left: auto; font-size: 0.85rem; color: var(--muted); }
 .radar-controls label[hidden], .radar-head label[hidden], .radar-legend[hidden] { display: none; }
 /* OPERA's colours are ours (the rain ramp of the model maps, square-rooted
    from 0.08 to 10 mm/h); DWD's and NOAA's pictures carry their own. */
-.radar-legend { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.82rem; }
-.radar-ramp { display: inline-block; width: 7rem; height: 0.55rem; border-radius: 999px; background: linear-gradient(90deg, rgb(90 170 255), rgb(60 225 255) 35%, rgb(255 214 51) 70%, rgb(241 60 163)); }
+.radar-legend { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.85rem; }
+.radar-ramp { display: inline-block; width: 7rem; height: 0.55rem; border-radius: var(--corner); background: linear-gradient(90deg, rgb(90 170 255), rgb(60 225 255) 35%, rgb(255 214 51) 70%, rgb(241 60 163)); }
 .radar-none, .lightning-note { margin-top: 0.5rem; }
 .lightning-mark { width: 0.75rem; height: 1.05rem; flex: 0 0 auto; fill: #fff; stroke: #5b12d6; stroke-width: 3; stroke-linejoin: round; paint-order: stroke; }
 
@@ -1235,7 +1257,7 @@ a { color: var(--link); }
   margin-top: clamp(2rem, 6vh, 3.5rem);
   padding-top: 1.1rem;
   border-top: 1px solid var(--glass-edge);
-  font-size: 0.78rem;
+  font-size: 0.85rem;
   color: var(--muted);
 }
 .site-footer p { margin: 0.35rem 0; }
@@ -1253,12 +1275,12 @@ a { color: var(--link); }
   align-items: center;
   gap: 0.4rem;
   font-family: var(--font-display);
-  font-size: 0.95rem;
+  font-size: 1rem;
   color: var(--text);
 }
-.footer-name b { color: var(--accent); font-weight: 600; }
+.footer-name b { color: var(--accent); font-weight: var(--bold); }
 .footer-brand p { margin: 0 0 0.35rem; }
-.footer-discord a { display: inline-flex; align-items: center; gap: 0.4em; font-weight: 600; }
+.footer-discord a { display: inline-flex; align-items: center; gap: 0.4em; font-weight: var(--bold); }
 .footer-discord-logo { width: 1.15em; height: 1.15em; flex: none; }
 .footer-links {
   list-style: none;
@@ -1278,7 +1300,7 @@ a { color: var(--link); }
   gap: 0.1rem;
   margin-top: 0.6rem;
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 .site-footer .footer-meta:empty { display: none; }
 /* This forecast's own sources, folded (index.html). */
@@ -1289,11 +1311,11 @@ a { color: var(--link); }
   margin-top: 0.3rem;
   padding-top: 0.7rem;
   text-align: center;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   opacity: 0.8;
 }
-.docs .site-footer { text-align: center; }
-.docs .footer-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem 1.3rem; margin: 0.8rem 0; }
+/* The API pages wear the same foot as every page since 2026-12-21 (no
+   centred row of their own). */
 
 @media (max-width: 640px) {
   .footer-grid { grid-template-columns: 1fr; gap: 0.8rem; }
@@ -1315,7 +1337,7 @@ a { color: var(--link); }
   margin-top: 0;
   margin-bottom: 1rem;
   padding: 0.7rem 0.95rem;
-  font-size: 0.9rem;
+  font-size: 0.85rem;
   border-radius: var(--radius);
   border: 1px solid var(--notice);
   background: color-mix(in srgb, var(--notice) 14%, var(--card-solid));
@@ -1331,7 +1353,7 @@ a { color: var(--link); }
 .lang-switch, .unit-switch span[role="group"] {
   display: inline-flex;
   border: 1px solid var(--glass-edge);
-  border-radius: 999px;
+  border-radius: var(--corner);
   overflow: hidden;
   background: color-mix(in srgb, var(--surface-2) 60%, transparent);
 }
@@ -1341,8 +1363,8 @@ a { color: var(--link); }
   background: none;
   color: var(--muted);
   font: inherit;
-  font-size: 0.8rem;
-  font-weight: 800;
+  font-size: 0.85rem;
+  font-weight: var(--plain);
   padding: 0.32rem 0.75rem;
   cursor: pointer;
 }
@@ -1368,65 +1390,9 @@ a { color: var(--link); }
 }
 /* A label and its buttons are one thing and wrap as one. */
 .unit-switch .pair { display: inline-flex; align-items: center; gap: 0.45rem; }
-.unit-switch .k { color: var(--muted); font-size: 0.82rem; font-weight: 700; }
+.unit-switch .k { color: var(--muted); font-size: 0.85rem; font-weight: var(--plain); }
 
 /* ---------- Allergy picker (model maps page) ---------- */
-
-/* One pill rather than a label beside a menu. The emoji says what the word
-   "Allergy" used to, and the species stays on show so the control answers
-   "which one is on" without being opened. */
-.allergy-switch {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  min-height: 2rem;
-  padding: 0 0.55rem 0 0.6rem;
-  border: 1px solid var(--glass-edge);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--surface-2) 60%, transparent);
-  cursor: pointer;
-}
-.allergy-switch:hover { border-color: var(--muted); }
-.allergy-switch:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
-.allergy-switch .icon { font-size: 0.95rem; line-height: 1; }
-/* The pill is only as wide as the species on show: the text is drawn by a span
-   of our own and the select is laid over the whole pill, invisible -- it is
-   the only part of a <select> that opens the menu in Chromium. */
-.allergy-switch .field { display: inline-block; }
-.allergy-switch .sizer {
-  display: block;
-  white-space: pre;
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: var(--text);
-  padding: 0.25rem 0;
-}
-.allergy-switch select {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  border: 0;
-  padding: 0;
-  background: none;
-  font: inherit;
-  font-size: 0.82rem;
-  opacity: 0;
-  cursor: pointer;
-  -webkit-appearance: none;
-  appearance: none;
-}
-.allergy-switch::after {
-  content: '▾';
-  font-size: 0.7rem;
-  line-height: 1;
-  color: var(--muted);
-}
-/* The menu itself is drawn by the browser; its options need telling too. */
-.allergy-switch option { background: var(--card-solid); color: var(--text); }
 
 /* ---------- ICON model card ---------- */
 
@@ -1437,45 +1403,45 @@ a { color: var(--link); }
   background: color-mix(in srgb, var(--surface-2) 60%, transparent);
   color: var(--muted);
   font: inherit;
-  font-size: 0.86rem;
-  font-weight: 700;
+  font-size: 0.85rem;
+  font-weight: var(--plain);
   padding: 0.35rem 0.85rem;
-  border-radius: 999px;
+  border-radius: var(--corner);
   cursor: pointer;
 }
 .model-tabs button:hover { color: var(--text); }
 .model-tabs button.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 
 /* Which model and the contour lines (2026-11-25): one quiet row under the tabs. */
-.map-switches { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin: -0.2rem 0 0.7rem; font-size: 0.86rem; color: var(--muted); }
+.map-switches { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin: -0.2rem 0 0.7rem; font-size: 0.85rem; color: var(--muted); }
 .map-switches label { display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; }
 .map-switches select {
   font: inherit;
   color: var(--text);
   background: color-mix(in srgb, var(--surface-2) 60%, transparent);
   border: 1px solid var(--glass-edge);
-  border-radius: 999px;
+  border-radius: var(--corner);
   padding: 0.25rem 0.7rem;
   max-width: 100%;
 }
 .map-switches select option { background: var(--card-solid); color: var(--text); }
-.map-switches .k { font-weight: 700; }
+.map-switches .k { font-weight: var(--bold); }
 
 /* The picker (mappick.js), since 2026-12-04 a column left of the map: the
    models as short names in a grid, the parameters in groups under it. What
    the current choice lacks is faded (is-other, still a button), what this
    page cannot show at all is greyed out and disabled (is-off). On a narrow
    screen the column sits above the map and the parameters wrap as chips. */
-.model-tabs.mp-side { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 0.75rem; margin-bottom: 0.6rem; font-size: 0.8rem; min-width: 0; }
+.model-tabs.mp-side { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 0.75rem; margin-bottom: 0.6rem; font-size: 0.85rem; min-width: 0; }
 .mp-block { min-width: 0; }
 .mp-head {
   margin: 0 0 0.3rem; padding-bottom: 0.15rem; border-bottom: 1px solid var(--glass-edge);
-  font-size: 0.74rem; font-weight: 800; letter-spacing: 0; color: var(--muted);
+  font-size: 0.75rem; font-weight: var(--plain); letter-spacing: 0; color: var(--muted);
 }
 .mp-models { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.3rem, 1fr)); gap: 0.25rem; }
 .mp .mp-model {
-  font: inherit; font-size: 0.74rem; font-weight: 800; letter-spacing: 0.01em; line-height: 1.2;
-  padding: 0.3rem 0.25rem; border-radius: 5px; cursor: pointer; text-align: center;
+  font: inherit; font-size: 0.75rem; font-weight: var(--bold); letter-spacing: 0.01em; line-height: 1.2;
+  padding: 0.3rem 0.25rem; border-radius: var(--radius-small); cursor: pointer; text-align: center;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   color: var(--text); background: color-mix(in srgb, var(--surface-2) 70%, transparent);
   border: 1px solid var(--glass-edge);
@@ -1486,18 +1452,18 @@ a { color: var(--link); }
    name is a quiet label over its list; space, not a line, sets groups apart. */
 .mp-sec { min-width: 0; }
 .mp-sec + .mp-sec { margin-top: 0.35rem; }
-.mp .mp-sec-name { margin: 0.2rem 0 0.1rem; font-size: 0.74rem; font-weight: 700; color: var(--muted); }
+.mp .mp-sec-name { margin: 0.2rem 0 0.1rem; font-size: 0.75rem; font-weight: var(--plain); color: var(--muted); }
 .mp-sec-body { padding: 0 0 0.2rem; }
 /* The model on show, written out in full under the grid of short names. */
-.mp .mp-chosen { margin: 0.3rem 0 0; font-size: 0.74rem; font-weight: 600; color: var(--accent); }
+.mp .mp-chosen { margin: 0.3rem 0 0; font-size: 0.75rem; font-weight: var(--bold); color: var(--accent); }
 .mp-list { display: flex; flex-direction: column; }
 .mp .mp-item {
-  display: block; width: 100%; font: inherit; font-size: 0.8rem; line-height: 1.3; text-align: left;
+  display: block; width: 100%; font: inherit; font-size: 0.85rem; line-height: 1.3; text-align: left;
   color: var(--text); background: none; border: 0; border-radius: 4px;
-  padding: 0.16rem 0.4rem; cursor: pointer; font-weight: 500;
+  padding: 0.16rem 0.4rem; cursor: pointer; font-weight: var(--plain);
 }
 .mp .mp-item:hover, .mp .mp-item:focus-visible { background: color-mix(in srgb, var(--accent) 16%, transparent); outline: none; }
-.mp .mp-item.active { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.mp .mp-item.active { background: var(--accent); color: var(--accent-ink); font-weight: var(--bold); }
 .mp .is-other { opacity: 0.55; }
 .mp .is-other:hover, .mp .is-other:focus-visible { opacity: 1; }
 .mp .is-off, .mp .is-off:hover {
@@ -1505,7 +1471,7 @@ a { color: var(--link); }
   border-color: transparent; border-style: dashed;
 }
 .mp .mp-model.is-off { border: 1px dashed var(--glass-edge); }
-.mp .map-switches.mp-extra { display: flex; margin: 0; font-size: 0.76rem; }
+.mp .map-switches.mp-extra { display: flex; margin: 0; font-size: 0.75rem; }
 .mp .map-switches.mp-extra input { margin: 0; }
 /* Map, legend, hours, then the sources (2026-12-04): the key right under
    the map and no wider than can be read at a glance, the hours beside it
@@ -1519,10 +1485,10 @@ a { color: var(--link); }
 .map-card.mp-has-side > .map-credit { order: 9; }
 .map-card.mp-has-side > .card-head, .map-card.mp-has-side > .mp-side { order: 0; }
 .map-card.mp-has-side .model-legend, .map-card.mp-has-side .dm-legend {
-  width: 100%; max-width: 36rem; margin-top: 0.45rem; gap: 0.45rem; font-size: 0.78rem;
+  width: 100%; max-width: 36rem; margin-top: 0.45rem; gap: 0.45rem; font-size: 0.85rem;
 }
-.map-card.mp-has-side .model-legend .name { flex-basis: 6rem; font-size: 0.74rem; }
-.map-card.mp-has-side .model-legend .note, .map-card.mp-has-side .dm-legend .note { font-size: 0.74rem; color: var(--muted); }
+.map-card.mp-has-side .model-legend .name { flex-basis: 6rem; font-size: 0.75rem; }
+.map-card.mp-has-side .model-legend .note, .map-card.mp-has-side .dm-legend .note { font-size: 0.75rem; color: var(--muted); }
 .map-card .map-credit.is-foot { margin-top: 0.8rem; padding-top: 0.45rem; border-top: 1px solid var(--glass-edge); }
 @media (min-width: 900px) {
   .map-card.mp-has-side {
@@ -1534,9 +1500,9 @@ a { color: var(--link); }
   .map-card.mp-has-side > .model-step { grid-column: 3; margin-top: 0.45rem; }
   /* Packed for a mouse; a phone keeps buttons a finger can hit. */
   .map-card.mp-has-side .model-step .hours { grid-template-columns: repeat(auto-fill, minmax(1.75rem, max-content)); gap: 2px; }
-  .map-card.mp-has-side .model-step .hours button { font-size: 0.68rem; line-height: 1.2; padding: 0.12rem 0.1rem; border-radius: 3px; }
-  .map-card.mp-has-side .model-step .play { width: 1.7rem; height: 1.7rem; font-size: 0.74rem; }
-  .map-card.mp-has-side .model-step .speed { min-width: 1.7rem; height: 1.7rem; font-size: 0.68rem; padding: 0 0.2rem; }
+  .map-card.mp-has-side .model-step .hours button { font-size: 0.75rem; line-height: 1.2; padding: 0.12rem 0.1rem; border-radius: 3px; }
+  .map-card.mp-has-side .model-step .play { width: 1.7rem; height: 1.7rem; font-size: 0.75rem; }
+  .map-card.mp-has-side .model-step .speed { min-width: 1.7rem; height: 1.7rem; font-size: 0.75rem; padding: 0 0.2rem; }
   .map-card.mp-has-side > .card-head { grid-column: 1 / -1; grid-row: 1; }
   .map-card.mp-has-side > .mp-side { grid-column: 1; grid-row: 2 / span 6; margin: 0; }
   .map-card.mp-has-side.is-full { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto auto auto; }
@@ -1547,11 +1513,11 @@ a { color: var(--link); }
 @media (max-width: 899.98px) {
   .model-tabs.mp-side { gap: 0.5rem; }
   .mp-list { flex-direction: row; flex-wrap: wrap; gap: 0.2rem; }
-  .mp .mp-item { width: auto; border: 1px solid var(--glass-edge); border-radius: 999px; padding: 0.14rem 0.55rem; font-size: 0.76rem; }
+  .mp .mp-item { width: auto; border: 1px solid var(--glass-edge); border-radius: var(--corner); padding: 0.14rem 0.55rem; font-size: 0.75rem; }
   .mp .mp-item.is-off { border-style: dashed; }
   .mp .mp-item.active { border-color: var(--accent); }
 }
-.model-figure .model-status { margin-top: 0.3rem; font-size: 0.78rem; }
+.model-figure .model-status { margin-top: 0.3rem; font-size: 0.85rem; }
 .map-card .model-step { margin-top: 0.4rem; }
 .map-card .model-legend { margin-top: 0.4rem; }
 
@@ -1586,14 +1552,14 @@ a { color: var(--link); }
 .map-card.is-full .model-step { flex: 0 0 auto; }
 .map-card.is-full .model-step .hours { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
 .map-card.is-full .model-step .hours button { flex: 0 0 2.55rem; }
-.map-card.is-full .model-legend { flex: 0 0 auto; margin-top: 0.3rem; gap: 0.25rem; font-size: 0.76rem; }
+.map-card.is-full .model-legend { flex: 0 0 auto; margin-top: 0.3rem; gap: 0.25rem; font-size: 0.75rem; }
 .map-card.is-full .model-legend .note,
 .map-card.is-full .model-legend p { display: none; }
 :root.fw-map-full, :root.fw-map-full body { overflow: hidden; }
 
 /* The map's own corner buttons and the value under the pointer. */
 .fw-full-btn {
-  width: 34px; height: 34px; border-radius: 8px; cursor: pointer;
+  width: 34px; height: 34px; border-radius: var(--radius-small); cursor: pointer;
   font-size: 18px; line-height: 1; color: #1b1f2a;
   background: rgba(255, 255, 255, 0.92); border: 1px solid rgba(0, 0, 0, 0.25);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
@@ -1604,11 +1570,11 @@ a { color: var(--link); }
   position: absolute; left: 0; top: 0; z-index: 1000; pointer-events: none;
   display: grid; gap: 0.05rem; max-width: 18rem;
   font: 0.8rem/1.25 var(--font-body); color: #1b1f2a; font-variant-numeric: tabular-nums;
-  background: rgba(255, 255, 255, 0.94); border-radius: 6px; padding: 0.25rem 0.5rem;
+  background: rgba(255, 255, 255, 0.94); border-radius: var(--radius-small); padding: 0.25rem 0.5rem;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); white-space: nowrap;
 }
-.fw-tip b { font-weight: 800; font-size: 0.86rem; }
-.fw-tip small { font-size: 0.7rem; color: #4a5060; }
+.fw-tip b { font-weight: var(--bold); font-size: 0.85rem; }
+.fw-tip small { font-size: 0.75rem; color: #4a5060; }
 /* The site's name in the corner of every weather map. */
 .leaflet-control.fw-watermark {
   display: inline-flex; align-items: center; gap: 0.3rem; margin: 0 0 6px 8px;
@@ -1617,7 +1583,7 @@ a { color: var(--link); }
   pointer-events: none; user-select: none;
 }
 .fw-watermark img { width: 18px; height: 18px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7)); }
-.fw-watermark b { color: #8fc4ff; font-weight: 800; }
+.fw-watermark b { color: #8fc4ff; font-weight: var(--bold); }
 .fw-field-canvas { pointer-events: none; }
 /* A phone: the map a little taller than wide. */
 @media (max-width: 640px) {
@@ -1626,7 +1592,7 @@ a { color: var(--link); }
 
 .model-figure { position: relative; }
 
-.model-status { margin: 0.5rem 0 0; font-size: 0.86rem; color: var(--muted); }
+.model-status { margin: 0.5rem 0 0; font-size: 0.85rem; color: var(--muted); }
 
 /* ---------- Model: forecast hours ---------- */
 
@@ -1647,10 +1613,10 @@ a { color: var(--link); }
   background: color-mix(in srgb, var(--surface-2) 50%, transparent);
   color: var(--muted);
   font: inherit;
-  font-size: 0.76rem;
-  font-weight: 700;
+  font-size: 0.75rem;
+  font-weight: var(--plain);
   padding: 0.24rem 0.1rem;
-  border-radius: 6px;
+  border-radius: var(--radius-small);
   cursor: pointer;
   text-align: center;
 }
@@ -1669,7 +1635,7 @@ a { color: var(--link); }
   border-radius: 50%;
   background: color-mix(in srgb, var(--surface-2) 60%, transparent);
   color: var(--text);
-  font-size: 0.9rem;
+  font-size: 0.85rem;
   line-height: 1;
   cursor: pointer;
 }
@@ -1687,12 +1653,12 @@ a { color: var(--link); }
   height: 2.1rem;
   padding: 0 0.35rem;
   border: 1px solid var(--glass-edge);
-  border-radius: 999px;
+  border-radius: var(--corner);
   background: color-mix(in srgb, var(--surface-2) 60%, transparent);
   color: var(--text);
   font: inherit;
-  font-size: 0.76rem;
-  font-weight: 700;
+  font-size: 0.75rem;
+  font-weight: var(--bold);
   cursor: pointer;
 }
 .model-step .speed:hover { border-color: var(--accent); }
@@ -1703,9 +1669,9 @@ a { color: var(--link); }
 
 /* ---------- Model: the key ---------- */
 
-.model-legend { margin: 0.9rem 0 0; font-size: 0.84rem; color: var(--text); display: grid; gap: 0.7rem; }
+.model-legend { margin: 0.9rem 0 0; font-size: 0.85rem; color: var(--text); display: grid; gap: 0.7rem; }
 .model-legend .row { display: flex; align-items: flex-start; gap: 0.6rem; }
-.model-legend .name { flex: 0 0 7rem; padding-top: 1px; color: var(--muted); font-size: 0.8rem; font-weight: 700; }
+.model-legend .name { flex: 0 0 7rem; padding-top: 1px; color: var(--muted); font-size: 0.85rem; font-weight: var(--plain); }
 .model-legend .bar { flex: 1; min-width: 0; }
 
 /* The field is drawn in steps, so the key is too: one block per band, over the
@@ -1728,7 +1694,7 @@ a { color: var(--link); }
 .model-legend .marks span {
   position: absolute;
   transform: translateX(-50%);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   white-space: nowrap;
   color: var(--muted);
 }
@@ -1739,7 +1705,7 @@ a { color: var(--link); }
 .model-legend .marks.cells { display: flex; }
 .model-legend .marks.cells span { position: static; flex: 1; transform: none; text-align: center; }
 
-.model-legend .note { color: var(--muted); font-size: 0.8rem; }
+.model-legend .note { color: var(--muted); font-size: 0.85rem; }
 .model-legend .note .arrow { color: var(--text); }
 
 /* ---------- conditions behind one bar, opened by clicking it ---------- */
@@ -1747,7 +1713,7 @@ a { color: var(--link); }
 .hour-detail {
   margin-top: 0.8rem;
   padding: 0.75rem 0.9rem;
-  border-radius: 12px;
+  border-radius: var(--radius);
   border-left: 4px solid var(--c, var(--accent));
   background: color-mix(in srgb, #000 20%, transparent);
 }
@@ -1759,22 +1725,22 @@ a { color: var(--link); }
   gap: 0.3rem 0.7rem;
   margin-bottom: 0.65rem;
 }
-.hour-detail .when { font-weight: 800; }
-.hour-detail .icon { font-size: 1.25rem; line-height: 1; }
-.hour-detail .cond { font-size: 0.9rem; opacity: 0.85; }
+.hour-detail .when { font-weight: var(--bold); }
+.hour-detail .icon { font-size: 1.2rem; line-height: 1; }
+.hour-detail .cond { font-size: 0.85rem; opacity: 0.85; }
 .hour-detail .score {
   margin-left: auto;
   display: inline-flex;
   align-items: baseline;
   gap: 0.35rem;
   padding: 0.15rem 0.65rem;
-  border-radius: 999px;
+  border-radius: var(--corner);
   font-size: 0.85rem;
-  font-weight: 700;
+  font-weight: var(--bold);
   background: var(--c);
   color: var(--c-ink);
 }
-.hour-detail .score b { font-weight: 900; }
+.hour-detail .score b { font-weight: var(--bold); }
 .hour-detail .close {
   border: 0;
   padding: 0 0.15rem;
@@ -1789,9 +1755,9 @@ a { color: var(--link); }
 .hour-detail .close:hover { opacity: 1; }
 
 .hour-detail .now { grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: 0.55rem 1rem; }
-.hour-detail .now .item .v { font-size: 1.05rem; }
+.hour-detail .now .item .v { font-size: 1rem; }
 
-.hour-detail .past-note { margin: 0.55rem 0 0; font-size: 0.8rem; opacity: 0.75; }
+.hour-detail .past-note { margin: 0.55rem 0 0; font-size: 0.85rem; opacity: 0.75; }
 
 /* A day card's panel carries its own breakdown of the hour -- the index panel
    is several screens up. Nothing here is tinted with the score, so the track
@@ -1812,7 +1778,7 @@ a { color: var(--link); }
   top: -1.35rem;
   left: 50%;
   transform: translateX(-50%);
-  font-size: 0.88rem;
+  font-size: 0.85rem;
   line-height: 1;
   pointer-events: none;
   filter: saturate(1.15);
@@ -1821,7 +1787,7 @@ a { color: var(--link); }
 /* ---------- easter egg ---------- */
 
 .egg-card { display: grid; justify-items: center; gap: 0.5rem; }
-.egg-card video { max-width: 100%; max-height: 340px; border-radius: 10px; }
+.egg-card video { max-width: 100%; max-height: 340px; border-radius: var(--radius-small); }
 
 /* ---------- warnings marked on the index bars ---------- */
 
@@ -1853,9 +1819,9 @@ a { color: var(--link); }
   line-height: 1.25rem;
   text-align: left;
   text-overflow: ellipsis;
-  border-radius: 5px;
-  font-size: 0.7rem;
-  font-weight: 800;
+  border-radius: var(--radius-small);
+  font-size: 0.75rem;
+  font-weight: var(--bold);
   white-space: nowrap;
   overflow: hidden;
   padding: 0 0.35rem;
@@ -1872,8 +1838,8 @@ a { color: var(--link); }
   top: 0;
   height: 100%;
   line-height: var(--warn-row-h);
-  font-size: 0.7rem;
-  font-weight: 800;
+  font-size: 0.75rem;
+  font-weight: var(--bold);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1929,10 +1895,10 @@ a { color: var(--link); }
   right: 0.5rem;
   bottom: 0.4rem;
   padding: 0.05rem 0.45rem;
-  border-radius: 6px;
+  border-radius: var(--radius-small);
   background: rgb(0 0 0 / 55%);
   color: #fff;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
 }
 @media (max-width: 640px) { .ev-cover { aspect-ratio: 16 / 7; } }
 
@@ -1998,19 +1964,19 @@ a { color: var(--link); }
   right: 0.9rem;
   bottom: 0.7rem;
   padding: 0.1rem 0.5rem;
-  border-radius: 999px;
+  border-radius: var(--corner);
   background: var(--surface-2);
   color: var(--muted);
-  font-size: 0.78rem;
-  font-weight: 700;
+  font-size: 0.85rem;
+  font-weight: var(--plain);
 }
 .warnings-summary .detail { margin-top: 0.6rem; display: grid; gap: 0.6rem; }
 
-.warning .info-note { margin-top: 0.15rem; font-weight: 700; color: var(--info); }
+.warning .info-note { margin-top: 0.15rem; font-weight: var(--bold); color: var(--info); }
 
 /* An advance notice: dashed outline, hatched badge. */
 .warning.is-advance { border-style: dashed; border-color: color-mix(in srgb, #e53935 55%, var(--glass-edge)); }
-.warning .advance-note { font-weight: 800; color: #ff6b66; }
+.warning .advance-note { font-weight: var(--bold); color: #ff6b66; }
 
 /* No room beside both the number and the mascot ("Ausgezeichnet" is long):
    the words go under the number, below the mascot, and use the full width. */
@@ -2024,7 +1990,7 @@ a { color: var(--link); }
 
 @media (max-width: 480px) {
   .fsi-score .value { font-size: 3.4rem; }
-  .fsi-label { font-size: 1.4rem; }
+  .fsi-label { font-size: 1.5rem; }
   .subscores li { grid-template-columns: 6.2rem 1fr 2rem; }
   .card { padding: 1rem 1rem; }
   .day .temps { margin-left: 0; }
@@ -2039,21 +2005,21 @@ a { color: var(--link); }
 
 .docs-main .card { padding: 1.35rem 1.5rem; }
 
-.docs-main .card h2 { font-size: 1.4rem; margin: 0 0 0.7rem; }
+.docs-main .card h2 { font-size: 1.5rem; margin: 0 0 0.7rem; }
 .docs-main .card h3 {
   font-family: var(--font-display);
-  font-size: 1.08rem;
-  font-weight: 600;
+  font-size: 1rem;
+  font-weight: var(--bold);
   margin: 1.4rem 0 0.4rem;
   color: var(--accent);
 }
 .docs-main p { margin: 0.6rem 0; }
 
-.docs-toc { display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; font-size: 0.9rem; font-weight: 800; }
+.docs-toc { display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; font-size: 0.85rem; font-weight: var(--bold); }
 
 /* Overview | Widget | Reference: one header on all three API pages. */
 .docs-tabs { margin-top: 1rem; }
-.docs-tabs > a { font-size: 0.92rem; padding: 0.42rem 1.1rem; }
+.docs-tabs > a { font-size: 0.85rem; padding: 0.42rem 1.1rem; }
 
 .docs-list { margin: 0.5rem 0; padding-left: 1.2rem; display: grid; gap: 0.4rem; }
 
@@ -2071,7 +2037,7 @@ a { color: var(--link); }
 .docs-main pre {
   background: var(--inset);
   border: 1px solid var(--glass-edge);
-  border-radius: 8px;
+  border-radius: var(--radius-small);
   padding: 0.8rem 0.9rem;
   overflow-x: auto;
   font-size: 0.85rem;
@@ -2084,7 +2050,7 @@ a { color: var(--link); }
 
 .table-scroll { overflow-x: auto; margin: 0.6rem 0; }
 
-.docs-table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+.docs-table { border-collapse: collapse; width: 100%; font-size: 0.85rem; }
 .docs-table th, .docs-table td {
   text-align: left;
   padding: 0.5rem 0.7rem;
@@ -2092,7 +2058,7 @@ a { color: var(--link); }
   vertical-align: top;
 }
 .docs-table th {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   letter-spacing: 0;
   color: var(--muted);
   white-space: nowrap;
@@ -2105,7 +2071,7 @@ a { color: var(--link); }
   background: color-mix(in srgb, var(--link) 7%, transparent);
   border-radius: 0 8px 8px 0;
   padding: 0.6rem 0.85rem;
-  font-size: 0.9rem;
+  font-size: 0.85rem;
 }
 
 /* The storage table's last column is a sentence, not a value, so it may wrap. */
@@ -2125,13 +2091,13 @@ a { color: var(--link); }
 }
 .builder legend {
   padding: 0 0.35rem;
-  font-size: 0.72rem;
-  font-weight: 800;
+  font-size: 0.75rem;
+  font-weight: var(--bold);
   letter-spacing: 0;
   color: var(--eyebrow);
 }
 .builder .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.6rem 0.8rem; margin-top: 0.55rem; }
-.builder label { display: grid; gap: 0.25rem; font-size: 0.8rem; font-weight: 700; color: var(--muted); }
+.builder label { display: grid; gap: 0.25rem; font-size: 0.85rem; font-weight: var(--plain); color: var(--muted); }
 .builder label.check { display: flex; align-items: center; gap: 0.45rem; margin-top: 0.5rem; color: var(--text); }
 .builder input[type='text'],
 .builder input[type='number'],
@@ -2141,11 +2107,11 @@ a { color: var(--link); }
   min-width: 0;
   padding: 0.42rem 0.55rem;
   border: 1px solid var(--glass-edge);
-  border-radius: 8px;
+  border-radius: var(--radius-small);
   background: var(--inset);
   color: var(--text-strong);
   font: inherit;
-  font-size: 0.88rem;
+  font-size: 0.85rem;
 }
 .builder input:disabled, .builder select:disabled { opacity: 0.45; }
 .builder-note { margin: 0.4rem 0 0; font-size: 0.85rem; color: var(--muted); }
@@ -2157,7 +2123,7 @@ a { color: var(--link); }
 #try-crystal { margin-top: 0.45rem; }
 #radius-out { display: inline-block; min-width: 2ch; font-variant-numeric: tabular-nums; color: var(--muted); }
 .colour-pick .check { margin-top: 0; }
-.colour-pick small { font-size: 0.78rem; color: var(--muted); line-height: 1.35; }
+.colour-pick small { font-size: 0.85rem; color: var(--muted); line-height: 1.35; }
 .colour-row { display: flex; gap: 0.5rem; align-items: center; }
 .colour-row input[type='color'] {
   flex: none;
@@ -2178,10 +2144,10 @@ a { color: var(--link); }
   background: color-mix(in srgb, var(--surface-2) 60%, transparent);
   color: var(--muted);
   font: inherit;
-  font-size: 0.84rem;
-  font-weight: 700;
+  font-size: 0.85rem;
+  font-weight: var(--plain);
   padding: 0.32rem 0.8rem;
-  border-radius: 999px;
+  border-radius: var(--corner);
   cursor: pointer;
 }
 .presets button:hover, .copy:hover { color: var(--text); }
@@ -2197,7 +2163,7 @@ a { color: var(--link); }
   align-items: start;
   margin-top: 1rem;
 }
-.builder-stage { position: sticky; top: 4.6rem; min-width: 0; }
+.builder-stage { position: sticky; top: calc(var(--topbar-h, 4.6rem) + 0.75rem); min-width: 0; }
 .builder-side { min-width: 0; }
 .builder-side .builder { margin-top: 0; }
 .preview {
@@ -2230,7 +2196,7 @@ a { color: var(--link); }
   height: 2.8rem;
   max-height: 70%;
   transform: translateY(-50%);
-  border-radius: 999px;
+  border-radius: var(--corner);
   background: var(--muted);
   cursor: ew-resize;
 }
@@ -2246,10 +2212,10 @@ a { color: var(--link); }
 .grip-e:hover, .preview-box.is-dragging .grip-e { background-color: var(--accent); }
 .preview-box.is-dragging .grip-se { background:
     linear-gradient(135deg, transparent 45%, var(--accent) 45% 55%, transparent 55% 65%, var(--accent) 65% 75%, transparent 75%); }
-.preview-hint { margin: 0.5rem 0 0; font-size: 0.8rem; color: var(--muted); }
+.preview-hint { margin: 0.5rem 0 0; font-size: 0.85rem; color: var(--muted); }
 .preview-hint b { color: var(--text-strong); font-variant-numeric: tabular-nums; }
 .snippets h3 { margin-top: 0 !important; }
-.snippets h3 + p { margin-top: 0.2rem; font-size: 0.86rem; }
+.snippets h3 + p { margin-top: 0.2rem; font-size: 0.85rem; }
 .snippets pre { margin: 0.4rem 0 0.4rem; white-space: pre-wrap; word-break: break-all; }
 .snippets pre code { white-space: pre-wrap !important; }
 .copy { margin-bottom: 1.2rem; }
@@ -2272,12 +2238,12 @@ a { color: var(--link); }
   gap: 0.3rem;
   padding: 0.38rem 0.75rem;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--corner);
   background: none;
   color: var(--muted);
   font: inherit;
-  font-weight: 700;
-  font-size: 0.88rem;
+  font-weight: var(--plain);
+  font-size: 0.85rem;
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
@@ -2297,12 +2263,9 @@ a { color: var(--link); }
 }
 .nav-top[aria-expanded='true'] .nav-caret { transform: translateY(1px) rotate(225deg); }
 .nav-menu { position: relative; }
-.nav-menu.is-staff > .nav-top { color: var(--notice); }
-/* Climate (static/climate.css, 2026-11-28): orange wherever it is linked. */
-.nav-top.is-climate, .nav-item.is-climate, .ev-tabs a.is-climate { color: #fb923c; }
-.nav-top.is-climate.active { box-shadow: inset 0 -2px 0 #f97316; }
-.nav-top.is-climate:hover, .ev-tabs a.is-climate:hover { color: #fdba74; }
-:root[data-theme='light'] .nav-top.is-climate, :root[data-theme='light'] .nav-item.is-climate, :root[data-theme='light'] .ev-tabs a.is-climate { color: #c2410c; }
+/* Staff and Climate are links like the others (2026-12-21): Staff's yellow
+   and Climate's orange were the index's "Fair" and "Poor" (theme.css,
+   colour roles). */
 .nav-panel {
   position: absolute;
   top: calc(100% + 0.45rem);
@@ -2312,7 +2275,7 @@ a { color: var(--link); }
   max-height: min(70vh, 32rem);
   overflow-y: auto;
   padding: 0.4rem;
-  border-radius: 14px;
+  border-radius: var(--radius);
   border: 1px solid var(--glass-edge);
   background: var(--card);
   box-shadow: 0 16px 40px rgb(0 0 0 / 28%);
@@ -2326,40 +2289,39 @@ a { color: var(--link); }
   align-items: center;
   gap: 0.5rem;
   padding: 0.5rem 0.65rem;
-  border-radius: 9px;
+  border-radius: var(--radius-small);
   color: var(--text);
   text-decoration: none;
-  font-size: 0.9rem;
-  font-weight: 600;
+  font-size: 0.85rem;
+  font-weight: var(--bold);
 }
 .nav-item .nav-name { grid-column: 2; }
 .nav-item .nav-live { grid-column: 1; }
 .nav-item:hover, .nav-item:focus-visible { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--text-strong); outline: none; }
-.nav-item.is-strong { font-weight: 800; color: var(--text-strong); }
+.nav-item.is-strong { font-weight: var(--bold); color: var(--text-strong); }
 .nav-item.active { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--text-strong); }
-.nav-item.is-note { margin: 0.2rem 0.65rem 0.1rem; padding: 0; font-size: 0.75rem; font-weight: 600; color: var(--muted); display: block; }
+.nav-item.is-note { margin: 0.2rem 0.65rem 0.1rem; padding: 0; font-size: 0.75rem; font-weight: var(--plain); color: var(--muted); display: block; }
 .nav-sub {
   margin: 0.55rem 0.65rem 0.15rem;
   padding-top: 0.45rem;
   border-top: 1px solid var(--glass-edge);
-  font-size: 0.68rem;
-  font-weight: 800;
+  font-size: 0.75rem;
+  font-weight: var(--plain);
   letter-spacing: 0;
   color: var(--muted);
 }
-.nav-note { grid-column: 3; font-size: 0.76rem; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.nav-note { grid-column: 3; font-size: 0.75rem; font-weight: var(--plain); color: var(--muted); white-space: nowrap; }
 .nav-live { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: #e03131; box-shadow: 0 0 0 3px rgb(224 49 49 / 22%); }
 .nav-group { display: grid; gap: 0.1rem; align-content: start; }
 .nav-group[hidden] { display: none; }
 .nav-group-head {
   margin: 0.2rem 0.65rem 0.25rem;
-  font-size: 0.7rem;
-  font-weight: 800;
+  font-size: 0.75rem;
+  font-weight: var(--plain);
   letter-spacing: 0;
   color: var(--muted);
 }
-.nav-group.is-staff .nav-group-head { color: var(--notice); }
-.nav-item.is-lone { font-weight: 800; }
+.nav-item.is-lone { font-weight: var(--bold); }
 
 /* The phone: a menu button, the entries in a side panel. */
 .nav-burger, .nav-close {
@@ -2369,7 +2331,7 @@ a { color: var(--link); }
   height: 2.3rem;
   padding: 0;
   border: 1px solid var(--glass-edge);
-  border-radius: 10px;
+  border-radius: var(--radius-small);
   background: var(--surface-2);
   color: var(--text-strong);
   cursor: pointer;
@@ -2409,13 +2371,11 @@ a { color: var(--link); }
 @keyframes nav-in-left { from { transform: translateX(-100%); } }
 @media (prefers-reduced-motion: reduce) { .nav-drawer, .nav-shade { animation: none; } }
 
-/* Below the width where the entries fit on one line: the menu button only. */
+/* Below the width where the entries fit on one line: the menu button only,
+   first, on the side its panel opens from (2026-11-30). The grid is in the
+   "Top bar" part near the top of this file. */
 @media (max-width: 1099px) {
-  .has-unified-nav .topbar .nav-unified { display: none; }
-  .has-unified-nav .nav-burger { display: grid; }
-  /* The menu button first, on the side its panel opens from (2026-11-30). */
-  .has-unified-nav .topbar-inner { grid-template-columns: auto auto 1fr; grid-template-areas: 'menu brand lang'; }
-  .has-unified-nav .topbar-inner > .nav-burger { grid-area: menu; }
+  .topbar .nav-burger { display: grid; }
 }
 
 /* The language (nav.js, langDrop): a plain button like the menu's, the
@@ -2433,7 +2393,7 @@ a { color: var(--link); }
   min-width: 100%;
   padding: 0;
   border: 1px solid var(--glass-edge);
-  border-radius: 10px;
+  border-radius: var(--radius-small);
   background: var(--surface-2);
   box-shadow: none;
   overflow: hidden;
@@ -2466,7 +2426,7 @@ a { color: var(--link); }
 }
 .lang-drop.is-open #lang-switch {
   padding: 0.25rem;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--backdrop-base);
   box-shadow: 0 10px 28px rgb(0 0 0 / 28%);
 }
@@ -2476,13 +2436,13 @@ a { color: var(--link); }
   gap: 0.55rem;
   height: 2.4rem;
   padding: 0 0.75rem 0 0.55rem;
-  border-radius: 8px;
+  border-radius: var(--radius-small);
 }
 .lang-drop.is-open #lang-switch > button.active { order: -1; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
 .lang-drop.is-open #lang-switch > button::after {
   content: attr(title);
-  font-size: 0.9rem;
-  font-weight: 700;
+  font-size: 0.85rem;
+  font-weight: var(--bold);
 }
 
 /* The event page's own pages, as tabs under its title. */
@@ -2493,41 +2453,40 @@ a { color: var(--link); }
   padding: 0.3rem;
   overflow-x: auto;
   scrollbar-width: none;
-  border-radius: 999px;
+  border-radius: var(--corner);
   background: var(--inset);
   width: fit-content;
   max-width: 100%;
 }
 .site-nav.ev-tabs a { flex: none; }
 /* The old row's rules for its links must not reach into the menus. */
-.site-nav .nav-panel .nav-item, .nav-drawer .nav-item { white-space: normal; flex: none; border-radius: 9px; }
+.site-nav .nav-panel .nav-item, .nav-drawer .nav-item { white-space: normal; flex: none; border-radius: var(--radius-small); }
 .nav-panel { min-width: 19rem; }
 .nav-item .nav-name { min-width: 0; }
 .ev-header .site-nav.ev-tabs { margin: 1rem 0 0; }
 .nav-top[hidden], .nav-item[hidden] { display: none; }
-/* One bar width on every page (2026-11-24): the brand no longer jumps
-   sideways between pages whose columns differ. */
-.has-unified-nav .topbar-inner { max-width: 1340px; }
+/* One bar width on every page: see "Top bar" near the top of this file
+   (2026-12-21; on 2026-11-24 it was a 1340 px column, which pages widened). */
 /* A narrow phone: Support moves into the side panel, the menu button stays. */
-.nav-item.is-support { color: #ff5e5b; }
+.nav-item.is-support { color: var(--text-strong); }
 @media (max-width: 480px) {
-  .has-unified-nav .topbar-end .kofi { display: none; }
-  .has-unified-nav .topbar-end { gap: 0.4rem; }
+  .topbar-end .kofi, .topbar-end #tips { display: none; }
+  .topbar-end { gap: 0.4rem; }
 }
 @media (min-width: 481px) { .nav-drawer .nav-item.is-support { display: none; } }
 /* The menu on one line beside a con's name: Support says it in one word. */
 @media (min-width: 1100px) and (max-width: 1219px) {
-  .has-unified-nav .kofi-long { display: none; }
-  .has-unified-nav .kofi-short { display: inline; }
+  .topbar .kofi-long { display: none; }
+  .topbar .kofi-short { display: inline; }
 }
 /* Points lost: one number with its arrow (2026-11-24), on any band colour. */
 .fsi-costs { display: flex; align-items: center; gap: 0.5rem; cursor: help; }
 .fsi-costs .cost-total {
   padding: 0.1rem 0.6rem;
-  border-radius: 999px;
+  border-radius: var(--corner);
   background: rgb(0 0 0 / 16%);
-  font-size: 0.95rem;
-  font-weight: 800;
+  font-size: 1rem;
+  font-weight: var(--bold);
   font-variant-numeric: tabular-nums;
 }
 .fsi-costs .cost-total.is-flat { opacity: 0.8; }
@@ -2561,9 +2520,9 @@ a { color: var(--link); }
   gap: 0.25rem;
   padding: 1rem 0.8rem;
 }
-.fw-main .fw-main-score small { font-size: 0.76rem; letter-spacing: 0; }
+.fw-main .fw-main-score small { font-size: 0.75rem; letter-spacing: 0; }
 .fw-main .fw-main-score b { font-size: 4.4rem; line-height: 0.95; letter-spacing: -0.02em; }
-.fw-main .fw-main-score span { font-size: 1.12rem; }
+.fw-main .fw-main-score span { font-size: 1.2rem; }
 
 /* The facts, one over the other. */
 .fw-main .fw-main-facts {
@@ -2584,10 +2543,10 @@ a { color: var(--link); }
   border-radius: var(--radius-small, 12px);
   background: var(--inset);
 }
-.fw-main .fw-main-facts dt { font-size: 0.68rem; font-weight: 800; letter-spacing: 0; color: var(--muted); }
+.fw-main .fw-main-facts dt { font-size: 0.75rem; font-weight: var(--plain); letter-spacing: 0; color: var(--muted); }
 .fw-main .fw-main-facts dd { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.05rem 0.5rem; min-width: 0; }
-.fw-main .fw-main-facts dd > b { font-size: 1.02rem; line-height: 1.25; color: var(--text-strong); }
-.fw-main .fw-main-facts dd > span { font-size: 0.78rem; color: var(--muted); }
+.fw-main .fw-main-facts dd > b { font-size: 1rem; line-height: 1.25; color: var(--text-strong); }
+.fw-main .fw-main-facts dd > span { font-size: 0.85rem; color: var(--muted); }
 
 /* The con's days, one row each. */
 .fw-rows { list-style: none; margin: 0.45rem 0 0; padding: 0; display: grid; gap: 0.3rem; }
@@ -2597,29 +2556,29 @@ a { color: var(--link); }
   align-items: center;
   gap: 0.45rem;
   padding: 0.3rem 0.55rem;
-  border-radius: 10px;
+  border-radius: var(--radius-small);
   background: color-mix(in srgb, var(--text) 3.5%, transparent);
 }
 .fw-row.is-today { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--text-strong) 70%, transparent); }
 .fw-row-when { display: grid; min-width: 0; line-height: 1.1; }
-.fw-row-when b { font-size: 0.92rem; color: var(--text-strong); white-space: nowrap; }
+.fw-row-when b { font-size: 0.85rem; color: var(--text-strong); white-space: nowrap; }
 .fw-row-when small {
-  font-size: 0.6rem;
-  font-weight: 800;
+  font-size: 0.75rem;
+  font-weight: var(--plain);
   letter-spacing: 0;
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.fw-row-sky { display: grid; place-items: center; font-size: 1.15rem; line-height: 1; }
+.fw-row-sky { display: grid; place-items: center; font-size: 1.2rem; line-height: 1; }
 .fw-row-sky .lr-orb-mini { width: 1.05rem; height: 1.05rem; box-shadow: 0 0 6px rgb(167 139 250 / 45%); }
 .fw-row-bar { height: 0.95rem; min-width: 0; }
 /* a day that is over, or out of reach: a plain bar of the same size */
-.fw-rows .fw-row .fw-row-bar.ov-day-box { width: auto; height: 0.95rem; margin: 0; border-radius: 99px; font-size: 0; }
+.fw-rows .fw-row .fw-row-bar.ov-day-box { width: auto; height: 0.95rem; margin: 0; border-radius: var(--corner); font-size: 0; }
 /* the crystal ball's one look for the week: hatched violet */
 .fw-row-bar.is-typical {
-  border-radius: 999px;
+  border-radius: var(--corner);
   background:
     repeating-linear-gradient(135deg, rgb(124 58 237 / 62%) 0 3px, transparent 3px 9px),
     var(--c, var(--inset));
@@ -2628,14 +2587,14 @@ a { color: var(--link); }
 .fw-row-rain {
   justify-self: end;
   padding: 0.05rem 0.4rem;
-  border-radius: 999px;
+  border-radius: var(--corner);
   background: var(--r, transparent);
-  font-size: 0.74rem;
-  font-weight: 800;
+  font-size: 0.75rem;
+  font-weight: var(--bold);
   white-space: nowrap;
 }
 .fw-row-rain.is-wet { color: var(--ink-dark); }
-.fw-row .temp-range { grid-area: auto; grid-template-columns: 1.7rem minmax(0, 1fr) 1.7rem; gap: 0.25rem; font-size: 0.84rem; }
+.fw-row .temp-range { grid-area: auto; grid-template-columns: 1.7rem minmax(0, 1fr) 1.7rem; gap: 0.25rem; font-size: 0.85rem; }
 .fw-row .temp-range.is-typical { grid-template-columns: 0 0 minmax(0, 1fr); gap: 0; }
 /* only the typical high: a narrow last column */
 .fw-rows.is-typical .fw-row { grid-template-columns: 2.9rem 1.3rem minmax(2.5rem, 1fr) 3.3rem 2.8rem; }
@@ -2661,15 +2620,15 @@ a { color: var(--link); }
 /* No maps switched on: a note instead of an empty frame (2026-11-29). */
 .map-card.is-empty .model-figure, .map-card.is-empty .model-step, .map-card.is-empty .model-legend,
 .map-card.is-empty #model-tabs, .map-card.is-empty #map-switches { display: none; }
-.maps-empty { display: grid; gap: 0.4rem; justify-items: center; padding: 2.5rem 1rem; text-align: center; border: 1px dashed var(--border, rgba(127,127,127,.4)); border-radius: 12px; }
+.maps-empty { display: grid; gap: 0.4rem; justify-items: center; padding: 2.5rem 1rem; text-align: center; border: 1px dashed var(--border, rgba(127,127,127,.4)); border-radius: var(--radius); }
 .maps-empty[hidden] { display: none; }
-.maps-empty h3 { margin: 0; font-size: 1.15rem; }
+.maps-empty h3 { margin: 0; font-size: 1.2rem; }
 .maps-empty p { margin: 0; max-width: 34rem; color: var(--muted); }
 
-/* The sky as a picture (chart.js, paintSky), as large as the text it is in. */
+/* The sky as a picture (chart.js, paintSky), as large as the text it is in.
+   The same colours by day and by night: no darkening by day (2026-12-21,
+   the owner). */
 .sky-img { display: inline-block; width: 1.2em; height: 1.2em; vertical-align: -0.28em; -webkit-user-drag: none; }
-/* Its clouds are near white: greyer on a light page, or they vanish. */
-:root[data-theme='light'] .sky-img { filter: brightness(0.8) saturate(1.3); }
 
 /* ---------- The weather beside the score: a picture, the temperature, the
    rain (2026-12-04). The front page's card and the event page's outlook. */
@@ -2684,14 +2643,14 @@ a { color: var(--link); }
 .fw-sky-icon { font-size: 5rem; line-height: 1; }
 .fw-sky-icon .sky-img { display: block; }
 .fw-sky-icon .lr-orb-mini { display: block; width: 4.2rem; height: 4.2rem; margin-bottom: 0.4rem; }
-.fw-sky-temp { font-size: 2.1rem; font-weight: 700; line-height: 1; color: var(--text-strong); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.fw-sky-rain { font-size: 1.35rem; font-weight: 700; line-height: 1; color: var(--text-strong); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fw-sky-temp { font-size: 2rem; font-weight: var(--bold); line-height: 1; color: var(--text-strong); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fw-sky-rain { font-size: 1.5rem; font-weight: var(--bold); line-height: 1; color: var(--text-strong); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .fw-drop { margin-left: 0.15em; font-size: 0.85em; }
 @media (max-width: 759px) {
   .fw-main .fw-main-facts.fw-sky { gap: 0.4rem; }
   .fw-sky-icon { font-size: 4rem; }
-  .fw-sky-temp { font-size: 1.9rem; }
-  .fw-sky-rain { font-size: 1.15rem; }
+  .fw-sky-temp { font-size: 2rem; }
+  .fw-sky-rain { font-size: 1.2rem; }
 }
 
 /* ---------- What these days are usually like (longrange.js, panel) ---------- */
@@ -2707,42 +2666,35 @@ a { color: var(--link); }
   border: 1px solid rgb(var(--p) / 45%);
   background: rgb(var(--p) / 9%);
 }
-.fw-panel.is-climate { --p: 249 115 22; border-width: 2px; }
+.fw-panel.is-climate { --p: 138 148 162; border-width: 2px; } /* slate: the climate wears no orange (theme.css, colour roles) */
 .fw-panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.2rem 1rem; }
-.fw-panel-head p { margin: 0; font-weight: 800; color: var(--text-strong); }
-.fw-panel-head span { font-size: 0.8rem; color: var(--muted); }
-.fw-panel.is-climate .fw-panel-head p { color: #fb923c; }
-:root[data-theme='light'] .fw-panel.is-climate .fw-panel-head p { color: #c2410c; }
+.fw-panel-head p { margin: 0; font-weight: var(--bold); color: var(--text-strong); }
+.fw-panel-head span { font-size: 0.85rem; color: var(--muted); }
 .fw-odds { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-rows: minmax(1.8rem, 1fr); }
 .fw-odd { display: grid; grid-template-columns: 7.1rem minmax(0, 1fr) 2.8rem; align-items: center; gap: 0.7rem; }
-.fw-odd b { font-size: 0.95rem; color: var(--text-strong); }
-.fw-odd-track { height: 0.95rem; border-radius: 99px; background: color-mix(in srgb, var(--text) 7%, transparent); overflow: hidden; }
+.fw-odd b { font-size: 1rem; color: var(--text-strong); }
+.fw-odd-track { height: 0.95rem; border-radius: var(--corner); background: color-mix(in srgb, var(--text) 7%, transparent); overflow: hidden; }
 .fw-odd-track i { display: block; height: 100%; border-radius: inherit; }
-.fw-odd-share { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
+.fw-odd-share { text-align: right; font-weight: var(--bold); font-variant-numeric: tabular-nums; }
 .fw-odds.is-eras { grid-auto-rows: minmax(3.3rem, 1fr); }
 .fw-era { display: grid; grid-template-columns: 5.6rem 3.4rem minmax(0, 1fr) 2.4rem; align-items: center; gap: 0.8rem; }
 .fw-era + .fw-era { border-top: 1px solid rgb(var(--p) / 25%); }
 .fw-era-when { display: grid; line-height: 1.2; }
 .fw-era-when b { color: var(--text-strong); }
-.fw-era-when small { font-size: 0.74rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-.fw-era-score { padding: 0.15rem 0; border-radius: 9px; background: var(--c); color: var(--c-ink); font-size: 1.35rem; line-height: 1.3; text-align: center; font-variant-numeric: tabular-nums; }
+.fw-era-when small { font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.fw-era-score { padding: 0.15rem 0; border-radius: var(--radius-small); background: var(--c); color: var(--c-ink); font-size: 1.5rem; line-height: 1.3; text-align: center; font-variant-numeric: tabular-nums; }
 .fw-era .lr-bar { height: 1.05rem; }
-.fw-era-temp { text-align: right; font-size: 1.1rem; font-weight: 800; color: var(--text-strong); }
+.fw-era-temp { text-align: right; font-size: 1.2rem; font-weight: var(--bold); color: var(--text-strong); }
 @media (max-width: 520px) {
   .fw-panel { padding: 0.7rem 0.75rem; }
   .fw-era { grid-template-columns: 4.9rem 3rem minmax(0, 1fr) 2rem; gap: 0.55rem; }
 }
 /* The outlook's tab, when it is the climate. */
-.ev-tabs a.is-climate[data-page-link='crystal'].active { background: #ea580c; color: #fff; }
-.lr-slots.is-climate .lr-s-head h2 { color: #fb923c; }
-:root[data-theme='light'] .lr-slots.is-climate .lr-s-head h2 { color: #c2410c; }
-.feat[data-climate] .fw-opens, .lr-slots.is-climate .fw-gate { color: var(--text); border-color: rgb(249 115 22 / 65%); background: rgb(249 115 22 / 12%); box-shadow: none; }
-.lr-slots.is-climate .fw-gate .fw-gate-title { color: #fb923c; }
-:root[data-theme='light'] .lr-slots.is-climate .fw-gate .fw-gate-title { color: #c2410c; }
-.lr-slots.is-climate .lr-s-tile { box-shadow: inset 0 0 0 2px rgb(249 115 22 / 85%), 0 0 0 3px rgb(249 115 22 / 20%); }
+.ev-tabs a.is-climate[data-page-link='crystal'].active { background: var(--accent); color: var(--accent-ink); }
+.feat[data-climate] .fw-opens, .lr-slots.is-climate .fw-gate { color: var(--text); border-color: color-mix(in srgb, var(--later) 55%, transparent); background: color-mix(in srgb, var(--later) 10%, transparent); box-shadow: none; }
 .lr-slots .lr-s-head .press { margin-left: auto; }
-.press.is-primary.is-climate { --press-bg: #ea580c; --press-ink: #fff; }
+.press.is-primary.is-climate { --press-bg: var(--accent); --press-ink: var(--accent-ink); }
 /* Over the bars the icons are small: use all the room there is. */
 .timeline .wx .sky-img { width: 1.75em; height: 1.75em; }
 .fw-era-when b { white-space: nowrap; }
-@media (max-width: 520px) { .fw-era-when b { font-size: 0.92rem; } }
+@media (max-width: 520px) { .fw-era-when b { font-size: 0.85rem; } }

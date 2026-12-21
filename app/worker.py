@@ -181,6 +181,15 @@ def cycle(dry_run: bool = False, now: Optional[datetime] = None, say: Callable[[
 # ---------------------------------------------------------------- the thread
 
 
+def _low_spec() -> bool:
+    from app import switches  # noqa: PLC0415
+
+    try:
+        return switches.low_spec()
+    except Exception:  # noqa: BLE001
+        return False
+
+
 class Worker:
     def __init__(self) -> None:
         self._thread: Optional[threading.Thread] = None
@@ -189,6 +198,7 @@ class Worker:
         self.last_cycle: Optional[datetime] = None
         self.last_report: List[Dict[str, Any]] = []
         self.last_error: Optional[str] = None
+        self.paused: Optional[str] = None
 
     @property
     def running(self) -> bool:
@@ -228,7 +238,14 @@ class Worker:
         self._stop.wait(20)
         while not self._stop.is_set():
             try:
-                self.last_report = cycle()
+                if _low_spec():
+                    # The admin's low spec mode (app/switches.py): no native
+                    # files; the ICON models answer through Open-Meteo, as
+                    # they do whenever the store has nothing fresh.
+                    self.paused = "low spec mode"
+                else:
+                    self.paused = None
+                    self.last_report = cycle()
                 self.last_error = None
             except Exception as exc:  # noqa: BLE001 - the worker must outlive a bad cycle
                 logger.exception("Worker cycle failed")
@@ -245,6 +262,7 @@ class Worker:
             "running": self.running,
             "last_cycle": self.last_cycle.isoformat() if self.last_cycle else None,
             "last_error": self.last_error,
+            "paused": self.paused or ("low spec mode" if _low_spec() else None),
             "report": [clean(e) for e in self.last_report],
             "usage_today_mb": round(store.usage_today() / 1e6),
             "budget_mb": int(dwd_icon.options()["max_mb_per_day"]),

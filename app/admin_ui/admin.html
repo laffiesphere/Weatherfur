@@ -5,12 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>Weatherfur: admin</title>
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
   <script src="/ab.js"></script>
   <script src="/theme.js"></script>
   <script src="/nav.js" defer></script>
   <link rel="stylesheet" href="/vendor/leaflet.css">
   <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/logo.css">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/press.css">
   <link rel="stylesheet" href="/admin/admin.css">
@@ -28,7 +32,7 @@
 <header class="topbar">
   <div class="topbar-inner">
     <a class="brand" href="/">
-      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="logo" aria-hidden="true"><span class="logo-art"></span><span class="logo-turn"><span class="logo-word is-drawn"></span></span></span>
       <span class="brand-name">Weather<b>fur</b></span>
     </a>
     <nav class="site-nav" aria-label="Pages">
@@ -93,10 +97,6 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z M4.5 20c1.4-3.6 4.2-5.5 7.5-5.5s6.1 1.9 7.5 5.5"/></svg>
       <span class="adm-label">Furcasters</span>
     </button>
-    <button type="button" data-tab="mascot">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.4 0 1.9-.9 1.9-1.8 0-1.3-1-1.8 0-2.8.8-.8 1.8-.7 3-.7a3.6 3.6 0 0 0 3.6-3.6c0-4.4-3.8-8.1-8.5-8.1Z M7.6 11.6v.1 M9.8 7.6v.1 M14.3 7.6v.1"/></svg>
-      <span class="adm-label">Mascot</span><span class="adm-count" id="nav-count-mascot"></span>
-    </button>
     <button type="button" data-tab="feedback">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Z M8.6 14c.9 1.2 2.1 1.9 3.4 1.9s2.5-.7 3.4-1.9 M9.2 9.8v.1 M14.8 9.8v.1"/></svg>
       <span class="adm-label">Feedback</span>
@@ -110,9 +110,21 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18Z M3 12h18 M12 3c3 3 3 15 0 18 M12 3c-3 3-3 15 0 18"/></svg>
       <span class="adm-label">Hub</span>
     </button>
+    <!-- Verified events (2026-12-21, app/verify.py): on a hub, from home only. -->
+    <button type="button" data-tab="verify" id="verify-tab" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.8 12.9c1.5 1.2 2.9 2.7 4.1 4.5 2.5-4.4 5.6-8.1 10.1-11.2"/></svg>
+      <span class="adm-label">Verified</span><span class="adm-count" id="verify-count"></span>
+    </button>
+    <!-- The broadcast message (2026-12-21, app/broadcast.py). -->
+    <button type="button" data-tab="broadcast" id="broadcast-tab">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3.5l5.5 4V6L7.5 10z M16.5 9.2a4 4 0 0 1 0 5.6 M19 7a7.5 7.5 0 0 1 0 10"/></svg>
+      <span class="adm-label">Broadcast</span><span class="adm-count" id="broadcast-count"></span>
+    </button>
   </nav>
 
   <main class="adm-main">
+  <!-- The hub's message to operators (app/broadcast.py): only in this admin, never to visitors. -->
+  <div class="bc-notice" id="bc-notice" role="status" hidden></div>
 
   <!-- ============================================================ events -->
   <section id="tab-events" class="adm-sec">
@@ -578,6 +590,18 @@
         <p class="note" id="pollen-say"></p>
       </div>
 
+      <!-- Low spec mode (2026-12-21, app/switches.py): saved with the bar at
+           the side, which shows the data use before and after. -->
+      <div class="card low-spec">
+        <div class="hub-health-head">
+          <h2>Low spec mode</h2>
+          <label class="switch hub-switch"><input type="checkbox" id="lowspec-on"><span></span> <b id="lowspec-word">Off</b></label>
+        </div>
+        <p class="lead">For a small machine or a metered line: the server leaves out what visitors can do without. The forecast stays as it is.</p>
+        <ul class="lowspec-off" id="lowspec-off"></ul>
+        <p class="note" id="lowspec-kept"></p>
+      </div>
+
       <div class="card">
         <h2>Data use</h2>
         <div class="use-grid" id="use-grid"></div>
@@ -775,22 +799,6 @@
     </div>
   </section>
 
-  <!-- ============================================================ mascot
-       Called Fanart until 2026-12-13 (round 5); "#fanart" still opens it.
-       The panel is its own file (app/admin_ui/fanart.js, served by
-       app/fanart.py): reference sheets, and the check of shared pieces. -->
-  <section id="tab-mascot" class="adm-sec" hidden>
-    <header class="adm-head">
-      <div class="adm-title">
-        <h1>Mascot</h1>
-        <p>The reference sheets artists draw the mascot from, and the art they share: nothing shows before you approve it.</p>
-      </div>
-      <div class="adm-act"><a class="press" id="mascot-page" href="/mascot" target="_blank" rel="noopener">Open the mascot page</a></div>
-    </header>
-    <p class="message is-warn" id="mascot-missing" hidden>The mascot panel did not load (app/admin_ui/fanart.js). Reload the page.</p>
-    <div id="mascot-admin"></div>
-  </section>
-
   <!-- ============================================================ feedback -->
   <section id="tab-feedback" class="adm-sec" hidden>
     <header class="adm-head">
@@ -894,6 +902,17 @@
       <div class="actions"><button type="button" class="press is-small" id="hublink-check">Check now</button></div>
       <p class="message" id="hublink-message" hidden></p>
     </div>
+    <!-- The WeatherFur API on or off (2026-12-21, app/switches.py), saved at once
+         like the hub switch. -->
+    <div class="card api-switch">
+      <div class="hub-health-head">
+        <h2>WeatherFur API</h2>
+        <label class="switch hub-switch"><input type="checkbox" id="api-on"><span></span> <b id="api-word">Open to other sites and apps</b></label>
+      </div>
+      <p class="lead">The forecast as JSON under <code>/api/v1</code>, for other sites and apps, with its pages API and Reference. Off, they answer "not found" and their links leave the menus and footers.</p>
+      <dl class="facts" id="api-facts"></dl>
+      <p class="message" id="api-message" hidden></p>
+    </div>
     <div class="card">
       <h2>The rest</h2>
       <dl class="facts" id="health-facts"></dl>
@@ -934,6 +953,72 @@
     </div>
     <div id="hub-instances"></div>
   </section>
+
+  <!-- ============================================================ verified (2026-12-21) -->
+  <section id="tab-verify" class="adm-sec" hidden>
+    <header class="adm-head">
+      <div class="adm-title">
+        <h1>Verified</h1>
+        <p>A tick beside a con's name on the hub: its official website points at the instance its event comes from.</p>
+      </div>
+    </header>
+    <div class="card">
+      <p class="lead">Enter the con's official domain, then Check now. The con proves it with a file <code>/.well-known/weatherfur.json</code> on that domain, or a link to the instance on its page. A passed check is not a tick yet: Verify gives it, Revoke takes it away. Every verified event is checked again each day; after <span id="verify-grace">3</span> failed days in a row the tick goes, and the log says why. This page only ever answers on the home network.</p>
+      <p class="message" id="verify-message" hidden></p>
+      <ul class="rows vf-rows" id="verify-list"></ul>
+    </div>
+  </section>
+
+  <!-- ============================================================ broadcast (2026-12-21) -->
+  <section id="tab-broadcast" class="adm-sec" hidden>
+    <header class="adm-head">
+      <div class="adm-title">
+        <h1>Broadcast</h1>
+        <p>One message for everybody: "maintenance tonight, expect reduced availability", or "critical update, please update as soon as possible".</p>
+      </div>
+    </header>
+    <div class="card">
+      <p class="message" id="bc-status" hidden></p>
+      <form class="form" id="bc-form" autocomplete="off" novalidate>
+        <div class="row">
+          <label>Level
+            <select name="level">
+              <option value="info">Information</option>
+              <option value="maintenance">Maintenance (blue)</option>
+              <option value="critical">Critical (cannot be dismissed)</option>
+            </select>
+          </label>
+        </div>
+        <div class="switch-row">
+          <label class="switch"><input type="checkbox" name="visitors" checked><span></span> Visitors: a strip under the top bar of every page and on the info kiosk</label>
+          <label class="switch" id="bc-operators-row" hidden><input type="checkbox" name="operators"><span></span> Instance operators: shown at the top of the admin of other instances, never to their visitors</label>
+        </div>
+        <div class="row">
+          <label>Title <input type="text" name="title" maxlength="120" placeholder="Maintenance tonight"></label>
+          <label>Titel auf Deutsch (optional) <input type="text" name="title_de" maxlength="120" placeholder="Wartung heute Nacht"></label>
+        </div>
+        <div class="row">
+          <label>Text <textarea name="text" maxlength="600" rows="3" placeholder="Expect reduced availability."></textarea></label>
+          <label>Text auf Deutsch (optional) <textarea name="text_de" maxlength="600" rows="3" placeholder="Die Seite ist zeitweise eingeschränkt."></textarea></label>
+        </div>
+        <div class="row">
+          <label>Show from <input type="datetime-local" name="show_from"><small>Empty: at once.</small></label>
+          <label>Window starts <input type="datetime-local" name="start"><small>For planned work: visitors read it in their own time zone.</small></label>
+          <label>Ends <input type="datetime-local" name="end"><small>Empty: stays until cleared.</small></label>
+        </div>
+        <p class="note">Times are in the site's time zone, <b id="bc-zone"></b>.</p>
+        <div class="row" id="bc-operator-fields" hidden>
+          <label>Version <input type="text" name="version" maxlength="40" placeholder="e.g. 1.4.2"><small>The release operators should update to.</small></label>
+          <label>Link to the release notes <input type="url" name="link" maxlength="300" placeholder="https://"></label>
+        </div>
+        <p class="message" id="bc-message" hidden></p>
+        <div class="actions">
+          <button type="button" class="press is-danger" id="bc-clear" hidden>Clear the message</button>
+          <button type="submit" class="press is-primary" id="bc-save">Show the message</button>
+        </div>
+      </form>
+    </div>
+  </section>
   </main>
 </div>
 
@@ -959,6 +1044,7 @@
 <script src="/admin/admin-stations.js"></script>
 <script src="/admin/admin-people.js"></script>
 <script src="/admin/admin-system.js"></script>
-<script src="/admin/fanart.js"></script>
+<script src="/admin/admin-verify.js"></script>
+<script src="/admin/admin-broadcast.js"></script>
 </body>
 </html>

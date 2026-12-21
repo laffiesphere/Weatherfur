@@ -135,6 +135,41 @@
     }
   });
 
+  /* ---------- the WeatherFur API (2026-12-21, /admin/api/switches) ---------- */
+
+  function showApi(data) {
+    $('api-on').checked = Boolean(data.public_api_effective);
+    $('api-on').disabled = !data.public_api_config;
+    $('api-word').textContent = data.public_api_effective ? 'Open to other sites and apps' : 'Off';
+    const facts = $('api-facts');
+    facts.innerHTML = '';
+    const fact = (k, v) => facts.append(el('dt', null, k), el('dd', null, v));
+    if (!data.public_api_config) fact('config.json', 'api.public_api_enabled is false there, which wins: the switch here cannot turn it on.');
+    fact('Keeps working', 'this site\u2019s pages, the widget, the info kiosk, the hub listing, the furcasters\u2019 warning feeds for apps and RSS, your stations sending readings');
+    if (data.public_api_since) fact(data.public_api ? 'On since' : 'Off since', whenTime.format(new Date(data.public_api_since)));
+  }
+
+  async function loadApi() {
+    try {
+      showApi(await api('/switches'));
+    } catch (problem) {
+      say($('api-message'), problem.message, 'error');
+    }
+  }
+
+  $('api-on').addEventListener('change', async () => {
+    const on = $('api-on').checked;
+    try {
+      showApi(await api('/switches', { method: 'PUT', body: { public_api: on } }));
+      say($('api-message'), on
+        ? 'On: other sites and apps can read the forecast again.'
+        : 'Off: /api/v1 and the API pages answer "not found" now. Anyone using them sees that at their next request.', on ? 'ok' : 'warn');
+    } catch (problem) {
+      $('api-on').checked = !on;
+      say($('api-message'), problem.message, 'error');
+    }
+  });
+
   async function loadHealth() {
     try {
       const data = await api('/health');
@@ -172,7 +207,7 @@
       facts.innerHTML = '';
       const fact = (k, v) => facts.append(el('dt', null, k), el('dd', null, v));
       const w = data.worker || {};
-      fact('Native DWD models', w.error ? w.error : w.enabled ? `On: ${w.usage_today_mb} of ${w.budget_mb} MB fetched today${w.last_error ? `. Last error: ${w.last_error}` : ''}` : 'Off (forecasts come through Open-Meteo)');
+      fact('Native DWD models', w.error ? w.error : w.enabled && w.paused ? 'Paused in low spec mode (forecasts come through Open-Meteo)' : w.enabled ? `On: ${w.usage_today_mb} of ${w.budget_mb} MB fetched today${w.last_error ? `. Last error: ${w.last_error}` : ''}` : 'Off (forecasts come through Open-Meteo)');
       const lr = data.longrange || {};
       fact('Long-range outlook', lr.error ? lr.error : `${lr.running ? 'Running' : 'Stopped'}${lr.last_cycle ? `, last looked ${whenTime.format(new Date(lr.last_cycle))}` : ''}`);
       const db = data.database || {};
@@ -511,6 +546,7 @@
     show() {
       loadHealth();
       loadHubLink(false);
+      loadApi();
       loadLogs();
       clearInterval(healthTimer);
       clearInterval(logs.timer);

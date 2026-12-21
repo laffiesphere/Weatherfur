@@ -70,23 +70,32 @@ window.FW_AB = (function () {
   // afternoon high under then, now and soon (the hundred-day grids went);
   // cl-risk = direct, "Heat in a suit can make you seriously ill",
   // "Heatstroke is a medical emergency. It can kill." (the calm words went).
-  const EXPERIMENTS = [
-    // Clean round 2026-12-13, the furcaster desk (desk.css, desk-write.js;
-    // docs/DESK-AUDIT.md). Read by desk.css only.
-    // Under 960 px: one part at a time with a tab bar, or all of them stacked.
-    { key: 'desk-phone', group: 'Furcaster desk', label: 'Phone and tablet', pages: ['/furcaster'],
-      options: [['tabs', 'One part, tab bar'], ['scroll', 'All parts stacked']] },
-    // The write part: the fields open at once, or after a template.
-    { key: 'desk-start', group: 'Furcaster desk', label: 'Write: start with', pages: ['/furcaster'],
-      options: [['open', 'Templates + fields'], ['templates', 'Templates only']] },
-    // How serious: flat buttons in the page's tones, or the dark traffic light.
-    { key: 'desk-light', group: 'Furcaster desk', label: 'How serious', pages: ['/furcaster'],
-      options: [['buttons', 'Three buttons'], ['lamps', 'Traffic light (before)']] },
-    // Clean round 2026-12-13, the admin (app/admin_ui/admin.css; docs/ADMIN-AUDIT.md).
-    // Its sections as a sidebar on the left, or as a row of tabs over the page.
-    { key: 'adm-nav', group: 'Admin', label: 'Sections', pages: ['/admin'],
-      options: [['side', 'Sidebar'], ['top', 'Tabs on top']] },
-  ];
+  // Settled 2026-12-13 (clean round 5, furcaster desk, desk.css): desk-phone
+  // = tabs, under 960 px one part at a time with the tab bar at the foot (the
+  // stacked page went); desk-start = templates, the fields wait for a
+  // template or "Write your own"; desk-light = buttons, three wide tinted
+  // buttons (the dark traffic-light housing went).
+  // Settled 2026-12-13 (clean round 5, admin, admin.css): adm-nav = side, the
+  // admin's sections as a sidebar at the left edge (the tab row on top went).
+  // Settled 2026-12-14 (logo): front-logo = hero, but the owner wanted the
+  // logo in the top bar instead of the words, its name turning with the
+  // featured con there (logo.css; the hero copy over the line went).
+  // Settled 2026-12-20 (human round 6): font = signika, for everything
+  // (theme.css; twenty were compared); on a phone the event's simple view is
+  // the timetable and the detailed view opens with the meteogram (evlook.js;
+  // the coloured card, the tiles and the written forecast went).
+  // Settled 2026-12-21 (human round 7, docs/AI-TELLS.md, the owner's
+  // picks): ev-desk = board, on a large screen the hour it is now large on
+  // the left and the days beside it (evlook.js; "now on top, today wide"
+  // and the timetable there went); front-trust = strip, the partners'
+  // logos moving, under "Also used by other conventions!" (overview.js;
+  // the one sentence went); sky = meteocons, the icon set as before
+  // (chart.js; the drawings stay in static/icons/drawn); ground = slate,
+  // the blue-grey night and its soft blue accent (theme.css; night blue
+  // and charcoal went); boxes = cards, the parts of a page in flat boxes
+  // (plain.css, evlook.css; open parts with a line went); corners = soft,
+  // slightly rounded (theme.css; square and round went).
+  const EXPERIMENTS = [];
   const PANEL_KEY = 'fw.ab';
   const root = document.documentElement;
   const listeners = [];
@@ -146,6 +155,26 @@ window.FW_AB = (function () {
   let framed = false;
   try { framed = window.top !== window; } catch (error) { framed = true; }
 
+  /** "Previous" and "Next" under a choice of many: to flip through them
+      without opening the list each time. */
+  function stepper(exp, select) {
+    const row = document.createElement('div');
+    row.className = 'ab-step';
+    const turn = (by) => {
+      const count = exp.options.length;
+      select.selectedIndex = (select.selectedIndex + by + count) % count;
+      set(exp.key, select.value);
+    };
+    for (const [words, by] of [['Previous', -1], ['Next', 1]]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = words;
+      button.addEventListener('click', () => turn(by));
+      row.append(button);
+    }
+    return row;
+  }
+
   function panel() {
     const box = document.createElement('aside');
     box.className = 'ab-panel';
@@ -188,6 +217,7 @@ window.FW_AB = (function () {
       select.addEventListener('change', () => set(exp.key, select.value));
       row.append(name, select);
       box.append(row);
+      if (exp.options.length > 2) box.append(stepper(exp, select));
     }
     // Your picks as an address line, to send back: shown, selectable, and
     // copied with the button where the browser allows it.

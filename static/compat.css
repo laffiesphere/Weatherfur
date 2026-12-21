@@ -123,7 +123,6 @@
 .no-flex-gap .site-header h1 .title > * + * { margin-left: 0.5rem; }
 .no-flex-gap .fsi-top > * + * { margin-left: 1.1rem; }
 .no-flex-gap .head-controls > * + * { margin-left: 0.4rem; }
-.no-flex-gap .allergy-switch > * + * { margin-left: 0.3rem; }
 .no-flex-gap .radar-controls > * + * { margin-left: 1rem; }
 .no-flex-gap .radar-controls label > * + * { margin-left: 0.4rem; }
 .no-flex-gap .model-tabs > * + * { margin-left: 0.4rem; }
@@ -213,27 +212,27 @@
    --------------------------------------------------------------------------- */
 
 .no-clamp .place { font-size: 1.5rem; }
-.no-clamp .event { font-size: 0.8rem; }
+.no-clamp .event { font-size: 0.85rem; }
 .no-clamp .clock { font-size: 2rem; }
-.no-clamp .foot { font-size: 0.9rem; }
-.no-clamp .tile h2 { font-size: 0.9rem; }
+.no-clamp .foot { font-size: 0.85rem; }
+.no-clamp .tile h2 { font-size: 0.85rem; }
 .no-clamp .score #score { font-size: 6rem; }
 .no-clamp .score .of { font-size: 1.5rem; }
-.no-clamp .band { font-size: 2.2rem; }
-.no-clamp .advice { font-size: 1.1rem; }
-.no-clamp .warn .head { font-size: 1.1rem; }
+.no-clamp .band { font-size: 2rem; }
+.no-clamp .advice { font-size: 1.2rem; }
+.no-clamp .warn .head { font-size: 1.2rem; }
 .no-clamp .warn .when { font-size: 0.85rem; }
 .no-clamp .all-clear { font-size: 1.5rem; }
 .no-clamp .timeline .wx { font-size: 1rem; }
-.no-clamp .timeline .hour::after { font-size: 0.8rem; }
-.no-clamp .legend { font-size: 0.9rem; }
+.no-clamp .timeline .hour::after { font-size: 0.85rem; }
+.no-clamp .legend { font-size: 0.85rem; }
 .no-clamp .conditions .k { font-size: 0.85rem; }
-.no-clamp .conditions .v { font-size: 1.4rem; }
+.no-clamp .conditions .v { font-size: 1.5rem; }
 .no-clamp .ranges .range,
 .no-clamp .ranges .range-label,
 .no-clamp .warn-track .range,
-.no-clamp .warn-track .range-label { font-size: 0.8rem; }
-.no-clamp .fsi-value { font-size: 0.95rem; }
+.no-clamp .warn-track .range-label { font-size: 0.85rem; }
+.no-clamp .fsi-value { font-size: 1rem; }
 
 /* ---------------------------------------------------------------------------
    :focus-visible

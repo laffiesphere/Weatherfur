@@ -29,13 +29,13 @@ body.desk-page { padding-bottom: 0; }
   gap: 0.5rem;
   margin: 0 0 0.45rem;
   font-size: 0.85rem;
-  font-weight: 700;
+  font-weight: var(--plain);
   color: var(--muted);
 }
-.dk-field-label small { font-weight: 500; font-size: 0.78rem; }
+.dk-field-label small { font-weight: var(--plain); font-size: 0.78rem; }
 .dk-note { margin: 0.4rem 0 0; font-size: 0.84rem; line-height: 1.4; color: var(--muted); }
 .dk-note a { color: var(--link); }
-.dk-sub { font-size: 0.82rem; color: var(--muted); font-weight: 600; }
+.dk-sub { font-size: 0.82rem; color: var(--muted); font-weight: var(--plain); }
 
 .dk-input {
   box-sizing: border-box;
@@ -63,7 +63,7 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
   color: var(--link);
   font: inherit;
   font-size: 0.88rem;
-  font-weight: 700;
+  font-weight: var(--bold);
   cursor: pointer;
 }
 .dk-textbtn:hover { text-decoration: underline; }
@@ -77,11 +77,11 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
   place-items: center;
   min-width: 1.5rem;
   padding: 0 0.4rem;
-  border-radius: 999px;
+  border-radius: var(--corner);
   background: var(--surface-2);
   color: var(--text-strong);
   font-size: 0.8rem;
-  font-weight: 800;
+  font-weight: var(--bold);
   vertical-align: 0.1em;
 }
 
@@ -91,11 +91,11 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
   align-items: center;
   gap: 0.35rem;
   padding: 0.12rem 0.6rem;
-  border-radius: 999px;
+  border-radius: var(--corner);
   background: var(--surface-2);
   color: var(--text);
   font-size: 0.8rem;
-  font-weight: 700;
+  font-weight: var(--bold);
   white-space: nowrap;
 }
 .dk-state.is-live, .dk-state.is-ok { background: #2e9a4a; color: #fff; }
@@ -109,12 +109,18 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
   gap: 0.4rem;
   min-height: var(--dk-touch);
   font-size: 0.9rem;
-  font-weight: 700;
+  font-weight: var(--plain);
   color: var(--muted);
   cursor: pointer;
 }
 .dk-fold > summary:hover { color: var(--text-strong); }
 .dk-fold.is-trouble > summary { color: var(--notice); }
+
+/* A section's heading, the same for the templates (Storms, Heat and sun)
+   and for what is posted (On now, Coming, Ended): small, sentence case,
+   space above it rather than a line. */
+.dk-sec-head { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 var(--space-2); font-size: 0.95rem; font-weight: var(--bold); color: var(--text-strong); }
+.dk-sec-dot { flex: none; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--muted); }
 
 .dk-icon { display: inline-grid; place-items: center; flex: none; }
 .dk-icon svg { width: 1.45rem; height: 1.45rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
@@ -139,7 +145,7 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
 .dk { box-sizing: border-box; max-width: 2200px; margin: 0 auto; padding: var(--space-2) 0 var(--space-4); }
 .dk-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-4); padding: 0 0 var(--space-3); }
 .dk-title { align-self: center; margin: 0 auto 0 0; font-size: 1.35rem; color: var(--text-strong); }
-.dk-pick { display: grid; gap: 0.2rem; min-width: 0; font-size: 0.8rem; font-weight: 700; color: var(--muted); }
+.dk-pick { display: grid; gap: 0.2rem; min-width: 0; font-size: 0.8rem; font-weight: var(--plain); color: var(--muted); }
 .dk-pick select,
 .dk-pick .dk-input {
   box-sizing: border-box;
@@ -153,10 +159,10 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
   color: var(--text-strong);
   font: inherit;
   font-size: 0.98rem;
-  font-weight: 600;
+  font-weight: var(--bold);
 }
 .dk-pick select:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.dk-pagelink { display: inline-flex; align-items: center; min-height: var(--dk-touch); font-weight: 700; color: var(--link); text-decoration: none; }
+.dk-pagelink { display: inline-flex; align-items: center; min-height: var(--dk-touch); font-weight: var(--bold); color: var(--link); text-decoration: none; }
 .dk-pagelink::after { content: '\2197'; margin-left: 0.25rem; font-size: 0.85em; }
 .dk-pagelink:hover { text-decoration: underline; }
 
@@ -166,7 +172,7 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
 .dk-left { display: grid; gap: var(--space-4); align-content: start; min-width: 0; }
 .dk-pane { box-sizing: border-box; min-width: 0; padding: var(--dk-pad); border-radius: var(--radius); background: var(--surface-1); }
 .dk-pane-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.2rem 0.8rem; margin: 0 0 var(--space-3); }
-.dk-pane-head h2 { margin: 0; font-size: 1.15rem; font-weight: 700; color: var(--text-strong); }
+.dk-pane-head h2 { margin: 0; font-size: 1.15rem; font-weight: var(--bold); color: var(--text-strong); }
 .dk-tabs { display: none; }
 
 /* The tab buttons, wherever they show. */
@@ -178,12 +184,12 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
   min-height: var(--dk-touch);
   padding: 0.3rem 1rem;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--corner);
   background: none;
   color: var(--muted);
   font: inherit;
   font-size: 0.92rem;
-  font-weight: 700;
+  font-weight: var(--plain);
   cursor: pointer;
 }
 .dk-tabs button:hover { color: var(--text-strong); }
@@ -213,7 +219,7 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
   .dk-panes[data-active='maps'] .dk-write,
   .dk-panes:not([data-active='maps']) .dk-maps { display: none; }
   /* Write or Maps: the left column is there anyway. */
-  .dk-tabs { grid-area: tabs; display: flex; gap: 0.25rem; justify-self: start; padding: 0.2rem; border-radius: 999px; background: var(--surface-1); }
+  .dk-tabs { grid-area: tabs; display: flex; gap: 0.25rem; justify-self: start; padding: 0.2rem; border-radius: var(--corner); background: var(--surface-1); }
   .dk-tabs [data-pane='weather'], .dk-tabs [data-pane='live'] { display: none; }
 }
 
@@ -239,24 +245,15 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
   .dk-tabs button > span { display: inline-flex; align-items: center; gap: 0.25rem; }
   .desk-page.is-in { padding-bottom: 4.6rem; }
   /* Only the part chosen (data-active, desk-panes.js) shows. */
-  :root:not([data-ab-desk-phone='scroll']) .dk-panes:not([data-active='write']) .dk-write,
-  :root:not([data-ab-desk-phone='scroll']) .dk-panes:not([data-active='live']) .dk-live,
-  :root:not([data-ab-desk-phone='scroll']) .dk-panes:not([data-active='weather']) .dk-weather,
-  :root:not([data-ab-desk-phone='scroll']) .dk-panes:not([data-active='maps']) .dk-maps { display: none; }
+  .dk-panes:not([data-active='write']) .dk-write,
+  .dk-panes:not([data-active='live']) .dk-live,
+  .dk-panes:not([data-active='weather']) .dk-weather,
+  .dk-panes:not([data-active='maps']) .dk-maps { display: none; }
   .dk-bar { gap: var(--space-2) var(--space-3); }
   /* The top bar says where this is; the bar keeps to what is set. */
   .dk-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .dk-pick { flex: 1 1 12rem; }
   .dk-pick select, .dk-pick .dk-input { min-width: 0; width: 100%; max-width: none; }
-}
-/* A/B "desk-phone" = scroll: every part, one under the other, no tab bar. */
-@media (max-width: 959.98px) {
-  [data-ab-desk-phone='scroll'] .dk-tabs { display: none; }
-  [data-ab-desk-phone='scroll'] .desk-page.is-in { padding-bottom: 1rem; }
-  [data-ab-desk-phone='scroll'] .dk-write { order: 1; }
-  [data-ab-desk-phone='scroll'] .dk-live { order: 2; }
-  [data-ab-desk-phone='scroll'] .dk-weather { order: 3; }
-  [data-ab-desk-phone='scroll'] .dk-maps { order: 4; }
 }
 
 /* ---------- weather ---------- */
@@ -274,9 +271,9 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
 .dk-now-sky img { display: block; width: 3rem; height: 3rem; }
 .dk-now-words { display: grid; min-width: 0; }
 .dk-now-temp { font-size: 1.9rem; line-height: 1.05; color: var(--text-strong); font-variant-numeric: tabular-nums; }
-.dk-now-text { font-weight: 600; color: var(--text); }
+.dk-now-text { font-weight: var(--bold); color: var(--text); }
 .dk-now-wind { font-size: 0.82rem; color: var(--muted); }
-.dk-now-score { display: grid; justify-items: center; gap: 0.2rem; font-size: 0.74rem; font-weight: 600; color: var(--muted); text-align: center; }
+.dk-now-score { display: grid; justify-items: center; gap: 0.2rem; font-size: 0.74rem; font-weight: var(--plain); color: var(--muted); text-align: center; }
 .dk-now-score .dk-score { min-width: 3.2rem; padding: 0.3rem 0.55rem; font-size: 1.1rem; }
 
 /* The suit score in its band's colour. */
@@ -287,11 +284,11 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
   gap: 0.15rem;
   min-width: 2.7rem;
   padding: 0.12rem 0.4rem;
-  border-radius: 999px;
+  border-radius: var(--corner);
   background: var(--c);
   color: #0e1116;
   font-size: 0.82rem;
-  font-weight: 800;
+  font-weight: var(--bold);
   font-variant-numeric: tabular-nums;
 }
 .dk-score i { font-style: normal; font-size: 0.62rem; }
@@ -303,34 +300,44 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
   align-items: center;
   gap: 0.35rem;
   padding: 0.25rem 0.35rem;
-  border-radius: 8px;
+  border-radius: var(--radius-small);
   font-size: 0.9rem;
   font-variant-numeric: tabular-nums;
 }
 .dk-hour:nth-child(odd):not(.is-head) { background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
-.dk-hour.is-head { padding-block: 0; font-size: 0.74rem; font-weight: 700; color: var(--muted); }
+.dk-hour.is-head { padding-block: 0; font-size: 0.74rem; font-weight: var(--plain); color: var(--muted); }
 .dk-hour-time { color: var(--text-strong); }
 .dk-hour-sky img { display: block; width: 1.8rem; height: 1.8rem; }
-/* The pictures have pale clouds: by day they need an edge to stand on. */
-:root[data-theme='light'] .dk-hour-sky img { filter: drop-shadow(0 0 1.5px rgb(15 23 32 / 55%)); }
-.dk-hour-temp { color: var(--text-strong); font-weight: 700; }
+.dk-hour-temp { color: var(--text-strong); font-weight: var(--bold); }
 .dk-hour-rain, .dk-hour-gust { color: var(--text); font-size: 0.84rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dk-hour > :last-child { justify-self: end; }
 .dk-hours-note { font-size: 0.76rem; }
 
 .dk-official { display: grid; gap: 0.35rem; margin-top: var(--space-4); }
 .dk-official .dk-field-label { margin: 0; }
-.dk-official-line { margin: 0; font-size: 0.88rem; font-weight: 600; color: var(--text-strong); }
-.dk-official-badge { display: inline-block; padding: 0.05rem 0.5rem; border-radius: 999px; background: var(--c); color: #111; font-size: 0.74rem; font-weight: 800; }
+.dk-official-line { margin: 0; font-size: 0.88rem; font-weight: var(--bold); color: var(--text-strong); }
+.dk-official-badge { display: inline-block; padding: 0.05rem 0.5rem; border-radius: var(--corner); background: var(--c); color: #111; font-size: 0.74rem; font-weight: var(--bold); }
 .dk-official-badge::first-letter { text-transform: uppercase; }
 
 /* ---------- posted ---------- */
 
 #warning-rows { display: grid; gap: var(--space-5); }
+/* On now, Coming, Ended: a section each, told apart by the dot's colour. */
+.dk-post-sec { display: grid; gap: var(--space-4); }
+.dk-post-sec > .dk-sec-head { margin: 0; }
+.dk-post-sec.is-live .dk-sec-dot { background: #2e9a4a; box-shadow: 0 0 0 3px color-mix(in srgb, #2e9a4a 30%, transparent); }
+.dk-post-sec.is-coming .dk-sec-dot { background: #f0a830; }
+.dk-post-sec .dk-count { background: var(--surface-2); }
+/* Ended folds: its heading is the summary, with the fold's arrow after. */
+details.dk-post-sec > summary { min-height: var(--dk-touch); cursor: pointer; list-style: none; }
+details.dk-post-sec > summary::-webkit-details-marker { display: none; }
+details.dk-post-sec > summary::after { content: ''; width: 0.45rem; height: 0.45rem; margin-left: 0.2rem; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg) translateY(-2px); transition: transform 150ms ease; }
+details.dk-post-sec[open] > summary::after { transform: rotate(-135deg) translate(-2px, 0); }
+@media (hover: hover) { details.dk-post-sec > summary:hover { color: var(--accent); } }
 .dk-post { display: grid; gap: var(--space-2); }
 .dk-post.is-ended { opacity: 0.72; }
-.dk-post-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0; }
-.dk-post-event { font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+.dk-post-event { margin: 0; font-size: 0.85rem; font-weight: var(--plain); color: var(--muted); }
+.dk-live > .dk-message { margin-bottom: var(--space-3); }
 .dk-acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(4.2rem, 1fr)); gap: var(--space-2); }
 .dk-act {
   min-height: var(--dk-touch);
@@ -341,7 +348,7 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
   color: var(--text-strong);
   font: inherit;
   font-size: 0.88rem;
-  font-weight: 700;
+  font-weight: var(--bold);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -350,14 +357,51 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
 .dk-act:disabled { opacity: 0.55; cursor: progress; }
 .dk-act.is-danger { color: var(--avoid-text); }
 .dk-act.is-armed { background: #c93a3f; color: #fff; }
-.dk-ended { display: grid; gap: var(--space-4); }
+
+/* The test notification: folded at the foot of the posted part. */
+.dk-test { margin-top: var(--space-4); }
+.dk-test[open] { display: grid; gap: var(--space-2); }
+.dk-test > .dk-note { margin: 0; }
+.press.dk-testbtn { justify-self: start; min-height: var(--dk-touch); }
+.dk-channels { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.dk-channel { display: grid; gap: 0.25rem; padding: 0.55rem 0.7rem; border-radius: var(--radius-small); background: var(--surface-2); font-size: 0.86rem; line-height: 1.4; color: var(--text); }
+.dk-chhead { display: flex; align-items: center; gap: 0.5rem; margin: 0; }
+.dk-chhead b { color: var(--text-strong); }
+.dk-chwhy { margin: 0; }
+.dk-channel a { color: var(--link); font-weight: var(--bold); }
+.dk-chstate { padding: 0.05rem 0.55rem; border-radius: var(--corner); background: var(--surface-3); color: var(--text-strong); font-size: 0.78rem; font-weight: var(--bold); }
+.dk-channel.is-sent .dk-chstate { background: #2e9a4a; color: #fff; }
+.dk-channel.is-failed .dk-chstate { background: #c93a3f; color: #fff; }
+.dk-test-end { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-3); margin: 0; font-size: 0.86rem; color: var(--text); }
 
 /* ---------- write ---------- */
 
 .dk-write.is-editing .dk-pane-head h2 { color: var(--accent); }
-.dk-tpls { display: grid; gap: var(--space-3); margin-bottom: var(--space-5); }
-.dk-tpls .dk-field-label { margin: 0; }
-.dk-recent { display: grid; gap: var(--space-2); }
+/* "Write your own", beside the part's title while only templates show. */
+.dk-own {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: var(--dk-touch);
+  padding: 0.35rem 1rem;
+  border: 0;
+  border-radius: var(--corner);
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface-2));
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: var(--bold);
+  cursor: pointer;
+}
+.dk-own:hover { background: color-mix(in srgb, var(--accent) 30%, var(--surface-2)); }
+.dk-own:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.dk-own svg { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.dk-write.is-open .dk-own { display: none; }
+.dk-write > .dk-message { margin-bottom: var(--space-4); }
+
+/* The templates, a section per kind group, Recent last. */
+.dk-tpls { display: grid; gap: var(--space-4); margin-bottom: var(--space-5); }
+.dk-tpl-sec.is-recent { margin-top: var(--space-2); }
 .dk-tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14.5rem), 1fr)); gap: var(--space-2); }
 .dk-tpl {
   display: grid;
@@ -382,8 +426,7 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
 .dk-tpl .dk-icon { width: 2.2rem; height: 2.2rem; border-radius: 50%; background: color-mix(in srgb, var(--c) 30%, transparent); }
 .dk-tpl-words { display: grid; gap: 0.1rem; min-width: 0; }
 .dk-tpl-words b { font-size: 0.9rem; line-height: 1.2; }
-.dk-tpl-words small { font-size: 0.78rem; font-weight: 600; color: var(--muted); }
-.dk-tpl.is-own { --c: var(--accent); display: none; font-weight: 700; }
+.dk-tpl-words small { font-size: 0.78rem; font-weight: var(--plain); color: var(--muted); }
 
 .dk-fields { display: grid; gap: var(--space-5); }
 .dk-field { min-width: 0; }
@@ -404,7 +447,7 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
   color: var(--text);
   font: inherit;
   font-size: 0.95rem;
-  font-weight: 700;
+  font-weight: var(--bold);
   cursor: pointer;
 }
 .dk-lamp:hover { background: var(--surface-3); }
@@ -412,23 +455,6 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
 .dk-bulb { flex: none; width: 1rem; height: 1rem; border-radius: 50%; background: color-mix(in srgb, var(--c) 45%, var(--surface-3)); }
 .dk-lamp.on { background: color-mix(in srgb, var(--c) 26%, var(--surface-2)); box-shadow: inset 0 0 0 2px var(--c); color: var(--text-strong); }
 .dk-lamp.on .dk-bulb { background: var(--c); box-shadow: 0 0 10px var(--c); }
-
-/* A/B "desk-light" = lamps: the traffic light of before, three bulbs in a
-   dark housing, the chosen one glowing. */
-[data-ab-desk-light='lamps'] .dk-lights { gap: 0.3rem; padding: 0.35rem; border-radius: 14px; background: linear-gradient(#20262e, #15191f); }
-[data-ab-desk-light='lamps'] .dk-lamp { background: none; color: #8b95a3; box-shadow: none; }
-[data-ab-desk-light='lamps'] .dk-lamp:hover { background: rgb(255 255 255 / 5%); }
-[data-ab-desk-light='lamps'] .dk-lamp.on { background: rgb(255 255 255 / 7%); color: #fff; }
-[data-ab-desk-light='lamps'] .dk-bulb {
-  width: 1.6rem;
-  height: 1.6rem;
-  background: radial-gradient(circle at 35% 30%, rgb(255 255 255 / 18%), transparent 45%), color-mix(in srgb, var(--c) 28%, #15191f);
-  box-shadow: inset 0 -3px 6px rgb(0 0 0 / 45%);
-}
-[data-ab-desk-light='lamps'] .dk-lamp.on .dk-bulb {
-  background: radial-gradient(circle at 35% 30%, rgb(255 255 255 / 70%), transparent 40%), var(--c);
-  box-shadow: 0 0 18px var(--c), inset 0 -3px 6px rgb(0 0 0 / 20%);
-}
 
 /* What about: the common kinds as icon tiles, all of them behind "More". */
 .dk-kinds { display: grid; gap: var(--space-3); }
@@ -442,29 +468,29 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
   color: var(--text);
   font: inherit;
   font-size: 0.88rem;
-  font-weight: 600;
+  font-weight: var(--bold);
   cursor: pointer;
 }
 .dk-kind.is-tile { display: grid; justify-items: center; align-content: center; gap: 0.25rem; min-height: 4rem; padding: 0.45rem 0.3rem; font-size: 0.8rem; line-height: 1.15; text-align: center; }
 .dk-kind:hover { background: var(--surface-3); color: var(--text-strong); }
 .dk-kind:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.dk-kind.on { background: var(--accent); color: var(--accent-ink); font-weight: 800; }
-.dk-kind-title { margin: 0 0 0.35rem; font-size: 0.82rem; font-weight: 700; color: var(--muted); }
+.dk-kind.on { background: var(--accent); color: var(--accent-ink); font-weight: var(--bold); }
+.dk-kind-title { margin: 0 0 0.35rem; font-size: 0.82rem; font-weight: var(--plain); color: var(--muted); }
 .dk-kind-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
 /* When: chips that show what is set, exact times behind a word. */
 .dk-chiprow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-2); }
-.dk-chiprow-k { flex: 0 0 3.4rem; font-size: 0.86rem; font-weight: 600; color: var(--muted); }
+.dk-chiprow-k { flex: 0 0 3.4rem; font-size: 0.86rem; font-weight: var(--plain); color: var(--muted); }
 .dk-chiprow button {
   min-height: var(--dk-touch);
   padding: 0.35rem 0.95rem;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--corner);
   background: var(--surface-2);
   color: var(--text);
   font: inherit;
   font-size: 0.9rem;
-  font-weight: 700;
+  font-weight: var(--bold);
   cursor: pointer;
 }
 .dk-chiprow button:hover { background: var(--surface-3); color: var(--text-strong); }
@@ -472,11 +498,11 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
 .dk-chiprow button.on { background: var(--accent); color: var(--accent-ink); }
 .dk-exact { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: var(--space-2) var(--space-3); margin: var(--space-2) 0; }
 .dk-exact.is-folded { display: none; }
-.dk-exact label { display: grid; gap: 0.25rem; font-size: 0.82rem; font-weight: 700; color: var(--muted); }
+.dk-exact label { display: grid; gap: 0.25rem; font-size: 0.82rem; font-weight: var(--plain); color: var(--muted); }
 .dk-span { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--space-3); margin: 0; font-size: 0.88rem; color: var(--text); font-variant-numeric: tabular-nums; }
-#span-note.is-bad { color: var(--avoid-text); font-weight: 700; }
+#span-note.is-bad { color: var(--avoid-text); font-weight: var(--bold); }
 
-.dk-check { display: flex; align-items: center; gap: 0.6rem; min-height: var(--dk-touch); font-weight: 600; color: var(--text-strong); cursor: pointer; }
+.dk-check { display: flex; align-items: center; gap: 0.6rem; min-height: var(--dk-touch); font-weight: var(--bold); color: var(--text-strong); cursor: pointer; }
 .dk-check input { width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--accent); }
 .dk-preview #preview .wcard { font-size: 0.95rem; }
 
@@ -503,7 +529,7 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
 .dk-postrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .press.dk-post { flex: 1 1 14rem; justify-content: center; min-height: 3.25rem; font-size: 1.08rem; }
 .dk-postrow .press:not(.dk-post) { min-height: var(--dk-touch); }
-.dk-keys { font-size: 0.76rem; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.dk-keys { font-size: 0.76rem; font-weight: var(--plain); color: var(--muted); white-space: nowrap; }
 .dk-foot { margin: 0; font-size: 0.8rem; color: var(--muted); }
 @media (hover: none), (max-width: 959.98px) { .dk-keys { display: none; } }
 /* A sticky box keeps clear of its scroller's padding: in a part that
@@ -514,21 +540,13 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
 @media (max-width: 959.98px) {
   /* Above the tab bar on a phone. */
   .dk-postbar { bottom: 4rem; margin-bottom: 0; border-radius: var(--radius); }
-  [data-ab-desk-phone='scroll'] .dk-postbar { bottom: 0; }
 }
 
-/* A phone: the templates as one row that scrolls sideways, not a tall list
-   (as picked 2026-11-23); with desk-start = templates they are the list. */
-@media (max-width: 600px) {
-  :root:not([data-ab-desk-start='templates']) .dk-tpl-grid { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 0.3rem; scrollbar-width: thin; }
-  :root:not([data-ab-desk-start='templates']) .dk-tpl { flex: 0 0 78%; scroll-snap-align: start; }
-}
-
-/* A/B "desk-start" = templates: the fields wait for a template or "Write
-   your own"; editing opens them too. */
-[data-ab-desk-start='templates'] .dk-write:not(.is-open) .dk-fields,
-[data-ab-desk-start='templates'] .dk-write:not(.is-open) .dk-postbar { display: none; }
-[data-ab-desk-start='templates'] .dk-write:not(.is-open) .dk-tpl.is-own { display: grid; }
+/* Templates first (picked 2026-12-13): the fields and the Post button wait
+   for a template or "Write your own"; editing opens them too (is-open,
+   desk-write.js). */
+.dk-write:not(.is-open) .dk-fields,
+.dk-write:not(.is-open) .dk-postbar { display: none; }
 
 /* ---------- maps and models ---------- */
 
@@ -553,24 +571,24 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
   .dk .dk-mapcard.map-card.mp-has-side > .model-step { grid-column: 1; }
   .dk .dk-mapcard.map-card.mp-has-side > .mp-side { grid-row: auto; max-height: 18rem; margin-bottom: var(--space-3); }
 }
-.dk .mp-item.is-desk-only::after { content: 'desk'; margin-left: 0.3rem; font-size: 0.68rem; font-weight: 700; opacity: 0.75; }
+.dk .mp-item.is-desk-only::after { content: 'desk'; margin-left: 0.3rem; font-size: 0.68rem; font-weight: var(--bold); opacity: 0.75; }
 .dm-step { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-top: 0.5rem; }
 .dm-step input[type='range'] { flex: 1; accent-color: var(--accent); }
 .dm-step .press { min-width: 2.5rem; min-height: 2.5rem; }
-.dm-when { min-width: 9.5rem; font-size: 0.88rem; font-weight: 700; text-align: right; }
+.dm-when { min-width: 9.5rem; font-size: 0.88rem; font-weight: var(--bold); text-align: right; }
 .dm-lines { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.5rem; font-size: 0.86rem; color: var(--muted); cursor: pointer; }
 .dm-status { margin: 0.35rem 0 0; font-size: 0.82rem; color: var(--muted); }
 .dm-status.is-error { color: var(--notice); }
 .dm-legend { margin-top: 0.5rem; }
 .dm-bar { display: flex; height: 0.85rem; border-radius: 0.3rem; overflow: hidden; }
-.dm-bar span { flex: 1; font-size: 0.62rem; line-height: 0.85rem; text-align: center; color: #1b1f27; font-weight: 700; }
+.dm-bar span { flex: 1; font-size: 0.62rem; line-height: 0.85rem; text-align: center; color: #1b1f27; font-weight: var(--bold); }
 .dm-ends { display: flex; justify-content: space-between; margin-top: 0.15rem; font-size: 0.74rem; color: var(--muted); }
 .dm-legend .note { margin: 0.4rem 0 0; font-size: 0.78rem; color: var(--muted); }
 @media (max-width: 560px) { .dm-when { min-width: 0; } }
 
 .dk-switch { display: grid; gap: var(--space-3); margin-top: var(--space-3); }
 .dk-switch-row { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: var(--space-2); align-items: start; }
-.dk-switch-k { padding-top: 0.6rem; font-size: 0.86rem; font-weight: 700; color: var(--muted); }
+.dk-switch-k { padding-top: 0.6rem; font-size: 0.86rem; font-weight: var(--plain); color: var(--muted); }
 .dk-pills { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .dk-pill {
   display: inline-flex;
@@ -579,16 +597,16 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
   min-height: 2.5rem;
   padding: 0.3rem 0.8rem;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--corner);
   background: var(--surface-2);
   color: var(--text);
   font: inherit;
   font-size: 0.86rem;
-  font-weight: 700;
+  font-weight: var(--bold);
   cursor: pointer;
 }
 .dk-pill:hover { background: var(--surface-3); }
-.dk-pill small { font-size: 0.74rem; font-weight: 600; color: var(--muted); }
+.dk-pill small { font-size: 0.74rem; font-weight: var(--plain); color: var(--muted); }
 .dk-pill.on { background: var(--accent); color: var(--accent-ink); }
 .dk-pill.on small { color: inherit; opacity: 0.8; }
 .dk-pill-now { font-style: italic; }

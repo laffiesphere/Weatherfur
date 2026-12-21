@@ -187,6 +187,18 @@ def _stamp(value: Any) -> Optional[datetime]:
         return None
 
 
+def meta_ttl() -> int:
+    """How long a run check holds: ten minutes, or three hours in the admin's
+    low spec mode (app/switches.py), so a forecast takes a new run at most
+    that often. The age is judged at each read, so the switch acts at once."""
+    from app import switches  # noqa: PLC0415 - switches reads the admin database
+
+    try:
+        return switches.LOW_SPEC_RUN_CHECK_S if switches.low_spec() else META_TTL
+    except Exception:  # noqa: BLE001 - a switch must never stop a forecast
+        return META_TTL
+
+
 def meta_of(model: Model) -> Optional[Dict[str, Any]]:
     """Open-Meteo's metadata for ``model`` (cached ten minutes), or None."""
     if not model.meta:
@@ -199,7 +211,7 @@ def meta_of(model: Model) -> Optional[Dict[str, Any]]:
         return response.json()
 
     try:
-        return cache.get_or_fetch(f"om:meta:{model.meta}", META_TTL, _fetch)
+        return cache.get_or_fetch(f"om:meta:{model.meta}", meta_ttl(), _fetch)
     except Exception as exc:  # noqa: BLE001
         logger.warning("Open-Meteo metadata for %s unavailable: %s", model.id, exc)
         return None
@@ -226,7 +238,7 @@ def run_info(model: Model) -> Dict[str, Any]:
         return response.json()
 
     try:
-        meta = cache.get_or_fetch(f"om:meta:{model.meta}", META_TTL, _fetch)
+        meta = cache.get_or_fetch(f"om:meta:{model.meta}", meta_ttl(), _fetch)
     except Exception as exc:  # noqa: BLE001 - the forecast stands without it
         logger.warning("Open-Meteo metadata for %s unavailable: %s", model.id, exc)
         return {"init": None, "available": None, "confirmed": False}
@@ -385,15 +397,51 @@ def parse_probability(
     return out
 
 
+#: WMO weather codes for a thunderstorm (95 to 99; app/weather_codes.py).
+THUNDER_CODES = range(95, 100)
+
+
+def parse_thunder(payload: Dict[str, Any], model: Model, hours: int) -> Dict[datetime, float]:
+    """Hour -> share of members (%) whose weather code is a thunderstorm.
+
+    Asked in the same request as the rain (2026-12-21, the owner wanted the
+    chance of a thunderstorm beside the chance of rain): Open-Meteo lists the
+    control run as ``weather_code`` and the others as
+    ``weather_code_memberNN``. For most models the code's thunderstorm is
+    derived from instability (``thunder`` in models.toml), member by member.
+    Like the rain, an hour where fewer than half the members answer is left
+    out."""
+    hourly = payload.get("hourly") or {}
+    times = hourly.get("time") or []
+    series = [values for name, values in hourly.items() if name == "weather_code" or name.startswith("weather_code_member")]
+    if not series:
+        return {}
+    expected = model.members or len(series)
+    lo, hi = _window(hours)
+    out: Dict[datetime, float] = {}
+    for index, raw_time in enumerate(times):
+        at = _stamp(raw_time)
+        if at is None or not (lo <= at <= hi):
+            continue
+        values = [s[index] for s in series if index < len(s) and s[index] is not None]
+        if not values or len(values) < expected / 2:
+            continue
+        stormy = sum(1 for v in values if int(v) in THUNDER_CODES)
+        out[at] = round(100.0 * stormy / len(values), 1)
+    return out
+
+
 def fetch_probability(
     model: Model, latitude: float, longitude: float, hours: int, threshold: float
 ) -> Dict[str, Any]:
     run = run_info(model)
-    key, ttl = _cache_key(f"ens{threshold:g}", model, latitude, longitude, hours, run)
+    # "w": the answer carries the members' weather codes too (2026-12-21), so
+    # answers cached before that are not taken for ones without thunder.
+    key, ttl = _cache_key(f"ens{threshold:g}w", model, latitude, longitude, hours, run)
 
     def _fetch() -> Dict[str, Any]:
         params = _common(model, latitude, longitude, hours)
-        params["hourly"] = "precipitation"
+        params["hourly"] = "precipitation,weather_code"
         url = _options().get("ensemble_url", "https://ensemble-api.open-meteo.com/v1/ensemble")
         payload = _get(url, params)
         probability = parse_probability(payload, model, hours, threshold)
@@ -401,6 +449,7 @@ def fetch_probability(
             raise ProviderError(f"Open-Meteo returned no {model.name} members for this point")
         return {
             "probability": probability,
+            "thunder": parse_thunder(payload, model, hours),
             "issued": run["init"],
             "run_confirmed": run["confirmed"],
             "interpolated": interpolated(model, list(probability), run["init"]),

@@ -245,6 +245,7 @@ def _forecast(payload: Dict[str, Any], hours: int, wind_unit: str = "kmh") -> sc
             **_wind(entry, wind_unit),
             precipitation_mm=entry.get("precipitation"),
             precipitation_probability=entry.get("precipitation_prob"),
+            thunder_probability=entry.get("thunder_prob"),
             weather=_weather(entry.get("weather")),
         )
         for entry in upcoming[:hours]
@@ -266,6 +267,7 @@ def _daily(payload: Dict[str, Any], wind_unit: str = "kmh") -> schemas.Daily:
             temperature_min_c=day.get("temp_min"),
             precipitation_mm=day.get("precipitation"),
             precipitation_probability=day.get("precipitation_prob"),
+            thunder_probability=day.get("thunder_prob"),
             wind_speed_kmh=day.get("wind_speed_kmh"),
             wind_gust_kmh=day.get("wind_gust_kmh"),
             **_wind(day, wind_unit),

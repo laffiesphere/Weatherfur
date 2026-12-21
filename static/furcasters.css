@@ -19,8 +19,8 @@
 /* The card lies flat here: no hand to be pulled out of. */
 .fcp-card { --card-w: min(17rem, 78vw); }
 .fcp-card .tcg-card { position: relative; left: auto; bottom: auto; margin: 0; --pull-out: 0rem; cursor: default; }
-.fcp-words h2 { margin: 0 0 0.5rem; font-size: 1.7rem; color: var(--text-strong); }
-.fcp-about { margin: 0; max-width: 34rem; font-size: 1.05rem; line-height: 1.55; white-space: pre-line; }
+.fcp-words h2 { margin: 0 0 0.5rem; font-size: 1.5rem; color: var(--text-strong); }
+.fcp-about { margin: 0; max-width: 34rem; font-size: 1rem; line-height: 1.55; white-space: pre-line; }
 .fcp-links { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 1.2rem 0 0; }
 .fcp-join { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem 1.2rem; margin-top: 1.8rem; }
 .fcp-join p { margin: 0; color: var(--muted); }

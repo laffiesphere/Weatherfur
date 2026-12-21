@@ -47,10 +47,13 @@ def rss(payload: Dict[str, Any]) -> bytes:
     for warning in payload["warnings"]:
         updated = datetime.fromisoformat(warning["updated"])
         start, end = (datetime.fromisoformat(warning[k]).astimezone(tz) for k in ("start", "end"))
-        lines = [warning["text"], _span(start, end), f"{warning['author']}, furcaster. Not an official warning."]
+        # A test from the desk (2026-12-13) has its own title, which says so.
+        test = warning.get("test")
+        signed = "Only a test, nothing has happened." if test else "Not an official warning."
+        lines = [warning["text"], _span(start, end), f"{warning['author']}, furcaster. {signed}"]
         item = ET.SubElement(channel, "item")
         label = warning["level_label"] if warning["active"] else "Pre-warning"
-        _add(item, "title", f"{label}: {warning['title']}")
+        _add(item, "title", warning["title"] if test else f"{label}: {warning['title']}")
         _add(item, "link", event["page"])
         # Readers take the description for HTML, so people's words are escaped.
         _add(item, "description", "<br>".join(html.escape(line).replace("\n", "<br>") for line in lines if line))

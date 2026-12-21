@@ -51,7 +51,7 @@ a forecast, and it says so.
   QR code to the event's page. Nothing to click, nothing to log in to.
 - **Widget**: a weather box for your own website. The builder writes the code
   to paste.
-- **Weather API**: free JSON for your app, bot or stream overlay. No key
+- **WeatherFur API**: free JSON for your app, bot or stream overlay. No key
   needed.
 - **Furcasters**: your own weather volunteers post warnings from their
   phones. Their warnings show up on the event page, the kiosk and the widget.

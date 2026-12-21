@@ -266,6 +266,12 @@ def cycle(say: Callable[[str], None] = logger.info) -> List[str]:
     done: List[str] = []
     if not settings.climate.enabled:
         return done
+    from app.longrange import state as lr_state  # noqa: PLC0415
+
+    if lr_state._low_spec():
+        # The admin's low spec mode (app/switches.py): what is stored stays,
+        # nothing new is fetched.
+        return done
     try:
         if cckp.fetch(say):
             done.append("cckp scenarios")

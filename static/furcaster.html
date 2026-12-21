@@ -6,11 +6,15 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#13171d">
   <title>Weatherfur: furcaster desk</title>
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
   <script src="/ab.js"></script>
   <script src="/theme.js"></script>
   <script src="/nav.js" defer></script>
   <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/logo.css">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/press.css">
   <link rel="stylesheet" href="/warncard.css">
@@ -22,14 +26,16 @@
      by the admin. Reworked 2026-12-13 (clean round, docs/DESK-AUDIT.md):
      one screen in four parts, the weather there, writing a warning, what is
      posted, the maps. A wide screen shows them side by side; a narrow one
-     one at a time, with a tab bar (desk-panes.js). English only for now. -->
+     one at a time, with a tab bar (desk-panes.js). Round 5 (same day):
+     templates and posted warnings in sections, a test notification.
+     English only for now. -->
 <body class="desk-page">
 <div class="backdrop" aria-hidden="true"></div>
 
 <header class="topbar">
   <div class="topbar-inner">
     <a class="brand" href="/">
-      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="logo" aria-hidden="true"><span class="logo-art"></span><span class="logo-turn"><span class="logo-word is-drawn"></span></span></span>
       <span class="brand-name">Weather<b>fur</b></span>
     </a>
     <nav class="site-nav" aria-label="Pages">
@@ -105,7 +111,22 @@
         <div class="dk-pane-head">
           <h2 id="live-title">Posted <span class="dk-count" id="posted-count"></span></h2>
         </div>
+        <p class="dk-message" id="live-message" hidden></p>
+        <!-- On now, Coming and Ended, each a section (desk-live.js). -->
         <div id="warning-rows"></div>
+
+        <!-- For debugging (2026-12-13): a test through the same channels a
+             warning with the notify tick goes, never on the pages, gone
+             after a few minutes; the report says what each channel did
+             (desk-notify.js, app/furcasters.py send_test). -->
+        <details class="dk-fold dk-test" id="desk-test">
+          <summary>Test notification</summary>
+          <p class="dk-note">Goes to apps and feed readers like a warning, marked as a test. Never on the pages, gone after 5 minutes.</p>
+          <button type="button" class="press dk-testbtn" id="test-send">Send a test notification</button>
+          <p class="dk-message" id="test-message" hidden></p>
+          <ul class="dk-channels" id="test-report" hidden></ul>
+          <p class="dk-test-end" id="test-end" hidden><span id="test-gone"></span> <button type="button" class="dk-textbtn" id="test-down">Take it down now</button></p>
+        </details>
       </section>
     </div>
 
@@ -113,7 +134,11 @@
     <section class="dk-pane dk-write" id="pane-write" data-pane="write" aria-labelledby="post-title">
       <div class="dk-pane-head">
         <h2 id="post-title">New warning</h2>
+        <!-- Shown while only the templates are: the way to an empty form. -->
+        <button type="button" class="dk-own" id="write-own"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Write your own</button>
       </div>
+      <p class="dk-message" id="post-done" hidden></p>
+      <!-- Templates in sections by what they are about (desk-write.js). -->
       <div class="dk-tpls" id="templates"></div>
 
       <form class="dk-form" id="post-form" autocomplete="off" novalidate>
@@ -203,7 +228,7 @@
         <div class="model-tabs" id="dm-pick"></div>
         <div class="dm-figure model-figure"><div id="dm-map" class="map"></div></div>
         <div class="dm-step model-step">
-          <button type="button" class="press is-small" id="dm-play" aria-pressed="false" aria-label="Play">▶</button>
+          <button type="button" class="press is-small" id="dm-play" aria-pressed="false" aria-label="Play"><svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false" style="display:block;margin:auto"><path d="M4.5 2.6v10.8L13.2 8z" fill="currentColor"/></svg></button>
           <input type="range" id="dm-hour" min="0" max="0" value="0" aria-label="Forecast hour">
           <span class="dm-when" id="dm-when"></span>
           <label class="dm-lines"><input type="checkbox" id="dm-lines" checked> Lines</label>
@@ -251,6 +276,7 @@
 <script src="/desk-weather.js"></script>
 <script src="/desk-write.js"></script>
 <script src="/desk-live.js"></script>
+<script src="/desk-notify.js"></script>
 <script src="/desk-models.js"></script>
 <script src="/desk-panes.js"></script>
 <script src="/deskmaps.js"></script>

@@ -140,9 +140,12 @@ def _hour_entry(raw: Optional[Dict[str, Any]], at: datetime, in_range: bool) -> 
         "temperature_c": raw.get("temperature"),
         "precipitation_probability": raw.get("precipitation_prob"),
         "precipitation_mm": raw.get("precipitation"),
+        "thunder_probability": raw.get("thunder_prob"),
         "wind_speed_kmh": raw.get("wind_speed_kmh"),
         "wind_gust_kmh": raw.get("wind_gust_kmh"),
         "weather": {"code": weather.get("code"), "text": weather.get("text"), "icon": weather.get("icon")},
+        # The sun at that hour and place (service._is_day), for a sun or a moon.
+        "is_day": raw.get("is_day"),
         "in_range": in_range,
     }
 
@@ -471,7 +474,7 @@ def _forecast(
             logger.error("Forecast for %s unavailable: %s", place.name, exc)
             raise PointError(502, "The forecast for this event is unavailable right now") from exc
         sources = raw.get("sources")
-        series = service.scored_series(raw.get("points") or [], lang, profile, place.tz)
+        series = service.scored_series(raw.get("points") or [], lang, profile, place.tz, where=(place.latitude, place.longitude))
         issued = raw["issued"].isoformat() if raw.get("issued") else None
     else:
         # A point: the instance's chain there, as for an event (2026-11-29);
@@ -495,7 +498,7 @@ def _forecast(
             logger.error("Forecast for point %s unavailable: %s", here.name, exc)
             raise PointError(502, "The forecast for this place is unavailable right now") from exc
         sources = raw.get("sources")
-        series = service.scored_series(raw.get("points") or [], lang, profile, here.tz)
+        series = service.scored_series(raw.get("points") or [], lang, profile, here.tz, where=(here.latitude, here.longitude))
         issued = raw["issued"].isoformat() if raw.get("issued") else None
         coords = raw.get("coordinates")
         if coords and station is not None:

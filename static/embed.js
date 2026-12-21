@@ -187,10 +187,10 @@
       soon: 'within hours',
       venueWhere: '{station} station, DWD',
       pointWhere: '{name}, DWD station {id}, {km} km away',
-      more: 'Full forecast ↗',
+      more: 'Full forecast',
       hint: 'Point at a bar for that hour.',
       hazard: '⚠ {label}',
-      calm: '🌫 {label}, no danger in suit',
+      calm: '{label}, no danger in suit',
       error: 'Weather unavailable right now.',
       noData: 'no forecast',
       placeWhere: '{name}',
@@ -248,10 +248,10 @@
       soon: 'in wenigen Stunden',
       venueWhere: 'Station {station}, DWD',
       pointWhere: '{name}, DWD-Station {id}, {km} km entfernt',
-      more: 'Ganze Vorhersage ↗',
+      more: 'Ganze Vorhersage',
       hint: 'Zeig auf einen Balken für die Stunde.',
       hazard: '⚠ {label}',
-      calm: '🌫 {label}, im Suit keine Gefahr',
+      calm: '{label}, im Suit keine Gefahr',
       error: 'Wetter gerade nicht verfügbar.',
       noData: 'keine Vorhersage',
       placeWhere: '{name}',
@@ -516,11 +516,14 @@
     const k = mean(weeks.map((w) => w.anomaly_k));
     const tWord = climateOnly ? T('noLean') : t === 'warmer' ? T('warmer') : t === 'cooler' ? T('cooler') : T('usual');
     const rWord = climateOnly || !r ? T('noLean') : r === 'wetter' ? T('wetter') : r === 'drier' ? T('drier') : T('usual');
+    // No coloured dots by the temperatures (2026-12-21): their lime, amber
+    // and magenta, and the orange of "warmer", were the index's colours
+    // (theme.css, colour roles). The rain keeps its blue.
     host.append(
-      stat(T('typicalHigh'), temp(hi), EFW.tempColor(hi), 'hi'),
-      stat(T('typicalLow'), temp(lo), EFW.tempColor(lo), 'lo'),
-      stat(T('ecmwfTemp'), `${tWord}${t === 'warmer' || t === 'cooler' ? ` ${delta(k)}` : ''}`, t === 'warmer' ? '#f97316' : t === 'cooler' ? '#38bdf8' : null, `lean lean-${t || 'none'}`),
-      stat(T('ecmwfRain'), rWord, r === 'wetter' ? EFW.rainColor(80) : r === 'drier' ? '#eab308' : null, `lean lean-${r || 'none'}`)
+      stat(T('typicalHigh'), temp(hi), null, 'hi'),
+      stat(T('typicalLow'), temp(lo), null, 'lo'),
+      stat(T('ecmwfTemp'), `${tWord}${t === 'warmer' || t === 'cooler' ? ` ${delta(k)}` : ''}`, null, `lean lean-${t || 'none'}`),
+      stat(T('ecmwfRain'), rWord, r === 'wetter' ? EFW.rainColor(80) : null, `lean lean-${r || 'none'}`)
     );
 
     // A row per week when there are several.
@@ -548,7 +551,7 @@
       const leans = document.createElement('span');
       leans.className = 'w-week-lean';
       const arrow = { warmer: '▲', cooler: '▼' }[w.temperature] || '';
-      const drop = { wetter: '💧', drier: '☀' }[w.rain] || '';
+      const drop = (w.rain && word[w.rain]) || '';
       leans.textContent = `${arrow}${arrow && drop ? ' ' : ''}${drop}`;
       leans.title = [w.temperature && word[w.temperature], w.rain && word[w.rain]].filter(Boolean).join(', ');
       row.append(when, tile, temps, leans);
@@ -565,6 +568,8 @@
     const images = (mascot && mascot.images) || {};
     const mood = data.mood || (crystalOn() ? data.crystal.weeks[0].outlook.band_key : null);
     const url = (mood && images[mood]) || '/mascot/placeholder.svg';
+    // Nobody drew this band: no dashed stand-in, the corner stays empty.
+    if (/(^|\/)placeholder\.svg$/.test(url)) { box.hidden = true; return; }
     const img = $('w-mascot-img');
     if (img.getAttribute('src') !== url) img.src = url;
   }
@@ -599,9 +604,9 @@
     const rainText = isNum(rain) ? `${Math.round(rain)} %` : '–';
     const rainDot = isNum(rain) ? EFW.rainColor(Math.max(rain, 20)) : null;
     host.append(
-      stat(T('now'), temp(nowTemp), EFW.tempColor(nowTemp), 'now'),
-      stat(T('high'), temp(hi), EFW.tempColor(hi), 'hi'),
-      stat(T('low'), temp(lo), EFW.tempColor(lo), 'lo'),
+      stat(T('now'), temp(nowTemp), null, 'now'),
+      stat(T('high'), temp(hi), null, 'hi'),
+      stat(T('low'), temp(lo), null, 'lo'),
       stat(T('rain'), rainText, rainDot, 'rain')
     );
   }
@@ -715,9 +720,11 @@
     chip.style.setProperty('--c', h.color || EFW.scoreColor(h.score));
     chip.style.setProperty('--c-ink', EFW.contrastText(h.color || EFW.scoreColor(h.score)));
     chip.textContent = h.score.toFixed(1);
-    const rain = isNum(h.precipitation_probability) ? `  💧 ${Math.round(h.precipitation_probability)} %` : '';
-    const icon = h.weather && h.weather.icon ? `${h.weather.icon} ` : '';
-    out.append(chip, document.createTextNode(` ${h.band || ''}  ${icon}${temp(h.temperature_c)}${rain}`));
+    const rain = isNum(h.precipitation_probability) ? `  ${Math.round(h.precipitation_probability)} %` : '';
+    out.append(chip, document.createTextNode(` ${h.band || ''}  `));
+    if (h.weather && h.weather.icon) out.append(EFW.paintSky(document.createElement('span'), EFW.daySky(h), '', EFW.isDark(h)), ' ');
+    out.append(`${temp(h.temperature_c)}${rain}`);
+    if (rain) out.append(EFW.drop());
   }
 
   function clearHour() {

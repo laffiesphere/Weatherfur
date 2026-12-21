@@ -34,9 +34,9 @@
 
 .fb-now { display: flex; align-items: center; justify-content: center; gap: var(--space-3); min-height: 3.25rem; }
 .fb-face svg { display: block; width: 3.25rem; height: 3.25rem; }
-.fb-word { min-width: 7.5rem; color: var(--text-strong); font-size: 1.1rem; font-weight: 800; }
+.fb-word { min-width: 7.5rem; color: var(--text-strong); font-size: 1.2rem; font-weight: var(--bold); }
 .feedback:not([data-happy]) .fb-word,
-.feedback[data-happy=''] .fb-word { color: var(--muted); font-weight: 600; font-size: 0.95rem; }
+.feedback[data-happy=''] .fb-word { color: var(--muted); font-weight: var(--plain); font-size: 1rem; }
 
 .fb-face svg .fb-skin { fill: color-mix(in srgb, var(--fb-tint) 38%, var(--surface-2)); transition: fill 0.15s ease; }
 :is(.fb-face, .fb-end) svg :is(circle, path) { fill: var(--text-strong); }
@@ -72,7 +72,7 @@
 .fb-range:focus { outline: none; }
 .fb-range::-webkit-slider-runnable-track {
   height: 0.5rem;
-  border-radius: 999px;
+  border-radius: var(--corner);
   background: linear-gradient(90deg,
     color-mix(in srgb, var(--fb-1) 45%, var(--surface-2)),
     color-mix(in srgb, var(--fb-2) 45%, var(--surface-2)),
@@ -82,7 +82,7 @@
 }
 .fb-range::-moz-range-track {
   height: 0.5rem;
-  border-radius: 999px;
+  border-radius: var(--corner);
   background: linear-gradient(90deg,
     color-mix(in srgb, var(--fb-1) 45%, var(--surface-2)),
     color-mix(in srgb, var(--fb-2) 45%, var(--surface-2)),
@@ -137,7 +137,7 @@
 /* ---------- a few words, then thanks ---------- */
 
 .feedback .fb-more { width: 100%; justify-items: stretch; gap: var(--space-2); margin-top: var(--space-1); }
-.feedback .fb-more label { color: var(--text); font-weight: 600; }
+.feedback .fb-more label { color: var(--text); font-weight: var(--bold); }
 .feedback .fb-more textarea {
   min-height: 3.6rem;
   background: var(--surface-2);
@@ -151,7 +151,7 @@
 .feedback .fb-note { text-align: center; }
 /* Thanked: the face and the note are all that stay. */
 .feedback.is-thanked :is(.fb-scale, .fb-more, .feedback-q) { display: none; }
-.feedback.is-thanked .fb-note { color: var(--text-strong); font-size: 1rem; font-weight: 700; }
+.feedback.is-thanked .fb-note { color: var(--text-strong); font-size: 1rem; font-weight: var(--bold); }
 
 @media (max-width: 759px) {
   .fb-face svg { width: 2.75rem; height: 2.75rem; }

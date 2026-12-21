@@ -1572,6 +1572,30 @@ def describe(level: str, bbox: Sequence[float], place: Optional[Tuple[float, flo
     }
 
 
+def describe_off(level: str, bbox: Sequence[float], place: Optional[Tuple[float, float]] = None) -> Dict[str, Any]:
+    """``describe`` in the admin's low spec mode (app/switches.py): the same
+    shape, no models and nothing fetched (``describe`` asks every model for
+    its run). The radar keeps its own switch: its pictures come from DWD or
+    NOAA to the browser."""
+    view = visible(level)
+    lat, lon = place or ((bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2)
+    return {
+        "bbox": {"min_lat": bbox[0], "min_lon": bbox[1], "max_lat": bbox[2], "max_lon": bbox[3]},
+        "place": {"latitude": lat, "longitude": lon},
+        "models": [],
+        "catalogue": [],
+        "all_kinds": [],
+        "kind_groups": {},
+        "default_model": "",
+        "kinds": {},
+        "order": [],
+        "contours": view["contours"],
+        "radar": view["radar"],
+        "pollen_on": False,
+        "low_spec": True,
+    }
+
+
 #: Short names for the picker (2026-12-04): what a chart reader calls them.
 SHORT_NAMES = {
     "icon_d2": "ICON-D2", "icon_eu": "ICON-EU", "icon_global": "ICON", "ecmwf_ifs": "IFS", "ecmwf_aifs": "AIFS",

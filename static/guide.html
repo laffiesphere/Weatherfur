@@ -6,24 +6,24 @@
   <title>Description of the site – Weatherfur</title>
   <meta name="description" content="What Weatherfur is and how it works for organisers: event pages, info kiosk, widget, API, furcasters and running your own instance. And what every number on the site means.">
   <meta name="theme-color" content="#0e1116">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
   <script src="/ab.js"></script>
   <script src="/theme.js"></script>
   <script src="/nav.js" defer></script>
   <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/logo.css">
   <link rel="stylesheet" href="/press.css">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/overview.css">
+  <link rel="stylesheet" href="/plain.css">
   <style>/* Rare detail folded behind one control (clean round 2026-12-13). */
   .guide-more > summary { cursor: pointer; font-weight: 700; margin-top: 0.6rem; }
   .guide-more[open] > summary { margin-bottom: 0.4rem; }
-  /* "How it works" as three steps, an icon and one line each (2026-12-13):
-     readable in seconds without knowing anything about weather. */
-  .guide-steps { list-style: none; margin: 0.2rem 0 0.4rem; padding: 0; display: grid; gap: 0.7rem; }
-  .guide-steps li { display: flex; align-items: center; gap: 0.85rem; font-size: 1.02rem; color: var(--text-strong); }
-  .guide-step-icon { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 2.7rem; height: 2.7rem; border-radius: 12px; background: var(--surface-2); font-size: 1.4rem; line-height: 1; }
-  img.guide-step-icon { padding: 0.3rem; }
-  .guide-step-icon .outfit-icon { width: 1.55rem; height: 1.55rem; }
+  /* "How it works" as three numbered steps, one line each. */
+  .guide-steps { margin: 0.2rem 0 0.4rem; padding-left: 1.4rem; display: grid; gap: 0.4rem; font-size: 1.2rem; color: var(--text-strong); }
   /* A jump from the menu (/guide#en-how) lands below the sticky top bar. */
   .guide .card[id], .guide-part { scroll-margin-top: 4.5rem; }</style>
 </head>
@@ -33,7 +33,7 @@
 <header class="topbar">
   <div class="topbar-inner">
     <a class="brand" href="/">
-      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="logo" aria-hidden="true"><span class="logo-art"></span><span class="logo-turn"><span class="logo-word is-drawn"></span></span></span>
       <span class="brand-name">Weather<b>fur</b></span>
     </a>
     <nav class="site-nav" aria-label="Pages">
@@ -76,6 +76,7 @@
     <a href="#en-get">What your event gets</a>
     <a href="#en-furcasters">Furcasters</a>
     <a href="#en-listed">Getting listed</a>
+    <a href="#en-verified">The verified tick</a>
     <a href="#en-selfhost">Running your own</a>
     <p class="guide-toc-head">Reading the numbers</p>
     <a href="#en-index">The score</a>
@@ -99,9 +100,9 @@
     <!-- Three steps anyone gets in seconds (the top menu's "How it works"
          lands here); sources and timing stay folded in the details. -->
     <ol class="guide-steps">
-      <li><img class="guide-step-icon" src="/icons/weather/partly-cloudy-day.svg" alt=""><span>We get the weather forecast for your con from weather services.</span></li>
-      <li><span class="guide-step-icon" aria-hidden="true"><span class="outfit-icon"></span></span><span>We turn it into a score for your outfit: 10 is perfect, 0 means stay in.</span></li>
-      <li><span class="guide-step-icon" aria-hidden="true">☂️</span><span>You see what to expect, day by day, and what to bring.</span></li>
+      <li>We get the weather forecast for your con from weather services.</li>
+      <li>We turn it into a score for your outfit: 10 is perfect, 0 means stay in.</li>
+      <li>You see what to expect, day by day.</li>
     </ol>
     <details class="guide-more">
     <summary>Show the details</summary>
@@ -166,7 +167,7 @@
       <dt>Its own page</dt>
       <dd>
         <code>/e/&lt;your-event&gt;</code>: your days with their scores for each
-        outfit, the hours behind each day, what to bring, warnings, and the
+        outfit, a short summary, the hours behind each day, warnings, and the
         Crystal ball before the forecast opens. Your attendees pick what they
         wear once; their browser remembers it.
       </dd>
@@ -187,11 +188,11 @@
         A weather box for your own website, for any outfit. The
         <a href="/widget">widget builder</a> writes the code to paste.
       </dd>
-      <dt>Weather API</dt>
+      <dt>WeatherFur API</dt>
       <dd>
         <code>/api/v1</code> with <code>?event=&lt;your-event&gt;</code>, for your
         app, your Telegram or Discord bot or your stream overlay. Free and
-        documented in the <a href="/api-docs">Weather API</a> pages.
+        documented in the <a href="/api-docs">WeatherFur API</a> pages.
       </dd>
       <dt>A place on the front page</dt>
       <dd>
@@ -258,6 +259,36 @@
     </dl>
     <p class="guide-links">
       <a data-discord data-discord-wrap hidden href="#" target="_blank" rel="noopener noreferrer">Ask on Discord</a>
+    </p>
+  </section>
+
+  <section class="card" id="en-verified">
+    <h2>Get the verified tick</h2>
+    <p>
+      Anyone can run Weatherfur and call an event by your con's name. The
+      hub at weatherfur.org therefore marks the pages your own staff run with
+      a small tick beside the name. Hovering or tapping it says who checked
+      what, and links to the record at weatherfur.org/verify/&lt;your event&gt;.
+    </p>
+    <p>
+      Put this file on your con's official website, at
+      <code>https://&lt;your-con.org&gt;/.well-known/weatherfur.json</code>,
+      with your instance's address and your events' slugs (the part after
+      <code>/e/</code>):
+    </p>
+    <pre class="guide-code"><code>{
+  "weatherfur": 1,
+  "instances": [
+    {"url": "https://weather.your-con.org", "events": ["your-con-2027"]}
+  ]
+}</code></pre>
+    <p>
+      Served as <code>application/json</code>, straight from that address (no
+      redirect: if your site moves visitors to <code>www.</code>, tell us that
+      one). If you cannot put a file there, a link to your Weatherfur page on
+      your front page works too. Then tell us your domain; the hub's admin
+      checks it and gives the tick. The hub reads the file again every day.
+      If it is gone for three days in a row, the tick goes until it is back.
     </p>
   </section>
 
@@ -528,6 +559,7 @@ docker compose logs -f    # what it is doing; Ctrl+C leaves it running</code></p
     <a href="#de-get">Was dein Event bekommt</a>
     <a href="#de-furcasters">Furcaster</a>
     <a href="#de-listed">Aufgenommen werden</a>
+    <a href="#de-verified">Der Haken</a>
     <a href="#de-selfhost">Selbst betreiben</a>
     <p class="guide-toc-head">Die Zahlen lesen</p>
     <a href="#de-index">Der Index</a>
@@ -549,9 +581,9 @@ docker compose logs -f    # what it is doing; Ctrl+C leaves it running</code></p
   <section class="card" id="de-how">
     <h2>Wie es funktioniert</h2>
     <ol class="guide-steps">
-      <li><img class="guide-step-icon" src="/icons/weather/partly-cloudy-day.svg" alt=""><span>Wir holen die Wettervorhersage für deine Con von Wetterdiensten.</span></li>
-      <li><span class="guide-step-icon" aria-hidden="true"><span class="outfit-icon"></span></span><span>Daraus wird eine Zahl für dein Outfit: 10 ist perfekt, 0 heißt drinnen bleiben.</span></li>
-      <li><span class="guide-step-icon" aria-hidden="true">☂️</span><span>Du siehst, was dich erwartet, Tag für Tag, und was du mitnehmen solltest.</span></li>
+      <li>Wir holen die Wettervorhersage für deine Con von Wetterdiensten.</li>
+      <li>Daraus wird eine Zahl für dein Outfit: 10 ist perfekt, 0 heißt drinnen bleiben.</li>
+      <li>Du siehst, was dich erwartet, Tag für Tag.</li>
     </ol>
     <details class="guide-more">
     <summary>Details zeigen</summary>
@@ -617,7 +649,7 @@ docker compose logs -f    # what it is doing; Ctrl+C leaves it running</code></p
       <dt>Eine eigene Seite</dt>
       <dd>
         <code>/e/&lt;euer-event&gt;</code>: eure Tage mit ihrer Bewertung für jedes
-        Outfit, die Stunden hinter jedem Tag, was man mitnehmen sollte,
+        Outfit, eine kurze Zusammenfassung, die Stunden hinter jedem Tag,
         Warnungen, und vor dem Öffnen der Vorhersage die Kristallkugel. Eure
         Gäste wählen einmal, was sie tragen; ihr Browser merkt es sich.
       </dd>
@@ -639,11 +671,11 @@ docker compose logs -f    # what it is doing; Ctrl+C leaves it running</code></p
         Ein Wetterkasten für eure eigene Website, für jedes Outfit. Der
         <a href="/widget">Widget-Baukasten</a> schreibt den Code zum Einfügen.
       </dd>
-      <dt>Wetter-API</dt>
+      <dt>WeatherFur API</dt>
       <dd>
         <code>/api/v1</code> mit <code>?event=&lt;euer-event&gt;</code>, für eure
         App, euren Telegram- oder Discord-Bot oder euer Stream-Overlay.
-        Kostenlos und beschrieben auf den Seiten der <a href="/api-docs">Wetter-API</a>.
+        Kostenlos und beschrieben auf den Seiten der <a href="/api-docs">WeatherFur API</a>.
       </dd>
       <dt>Ein Platz auf der Startseite</dt>
       <dd>
@@ -712,6 +744,38 @@ docker compose logs -f    # what it is doing; Ctrl+C leaves it running</code></p
     </dl>
     <p class="guide-links">
       <a data-discord data-discord-wrap hidden href="#" target="_blank" rel="noopener noreferrer">Auf Discord fragen</a>
+    </p>
+  </section>
+
+  <section class="card" id="de-verified">
+    <h2>Den bestätigten Haken bekommen</h2>
+    <p>
+      Jeder kann Weatherfur betreiben und ein Event nach eurer Con benennen.
+      Der Hub auf weatherfur.org markiert deshalb die Seiten, die euer eigenes
+      Team betreibt, mit einem kleinen Haken neben dem Namen. Wer mit der Maus
+      darauf zeigt oder tippt, sieht, wer was geprüft hat, und kommt zum
+      Nachweis unter weatherfur.org/verify/&lt;euer Event&gt;.
+    </p>
+    <p>
+      Legt diese Datei auf die offizielle Website eurer Con, unter
+      <code>https://&lt;eure-con.org&gt;/.well-known/weatherfur.json</code>,
+      mit der Adresse eurer Instanz und den Kürzeln eurer Events (der Teil
+      nach <code>/e/</code>):
+    </p>
+    <pre class="guide-code"><code>{
+  "weatherfur": 1,
+  "instances": [
+    {"url": "https://weather.eure-con.org", "events": ["eure-con-2027"]}
+  ]
+}</code></pre>
+    <p>
+      Ausgeliefert als <code>application/json</code>, direkt unter dieser
+      Adresse (ohne Weiterleitung: leitet eure Seite auf <code>www.</code>
+      weiter, nennt uns diese). Geht keine Datei, reicht auch ein Link auf
+      eure Weatherfur-Seite auf eurer Startseite. Dann nennt uns eure Domain;
+      der Admin des Hubs prüft sie und vergibt den Haken. Der Hub liest die
+      Datei jeden Tag neu. Fehlt sie drei Tage hintereinander, verschwindet
+      der Haken, bis sie wieder da ist.
     </p>
   </section>
 
@@ -997,15 +1061,20 @@ docker compose logs -f    # was er tut; Strg+C lässt ihn weiterlaufen</code></p
 <footer class="site-footer">
   <div class="footer-grid">
     <div class="footer-brand">
-      <p class="footer-name"><span class="brand-mark" aria-hidden="true"></span><span>Powered by Weather<b>fur</b></span></p>
+      <p class="footer-name"><span>Powered by</span><span class="logo" role="img" aria-label="Weatherfur"><span class="logo-art"></span><span class="logo-turn"><span class="logo-word is-drawn"></span></span></span></p>
       <p><span data-i18n="footer.builtBy">Built by</span> <strong>Laffie @laffiesphere</strong></p>
       <p class="footer-discord" data-discord-wrap hidden><a data-discord href="#" target="_blank" rel="noopener noreferrer"><svg class="footer-discord-logo" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg><span data-i18n="footer.joinDiscord">Join our Discord</span></a></p>
     </div>
     <ul class="footer-links">
-      <li><a href="/" data-i18n="nav.events">All events</a></li>
-      <li><a href="/api-docs" data-i18n="footer.api">Weather API</a></li>
+      <li><a href="/#events" data-i18n="nav.events">All events</a></li>
+      <li><a href="/guide" data-i18n="nav.guide">Description of the site</a></li>
+      <li><a href="/api-docs" data-i18n="footer.api">WeatherFur API</a></li>
+      <li><a href="/widget" data-i18n="footer.embed">Widget for your site</a></li>
+      <!-- /privacy redirects to the notice that governs the site; see
+           PRIVACY_URL in app/main.py. -->
       <li><a href="/privacy" rel="noopener" data-i18n="footer.privacy">Privacy</a></li>
       <li><a data-discord href="https://discord.gg/v3QyV8sGsu" target="_blank" rel="noopener noreferrer" data-i18n="footer.feedback">Feedback</a></li>
+      <li><a href="https://github.com/laffiesphere/Weatherfur" rel="noopener" data-i18n="footer.source">Source code</a></li>
       <li><a href="/attributions" data-i18n="footer.attributions">Attributions</a></li>
     </ul>
   </div>

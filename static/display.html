@@ -4,16 +4,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Info kiosk – Weatherfur</title>
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
   <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/logo.css">
   <link rel="stylesheet" href="/warncard.css">
   <link rel="stylesheet" href="/display.css">
 </head>
 <body>
 <div class="backdrop" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
 
-<!-- This board is always English: it is read by international staff on shift,
-     regardless of what language a visitor picked on the public site.
+<!-- This board is English unless its address says ?lang=de or this browser
+     picked German on the public site (display.js KIOSK_LANG): it is read by
+     international staff on shift.
 
      Built for a screen standing on its end (portrait): one column, read from
      the top -- the time, anything urgent, the score, what it is like outside,
@@ -33,17 +38,20 @@
     <div class="top-banner" id="top-banner" aria-hidden="true" hidden></div>
     <div class="title-block">
       <div class="title-row">
+        <!-- The site's logo (2026-12-14) with the con's wordmark in it, the
+             con's own logo and its name beside it (display.js renderTitle). -->
+        <span class="logo kiosk-logo" id="kiosk-logo" role="img" aria-label="Weatherfur"><span class="logo-art"></span><span class="logo-turn"><span class="logo-word is-drawn"></span></span></span>
         <img class="ev-logo" id="ev-logo" alt="" hidden>
         <h1 class="title" id="title">Weatherfur</h1>
       </div>
     </div>
     <!-- The suits' ring at the top in the middle (2026-11-30, branch ui, the
          user: room for the banner and the logo beside the name). -->
-    <div class="suits" id="suits" role="group" aria-label="Index by suit" hidden></div>
+    <div class="suits" id="suits" role="group" aria-label="Index by suit" data-k-label="suit.ring" hidden></div>
     <!-- The public site, for anyone walking past with a phone. The address is
          site.public_url in config.json. No words: a phone and an arrow
          nudging towards the code say it. -->
-    <a class="qr" id="qr" hidden aria-label="Scan for the full forecast on your phone">
+    <a class="qr" id="qr" hidden aria-label="Scan for the full forecast on your phone" data-k-label="qr.label">
       <span class="scan-cue" aria-hidden="true">
         <svg class="scan-phone" viewBox="0 0 24 33"><rect x="2" y="2" width="20" height="29" rx="4.5"/><path d="M9.5 6h5"/><path d="M6.5 14v-3h3M14.5 11h3v3M17.5 22v3h-3M9.5 25h-3v-3"/></svg>
         <svg class="scan-arrow" viewBox="0 0 24 24"><path d="M4 12h14M13 6.5l5.5 5.5-5.5 5.5"/></svg>
@@ -67,7 +75,12 @@
       <div class="tile-head">
         <!-- Both names in one cell, one of them invisible: the badge beside it
              stays put when the suit without one comes round. -->
-        <h2 id="index-name">Fursuiting index</h2>
+        <h2 id="index-name" data-k="index.suited">Fursuiting index</h2>
+      </div>
+      <!-- An event whose forecast has not opened: a calm line instead of an empty score. -->
+      <div class="nofc" id="nofc" hidden>
+        <p class="nofc-head" id="nofc-head" data-k="nofc.head">No forecast yet</p>
+        <p class="nofc-note" id="nofc-note"></p>
       </div>
       <div class="score-row" id="score-row">
         <div class="score"><span id="score">–</span><span class="of">/10</span></div>
@@ -82,7 +95,7 @@
          weather and the temperature large on the left, the rest in a grid. -->
     <section class="tile conditions-tile">
       <div class="tile-head">
-        <h2 id="conditions-head">Right now</h2>
+        <h2 id="conditions-head" data-k="now.heading">Right now</h2>
         <span class="tile-note" id="conditions-note"></span>
       </div>
       <div class="conditions">
@@ -99,15 +112,19 @@
 
     <!-- Warnings and advisories: DWD's official ones, the furcasters' own and
          a high pollen reading, one row each. On a landscape board it holds the
-         bottom of the left column and stays there, empty, on a quiet day; a
-         portrait board has no height to spare and shows it only when there is
+         bottom of the left column; on a quiet day it shrinks to one line
+         ("No warnings right now") and Right now takes the height. A portrait
+         board has no height to spare and shows it only when there is
          something in it. -->
     <section class="tile alerts-tile is-empty" id="alerts-tile">
       <div class="tile-head">
-        <h2>Warnings &amp; advisories</h2>
+        <h2 data-k="alerts.head">Warnings &amp; advisories</h2>
         <span class="tile-note" id="alerts-more"></span>
       </div>
-      <div class="alerts" id="alerts" role="list" aria-label="Warnings and advisories"></div>
+      <div class="alerts" id="alerts" role="list" aria-label="Warnings and advisories" data-k-label="alerts.label"></div>
+      <!-- A quiet day says so in one line, rather than an empty box
+           (2026-12-21). Shown only while the tile is empty. -->
+      <p class="alerts-none" data-k="alerts.none">No warnings right now.</p>
     </section>
 
     <!-- Hourly outlook, with the best and worst stretches marked on the bars
@@ -115,10 +132,10 @@
          opened with ?touch. -->
     <section class="tile chart-tile">
       <div class="tile-head">
-        <h2 id="chart-head">Forecast, next 24 hours</h2>
+        <h2 id="chart-head" data-k="chart.head">Forecast, next 24 hours</h2>
         <span class="tile-note suit-note" id="chart-suit"></span>
       </div>
-      <div class="timeline" id="timeline" role="group" aria-label="Hourly fursuiting index"></div>
+      <div class="timeline" id="timeline" role="group" aria-label="Hourly fursuiting index" data-k-label="chart.label"></div>
       <!-- The simple board's hours, in place of the chart. -->
       <div class="easy-hours" id="easy-hours"></div>
       <p class="legend" id="legend"></p>
@@ -129,7 +146,7 @@
          card for its own hours instead, and the chart takes the height. -->
     <section class="tile days-tile" id="days-tile" hidden>
       <div class="tile-head">
-        <h2 id="days-head">Day by day</h2>
+        <h2 id="days-head" data-k="days.head">Day by day</h2>
         <span class="tile-note suit-note" id="days-suit"></span>
       </div>
       <div class="days" id="days"></div>
@@ -144,14 +161,14 @@
 
   <footer class="foot">
     <div class="foot-own">
-      <span class="foot-powered">Powered by Weather<b>fur</b></span>
+      <span class="foot-powered"><span data-k="foot.powered">Powered by</span> <span class="logo" role="img" aria-label="Weatherfur"><span class="logo-art"></span><span class="logo-turn"><span class="logo-word is-drawn"></span></span></span></span>
       <span class="foot-left" id="foot-left"></span>
     </div>
     <span class="foot-right" id="foot-right">Data: Deutscher Wetterdienst (DWD)</span>
   </footer>
 </div>
 
-<p class="boot" id="boot">Loading weather data…</p>
+<p class="boot" id="boot" data-k="boot.loading">Loading weather data…</p>
 
 <script src="/i18n.js"></script>
 <script src="/chart.js"></script>

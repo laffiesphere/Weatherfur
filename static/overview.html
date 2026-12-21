@@ -6,8 +6,12 @@
   <title>Weatherfur</title>
   <meta name="description" content="Weatherfur: the weather for furry conventions, and whether to suit up.">
   <meta name="theme-color" content="#0e1116">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
   <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/logo.css">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/overview.css">
   <link rel="stylesheet" href="/furcards.css">
@@ -15,6 +19,8 @@
   <link rel="stylesheet" href="/press.css">
   <link rel="stylesheet" href="/warncard.css">
   <link rel="stylesheet" href="/longrange.css">
+  <link rel="stylesheet" href="/plain.css">
+  <link rel="stylesheet" href="/verify.css">
   <!-- Design variants for the test site; before the page is drawn. -->
   <script src="/ab.js"></script>
   <script src="/theme.js"></script>
@@ -29,7 +35,7 @@
     <!-- The last word turns with the featured card: WeatherMFF, WeatherEF31
          (overview.js, turnBrand). -->
     <a class="brand" href="/" aria-label="Weatherfur">
-      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="logo" aria-hidden="true"><span class="logo-art"></span><span class="logo-turn"><span class="logo-word is-drawn"></span></span></span>
       <span class="brand-name">Weather<b class="brand-turn"><span>fur</span></b><small>weatherfur.org</small></span>
     </a>
     <nav class="site-nav" aria-label="Pages">
@@ -49,6 +55,11 @@
           <span class="kofi-short" data-i18n="support.short">Support</span>
         </a>
       </span>
+      <!-- Light or dark (static/theme.js): the device's own setting until clicked. -->
+      <button type="button" class="theme-btn" id="theme-toggle" aria-label="Switch to light mode">
+        <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M4.6 4.6l1.7 1.7M17.7 17.7l1.7 1.7M2.5 12h2.4M19.1 12h2.4M4.6 19.4l1.7-1.7M17.7 6.3l1.7-1.7"/></svg>
+        <svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
+      </button>
       <div class="lang-switch press-group" role="group" id="lang-switch" aria-label="Language">
         <button type="button" data-lang="en" aria-label="English" title="English"><svg class="flag" viewBox="0 0 60 30" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><clipPath id="uj-a"><path d="M0 0v30h60V0z"/></clipPath><clipPath id="uj-b"><path d="M30 15h30v15zv15H0zH0V0zV0h30z"/></clipPath><g clip-path="url(#uj-a)"><path d="M0 0v30h60V0z" fill="#012169"/><path d="M0 0l60 30m0-30L0 30" stroke="#fff" stroke-width="6"/><path d="M0 0l60 30m0-30L0 30" clip-path="url(#uj-b)" stroke="#c8102e" stroke-width="4"/><path d="M30 0v30M0 15h60" stroke="#fff" stroke-width="10"/><path d="M30 0v30M0 15h60" stroke="#c8102e" stroke-width="6"/></g></svg></button>
         <button type="button" data-lang="de" aria-label="Deutsch" title="Deutsch"><svg class="flag" viewBox="0 0 5 3" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M0 0h5v1H0z" fill="#000"/><path d="M0 1h5v1H0z" fill="#dd0000"/><path d="M0 2h5v1H0z" fill="#ffce00"/></svg></button>
@@ -56,16 +67,6 @@
     </div>
   </div>
 </header>
-
-<!-- Day or night (static/theme.js): the sun by day, the moon at night, on
-     the right under the top bar; its rays turn as the page scrolls. -->
-<button type="button" class="sky" id="theme-toggle" aria-label="Switch to day" aria-pressed="true">
-  <span class="sky-sun" aria-hidden="true">
-    <i class="sun-rays"></i><i class="sun-rays is-fine"></i>
-    <i class="sun-disc"></i>
-  </span>
-  <span class="sky-moon" aria-hidden="true"><i class="moon-disc"></i></span>
-</button>
 
 <!-- ======================================================= first part
      One 16:9 screen: one line and the biggest current convention's weather,
@@ -83,10 +84,10 @@
       <div class="feat-skeleton" aria-hidden="true"><i></i><i></i><i></i></div>
     </article>
   </div>
-  <!-- The partners, moving. Hover or focus stops it; with reduced motion it
-       stands still and wraps. -->
+  <!-- Who is on board: one sentence, or the logos as a strip (ab.js
+       "front-trust", overview.js renderTrust). -->
   <div class="trust" aria-labelledby="trust-label">
-    <p class="trust-label" id="trust-label" data-i18n="home.trusted">Trusted by</p>
+    <p class="trust-label" id="trust-label" data-i18n="home.trusted">Also used by other conventions!</p>
     <div class="trust-viewport" id="trust-viewport">
       <ul class="trust-track" id="trust-track"></ul>
     </div>
@@ -100,10 +101,13 @@
   <!-- One heading, then the list beside a still map: every event a row --
        conventions first -- with its days, each day's index and its chance of
        rain. A city on the map opens its event. -->
-  <section class="home-section home-part" id="events" data-reveal aria-labelledby="events-title">
-    <h2 class="events-title" id="events-title" data-i18n="home.eventsTitle">Conventions and events</h2>
+  <section class="home-section home-part" id="events" aria-labelledby="events-title">
     <div class="events-grid">
       <div class="events-lists">
+        <!-- The heading in the list's column (2026-12-21), so the globe
+             beside it starts at the top of the part: a jump to #events then
+             shows the whole globe, not its top three quarters. -->
+        <h2 class="events-title" id="events-title" data-i18n="home.eventsTitle">Conventions and events</h2>
         <!-- By region (2026-11-29): where you are (World, a continent, a
              country) and a search over every event (overview.js, explorer). -->
         <div class="ex-bar">
@@ -111,6 +115,16 @@
           <label class="ex-search">
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
             <input type="search" id="ex-search" autocomplete="off" spellcheck="false" data-i18n-placeholder="ex.search" placeholder="Search by name, city or country">
+          </label>
+          <!-- The order of the list (2026-12-21): the biggest first unless
+               picked otherwise; the pick is remembered (overview.js, exSort). -->
+          <label class="ex-sort">
+            <span data-i18n="ex.sortLabel">Sort by</span>
+            <select id="ex-sort">
+              <option value="attendance" data-i18n="ex.sortAttendance">Attendees</option>
+              <option value="date" data-i18n="ex.sortDate">Date, next first</option>
+              <option value="name" data-i18n="ex.sortName">Name</option>
+            </select>
           </label>
         </div>
         <div class="card ov-events" id="events-list"></div>
@@ -132,7 +146,7 @@
        same weather for three outfits.
        Off since 2026-12-13 (A/B front-below settled on "more"): the menu's
        "How it works" leads to /guide. Kept, hidden, until its code goes. -->
-  <section class="home-section home-part how" id="how" hidden data-reveal aria-labelledby="how-title">
+  <section class="home-section home-part how" id="how" hidden aria-labelledby="how-title">
     <header class="home-head how-head">
       <div>
         <p class="hero-kicker" data-i18n="home.howKicker">How it works</p>
@@ -204,7 +218,7 @@
          timeline of how far ahead weather can be known, forecastability as a
          whole) and show the common misconception beside how it really is,
          as two small shapes in the line's own colours. -->
-    <div class="ahead-intro home-part" data-reveal>
+    <div class="ahead-intro home-part">
       <p class="hero-kicker" data-i18n="home.aheadKicker">A timeline of forecastability</p>
       <h2 id="ahead-title" data-i18n="home.aheadTitle">How far ahead can anyone know the weather?</h2>
       <p class="ahead-lead" data-i18n="home.aheadLead"></p>
@@ -260,7 +274,7 @@
      A band of colour across the window. The con's own weather volunteers;
      the cards are samples until real ones (and their art) come. -->
   <section class="furcast" id="furcasters" aria-labelledby="furcast-title">
-    <div class="furcast-inner home-part" data-reveal>
+    <div class="furcast-inner home-part">
       <div class="furcast-text">
         <header class="furcast-head">
           <p class="hero-kicker" data-i18n="home.furcastKicker">New at the cons</p>
@@ -295,7 +309,7 @@
   <!-- ======================================================= run your own
        For organisers: any con can have its own, anywhere in the world. A
        globe turning slowly beside the words (overview.js, initWorld). -->
-  <section class="home-section home-part run" id="run" data-reveal aria-labelledby="run-title">
+  <section class="home-section home-part run" id="run" aria-labelledby="run-title">
     <div class="run-grid">
       <div class="run-text">
         <!-- The question and two ways on (clean round 2026-12-13: no small
@@ -356,14 +370,17 @@
   </div>
   <div class="footer-grid">
     <div class="footer-brand">
-      <p class="footer-name"><span class="brand-mark" aria-hidden="true"></span><span>Powered by Weather<b>fur</b></span></p>
+      <p class="footer-name"><span>Powered by</span><span class="logo" role="img" aria-label="Weatherfur"><span class="logo-art"></span><span class="logo-turn"><span class="logo-word is-drawn"></span></span></span></p>
       <p><span data-i18n="footer.builtBy">Built by</span> <strong>Laffie @laffiesphere</strong></p>
       <p class="footer-discord" data-discord-wrap hidden><a data-discord href="#" target="_blank" rel="noopener noreferrer"><svg class="footer-discord-logo" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg><span data-i18n="footer.joinDiscord">Join our Discord</span></a></p>
     </div>
     <ul class="footer-links">
-      <li><a data-discord href="https://discord.gg/v3QyV8sGsu" target="_blank" rel="noopener noreferrer" data-i18n="footer.listEvent">List your event</a></li>
-      <li><a href="/api-docs" data-i18n="footer.api">Weather API</a></li>
+      <li><a href="/#events" data-i18n="nav.events">All events</a></li>
+      <li><a href="/guide" data-i18n="nav.guide">Description of the site</a></li>
+      <li><a href="/api-docs" data-i18n="footer.api">WeatherFur API</a></li>
       <li><a href="/widget" data-i18n="footer.embed">Widget for your site</a></li>
+      <!-- /privacy redirects to the notice that governs the site; see
+           PRIVACY_URL in app/main.py. -->
       <li><a href="/privacy" rel="noopener" data-i18n="footer.privacy">Privacy</a></li>
       <li><a data-discord href="https://discord.gg/v3QyV8sGsu" target="_blank" rel="noopener noreferrer" data-i18n="footer.feedback">Feedback</a></li>
       <li><a href="https://github.com/laffiesphere/Weatherfur" rel="noopener" data-i18n="footer.source">Source code</a></li>
@@ -387,6 +404,7 @@
 <script src="/warncard.js"></script>
 <script src="/furcards.js"></script>
 <script src="/overview.js"></script>
+<script src="/verify.js"></script>
 <script src="/stars.js"></script>
 </body>
 </html>

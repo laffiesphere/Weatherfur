@@ -135,9 +135,10 @@
       } else if (!free && kind && !hasKind(m, kind.key)) {
         cls += ' is-other';
         title = `${long}: ${(why.lacks || '').replace('{what}', kind.label)}`;
-      } else if (free) {
-        cls += ' is-other';
       }
+      // A layer that needs no model (the daily pollen) leaves every model as
+      // it is: greyed, they read as out of reach (2026-12-21), but a click
+      // on one goes back to its weather maps.
       if (!free && current && m.id === current.id) cls += ' active';
       const node = button(cls, name, title, pick);
       node.dataset.model = m.id;

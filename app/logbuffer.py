@@ -44,7 +44,7 @@ HIDDEN = "[hidden]"
 #  - the admin's signed sessions (base64 JSON "eyJ..." dot signature)
 #  - station keys (fws_...), app/admin.py
 #  - the mascot pieces' edit tokens: 32 base32 letters, in groups of four
-#    with dashes or not (app/fanart.py new_token)
+#    with dashes or not (legacy/mascot-page/fanart.py new_token)
 _SECRET_NAMES = r"[\w-]*(?:password|passwd|token|secret|api[_-]?key|apikey|session|signature|fw_admin|fw_furcaster|x-[\w-]*key)[\w-]*"
 _PATTERNS = [
     (re.compile(r"(?i)\b((?:proxy-)?authorization)(\s*[:=]\s*)(?:(?:bearer|basic|token)\s+)?[^\s,;'\"]+"), r"\1\2" + HIDDEN),

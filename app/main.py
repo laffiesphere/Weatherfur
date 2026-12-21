@@ -30,14 +30,15 @@ from fastapi.exception_handlers import http_exception_handler
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app import admin, api_v1, auth, config, content, events, federation, feedback, howdemo, look, maps, fsi, furcasters, measurements, observing, point, presence, profiles, ratelimit, schemas, service
+from app import admin, api_v1, auth, config, content, events, federation, feedback, howdemo, look, maps, fsi, furcasters, measurements, observing, point, presence, profiles, ratelimit, schemas, service, switches
 from app.worker import worker
 from app.longrange import state as longrange_state
 from app import allergy, climate
 from app.climate import data as climate_data
 from app.config import settings
 from app.dwd import icon, pollen, radar
-from app import fanart, logbuffer, opera
+from app import logbuffer, opera
+from app import broadcast, verify
 from app.dwd.client import cache
 
 logging.basicConfig(
@@ -111,8 +112,11 @@ app = FastAPI(
 )
 
 # Politeness ceiling for the open API; see app/ratelimit.py on worker scope.
+# The site's own pages count against a second, much higher one (2026-12-21):
+# a maps page alone asks 28 times, and a con's Wi-Fi is one address.
 limiter = ratelimit.SlidingWindowLimiter(settings.api.rate_limit_per_minute)
-app.middleware("http")(ratelimit.build_middleware(limiter))
+site_limiter = ratelimit.SlidingWindowLimiter(settings.api.site_rate_limit_per_minute)
+app.middleware("http")(ratelimit.build_middleware(limiter, site_limiter=site_limiter))
 
 # How busy the machine is, so the page can say so. Registered after the limiter
 # and therefore wrapping it: a visitor who runs into the 429 is still here, and
@@ -128,6 +132,26 @@ if settings.capacity.enabled:
 if settings.api.public_api_enabled:
     app.include_router(api_v1.router)
 
+
+async def _api_switch(request: Request, call_next):
+    """The admin's WeatherFur API switch (app/switches.py, 2026-12-21): off, the
+    weather data under /api/v1 and /openapi.json answer a 404 in JSON. The
+    hub's manifest, the furcasters' warning feeds and the stations' readings
+    stay (switches.API_EXEMPT). The API pages get the site's 404 page."""
+    path = request.url.path
+    if path in switches.API_PAGE_FILES and switches.api_blocked(path):
+        return FileResponse(STATIC_DIR / "404.html", status_code=404, headers={"Cache-Control": "no-store"})
+    if (path.startswith("/api/v1") or path == "/openapi.json") and switches.api_blocked(path):
+        return JSONResponse(
+            {"detail": "The WeatherFur API is switched off on this site.", "api": "off"},
+            status_code=404,
+            headers={"Cache-Control": "no-store"},
+        )
+    return await call_next(request)
+
+
+app.middleware("http")(_api_switch)
+
 # Readings from your own sensors. Separate from the switch above: switching the
 # public API off should not stop the venue thermometer from reporting.
 if settings.measurements.enabled:
@@ -135,7 +159,18 @@ if settings.measurements.enabled:
 
 # Like or dislike a forecast; the admin reads it.
 app.include_router(feedback.router)
-app.include_router(fanart.router)  # /fanart: reference sheets, shared art, the team's check
+
+# Verified events (app/verify.py, 2026-12-21): the public tick's record, and
+# on a hub its admin side, which answers only straight from the home network.
+app.include_router(verify.router)
+if settings.admin.enabled:
+    app.include_router(verify.admin_router)
+
+# The broadcast message (app/broadcast.py, 2026-12-21): the banner's public
+# endpoint, the hub's message to operators, and the admin's side.
+app.include_router(broadcast.router)
+if settings.admin.enabled:
+    app.include_router(broadcast.admin_router)
 
 # The admin (home network only) and the furcasters' warnings (anywhere, with
 # their password). See app/auth.py.
@@ -442,7 +477,9 @@ def get_nav(request: Request) -> JSONResponse:
         })
     return JSONResponse(
         {"events": items, "staff": auth.admin_reachable(request), "tip_url": settings.site.tip_url,
-         "discord_url": settings.site.discord_url},
+         "discord_url": settings.site.discord_url,
+         # The admin's switches (app/switches.py): without the API its links go.
+         "api": switches.public_api(), "low_spec": switches.low_spec()},
         headers={"Cache-Control": "private, max-age=60"},
     )
 
@@ -535,6 +572,7 @@ def get_model_info(
     span: float = Query(1.6, ge=0.2, le=4.0), event: Optional[str] = SlugParam
 ) -> JSONResponse:
     """Which ICON fields exist and which run they are from. Feeds the map card."""
+    _maps_on()
     bbox = _model_bbox(span, event)
     payload = icon.describe_parameters(bbox)
 
@@ -559,6 +597,7 @@ def get_model_image(
     event: Optional[str] = SlugParam,
 ) -> Response:
     """One ICON-D2 field as a map overlay, for this site's model card."""
+    _maps_on()
     bbox = _model_bbox(span, event)
     try:
         result = icon.render(param, step, bbox, width)
@@ -584,6 +623,13 @@ def get_model_image(
 # still asks for the ICON-D2 card's own fields.
 
 
+def _maps_on() -> None:
+    """The public maps cost downloads; low spec mode (app/switches.py) has
+    none. The furcaster desk's maps (app/furcasters.py) are not asked."""
+    if switches.low_spec():
+        raise HTTPException(status_code=404, detail="The maps are off in low spec mode")
+
+
 def _map_box(event: Optional[str]) -> tuple:
     try:
         return maps.bbox_for(event)
@@ -595,6 +641,10 @@ def _map_box(event: Optional[str]) -> tuple:
 def get_maps(event: Optional[str] = SlugParam) -> JSONResponse:
     """What the map card offers: models, their hours, the kinds and their keys."""
     bbox = _map_box(event)
+    if switches.low_spec():
+        # The admin's low spec mode: no public maps, and the page greys the
+        # tab with a word on why (maps.describe_off, app/switches.py).
+        return JSONResponse(maps.describe_off("public", bbox, maps.place_for(event)), headers={"Cache-Control": "no-store"})
     payload = maps.describe("public", bbox, maps.place_for(event))
     if payload["pollen_on"]:
         try:
@@ -615,6 +665,7 @@ def get_map_image(
     event: Optional[str] = SlugParam,
 ) -> Response:
     """One public map: a model, a kind, a forecast hour."""
+    _maps_on()
     try:
         result = maps.image(model, kind, time, _map_box(event), width=width, contours=bool(lines),
                             unit_f=unit == "F", level="public")
@@ -638,6 +689,7 @@ def get_map_field(
     event: Optional[str] = SlugParam,
 ) -> Response:
     """One public map as numbers, for the page to paint (2026-11-28)."""
+    _maps_on()
     try:
         result = maps.field(model, kind, time, _map_box(event), level="public")
     except LookupError as exc:
@@ -673,6 +725,8 @@ def get_opera_info() -> JSONResponse:
     map asks, so an instance nobody watches makes no calls at all."""
     if not settings.radar.opera:
         raise HTTPException(status_code=404, detail="OPERA radar is off")
+    if switches.low_spec():
+        raise HTTPException(status_code=404, detail="OPERA radar is off in low spec mode")
     try:
         body = opera.info()
     except Exception as exc:  # noqa: BLE001
@@ -689,6 +743,8 @@ def get_opera_tile(stamp: str, z: int, x: int, y: int) -> Response:
     addresses is small and each is the same picture for good."""
     if not settings.radar.opera:
         raise HTTPException(status_code=404, detail="OPERA radar is off")
+    if switches.low_spec():
+        raise HTTPException(status_code=404, detail="OPERA radar is off in low spec mode")
     scan = opera.known(stamp)
     if scan is None or not opera.in_domain(z, x, y):
         raise HTTPException(status_code=404, detail="No such tile")
@@ -719,6 +775,7 @@ def get_pollen_image(
     """
     if not settings.pollen.enabled:
         raise HTTPException(status_code=404, detail="Pollen layer is switched off")
+    _maps_on()
     try:
         result = pollen.render(species, step, _model_bbox(span, event), width)
     except LookupError as exc:
@@ -811,15 +868,22 @@ def overview() -> FileResponse:
 
 #: The top bar's wordmark as static/index.html has it.
 WORDMARK = '<span class="brand-name">Weather<b>fur</b></span>'
+#: The name in the logo (static/logo.css): the drawn FUR. The first one in
+#: a page is the top bar's (or the kiosk's); the footer's keeps Weatherfur.
+LOGO_WORD = '<span class="logo-word is-drawn"></span>'
 
 
 def _event_html(name: str, event: events.Event) -> Response:
     """A page of static/ as the event's own: its colours (app/look.py), and
-    its name in the top bar, "WeatherMFF" over a small "weatherfur"."""
+    its name in the top bar, "WeatherMFF" over a small "weatherfur", and in
+    the logo where the drawn FUR was."""
     page = (STATIC_DIR / name).read_text(encoding="utf-8")
     if event.wordmark:
         own = f'<span class="brand-name">Weather<b>{escape(event.wordmark)}</b><small>weatherfur</small></span>'
         page = page.replace(WORDMARK, own, 1)
+        letters = max(3, len(event.wordmark))
+        word = f'<span class="logo-word is-text" style="--n: {letters}">{escape(event.wordmark)}</span>'
+        page = page.replace(LOGO_WORD, word, 1)
     return Response(look.dress(page, event.look), media_type="text/html", headers={"Cache-Control": REVALIDATE})
 
 
@@ -895,6 +959,8 @@ ADMIN_ASSETS = {
     "admin-stations.js": (ADMIN_UI / "admin-stations.js", "text/javascript"),
     "admin-people.js": (ADMIN_UI / "admin-people.js", "text/javascript"),
     "admin-system.js": (ADMIN_UI / "admin-system.js", "text/javascript"),
+    "admin-verify.js": (ADMIN_UI / "admin-verify.js", "text/javascript"),
+    "admin-broadcast.js": (ADMIN_UI / "admin-broadcast.js", "text/javascript"),
 }
 
 
@@ -1130,12 +1196,23 @@ def privacy() -> RedirectResponse:
     return RedirectResponse(PRIVACY_URL, status_code=307)
 
 
+@app.get("/fanart", include_in_schema=False)
+@app.get("/fanart/edit", include_in_schema=False)
+def fanart_gone() -> RedirectResponse:
+    """The fan art page was taken off the site (2026-12-20, legacy/mascot-page)
+    and lives nowhere else now. Its links and edit links went out to artists,
+    so they land on the front page rather than on a 404. /mascot, the page's
+    later name, stays a 404 on purpose (2026-12-21)."""
+    return RedirectResponse("/", status_code=302, headers={"Cache-Control": "no-store"})
+
+
 @app.get("/api-docs", include_in_schema=False)
 def api_docs() -> FileResponse:
     """The API pages, three tabs: this overview, /widget and /docs.
 
     None of them under /api/, so the rate limit never turns the explanation of
-    the rate limit into a 429.
+    the rate limit into a 429. With the WeatherFur API switched off in the
+    admin it is a 404, like /docs (_api_switch, app/switches.py).
     """
     return FileResponse(STATIC_DIR / "api-docs.html", headers={"Cache-Control": REVALIDATE})
 
