@@ -345,6 +345,17 @@ public site. Code: `app/auth.py` (passwords and sessions), `app/admin.py`
 (its API), `app/furcasters.py` (the furcasters' warnings), `app/content.py`
 (the database), `app/images.py` (pictures), `app/observing.py` (stations).
 
+**Cloudflare Access (2026-12-22).** Optional, `app/access.py`. With
+`admin.access_host`, `admin.access_team` and `admin.access_aud` set, a request
+through the tunnel reaches /admin as well when it comes to that host name and
+carries a `Cf-Access-Jwt-Assertion` the server checks itself: RS256 only, the
+key by `kid` from `https://<team>/cdn-cgi/access/certs` (kept an hour), `aud`
+must hold the application's tag, `iss` the team, `exp`/`nbf` with a minute of
+leeway. Cloudflare's own check is not trusted alone: a request to the public
+host name, or one without a good token, still gets 404. The Access e-mail goes
+into the admin's log lines. On that host `/` leads to `/admin`. Verification
+and the hub broadcast stay straight-from-home only.
+
 **Discord (2026-12-22).** Optional, `app/discord.py`, set up in
 `discord.env` in the data directory (mode 600, read again when it changes;
 `DISCORD_*` environment variables win). *Login:* OAuth2 with the scopes

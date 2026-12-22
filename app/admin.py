@@ -126,6 +126,8 @@ def login(body: Password, request: Request) -> Response:
         raise HTTPException(status_code=503, detail="No admin password yet")
     if not auth.try_login(request, "admin", body.password):
         raise HTTPException(status_code=401, detail="Wrong password")
+    through = getattr(request.state, "access_email", "")
+    logger.info("Admin login with the password%s", f", through Cloudflare Access as {through}" if through else "")
     response = _no_store({"role": "admin"})
     auth.set_session(response, request, "admin")
     return response

@@ -894,8 +894,11 @@ class RevalidatingStatic(StaticFiles):
 
 
 @app.get("/", include_in_schema=False)
-def overview() -> FileResponse:
-    """The front door: partner conventions and events, and the suit picker."""
+def overview(request: Request) -> Response:
+    """The front door: partner conventions and events, and the suit picker.
+    On the admin's own address (app/access.py), the admin."""
+    if settings.admin.access_host and request.headers.get("host", "").split(":")[0].lower() == settings.admin.access_host.lower():
+        return RedirectResponse("/admin", status_code=302)
     return FileResponse(STATIC_DIR / "overview.html", headers={"Cache-Control": REVALIDATE})
 
 
