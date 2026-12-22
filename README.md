@@ -1,86 +1,88 @@
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="static/brand/logo-inverted.svg">
+    <img alt="Weatherfur" src="static/brand/logo.svg" width="180">
+  </picture>
+</p>
+
 # Weatherfur
 
-**Weather for furry conventions and events, in suit or out.**
+Weather for furry conventions, in suit or out.
 
-Weatherfur answers one question: *can I go outside in suit right now?* It
-turns the forecast into one score from 0 to 10, the **Fursuiting Index**, for
-whatever you wear: a full suit, a partial, or no suit at all.
+You want to know one thing: can I go outside in suit right now? Weatherfur
+turns the forecast into one number from 0 to 10, the **Fursuiting Score
+(FSI)**, for what you wear: a fullsuit, a partial or no suit.
 
-<p>
-  <a href="https://discord.gg/v3QyV8sGsu"><img alt="Join us on Discord" src="https://img.shields.io/badge/Discord-Join%20us-5865F2?style=for-the-badge&logo=discord&logoColor=white"></a>
-  <a href="https://weatherfur.org"><img alt="weatherfur.org" src="https://img.shields.io/badge/Try%20it-weatherfur.org-2563eb?style=for-the-badge"></a>
-  <a href="https://ko-fi.com/B0B6BCXY7"><img alt="Support on Ko-fi" src="https://img.shields.io/badge/Ko--fi-Support-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white"></a>
-</p>
-
-<p>
-  <a href="https://github.com/laffiesphere/Weatherfur/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/laffiesphere/Weatherfur?style=flat-square"></a>
-  <a href="https://github.com/laffiesphere/Weatherfur/network/members"><img alt="Forks" src="https://img.shields.io/github/forks/laffiesphere/Weatherfur?style=flat-square"></a>
-  <a href="https://github.com/laffiesphere/Weatherfur/issues"><img alt="Open issues" src="https://img.shields.io/github/issues/laffiesphere/Weatherfur?style=flat-square"></a>
-  <a href="https://github.com/laffiesphere/Weatherfur/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/laffiesphere/Weatherfur?style=flat-square"></a>
-  <a href="https://github.com/laffiesphere/Weatherfur/graphs/commit-activity"><img alt="Commits per month" src="https://img.shields.io/github/commit-activity/m/laffiesphere/Weatherfur?style=flat-square"></a>
-  <a href="https://github.com/laffiesphere/Weatherfur/graphs/contributors"><img alt="Contributors" src="https://img.shields.io/github/contributors/laffiesphere/Weatherfur?style=flat-square"></a>
-  <img alt="Code size" src="https://img.shields.io/github/languages/code-size/laffiesphere/Weatherfur?style=flat-square">
-  <a href="LICENSE"><img alt="Licence" src="https://img.shields.io/github/license/laffiesphere/Weatherfur?style=flat-square"></a>
-</p>
+[weatherfur.org](https://weatherfur.org) ·
+[Discord](https://discord.gg/v3QyV8sGsu) ·
+[Wiki](https://github.com/laffiesphere/Weatherfur/wiki) ·
+[Support the project!](https://ko-fi.com/B0B6BCXY7)
 
 [![Stand With Ukraine](https://raw.githubusercontent.com/vshymanskyy/StandWithUkraine/main/badges/StandWithUkraine.svg)](https://stand-with-ukraine.pp.ua)
 
 ![The Weatherfur front page](docs/screenshots/site.webp)
 
----
+## The event page
 
-## What you get
+Each con gets its own page. At the top is now: what the sky is doing, what
+that means for your suit, and the score. Next to it are the con days, laid out
+like the timetable in a con book: morning, afternoon, evening and night, each
+with the temperature, the chance of rain and the score. Pick no suit, partial
+or fullsuit, and every number follows.
 
-**A page for every event.** The score for right now, the next 24 hours and
-every day of the con, with an arrival and a departure day. Pick what you wear,
-and every number follows. A short packing list tells you what to bring.
-
-**Works on your phone**, and keeps working on a crowded con network: the last
-forecast stays on your phone and says how old it is.
+On a phone it is one column you scroll down. The last forecast stays on your
+phone, so it still works when the con wifi doesn't, and it says how old it is.
 
 ![An event page on a desktop and on a phone](docs/screenshots/devices.webp)
 
-**A crystal ball for later.** The hourly forecast opens 14 days before the
-event. Before that, the crystal ball shows what those days were usually like
-in past years, nudged by the long-range outlook from ECMWF. It is a hint, not
-a forecast, and it says so.
+Also on the event page:
 
-**For organisers**
+- **Crystal ball.** The hour-by-hour forecast opens 14 days before the con.
+  Before that, the crystal ball shows what those days were like in past
+  years, nudged by the ECMWF long-range outlook. It is a hint, not a
+  forecast, and it says so.
+- **Rain radar** for Europe and the US, with lightning.
+- **Model maps**, if you want to see the weather charts yourself.
+- **Allergies**: pollen, for the con days.
+- **Climate**: how the weather at the venue has changed, and where it is going.
+- **Details**: a meteogram, hour by hour, for those who like charts.
 
-- **Info kiosk**: a full-screen board for the info desk or the lobby, with a
-  QR code to the event's page. Nothing to click, nothing to log in to.
-- **Widget**: a weather box for your own website. The builder writes the code
-  to paste.
-- **WeatherFur API**: free JSON for your app, bot or stream overlay. No key
-  needed.
-- **Furcasters**: your own weather volunteers post warnings from their
-  phones. Their warnings show up on the event page, the kiosk and the widget.
-- Official warnings, rain radar (Europe and the US), model maps and pollen.
-- English and German, °C/°F, 24 or 12 hours.
+English and German, °C or °F, 24 or 12 hours.
 
-The info kiosk, on a screen lying on its side or standing on its end:
+## For organisers
+
+**Info kiosk.** A full-screen board for the info desk or the lobby, lying on
+its side or standing on its end. A QR code takes people to the event page.
+Nothing to click, nothing to log in to.
 
 ![The info kiosk in landscape and portrait](docs/screenshots/kiosk.webp)
 
-The widget, as it sits on your own website:
+**Widget.** A weather box for your own website. The builder writes the code
+for you to paste.
 
 <img src="docs/screenshots/widget.webp" alt="The widget" width="480">
 
-## Get your event on Weatherfur
+**Furcasters.** Your own weather volunteers post warnings from their phones.
+The warnings show up on the event page, the kiosk and the widget, next to the
+official ones.
 
-It is free. There are two ways:
+**WeatherFur API.** Free JSON for your app, bot or stream overlay. No key
+needed.
 
-1. **On weatherfur.org.** Send us your event's name, dates, venue, website,
-   logo and roughly how many people come, on our
-   [Discord](https://discord.gg/v3QyV8sGsu). We add it, and you have nothing
-   to install.
+## Getting your con on Weatherfur
+
+It is free, and there are two ways.
+
+1. **On weatherfur.org.** Tell us on [Discord](https://discord.gg/v3QyV8sGsu)
+   your event's name, dates, venue, website, logo and roughly how many people
+   come. We add it; you install nothing.
 2. **Your own copy.** Run Weatherfur yourselves, with your own address,
    colours and admin. Your events can still show up on weatherfur.org.
 
-## Run your own
+## Running your own
 
-You need a machine with Docker (a small server, a box at home or a Raspberry
-Pi; 1 GB of memory is plenty).
+You need a machine with Docker: a small server, a box at home or a Raspberry
+Pi. 1 GB of memory is plenty.
 
 ```bash
 # 1. Build the image (a ready-made one comes with the first release)
@@ -97,46 +99,40 @@ docker compose up -d
 ```
 
 Then open `http://<your server>:8000/admin` from the same network, set your
-password, and add your venue and your event. Everything your instance keeps
-is in `data/`, so that is the folder to back up.
+password, and add your venue and your event. Everything your instance keeps is
+in `data/`, so that is the folder to back up.
 
-The full instructions are in the **[wiki](https://github.com/laffiesphere/Weatherfur/wiki)**:
-setting up, the admin, the furcasters, the kiosk, the widget, the API, and how
-the score is made.
+The [wiki](https://github.com/laffiesphere/Weatherfur/wiki) has the rest:
+setting up, the admin, furcasters, the kiosk, the widget, the API, and how the
+score is made.
 
 ## Where the weather comes from
 
-Forecasts from the weather services themselves: DWD (Germany), ECMWF, NOAA,
+From the weather services themselves: DWD (Germany), ECMWF, NOAA,
 Météo-France and the Met Office, many of them through
 [Open-Meteo](https://open-meteo.com). Every page names the models and runs it
-used. The full list of sources and their licences is on the site's
+used. All sources and their licences are on the
 [attributions page](https://weatherfur.org/attributions).
 
-## Help and ideas
+## Questions, bugs, ideas
 
-Questions, ideas and feedback are welcome on our Discord:
-
-<a href="https://discord.gg/v3QyV8sGsu"><img alt="Join us on Discord" src="https://img.shields.io/badge/Discord-Join%20us-5865F2?style=for-the-badge&logo=discord&logoColor=white"></a>
+Come and say hi on [Discord](https://discord.gg/v3QyV8sGsu).
 
 - Found a bug? [Open an issue](https://github.com/laffiesphere/Weatherfur/issues/new/choose).
-- Want to help with code? Read [CONTRIBUTING.md](CONTRIBUTING.md).
+- Want to help with the code? Read [CONTRIBUTING.md](CONTRIBUTING.md).
 - What is planned: [ROADMAP.md](ROADMAP.md).
 - New pictures for this page: `python tools/screenshots.py --base http://localhost:8000 --event <event>`.
-
-## The project in numbers
 
 [![Star history](https://api.star-history.com/svg?repos=laffiesphere/Weatherfur&type=Date)](https://star-history.com/#laffiesphere/Weatherfur&Date)
 
 ## Support the project
 
-Weatherfur is a volunteer project and is not run for profit. If it helps you,
-a tip towards hosting is appreciated:
-
-[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/B0B6BCXY7)
+Weatherfur is run by volunteers, not for profit. If it helps you, a tip
+towards hosting is welcome on [Ko-fi](https://ko-fi.com/B0B6BCXY7).
 
 ## Licence
 
-The code is under the [MIT licence](LICENSE). Weather data belongs to its
+The code is under the [MIT licence](LICENSE). The weather data belongs to its
 providers (see the attributions page).
 
 The name "Weatherfur" and its logo are not covered by the licence. You are

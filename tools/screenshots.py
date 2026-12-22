@@ -30,8 +30,8 @@ from playwright.async_api import async_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 
-#: Injected into every page: no cover photos.
-HIDE_CSS = "#ev-cover{display:none!important}"
+#: Injected into every page: no cover photos, no broadcast banner.
+HIDE_CSS = "#ev-cover,.fw-broadcast{display:none!important}"
 
 
 def find_chromium(given: str | None) -> str | None:
