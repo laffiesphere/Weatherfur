@@ -316,9 +316,15 @@ def from_home(request: Request) -> bool:
 
 
 def admin_reachable(request: Request) -> bool:
+    """From home; or through Cloudflare Access on the admin's own address
+    (app/access.py); or anywhere if ``lan_only`` is off."""
     if not settings.admin.enabled:
         return False
-    return from_home(request) or not settings.admin.lan_only
+    if from_home(request) or not settings.admin.lan_only:
+        return True
+    from app import access  # noqa: PLC0415
+
+    return access.admin_through_access(request)
 
 
 def _secure(request: Request) -> bool:

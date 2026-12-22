@@ -370,6 +370,15 @@ class AdminSettings(_Section):
     admin_hours: int = 12
     #: Furcasters are at the con for days, on their phones.
     furcaster_hours: int = 96
+    #: The admin from outside, behind Cloudflare Access (app/access.py,
+    #: 2026-12-22): its own address (``admin.weatherfur.org``), the Zero
+    #: Trust team (``<team>.cloudflareaccess.com``) and the Access
+    #: application's audience tag. All three set: a request to that address
+    #: with a token Access signed for that application may reach the admin,
+    #: whatever ``lan_only`` says. Any empty: home network only, as before.
+    access_host: str = ""
+    access_team: str = ""
+    access_aud: str = ""
 
 
 class ObservingSettings(_Section):
