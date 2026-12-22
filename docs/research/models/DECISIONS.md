@@ -162,6 +162,25 @@ Where nothing can be read (no area codes, a feed down), every country gets
 the same: "We cannot show the official warnings for this place here. X has
 them", with the link. Never "no warnings".
 
+## Warning area codes and the country, from the coordinates
+
+Japan, Taiwan, Australia and mainland China name their warning areas by code
+only. `app/worldwarn/areas.py` finds an event's codes from its pin, each from
+that country's own service: GSI's reverse geocoder (Japan, checked against
+the municipalities JMA's reports list), NLSC's township lookup (Taiwan), BoM's
+table of forecast locations IDM00013 (Australia; fetched by each site into
+its data directory, never shipped, as BoM's terms ask) and the division code
+on OpenStreetMap's county boundary (China). The admin fills them in on a pin
+drop; an event without them gets them by itself (kept in
+`area_codes.json`).
+
+The country itself comes from Natural Earth's 1:10m outlines (`app/geo`)
+wherever nobody typed one in, and always for a bare API point. The
+libraries for this (reverse_geocode, reverse_geocoder) were tried: right on
+most border towns, but they need SciPy (about 110 MB) and about 150 MB of
+memory, and still put Windsor, Ontario in Detroit. OpenStreetMap's Nominatim
+files Hong Kong and Macao under China; the outlines decide those.
+
 ## Furcasters advise, they never warn
 
 Owner's rule, 2026-12-22, for every country: furcasters post **advisories**

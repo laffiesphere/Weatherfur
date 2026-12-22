@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 from zoneinfo import ZoneInfo
 
-from app import allergy, content, fsi, longrange, look, profiles, service, verdict
+from app import allergy, content, fsi, geo, longrange, look, profiles, service, verdict
 from app.config import resolve_file, settings
 from app.dwd import stations
 from app.models import OBSERVED_SOURCES as MEASURED_SOURCES
@@ -489,7 +489,9 @@ def _parse_event(raw: Dict[str, Any]) -> Event:
         all_day=start_all_day and end_all_day,
         location_name=str(location.get("name") or ""),
         city=str(location.get("city") or ""),
-        country=str(location.get("country") or ""),
+        # Where nobody typed one in, the map's (app/geo): the weather law and
+        # the official warnings hang on it (app/worldwarn/policy.py).
+        country=str(location.get("country") or "") or geo.country_at(latitude, longitude),
         latitude=latitude,
         longitude=longitude,
         station_id=str(dwd.get("station_id") or ""),

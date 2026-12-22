@@ -21,7 +21,7 @@ from app.config import settings
 from app.dwd.client import TTLCache, get_session
 from app.i18n import t
 from app.models import Warning
-from app.worldwarn import cap, feeds, jma, policy
+from app.worldwarn import areas, cap, feeds, jma, policy
 
 logger = logging.getLogger(__name__)
 
@@ -75,8 +75,17 @@ def _safe_web(url: str) -> str:
 STALE_MAX_S = 30 * 60
 
 
+def _codes(place: Any, country: str) -> Tuple[str, ...]:
+    """The event's own warning area codes, else the ones found for its
+    place from its coordinates (app/worldwarn/areas.py)."""
+    own = tuple(getattr(place, "warn_codes", ()) or ())
+    if own or country not in areas.NEEDS:
+        return own
+    return areas.known(place.latitude, place.longitude, country) or ()
+
+
 def _from_cap(place: Any, country: policy.Country, lang: str, now: datetime) -> Tuple[List[Warning], Optional[str]]:
-    codes = tuple(getattr(place, "warn_codes", ()) or ())
+    codes = _codes(place, country.code)
     if not country.shapes and not codes:
         # Area codes only (BoM, CMA), and none set for this event: nothing
         # can be placed, and silence must not read as "no warnings".
@@ -171,7 +180,7 @@ JMA_SEVERITY = {1: "minor", 2: "moderate", 3: "severe", 4: "extreme"}
 def _jma(place: Any, country: policy.Country, now: datetime) -> Tuple[List[Warning], Optional[str]]:
     """JMA's warnings and advisories in force in the event's municipality,
     by its JMA code (app/worldwarn/jma.py), passed on as JMA names them."""
-    codes = tuple(getattr(place, "warn_codes", ()) or ())
+    codes = _codes(place, "JP")
     if not codes:
         return [], None
     held = jma.state()
