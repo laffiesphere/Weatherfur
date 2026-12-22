@@ -332,3 +332,97 @@ def test_japan_passes_jmas_warnings_on_as_jma_names_them(monkeypatch):
     other = Place("Naha", 26.2, 127.7, "Asia/Tokyo", "", country="JP", warn_codes=("4720100",))
     assert worldwarn.for_place(other, "en", now=NOW) == ([], None)
     jma.reset()
+
+
+# ---------------------------------------------------------------- area codes from coordinates (2026-12-22)
+
+
+@pytest.mark.parametrize("village, geocode", [
+    ("63000020001", "6300200"),  # Taipei, Xinyi: a special municipality
+    ("67000170005", "6701700"),  # Tainan, Beimen
+    ("10007240003", "1000724"),  # Changhua County, Dacheng
+    ("10013240003", "1001324"),  # Pingtung County, Manzhou
+    ("bad", ""),
+])
+def test_taiwan_village_codes_become_cwa_geocodes(village, geocode):
+    from app.worldwarn import areas
+
+    assert areas.taiwan_geocode(village) == geocode
+
+
+def test_japan_codes_follow_jmas_own_list():
+    from app.worldwarn import areas
+
+    def report(*codes):
+        return {"areas": {c: {"name": c, "kinds": []} for c in codes}, "sent": None, "office": "", "link": "x"}
+
+    reports = {"130000": report("1310100", "1320100"), "140000": report("1410011", "1410012", "1413000"),
+               "270000": report("2710000", "2714000"), "280000": report("2811000")}
+    assert areas.japan_codes("13101", reports) == ["1310100"]  # a Tokyo ward is its own
+    assert areas.japan_codes("27127", reports) == ["2710000"]  # Osaka's Kita-ku is Osaka
+    assert areas.japan_codes("27141", reports) == ["2714000"]  # Sakai's ward is Sakai
+    assert areas.japan_codes("14101", reports) == ["1410011", "1410012"]  # Yokohama: both parts
+    assert areas.japan_codes("14131", reports) == ["1413000"]  # Kawasaki
+    assert areas.japan_codes("28110", reports) == ["2811000"]  # Kobe lists its wards
+    assert areas.japan_codes("13201", reports) == ["1320100"]
+    assert areas.japan_codes("99201", reports) == []
+
+
+def test_china_keeps_county_city_and_province():
+    from app.worldwarn import areas
+
+    assert areas.china_codes("310101") == ["310101000000", "310100000000", "310000000000"]
+    assert areas.china_codes("x") == []
+
+
+def test_australia_takes_the_nearest_bom_place_and_its_districts():
+    from app.worldwarn import areas
+
+    rows = [
+        {"AAC": "VIC_PT042", "PT_NAME": "Melbourne", "LAT": "-37.8136", "LON": "144.9631", "LAND_FLAG": "1",
+         "AAC_PW": "VIC_PW007", "AAC_FW": "VIC_FW007", "AAC_ME": "VIC_ME001 VIC_ME004"},
+        {"AAC": "VIC_PT001", "PT_NAME": "Aireys Inlet", "LAT": "-38.4583", "LON": "144.0883", "LAND_FLAG": "1",
+         "AAC_PW": "VIC_PW007", "AAC_FW": "VIC_FW007", "AAC_ME": ""},
+        {"AAC": "VIC_PT999", "PT_NAME": "At sea", "LAT": "-37.80", "LON": "144.96", "LAND_FLAG": "0",
+         "AAC_PW": "", "AAC_FW": "", "AAC_ME": ""},
+    ]
+    found = areas.australia_codes(rows, -37.80, 144.97)
+    assert found["codes"] == ["VIC_PT042", "VIC_PW007", "VIC_FW007", "VIC_ME001", "VIC_ME004"]
+    assert areas.australia_codes(rows, -25.0, 133.0)["codes"] == []  # nothing within 60 km
+
+
+def test_a_dbase_table_is_read():
+    import struct
+
+    from app.worldwarn import areas
+
+    fields = [(b"AAC", 9), (b"LAT", 6)]
+    header = 32 + 32 * len(fields) + 1
+    record = 1 + sum(n for _, n in fields)
+    head = struct.pack("<BBBBIHH20x", 3, 126, 1, 1, 2, header, record)
+    for name, size in fields:
+        head += name.ljust(11, b"\0") + b"C" + b"\0" * 4 + bytes([size]) + b"\0" * 15
+    head += b"\r"
+    rows = b" VIC_PT042-37.81" + b"*NSW_PT001-33.86"
+    assert areas.read_dbf(head + rows) == [{"AAC": "VIC_PT042", "LAT": "-37.81"}]
+
+
+def test_codes_found_before_serve_an_event_without_its_own(monkeypatch):
+    from app.worldwarn import areas
+
+    areas.reset()
+    monkeypatch.setattr(areas, "_file", lambda: None)
+    monkeypatch.setitem(areas.FINDERS, "AU", lambda lat, lon: {"codes": ["VIC_ME001"], "label": "Melbourne"})
+    assert areas.known(-37.81, 144.96, "AU") is None  # asked in the background now
+    for _ in range(100):
+        if areas.known(-37.81, 144.96, "AU"):
+            break
+        import time
+        time.sleep(0.02)
+    assert areas.known(-37.81, 144.96, "AU") == ("VIC_ME001",)
+    assert areas.known(48.2, 16.37, "AT") is None  # Austria needs none
+    place = Place("Melbourne", -37.81, 144.96, "Australia/Melbourne", "", country="AU")
+    assert worldwarn._codes(place, "AU") == ("VIC_ME001",)
+    own = Place("Melbourne", -37.81, 144.96, "Australia/Melbourne", "", country="AU", warn_codes=("VIC_PW007",))
+    assert worldwarn._codes(own, "AU") == ("VIC_PW007",)
+    areas.reset()

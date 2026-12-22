@@ -1030,7 +1030,7 @@
   /* City, country and DWD warning area from the pin (app/placeinfo.py).
      A field is only filled while it is empty or still holds what was filled
      in before: anything typed by hand stays. */
-  const filled = { city: '', country: '', warncells: '', timezone: '' };
+  const filled = { city: '', country: '', warncells: '', timezone: '', warn_codes: '' };
   function inGermany() {
     if (state.place && state.placeFor === (placeKey() || {}).key) return state.place.in_germany;
     return (form.country.value || '').trim().toUpperCase() === 'DE';
@@ -1071,6 +1071,19 @@
         form.warncells.value = '';
         filled.warncells = '';
         changed = true;
+      }
+      // Japan, Taiwan, Australia, China: the codes their warnings name areas
+      // by (app/worldwarn/areas.py), same rule as above.
+      if (info.warn_codes_known) {
+        const codes = (info.warn_codes || []).join(', ');
+        if (codes) changed = fillIn('warn_codes', codes) || changed;
+        else if (form.warn_codes.value.trim() === filled.warn_codes && filled.warn_codes) {
+          form.warn_codes.value = '';
+          filled.warn_codes = '';
+          changed = true;
+        }
+        const help = $('warn-codes-help');
+        if (help && codes) help.textContent = `From the map (${info.warn_codes_source}): ${info.warn_codes_label || codes}. Several: comma separated.`;
       }
       const cells = info.warncells.map((c) => `${c.name} (${c.id})`).join(', ');
       $('warncell-help').textContent = cells

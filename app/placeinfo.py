@@ -4,7 +4,7 @@
   usage policy allows light use with an identifying User-Agent and at most one
   request a second: the admin asks once per pin drop, cached, and waits its
   turn. If Nominatim does not answer, the country still comes from Natural
-  Earth's outlines shipped with the site (coarse near borders, never a city).
+  Earth's 1:10m outlines shipped with the site (app/geo, never a city).
 * **Time zone** -- Open-Meteo's ``timezone=auto`` (2026-11-29): one call,
   counted with the forecasts' calls, no data asked for.
 * **DWD warning area** -- DWD's own GeoServer: the district ("Kreis") warning
@@ -16,12 +16,10 @@ Admin only: nothing here runs for a visitor.
 
 from __future__ import annotations
 
-import json
 import logging
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlencode
 
@@ -31,13 +29,11 @@ logger = logging.getLogger(__name__)
 
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/reverse"
 WARNCELL_URL = "https://maps.dwd.de/geoserver/dwd/ows"
-COUNTRIES = Path(__file__).resolve().parent.parent / "static" / "vendor" / "world.countries.json"
 TIMEOUT = 12
 
 _lock = threading.Lock()
 _last_call = 0.0
 _cache: Dict[Tuple[float, float], Dict[str, Any]] = {}
-_countries: Optional[List[Dict[str, Any]]] = None
 
 
 def _key(lat: float, lon: float) -> Tuple[float, float]:
@@ -67,32 +63,31 @@ def _nominatim(lat: float, lon: float) -> Dict[str, str]:
     return {"city": city, "country": str(address.get("country_code") or "").upper()}
 
 
-def _inside(ring: List[float], lon: float, lat: float) -> bool:
-    inside = False
-    n = len(ring) // 2
-    j = n - 1
-    for i in range(n):
-        xi, yi = ring[2 * i], ring[2 * i + 1]
-        xj, yj = ring[2 * j], ring[2 * j + 1]
-        if (yi > lat) != (yj > lat) and lon < (xj - xi) * (lat - yi) / ((yj - yi) or 1e-12) + xi:
-            inside = not inside
-        j = i
-    return inside
+def nominatim_details(lat: float, lon: float, zoom: int = 10) -> Optional[Dict[str, Any]]:
+    """Nominatim's answer with its extra tags (the official division code
+    of a Chinese county is one, app/worldwarn/areas.py), or None."""
+    global _last_call
+    query = urlencode({"format": "jsonv2", "lat": f"{lat:.5f}", "lon": f"{lon:.5f}", "zoom": zoom,
+                       "extratags": 1, "accept-language": "en"})
+    with _lock:  # one request a second, as the usage policy asks
+        wait = 1.05 - (time.monotonic() - _last_call)
+        if wait > 0:
+            time.sleep(wait)
+        _last_call = time.monotonic()
+        try:
+            response = get_session().get(f"{NOMINATIM_URL}?{query}", timeout=TIMEOUT)
+            response.raise_for_status()
+            return response.json()
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Nominatim reverse failed: %s", exc)
+            return None
 
 
 def country_offline(lat: float, lon: float) -> str:
-    """The two-letter code from Natural Earth 1:110m, or ""."""
-    global _countries
-    if _countries is None:
-        try:
-            _countries = json.loads(COUNTRIES.read_text(encoding="utf-8"))["countries"]
-        except (OSError, ValueError, KeyError):
-            _countries = []
-    for country in _countries:
-        if any(_inside(ring, lon, lat) for ring in country.get("rings") or []):
-            code = str(country.get("iso2") or "")
-            return code if len(code) == 2 and code.isalpha() else ""
-    return ""
+    """The two-letter code from Natural Earth 1:10m (app/geo), or ""."""
+    from app import geo  # noqa: PLC0415
+
+    return geo.country_at(lat, lon)
 
 
 def warncells(lat: float, lon: float) -> Optional[List[Dict[str, Any]]]:
@@ -146,19 +141,34 @@ def lookup(lat: float, lon: float) -> Dict[str, Any]:
         asked_zone = pool.submit(timezone_of, lat, lon)
         named, cells, zone = asked_name.result(), asked_cells.result(), asked_zone.result()
     country = named.get("country") or country_offline(lat, lon)
+    if country == "CN":
+        # OpenStreetMap files Hong Kong and Macao under China (Nominatim
+        # answers "cn" there); their weather and their laws are their own.
+        own = country_offline(lat, lon)
+        if own in ("HK", "MO", "TW"):
+            country = own
     if cells is None:  # DWD did not answer: fall back on the country alone
         in_germany = country == "DE"
     else:
         in_germany = bool(cells)
+    # Outside Germany, the codes of the warning areas the point lies in,
+    # where the country's warnings name areas by code (app/worldwarn/areas.py).
+    from app.worldwarn import areas  # noqa: PLC0415
+
+    codes = areas.find(lat, lon, country) if country in areas.NEEDS else {"codes": [], "label": "", "source": ""}
     result = {
         "city": named.get("city", ""),
         "country": country,
+        "warn_codes": (codes or {}).get("codes") or [],
+        "warn_codes_label": (codes or {}).get("label") or "",
+        "warn_codes_source": (codes or {}).get("source") or "",
+        "warn_codes_known": codes is not None,
         "in_germany": in_germany,
         "warncells": cells or [],
         "warncells_known": cells is not None,
         "timezone": zone,
         "source": "nominatim" if named else "offline",
     }
-    if named and cells is not None and zone:  # only a full answer is kept
+    if named and cells is not None and zone and codes is not None:  # only a full answer is kept
         _cache[key] = result
     return result
