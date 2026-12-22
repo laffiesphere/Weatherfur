@@ -1177,3 +1177,51 @@ button.suit { cursor: pointer; }
 /* No forecast yet, simple board: the one calm tile, full width, nothing empty beside it. */
 .is-simple.no-forecast .chart-tile, .is-simple.no-forecast .days-tile { display: none; }
 .is-simple.no-forecast .score-tile { grid-column: 1 / -1; }
+
+/* ---------- Portrait tightening (2026-12-22) ----------
+   The owner: the score a little higher, Right now a little smaller, and the
+   day by day joined to the forecast as one block, so the bars get the
+   height. Landscape is left as it was. */
+@media (orientation: portrait) {
+  .top { margin-bottom: 0.6vmin; }
+  .score-tile { padding-top: 2.2vmin; padding-bottom: 2.4vmin; }
+
+  /* Right now: the same facts, set smaller. */
+  .tile.conditions-tile { padding-top: 1.6vmin; padding-bottom: 1.6vmin; }
+  .conditions-tile .tile-head { margin-bottom: 0.6vmin; }
+  .conditions { gap: 1vmin 3vmin; }
+  .cond-icon { font-size: 6.4vmin; }
+  .cond-temp { font-size: 5.2vmin; }
+  .cond-text { font-size: 2.1vmin; margin-top: 0.3vmin; }
+  .cond-grid .num { font-size: 3vmin; }
+
+  /* The forecast and the days as one block: no gap, no seam of corners,
+     a hairline between them. */
+  .tile.chart-tile:has(~ .days-tile:not([hidden])) {
+    padding-bottom: 1.2vmin;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+    border-bottom: none;
+  }
+  .chart-tile:has(~ .days-tile:not([hidden])) .legend { margin-bottom: 0; }
+  .tile.days-tile {
+    margin-top: calc(-1 * var(--gap));
+    padding-top: 1.4vmin;
+    border-top: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+  .days-tile .tile-head { margin-bottom: 0.8vmin; }
+  .days-tile h2 { font-size: 2.4vmin; }
+}
+/* An empty warnings tile is hidden: take its row out too, or its two gaps
+   stay behind between Right now and the forecast. */
+@media (orientation: portrait) {
+  .grid:has(.alerts-tile.is-empty) {
+    grid-template-rows: auto auto minmax(min-content, 1fr) auto;
+    grid-template-areas: 'score' 'conditions' 'chart' 'days';
+  }
+}
+@media (orientation: portrait) {
+  .is-simple .grid:has(.alerts-tile.is-empty) { grid-template-rows: auto auto auto minmax(0, 1fr); }
+}

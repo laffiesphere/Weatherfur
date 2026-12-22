@@ -27,8 +27,10 @@ const KIOSK_STRINGS = {
     'page.weatherFor': 'Weather for {name}',
     'boot.loading': 'Loading weather data…',
     'boot.failed': 'Could not load weather data: {error}. Retrying…',
-    'index.suited': 'Fursuiting index',
-    'index.plain': 'Outdoor index',
+    'index.suited': 'Fursuiting Index',
+    'index.fullsuit': 'Fullsuit Fursuiting Index',
+    'index.partial': 'Partial Fursuiting Index',
+    'index.plain': 'Outdoor Index',
     'nofc.head': 'No forecast yet',
     'nofc.opens': 'The forecast opens on {date}.',
     'suit.fullsuit': 'Full suit',
@@ -94,6 +96,8 @@ const KIOSK_STRINGS = {
     'boot.loading': 'Wetterdaten werden geladen…',
     'boot.failed': 'Wetterdaten nicht erreichbar: {error}. Neuer Versuch gleich…',
     'index.suited': 'Fursuiting Index',
+    'index.fullsuit': 'Fullsuit Fursuiting Index',
+    'index.partial': 'Partial Fursuiting Index',
     'index.plain': 'Draußen-Index',
     'nofc.head': 'Noch keine Vorhersage',
     'nofc.opens': 'Die Vorhersage startet am {date}.',
@@ -434,6 +438,13 @@ const SUIT_NAMES = {
   partial: K('suit.partialLong'),
   none: K('suit.none'),
 };
+/** The heading over the big score, for the suit on the board. */
+function indexNameKey(key, profile) {
+  if (key === 'none' || (profile && profile.suited === false)) return 'index.plain';
+  if (key === 'fullsuit') return 'index.fullsuit';
+  if (key === 'partial' || key === 'fullpartial') return 'index.partial';
+  return 'index.suited';
+}
 const SUIT_TURN_MS = 10 * 1000;
 
 const heldSuit = new URLSearchParams(location.search).get('suit');
@@ -586,8 +597,8 @@ function showSuit(animate) {
   latest = data;
   showNoForecast(data);
   if (data.bands) EFW.setBands(data.bands);
-  // Out of suit the same number is an outdoor index.
-  setText('index-name', K(data.profile && data.profile.suited === false ? 'index.plain' : 'index.suited'));
+  // Each suit names its own index; out of suit the same number is an outdoor index.
+  setText('index-name', K(indexNameKey(activeSuit().key, data.profile)));
   // Say whose bars these are whenever it is not simply "a full suit".
   const note = suits.length > 1 || activeSuit().key !== 'fullsuit' ? activeSuit().long || activeSuit().name : '';
   setText('chart-suit', note);
@@ -1372,8 +1383,11 @@ function fitDays() {
   const alerts = $('alerts-tile');
   const warned = alerts && !alerts.classList.contains('is-empty');
   const wanted = Math.min(warned ? 1 : DAYS_WANTED, rows.length);
+  // Never more than three days: room left over goes to the bars (2026-12-22).
+  const listed = rows.slice(0, DAYS_WANTED);
+  for (const row of rows.slice(DAYS_WANTED)) row.hidden = true;
   let chartMin = CHART_MIN_VH;
-  while (dropOverflowingDays(tile, rows) < wanted && chartMin > CHART_FLOOR_VH) {
+  while (dropOverflowingDays(tile, listed) < wanted && chartMin > CHART_FLOOR_VH) {
     chartMin -= 1;
     grid.style.setProperty('--chart-min', `${chartMin}vh`);
   }
