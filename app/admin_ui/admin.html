@@ -55,6 +55,7 @@
   <div class="card">
     <h1 id="login-title">Admin</h1>
     <p class="lead" id="login-lead">Log in with this instance's admin password.</p>
+    <p class="login-discord" id="login-discord" hidden><a class="press is-primary" href="/auth/discord/start?role=admin">Log in with Discord</a> <span id="login-or">or with the password:</span></p>
     <form class="form" id="login-form" autocomplete="on">
       <input type="text" name="username" value="admin" autocomplete="username" hidden>
       <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
@@ -119,6 +120,16 @@
     <button type="button" data-tab="broadcast" id="broadcast-tab">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3.5l5.5 4V6L7.5 10z M16.5 9.2a4 4 0 0 1 0 5.6 M19 7a7.5 7.5 0 0 1 0 10"/></svg>
       <span class="adm-label">Broadcast</span><span class="adm-count" id="broadcast-count"></span>
+    </button>
+    <!-- Event applications (2026-12-22, app/applications.py): cons asking to be listed. -->
+    <button type="button" data-tab="applications" id="applications-tab">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h10l4 4v12H5z M15 4v4h4 M9 13h6 M12 10v6"/></svg>
+      <span class="adm-label">Applications</span><span class="adm-count" id="applications-count"></span>
+    </button>
+    <!-- Discord (2026-12-22, app/discord.py): logins by role, webhooks, each con's own server. -->
+    <button type="button" data-tab="discord" id="discord-tab">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6.5c2-1.2 4-1.7 4-1.7l.6 1.2a14 14 0 0 1 4.8 0l.6-1.2s2 .5 4 1.7c1.6 3 2.3 6.3 2 10-1.6 1.2-3.3 2-5 2.4l-1-1.7M5 6.5c-1.6 3-2.3 6.3-2 10 1.6 1.2 3.3 2 5 2.4l1-1.7M7 16.2c3.2 1.4 6.8 1.4 10 0"/><circle cx="9.2" cy="12" r="1.2"/><circle cx="14.8" cy="12" r="1.2"/></svg>
+      <span class="adm-label">Discord</span><span class="adm-count" id="discord-count"></span>
     </button>
   </nav>
 
@@ -1022,6 +1033,51 @@
       </form>
     </div>
   </section>
+
+  <!-- ============================================================ applications (2026-12-22) -->
+  <section id="tab-applications" class="adm-sec" hidden>
+    <header class="adm-head">
+      <div class="adm-title">
+        <h1>Applications</h1>
+        <p>Cons asking to be listed, from the form at <a href="/add-event" target="_blank" rel="noopener">/add-event</a>. Nothing shows on the site until you approve it.</p>
+      </div>
+    </header>
+    <p class="message" id="ap-message" hidden></p>
+    <div class="ap-list" id="ap-list"></div>
+  </section>
+
+  <!-- ============================================================ discord (2026-12-22) -->
+  <section id="tab-discord" class="adm-sec" hidden>
+    <header class="adm-head">
+      <div class="adm-title">
+        <h1>Discord</h1>
+        <p>Log in with a Discord role, and posts to Discord channels: furcaster warnings, the broadcast and errors from the log.</p>
+      </div>
+    </header>
+    <p class="message" id="dc-message" hidden></p>
+
+    <div class="card">
+      <h2>This site</h2>
+      <p class="note">These come from the settings file <code id="dc-file"></code>. Change it there: the site reads it again within seconds, no restart needed. The keys never show here.</p>
+      <div class="table-wrap"><table class="health-table" id="dc-site"></table></div>
+      <div class="actions">
+        <button type="button" class="press is-danger" id="dc-end">End every Discord login</button>
+      </div>
+      <p class="note">Ends every session that came from Discord, yours too if you logged in that way. Passwords keep working. A Discord login lasts <span id="dc-hours"></span> hours anyway.</p>
+    </div>
+
+    <div class="card">
+      <h2>Each con's own Discord</h2>
+      <p class="note">A con can use its own Discord server. Whoever has its Furcaster role logs in to the desk for that con only. Its warnings go to its own channel, and to this site's warnings channel too. In Discord, turn on Developer Mode (Settings, Advanced), then right-click the server or the role and Copy ID. The webhook: in the con's channel, Edit Channel, Integrations, Webhooks, New Webhook, Copy Webhook URL.</p>
+      <div class="dc-events" id="dc-events"></div>
+    </div>
+
+    <div class="card">
+      <h2>Addresses to register with Discord</h2>
+      <p class="note">In the Discord Developer Portal, your application, OAuth2, Redirects: each address the site is opened on, exactly as here.</p>
+      <ul class="dc-redirects" id="dc-redirects"></ul>
+    </div>
+  </section>
   </main>
 </div>
 
@@ -1049,5 +1105,7 @@
 <script src="/admin/admin-system.js"></script>
 <script src="/admin/admin-verify.js"></script>
 <script src="/admin/admin-broadcast.js"></script>
+<script src="/admin/admin-discord.js"></script>
+<script src="/admin/admin-applications.js"></script>
 </body>
 </html>

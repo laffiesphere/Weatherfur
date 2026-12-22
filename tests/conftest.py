@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from app import auth, content, furcasters, observing, ratelimit, store
+from app import auth, content, discord, furcasters, observing, ratelimit, store
 from app.config import settings
 
 
@@ -16,6 +16,8 @@ def _own_store(tmp_path, monkeypatch):
     content.use(tmp_path / "admin.sqlite")
     auth.use(tmp_path / "auth.json")
     furcasters.use(tmp_path / "furcaster_warnings.json")
+    # Never the instance's Discord: no button, no posts.
+    discord.use({})
     auth.login_limiter.reset()
     # Every limiter starts empty: the API's shared one used to carry one test's
     # calls into the next, which then met a 429 that had nothing to do with it.
@@ -31,3 +33,4 @@ def _own_store(tmp_path, monkeypatch):
     content.use(None)
     auth.use(None)
     furcasters.use(None)
+    discord.use(None)

@@ -1,7 +1,10 @@
 """Logins for the admin and the furcasters (2026-11-21).
 
 Two roles, one password each per instance: no personal accounts (decision 6
-in docs/ARCHITECTURE.md). The admin runs the instance from the home network;
+in docs/ARCHITECTURE.md). Since 2026-12-22 also a Discord login
+(app/discord.py): a role in the instance's Discord server gives the same
+session, with the member's name in it, for at most ``DISCORD_HOURS``; the
+passwords stay beside it. The admin runs the instance from the home network;
 the furcasters, the con's weather volunteers, post warnings from their phones
 at the venue, so their page is reachable wherever the site is.
 
@@ -194,19 +197,15 @@ def _hours(role: str) -> int:
     return max(1, settings.admin.admin_hours if role == "admin" else settings.admin.furcaster_hours)
 
 
-def issue(role: str, now: Optional[float] = None) -> Tuple[str, int]:
-    """A signed session for ``role``, and how many seconds it lasts."""
-    with _lock:
-        version = (_load().get(role) or {}).get("version", "")
-    lasts = _hours(role) * 3600
-    payload = _b64(json.dumps({"r": role, "e": int((now or time.time()) + lasts), "v": version}).encode("utf-8"))
+def sign(data: Dict[str, Any]) -> str:
+    """``data`` as ``<payload>.<signature>``, signed with this instance's secret."""
+    payload = _b64(json.dumps(data, separators=(",", ":")).encode("utf-8"))
     signature = _b64(hmac.new(_secret(), payload.encode("ascii"), hashlib.sha256).digest())
-    return f"{payload}.{signature}", lasts
+    return f"{payload}.{signature}"
 
 
-def session_role(token: Optional[str], now: Optional[float] = None) -> Optional[str]:
-    """The role a session cookie is good for, or None: unsigned, expired, or
-    issued before the role's password last changed."""
+def unsign(token: Optional[str]) -> Optional[Dict[str, Any]]:
+    """What ``sign`` put in, or None if the signature does not match."""
     if not token or "." not in token:
         return None
     payload, signature = token.rsplit(".", 1)
@@ -217,14 +216,79 @@ def session_role(token: Optional[str], now: Optional[float] = None) -> Optional[
         data = json.loads(_unb64(payload))
     except (ValueError, TypeError):
         return None
+    return data if isinstance(data, dict) else None
+
+
+#: A Discord login lasts at most this long, whatever the role's hours: a role
+#: taken away in Discord is then gone from the site by the next day. Logging
+#: in again is one click (2026-12-22).
+DISCORD_HOURS = 12
+
+
+def discord_version() -> str:
+    """Changes when every Discord login is to end (``end_discord_sessions``)."""
+    with _lock:
+        return str((_load().get("discord") or {}).get("version", ""))
+
+
+def end_discord_sessions() -> None:
+    with _lock:
+        data = _load()
+        data["discord"] = {"version": secrets.token_hex(8), "set_at": int(time.time())}
+        _save(data)
+    logger.info("Every Discord login ended")
+
+
+def issue(role: str, now: Optional[float] = None, who: Optional[Dict[str, Any]] = None) -> Tuple[str, int]:
+    """A signed session for ``role``, and how many seconds it lasts. ``who``
+    (a Discord login): ``{"name", "id", "events"}``, kept in the session and
+    tied to the Discord version instead of the password's; ``events`` None
+    for every event, else the slugs it may post for."""
+    lasts = _hours(role) * 3600
+    if who:
+        lasts = min(lasts, DISCORD_HOURS * 3600)
+        data = {"r": role, "e": int((now or time.time()) + lasts), "v": discord_version(), "s": "discord",
+                "n": str(who.get("name", ""))[:40], "d": str(who.get("id", ""))[:24]}
+        if who.get("events") is not None:
+            data["ev"] = [str(slug)[:80] for slug in who["events"]][:50]
+    else:
+        with _lock:
+            version = (_load().get(role) or {}).get("version", "")
+        data = {"r": role, "e": int((now or time.time()) + lasts), "v": version}
+    return sign(data), lasts
+
+
+def session_info(token: Optional[str], now: Optional[float] = None) -> Optional[Dict[str, Any]]:
+    """``{"role", "via", "name", "events"}`` for a good session cookie
+    (``events`` None: every event), or None:
+    unsigned, expired, or issued before the role's password last changed (a
+    password login) or before Discord logins were ended or switched off (a
+    Discord login)."""
+    data = unsign(token)
+    if data is None:
+        return None
     role = data.get("r")
     if role not in ROLES or int(data.get("e", 0)) < (now or time.time()):
         return None
+    if data.get("s") == "discord":
+        from app import discord  # noqa: PLC0415  (app.discord imports this module)
+
+        if not discord.login_available(role) or data.get("v") != discord_version():
+            return None
+        events = data.get("ev")
+        return {"role": role, "via": "discord", "name": str(data.get("n", "")),
+                "events": [str(e) for e in events] if isinstance(events, list) else None}
     with _lock:
         entry = _load().get(role) or {}
     if not entry.get("hash") or data.get("v") != entry.get("version"):
         return None
-    return role
+    return {"role": role, "via": "password", "name": "", "events": None}
+
+
+def session_role(token: Optional[str], now: Optional[float] = None) -> Optional[str]:
+    """The role a session cookie is good for, or None (``session_info``)."""
+    info = session_info(token, now)
+    return info["role"] if info else None
 
 
 # ---------------------------------------------------------------- requests
@@ -261,8 +325,8 @@ def _secure(request: Request) -> bool:
     return request.url.scheme == "https" or request.headers.get("x-forwarded-proto", "") == "https"
 
 
-def set_session(response: Response, request: Request, role: str) -> None:
-    token, lasts = issue(role)
+def set_session(response: Response, request: Request, role: str, who: Optional[Dict[str, Any]] = None) -> None:
+    token, lasts = issue(role, who=who)
     response.set_cookie(
         COOKIES[role],
         token,
