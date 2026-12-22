@@ -43,6 +43,7 @@ HIDDEN = "[hidden]"
 #    signature, and the site's own cookies fw_admin / fw_furcaster
 #  - the admin's signed sessions (base64 JSON "eyJ..." dot signature)
 #  - station keys (fws_...), app/admin.py
+#  - Discord webhook addresses (their last part is the key)
 #  - the mascot pieces' edit tokens: 32 base32 letters, in groups of four
 #    with dashes or not (legacy/mascot-page/fanart.py new_token)
 _SECRET_NAMES = r"[\w-]*(?:password|passwd|token|secret|api[_-]?key|apikey|session|signature|fw_admin|fw_furcaster|x-[\w-]*key)[\w-]*"
@@ -52,6 +53,7 @@ _PATTERNS = [
     (re.compile(r"(?i)(\b" + _SECRET_NAMES + r"[\"']?)(\s*[:=]\s*)(\"[^\"]*\"|'[^']*'|[^\s&,;}\"']+)"), r"\1\2" + HIDDEN),
     (re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{16,}"), HIDDEN),
     (re.compile(r"\bfws_[A-Za-z0-9_-]{16,}"), "fws_" + HIDDEN),
+    (re.compile(r"(discord(?:app)?\.com/api/(?:v\d+/)?webhooks/\d+/)[\w-]+"), r"\1" + HIDDEN),
     (re.compile(r"\b[A-Z2-7]{4}(?:-[A-Z2-7]{4}){7}\b"), HIDDEN),
     (re.compile(r"\b[A-Z2-7]{32}\b"), HIDDEN),
 ]

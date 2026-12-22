@@ -51,7 +51,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app import auth, content, hublink
+from app import auth, content, discord, hublink
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -270,19 +270,23 @@ def reset_cache() -> None:
 def save(data: Dict[str, Any], by: str = "admin", now: Optional[datetime] = None) -> Dict[str, Any]:
     message = make(data, now)
     with _lock:
+        before = _read()
         content.set_meta(KEY, json.dumps(message, ensure_ascii=False))
         _cache.update(at=0.0, path=None, value=None)
     logger.info("Broadcast set by %s: %s %s (id %s)", by, message["level"], message["title"][:60], message["id"])
+    discord.broadcast_changed(message, before)
     return message
 
 
 def clear(by: str = "admin") -> bool:
     with _lock:
-        had = bool(_read())
+        before = _read()
+        had = bool(before)
         content.set_meta(KEY, "")
         _cache.update(at=0.0, path=None, value=None)
     if had:
         logger.info("Broadcast cleared by %s", by)
+        discord.broadcast_changed(None, before)
     return had
 
 

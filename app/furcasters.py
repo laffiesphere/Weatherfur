@@ -38,7 +38,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app import auth, config, content, events
+from app import auth, config, content, discord, events
 
 logger = logging.getLogger(__name__)
 
@@ -351,6 +351,7 @@ def create(body: WarningIn) -> Dict[str, Any]:
         _items(now)
         content.put_warning(item)
     logger.info("Furcaster warning %s for %s by %s", item["id"], item["event"], item["author"])
+    discord.warning_changed(item)
     return item
 
 
@@ -363,6 +364,7 @@ def update(warning_id: str, body: WarningIn) -> Dict[str, Any]:
         if body.notify is not None:
             item["notify"] = body.notify
         content.put_warning(_stored(item))
+    discord.warning_changed(item)
     return item
 
 
@@ -374,13 +376,19 @@ def end_now(warning_id: str) -> Dict[str, Any]:
         item["end"] = max(now, _when(item["start"])).isoformat()
         item["updated"] = now.isoformat()
         content.put_warning(_stored(item))
+    discord.warning_changed(item, "ended")
     return item
 
 
 def delete(warning_id: str) -> None:
     with _lock:
+        try:
+            item = _find(warning_id, datetime.now(timezone.utc))
+        except HTTPException:
+            item = {"id": warning_id}
         if not content.delete_warning(warning_id):
             raise HTTPException(status_code=404, detail="No such warning")
+    discord.warning_changed(item, "withdrawn")
 
 
 # ---------------------------------------------------------------- a test notification
@@ -485,6 +493,9 @@ def send_test(request: Request, body: NoticeTest) -> Dict[str, Any]:
         logger.error("%s", exc)
         why = f"The warnings cannot be read: {exc}"
         channels = [_channel("api", "Apps", "failed", why), _channel("rss", "RSS feed", "failed", why)]
+    if discord.warning_targets(item["event"]):
+        posted = discord.warning_test(item)
+        channels.append(_channel("discord", "Discord", posted["state"], posted["why"]))
     channels.append(_channel("push", "Push", "skipped", "This site sends no push of its own. "
                              "Apps that follow the feed notify on their own."))
     return {"id": item["id"], "event": item["event"], "start": item["start"], "end": item["end"], "channels": channels}
@@ -553,10 +564,17 @@ def logout() -> Response:
 
 @router.get("/session")
 def session(request: Request) -> Response:
-    role = auth.session_role(request.cookies.get(auth.COOKIES["furcaster"]))
+    info = auth.session_info(request.cookies.get(auth.COOKIES["furcaster"])) or {}
+    role = info.get("role")
     return _no_store(
         {
             "role": role if role == "furcaster" else None,
+            # A Discord login: who it is, for the author field.
+            "name": info.get("name", "") if role == "furcaster" else "",
+            "via": info.get("via", "") if role == "furcaster" else "",
+            # A con's own Discord role: only that con's warnings, no model switch.
+            "events": info.get("events") if role == "furcaster" else None,
+            "discord": discord.login_available("furcaster"),
             "password_set": auth.has_password("furcaster"),
             "names": names(),
             "profiles": profiles(),
@@ -570,33 +588,63 @@ def session(request: Request) -> Response:
     )
 
 
+def allowed_events(request: Request) -> Optional[List[str]]:
+    """The events this furcaster session may post for: None for every one (the
+    password, or the instance's own Discord role), else the slugs of the cons
+    whose Discord role logged it in (app/discord.py)."""
+    info = auth.session_info(request.cookies.get(auth.COOKIES["furcaster"])) or {}
+    return info.get("events")
+
+
+def _may(request: Request, *slugs: str) -> None:
+    allowed = allowed_events(request)
+    if allowed is not None and any(slug not in allowed for slug in slugs):
+        raise HTTPException(status_code=403, detail="Your Discord role is for another con.")
+
+
+def _event_of(warning_id: str) -> str:
+    return str(_find(warning_id, datetime.now(timezone.utc)).get("event", ""))
+
+
 @router.get("/events")
-def list_events(_role: str = Depends(_furcaster)) -> Response:
-    return _no_store({"events": postable_events()})
+def list_events(request: Request, _role: str = Depends(_furcaster)) -> Response:
+    allowed = allowed_events(request)
+    found = postable_events()
+    if allowed is not None:
+        found = [e for e in found if e["slug"] in allowed]
+    return _no_store({"events": found})
 
 
 @router.get("/warnings")
-def list_warnings(_role: str = Depends(_furcaster)) -> Response:
-    return _no_store({"warnings": all_warnings()})
+def list_warnings(request: Request, _role: str = Depends(_furcaster)) -> Response:
+    allowed = allowed_events(request)
+    found = all_warnings()
+    if allowed is not None:
+        found = [w for w in found if w.get("event") in allowed]
+    return _no_store({"warnings": found})
 
 
 @router.post("/warnings")
-def post_warning(body: WarningIn, _role: str = Depends(_furcaster)) -> Response:
+def post_warning(body: WarningIn, request: Request, _role: str = Depends(_furcaster)) -> Response:
+    _may(request, body.event)
     return _no_store(create(body), status=201)
 
 
 @router.put("/warnings/{warning_id}")
-def put_warning(warning_id: str, body: WarningIn, _role: str = Depends(_furcaster)) -> Response:
+def put_warning(warning_id: str, body: WarningIn, request: Request, _role: str = Depends(_furcaster)) -> Response:
+    _may(request, body.event, _event_of(warning_id))
     return _no_store(update(warning_id, body))
 
 
 @router.post("/warnings/{warning_id}/end")
-def end_warning(warning_id: str, _role: str = Depends(_furcaster)) -> Response:
+def end_warning(warning_id: str, request: Request, _role: str = Depends(_furcaster)) -> Response:
+    _may(request, _event_of(warning_id))
     return _no_store(end_now(warning_id))
 
 
 @router.delete("/warnings/{warning_id}")
-def delete_warning(warning_id: str, _role: str = Depends(_furcaster)) -> Response:
+def delete_warning(warning_id: str, request: Request, _role: str = Depends(_furcaster)) -> Response:
+    _may(request, _event_of(warning_id))
     delete(warning_id)
     return _no_store({"deleted": warning_id})
 
@@ -605,6 +653,7 @@ def delete_warning(warning_id: str, _role: str = Depends(_furcaster)) -> Respons
 def test_notification(body: NoticeTest, request: Request, _role: str = Depends(_furcaster)) -> Response:
     """Sent like a warning with the tick, marked as a test, gone in minutes.
     Taken down early with DELETE /warnings/{id}."""
+    _may(request, body.event)
     return _no_store(send_test(request, body), status=201)
 
 
@@ -671,13 +720,21 @@ def _models_view() -> Dict[str, Any]:
 
 
 @router.get("/models")
-def list_models(_role: str = Depends(_furcaster)) -> Response:
-    return _no_store(_models_view())
+def list_models(request: Request, _role: str = Depends(_furcaster)) -> Response:
+    view = _models_view()
+    if allowed_events(request) is not None:
+        view["may_switch"] = False
+        view["scoped"] = True
+    return _no_store(view)
 
 
 @router.put("/models")
-def switch_models(body: ModelSwitch, _role: str = Depends(_furcaster)) -> Response:
+def switch_models(body: ModelSwitch, request: Request, _role: str = Depends(_furcaster)) -> Response:
     from app import instance  # noqa: PLC0415
+
+    # The chain is the whole instance's: not for a login that covers one con.
+    if allowed_events(request) is not None:
+        raise HTTPException(status_code=403, detail="Switching models is for furcasters of every con on this site.")
 
     try:
         instance.switch_chain(body.sources, by=f"furcaster {body.author.strip()}", note=body.note)

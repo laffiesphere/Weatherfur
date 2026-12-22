@@ -345,6 +345,41 @@ public site. Code: `app/auth.py` (passwords and sessions), `app/admin.py`
 (its API), `app/furcasters.py` (the furcasters' warnings), `app/content.py`
 (the database), `app/images.py` (pictures), `app/observing.py` (stations).
 
+**Discord (2026-12-22).** Optional, `app/discord.py`, set up in
+`discord.env` in the data directory (mode 600, read again when it changes;
+`DISCORD_*` environment variables win). *Login:* OAuth2 with the scopes
+`identify` and `guilds.members.read`, no bot: the member's roles in the one
+server decide. The Furcaster role (or Admin) gives the desk, the Admin role the
+admin; the admin's home-network rule stays in front of it. The session is
+the same signed cookie as a password login, with the member's name (the
+desk fills the author with it), for at most 12 hours, and ends when Discord
+is switched off. The passwords stay. Register one redirect address per way
+the site is reached: `https://<public>/auth/discord/callback` and, for the
+admin, `http://<home address>:<port>/auth/discord/callback`. *Webhooks:*
+furcaster warnings (one message each, edited as it changes, ends or is
+withdrawn; the desk's test too, marked), the broadcast (visitor messages),
+and the log (ERROR and CRITICAL, or `DISCORD_LOG_LEVEL=critical`; bundled,
+one line at most once an hour, ten posts an hour at most, secrets hidden).
+Posts go out from one background thread and never mention anybody.
+
+**Applications (2026-12-22).** `app/applications.py`, the form at
+`/add-event` (the front page's "Yes, add my event" and For organisers lead
+there). An application never publishes anything: it waits in the admin's
+Applications section. Proof that the applicant runs the con: the
+`/.well-known/weatherfur.json` file the Verified tick reads, listing this site
+and the proposed slug (approved: verified, re-checked daily), or a DNS TXT
+record `_weatherfur.<domain>` with a per-application code (approved: vouched
+for). English and German (static/i18n.js, `apply.*`). Without proof it still arrives, marked. Against abuse: Cloudflare
+Turnstile (`turnstile.env` in the data directory; the widget "Weatherfur add
+event" is for weatherfur.org only, a test copy uses Cloudflare's test keys),
+a hidden trap
+field, a signed ticket (at least 4 s, at most a day), 3 a day per address,
+50 open at most, plain text only, no weather fetched before approval. The
+applicant's key stays in the address fragment (the server keeps its hash);
+the optional email only in the admin, deleted on decision or after 60 days.
+New applications and found proofs go to `DISCORD_WEBHOOK_APPLICATIONS`;
+approving one with a Discord server and role sets up the con's own login.
+
 **The database.** What the admin and the furcasters write lives in
 `admin.sqlite` in the data directory, apart from `furweather.sqlite`, which is
 a cache of model output and may be deleted. Tables: `events` (each entry as

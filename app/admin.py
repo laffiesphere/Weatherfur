@@ -37,7 +37,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app import auth, config, content, events, furcasters, hublink, images, instance, logbuffer, look, maps, measurements, observing, service, switches
+from app import auth, config, content, discord, events, furcasters, hublink, images, instance, logbuffer, look, maps, measurements, observing, service, switches
 from app.config import settings
 from app.dwd import stations
 from app.worker import worker as native_worker
@@ -79,10 +79,14 @@ class Password(BaseModel):
 @router.get("/session")
 def session(request: Request) -> Response:
     _reachable(request)
-    role = auth.session_role(request.cookies.get(auth.COOKIES["admin"]))
+    info = auth.session_info(request.cookies.get(auth.COOKIES["admin"])) or {}
+    role = info.get("role")
     return _no_store(
         {
             "role": role if role == "admin" else None,
+            "name": info.get("name", "") if role == "admin" else "",
+            "via": info.get("via", "") if role == "admin" else "",
+            "discord": discord.login_available("admin"),
             "password_set": auth.has_password("admin"),
             # The first password can only be set from the home network.
             "can_setup": not auth.has_password("admin") and auth.from_home(request),

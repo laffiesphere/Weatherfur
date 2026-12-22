@@ -301,6 +301,8 @@ details.fold-card[open] > summary { margin-bottom: 0.7rem; }
 
 .login { max-width: 26rem; margin: 3rem auto; }
 .login .card { padding: 1.5rem; }
+.login-discord { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0.8rem 0; }
+.login-discord .press { text-decoration: none; }
 .login h1 { margin: 0 0 0.4rem; font-size: 1.5rem; color: var(--text-strong); }
 
 /* ---------- lists of things with actions (warnings, stations, feedback) ---------- */
@@ -1110,3 +1112,30 @@ html[data-theme='light'] .admin { --lv-warning: #a86400; --lv-error: #c62f35; --
 .bc-notice a { color: inherit; font-weight: var(--bold); text-decoration: underline; }
 #bc-form textarea { min-height: 4.5rem; }
 #bc-form .switch-row { flex-direction: column; align-items: flex-start; margin: 0.4rem 0 0.8rem; }
+
+/* Discord (2026-12-22, admin-discord.js) */
+.dc-events { display: grid; gap: 0.8rem; }
+.dc-event { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.8rem 1rem; }
+.dc-event summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: baseline; }
+.dc-event summary b { color: var(--text-strong); }
+.dc-event .dc-state { font-size: 0.85rem; }
+.dc-event .form { margin-top: 0.8rem; }
+.dc-event.is-over { opacity: 0.7; }
+.dc-redirects { margin: 0; padding-left: 1.2rem; }
+.dc-redirects code, #dc-file { user-select: all; overflow-wrap: anywhere; }
+.dc-ok { color: #2f8a55; }
+.dc-off { color: var(--muted); }
+.dc-bad { color: #c2373c; }
+
+/* Applications (2026-12-22, admin-applications.js) */
+.ap-list { display: grid; gap: 0.9rem; }
+.ap-item h2 { margin-bottom: 0.2rem; }
+.ap-item dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 1rem; margin: 0.6rem 0; font-size: 0.9rem; }
+.ap-item dt { color: var(--muted); }
+.ap-item dd { margin: 0; overflow-wrap: anywhere; }
+.ap-item .ap-note { white-space: pre-wrap; }
+.ap-item.is-done { opacity: 0.75; }
+.ap-proof-ok { color: #2f8a55; font-weight: var(--bold); }
+.ap-proof-no { color: var(--muted); }
+.ap-decide { display: flex; flex-wrap: wrap; align-items: end; gap: 0.6rem; margin-top: 0.6rem; }
+.ap-decide label { display: grid; gap: 0.25rem; font-size: 0.85rem; color: var(--muted); }

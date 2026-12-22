@@ -141,7 +141,9 @@
     renderHistory();
     $('models-switch').hidden = !models.may_switch;
     if (!models.may_switch) {
-      $('models-chain').textContent += ' Your admin has not let furcasters switch models.';
+      $('models-chain').textContent += models.scoped
+        ? ' The models are shared by every con on this site, so only furcasters for all of them can switch.'
+        : ' Your admin has not let furcasters switch models.';
       return;
     }
     pending = { lead: firstOf((models.sources || {}).forecast), prob: firstOf((models.sources || {}).probability) };

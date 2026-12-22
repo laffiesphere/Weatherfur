@@ -351,6 +351,7 @@ window.FW_ADMIN = (function () {
   /* ------------------------------------------------------------ logging in */
 
   let setupMode = false;
+  let discordLogin = false;
 
   function showLogin(session) {
     $('app-view').hidden = true;
@@ -363,13 +364,18 @@ window.FW_ADMIN = (function () {
     form.password.autocomplete = setupMode ? 'new-password' : 'current-password';
     $('login-title').textContent = setupMode ? 'Set up the admin' : 'Admin';
     $('login-button').textContent = setupMode ? 'Set it and log in' : 'Log in';
+    // Discord (app/discord.py): the Admin role logs in without the password.
+    if ('discord' in session) discordLogin = Boolean(session.discord);
+    $('login-discord').hidden = !discordLogin;
     if (!session.password_set && !session.can_setup) {
       $('login-lead').textContent = 'There is no admin password yet. Set one on the server: docker compose exec <service> python -m app.cli password admin';
       $('login-button').disabled = true;
     } else {
       $('login-lead').textContent = setupMode
         ? `No admin password yet. Choose one, at least ${session.min_length || 10} characters. It is kept as a hash in the data directory, never as it is.`
-        : "Log in with this instance's admin password.";
+        : discordLogin
+          ? "Log in with Discord if you have the Admin role, or with this instance's admin password."
+          : "Log in with this instance's admin password.";
       $('login-button').disabled = false;
     }
     form.password.focus();

@@ -38,7 +38,7 @@ from app.climate import data as climate_data
 from app.config import settings
 from app.dwd import icon, pollen, radar
 from app import logbuffer, opera
-from app import broadcast, verify
+from app import applications, broadcast, discord, verify
 from app.dwd.client import cache
 
 logging.basicConfig(
@@ -47,6 +47,9 @@ logging.basicConfig(
 # The last 2000 lines, DEBUG up, for the admin's System page (2026-12-13);
 # stdout and docker logs keep showing INFO up, as before.
 logbuffer.install()
+# ERROR and CRITICAL lines to the Discord log channel, if one is set up
+# (app/discord.py, 2026-12-22).
+discord.install()
 logger = logging.getLogger(__name__)
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
@@ -177,6 +180,12 @@ if settings.admin.enabled:
 if settings.admin.enabled:
     app.include_router(admin.router)
     app.include_router(furcasters.router)
+    # Log in with Discord (app/discord.py): the same two roles.
+    app.include_router(discord.router)
+    app.include_router(discord.admin_router)
+    # A con asks to be listed (app/applications.py): the form, and the admin's queue.
+    app.include_router(applications.router)
+    app.include_router(applications.admin_router)
 
 # Convenient if someone embeds the widgets elsewhere (e.g. the EF app or info screens).
 app.add_middleware(
@@ -983,6 +992,8 @@ ADMIN_ASSETS = {
     "admin-stations.js": (ADMIN_UI / "admin-stations.js", "text/javascript"),
     "admin-people.js": (ADMIN_UI / "admin-people.js", "text/javascript"),
     "admin-system.js": (ADMIN_UI / "admin-system.js", "text/javascript"),
+    "admin-discord.js": (ADMIN_UI / "admin-discord.js", "text/javascript"),
+    "admin-applications.js": (ADMIN_UI / "admin-applications.js", "text/javascript"),
     "admin-verify.js": (ADMIN_UI / "admin-verify.js", "text/javascript"),
     "admin-broadcast.js": (ADMIN_UI / "admin-broadcast.js", "text/javascript"),
 }

@@ -31,7 +31,7 @@
     en: {
       events: 'Events', allEvents: 'All events', how: 'How it works', guide: 'Description of the site',
       furcasters: 'Furcasters', organisers: 'For organisers', widget: 'Widget for your site',
-      api: 'WeatherFur API', display: 'Info kiosk', join: 'Join the project', discord: 'Ideas? Discord', staff: 'Staff',
+      api: 'WeatherFur API', display: 'Info kiosk', addEvent: 'Add your event', join: 'Join the project', discord: 'Ideas? Discord', staff: 'Staff',
       admin: 'Admin', desk: 'Furcaster desk', staffNote: 'Only on the home network',
       menu: 'Menu', close: 'Close', live: 'Live now', sample: 'Sample', thisPage: 'This page',
       forecast: 'Forecast', radar: 'Rain radar', maps: 'Model maps',
@@ -40,7 +40,7 @@
     de: {
       events: 'Events', allEvents: 'Alle Events', how: 'So funktioniert es', guide: 'Beschreibung der Seite',
       furcasters: 'Furcaster', organisers: 'Für Veranstalter', widget: 'Widget für deine Seite',
-      api: 'WeatherFur API', display: 'Info-Kiosk', join: 'Beim Projekt mitmachen', discord: 'Ideen? Discord', staff: 'Team',
+      api: 'WeatherFur API', display: 'Info-Kiosk', addEvent: 'Event eintragen', join: 'Beim Projekt mitmachen', discord: 'Ideen? Discord', staff: 'Team',
       admin: 'Admin', desk: 'Furcaster-Pult', staffNote: 'Nur im Heimnetz',
       menu: 'Menü', close: 'Schließen', live: 'Läuft gerade', sample: 'Beispiel', thisPage: 'Diese Seite',
       forecast: 'Vorhersage', radar: 'Regenradar', maps: 'Modellkarten',
@@ -93,6 +93,7 @@
         key: 'organisers',
         label: S('organisers'),
         items: [
+          { label: S('addEvent'), href: '/add-event', current: path === '/add-event' },
           { label: S('guide'), href: '/guide', current: path === '/guide' },
           { label: S('widget'), href: '/widget', current: path === '/widget' },
           // Gone while the admin has the WeatherFur API off (app/switches.py).

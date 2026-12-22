@@ -137,6 +137,9 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
 .dk-login-light .is-yellow { background: #f2b705; }
 .dk-login-light .is-green { background: #2fa35a; }
 .dk-login-form { display: grid; gap: var(--space-2); margin-top: var(--space-2); }
+.dk-login-discord { display: grid; gap: var(--space-2); margin-top: var(--space-2); }
+.dk-login-discord .press { text-align: center; text-decoration: none; }
+.dk-login-card .dk-login-or { margin-top: var(--space-2); font-size: 0.9rem; color: var(--text-muted, var(--text)); text-align: center; }
 .dk-login-form .dk-field-label { margin: 0; }
 .press.dk-big { min-height: 3rem; margin-top: var(--space-2); font-size: 1rem; }
 

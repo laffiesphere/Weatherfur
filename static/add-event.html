@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Add your event – Weatherfur</title>
+  <meta name="description" content="Ask for your con, furmeet or furwalk to be put on Weatherfur, for free.">
+  <meta name="theme-color" content="#0e1116">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <script src="/ab.js"></script>
+  <script src="/theme.js"></script>
+  <script src="/nav.js" defer></script>
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/logo.css">
+  <link rel="stylesheet" href="/press.css">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/overview.css">
+  <link rel="stylesheet" href="/plain.css">
+  <link rel="stylesheet" href="/vendor/leaflet.css">
+  <link rel="stylesheet" href="/add-event.css">
+</head>
+<body class="guide-page apply-page">
+<div class="backdrop" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/">
+      <span class="logo" aria-hidden="true"><span class="logo-art"></span><span class="logo-turn"><span class="logo-word is-drawn"></span></span></span>
+      <span class="brand-name">Weather<b>fur</b></span>
+    </a>
+    <nav class="site-nav" aria-label="Pages">
+      <a href="/" data-i18n="nav.events">All events</a>
+      <a href="/guide" data-i18n="nav.guide">Description of the site</a>
+      <a href="/api-docs" data-i18n="nav.api">API</a>
+    </nav>
+    <div class="topbar-end">
+      <!-- Light or dark (static/theme.js): the device's own setting until clicked. -->
+      <button type="button" class="theme-btn" id="theme-toggle" aria-label="Switch to light mode">
+        <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M4.6 4.6l1.7 1.7M17.7 17.7l1.7 1.7M2.5 12h2.4M19.1 12h2.4M4.6 19.4l1.7-1.7M17.7 6.3l1.7-1.7"/></svg>
+        <svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
+      </button>
+      <div class="lang-switch" role="group" id="lang-switch" aria-label="Language" data-plain>
+        <button type="button" data-lang="en" aria-label="English" title="English"><svg class="flag" viewBox="0 0 60 30" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><clipPath id="uj-a"><path d="M0 0v30h60V0z"/></clipPath><clipPath id="uj-b"><path d="M30 15h30v15zv15H0zH0V0zV0h30z"/></clipPath><g clip-path="url(#uj-a)"><path d="M0 0v30h60V0z" fill="#012169"/><path d="M0 0l60 30m0-30L0 30" stroke="#fff" stroke-width="6"/><path d="M0 0l60 30m0-30L0 30" clip-path="url(#uj-b)" stroke="#c8102e" stroke-width="4"/><path d="M30 0v30M0 15h60" stroke="#fff" stroke-width="10"/><path d="M30 0v30M0 15h60" stroke="#c8102e" stroke-width="6"/></g></svg></button>
+        <button type="button" data-lang="de" aria-label="Deutsch" title="Deutsch"><svg class="flag" viewBox="0 0 5 3" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M0 0h5v1H0z" fill="#000"/><path d="M0 1h5v1H0z" fill="#dd0000"/><path d="M0 2h5v1H0z" fill="#ffce00"/></svg></button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- Everyone whose data, maps or code the site shows (2026-11-29). The list
+     comes from /api/attributions (app/attributions.py): the model catalogue
+     and this instance's own map tiles, so it never drifts from what is used.
+     The pages keep only a short credit line under each map. -->
+
+<main class="guide-main">
+<article class="guide apply">
+  <header class="site-header">
+    <h1 class="title" data-i18n="apply.title">Add your event</h1>
+    <p class="ov-tagline" data-i18n="apply.tagline">Your con, furmeet or furwalk on Weatherfur, for free. We look at every request before it goes up.</p>
+  </header>
+
+  <!-- The form (app/applications.py). Nothing here is published by itself:
+       the admin reads every request and decides. Words carry data-i18n
+       (static/i18n.js, apply.*), placeholders data-i18n-ph. -->
+  <form class="card apply-form" id="apply-form" novalidate>
+    <h2 data-i18n="apply.event">The event</h2>
+    <div class="row">
+      <label class="wide"><span data-i18n="apply.name">Name</span> <input type="text" name="name" maxlength="80" required placeholder="Fluffy Con 2027" autocomplete="off"></label>
+      <label><span data-i18n="apply.kind">Kind</span>
+        <select name="kind">
+          <option value="convention" data-i18n="apply.kind.convention">Convention</option>
+          <option value="meet" data-i18n="apply.kind.meet">Meet</option>
+          <option value="furwalk" data-i18n="apply.kind.furwalk">Furwalk</option>
+          <option value="dance" data-i18n="apply.kind.dance">Dance</option>
+          <option value="party" data-i18n="apply.kind.party">Party</option>
+          <option value="other" data-i18n="apply.kind.other">Something else</option>
+        </select>
+      </label>
+    </div>
+    <div class="row">
+      <label><span data-i18n="apply.first">First day</span> <input type="date" name="start" required></label>
+      <label><span data-i18n="apply.last">Last day</span> <input type="date" name="end" required></label>
+    </div>
+
+    <h2 data-i18n="apply.where">Where</h2>
+    <p class="apply-note" data-i18n="apply.whereNote">Click the map where the venue is. The forecast is for that very spot, so zoom in.</p>
+    <div class="apply-map" id="apply-map"></div>
+    <p class="apply-pin" id="apply-pin" data-i18n="apply.noPin">No pin yet.</p>
+    <div class="row">
+      <label><span data-i18n="apply.venue">Venue</span> <input type="text" name="venue" maxlength="120" placeholder="Hotel or hall" data-i18n-ph="apply.venuePh" autocomplete="off"></label>
+      <label><span data-i18n="apply.city">City</span> <input type="text" name="city" maxlength="80" autocomplete="off"></label>
+    </div>
+
+    <h2 data-i18n="apply.contact">Your contact</h2>
+    <div class="row">
+      <label class="wide"><span data-i18n="apply.website">The event's official website</span> <input type="url" name="website" maxlength="300" required placeholder="https://fluffycon.org"><small data-i18n="apply.websiteNote">Next you show us that you run it, with a small file on it or a DNS record.</small></label>
+    </div>
+    <div class="row">
+      <label class="wide"><span data-i18n="apply.email">Email (optional)</span> <input type="email" name="email" maxlength="200" autocomplete="email"><small data-i18n="apply.emailNote">Only if we should be able to write to you. Only the admin sees it, and it is deleted once we decide.</small></label>
+    </div>
+    <details class="apply-more">
+      <summary data-i18n="apply.discord">Your Discord server (optional)</summary>
+      <p class="apply-note" data-i18n="apply.discordNote">Your weather team logs in to the furcaster desk with a role on your own Discord server, for your event only.</p>
+      <div class="row">
+        <label><span data-i18n="apply.server">Server ID</span> <input type="text" name="discord_guild" maxlength="22" inputmode="numeric" autocomplete="off"></label>
+        <label><span data-i18n="apply.role">Furcaster role ID</span> <input type="text" name="discord_role" maxlength="22" inputmode="numeric" autocomplete="off"></label>
+      </div>
+    </details>
+    <div class="row">
+      <label class="wide"><span data-i18n="apply.note">Anything else (optional)</span> <textarea name="note" maxlength="1000" rows="3"></textarea></label>
+    </div>
+    <!-- Left empty by people: only a bot fills this in. -->
+    <label class="apply-trap" aria-hidden="true">Fax <input type="text" name="fax" tabindex="-1" autocomplete="off"></label>
+    <!-- Cloudflare Turnstile, when the site has a key (app/applications.py). -->
+    <div class="apply-turnstile" id="apply-turnstile" hidden></div>
+    <p class="apply-message" id="apply-message" role="status" hidden></p>
+    <div class="apply-actions"><button type="submit" class="press is-primary" id="apply-send" data-i18n="apply.send">Send the request</button></div>
+  </form>
+
+  <!-- After sending, and when coming back with the link: the request and
+       how to prove the website is yours. -->
+  <section class="card apply-status" id="apply-status" hidden>
+    <h2 id="st-title" data-i18n="apply.sent">Request sent</h2>
+    <p id="st-state"></p>
+    <p class="apply-keep" id="st-keep"><span data-i18n="apply.keep">Keep this page's address: it is the only way back to your request.</span> <button type="button" class="press" id="st-copy" data-i18n="apply.copy">Copy the address</button></p>
+    <div id="st-proof">
+      <h3 data-i18n="apply.proofTitle">Show us that the website is yours</h3>
+      <p id="st-lead"></p>
+      <h4 data-i18n="apply.fileTitle">A file on the website (best)</h4>
+      <p id="st-file-lead"></p>
+      <pre class="apply-code" id="st-file"></pre>
+      <p class="apply-note" data-i18n="apply.fileNote">With the file, your event gets the Verified tick, and we look for the file once a day. Leave it there.</p>
+      <h4 data-i18n="apply.dnsTitle">Or a DNS record</h4>
+      <p id="st-dns"></p>
+      <p class="apply-message" id="st-message" role="status" hidden></p>
+      <div class="apply-actions">
+        <button type="button" class="press is-primary" id="st-check" data-i18n="apply.check">Check</button>
+        <button type="button" class="press" id="st-withdraw" data-i18n="apply.withdraw">Take the request back</button>
+      </div>
+      <p class="apply-note" data-i18n="apply.noSite">No website, or no way to change it? Leave it: we still read your request and may know you anyway.</p>
+    </div>
+  </section>
+</article>
+</main>
+
+<footer class="site-footer">
+  <div class="footer-grid">
+    <div class="footer-brand">
+      <p class="footer-name"><span>Powered by</span><span class="logo" role="img" aria-label="Weatherfur"><span class="logo-art"></span><span class="logo-turn"><span class="logo-word is-drawn"></span></span></span></p>
+      <p><span data-i18n="footer.builtBy">Built by</span> <strong>Laffie @laffiesphere</strong></p>
+      <p class="footer-discord" data-discord-wrap hidden><a data-discord href="#" target="_blank" rel="noopener noreferrer"><svg class="footer-discord-logo" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg><span data-i18n="footer.joinDiscord">Join our Discord</span></a></p>
+    </div>
+    <ul class="footer-links">
+      <li><a href="/#events" data-i18n="nav.events">All events</a></li>
+      <li><a href="/guide" data-i18n="nav.guide">Description of the site</a></li>
+      <li><a href="/api-docs" data-i18n="footer.api">WeatherFur API</a></li>
+      <li><a href="/widget" data-i18n="footer.embed">Widget for your site</a></li>
+      <!-- /privacy redirects to the notice that governs the site; see
+           PRIVACY_URL in app/main.py. -->
+      <li><a href="/privacy" rel="noopener" data-i18n="footer.privacy">Privacy</a></li>
+      <li><a data-discord href="https://discord.gg/v3QyV8sGsu" target="_blank" rel="noopener noreferrer" data-i18n="footer.feedback">Feedback</a></li>
+      <li><a href="https://github.com/laffiesphere/Weatherfur" rel="noopener" data-i18n="footer.source">Source code</a></li>
+      <li><a href="/attributions" data-i18n="footer.attributions">Attributions</a></li>
+    </ul>
+  </div>
+  <p class="disclaimer"><span data-i18n="footer.disclaimer"></span></p>
+</footer>
+
+<script src="/i18n.js"></script>
+<script src="/vendor/leaflet.js"></script>
+<script src="/add-event.js"></script>
+</body>
+</html>

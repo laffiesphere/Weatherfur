@@ -209,7 +209,8 @@ window.FW_DESK = (function () {
     pick.innerHTML = '';
     for (const name of state.session.names || []) pick.append(new Option(name, name));
     pick.append(new Option('Someone else...', ''));
-    const known = remember(NAME_KEY);
+    // The name last used here, else the Discord name of this login.
+    const known = remember(NAME_KEY) || state.session.name || '';
     if (known && (state.session.names || []).indexOf(known) !== -1) pick.value = known;
     else if (known) {
       pick.value = '';
@@ -235,12 +236,20 @@ window.FW_DESK = (function () {
     $('logout').hidden = true;
     $('login-view').hidden = false;
     document.body.classList.remove('is-in');
-    const closed = info && info.password_set === false;
+    // Discord (app/discord.py): the Furcaster role logs in without the password.
+    const discord = Boolean(info && info.discord);
+    const noPassword = info && info.password_set === false;
+    const closed = noPassword && !discord;
+    $('login-discord').hidden = !discord;
+    $('login-or').hidden = noPassword;
+    $('login-form').hidden = noPassword && discord;
     $('login-lead').textContent = closed
       ? 'The desk is closed: the admin has not set a furcaster password yet.'
-      : 'Give your con weather advice. Log in with the furcaster password from your admin.';
+      : discord
+        ? 'Give your con weather advice. Log in with Discord if you have the Furcaster role, or with the password from your admin.'
+        : 'Give your con weather advice. Log in with the furcaster password from your admin.';
     $('login-button').disabled = closed;
-    if (!closed) $('login-password').focus();
+    if (!closed && !discord) $('login-password').focus();
   }
 
   async function start() {
