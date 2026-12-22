@@ -103,6 +103,9 @@ class Event:
     station_id: str = ""
     station_name: str = ""
     warncells: Tuple[str, ...] = ()
+    #: Warning area codes outside Germany (app/worldwarn): events.json
+    #: "warnings": {"codes": [...]}.
+    warn_codes: Tuple[str, ...] = ()
     website: str = ""
     partner: Partner = field(default_factory=Partner)
     links: Tuple[Link, ...] = ()
@@ -300,6 +303,7 @@ class Event:
             sources=self.chain(),
             observed=self.observed,
             country=self.country.upper(),
+            warn_codes=self.warn_codes,
         )
 
     # ------------------------------------------------------------ out
@@ -491,6 +495,9 @@ def _parse_event(raw: Dict[str, Any]) -> Event:
         station_id=str(dwd.get("station_id") or ""),
         station_name=str(dwd.get("station_name") or ""),
         warncells=tuple(str(c) for c in dwd.get("warncells") or ()),
+        warn_codes=tuple(
+            str(c).strip()[:40] for c in ((raw.get("warnings") or {}).get("codes") or ())[:20] if str(c).strip()
+        ) if isinstance(raw.get("warnings"), dict) else (),
         website=_safe_url(raw.get("website", "")),
         partner=Partner(
             name=str(partner.get("name") or ""),
@@ -816,6 +823,18 @@ def _locked_hourly_at(event: Event, now: datetime) -> Optional[str]:
     return max(event.opens_at(), first - span, now).astimezone(timezone.utc).isoformat()
 
 
+def _mark_restricted(info: Dict[str, Any], event: Event) -> None:
+    """A locked event in a country whose law keeps forecasts to its own
+    service: its forecast never opens here, so the page must not count down
+    to it (app/worldwarn/policy.py)."""
+    from app.worldwarn import policy  # noqa: PLC0415
+
+    country = event.country.upper()
+    if not policy.allows(country, "forecast"):
+        info["status"] = "restricted"
+        info["forecast_policy"] = policy.mode_of(country)
+
+
 def outlook(event: Event, lang: str, profile: SuitProfile, now: Optional[datetime] = None) -> Dict[str, Any]:
     """The event as the overview lists it: its facts, and once its forecast is
     open, the index for each of its days."""
@@ -832,6 +851,7 @@ def outlook(event: Event, lang: str, profile: SuitProfile, now: Optional[datetim
     if phase == "locked":
         # Too far ahead for the forecast: the long-range outlook, if any.
         info["long_range"] = longrange.status(subject, longrange.page_days(subject), profile, lang)
+        _mark_restricted(info, event)
     if phase in ("locked", "past"):
         return info
 
@@ -850,6 +870,9 @@ def outlook(event: Event, lang: str, profile: SuitProfile, now: Optional[datetim
     info["station"] = {"id": place.station_id, "name": place.station_name or raw.get("station_name")}
     info["issued_at"] = raw["issued"].isoformat() if raw.get("issued") else None
     info["status"] = status_of(phase, days)
+    if raw.get("restricted"):
+        info["status"] = "restricted"
+        info["forecast_policy"] = raw["restricted"]
     if not stand:
         info["hourly_at"] = _hourly_at(days, series, now)
     info["long_range"] = longrange.status(
@@ -858,7 +881,7 @@ def outlook(event: Event, lang: str, profile: SuitProfile, now: Optional[datetim
     if stand:
         # As on its page: the crystal ball for the real dates comes first.
         info["long_range"] = longrange.status(event, longrange.page_days(event), profile, lang)
-    return info
+    return service.respect_law(info, event.country.upper())
 
 
 def status_of(phase: str, days: List[Dict[str, Any]]) -> str:
@@ -913,6 +936,7 @@ def page_summary(
         payload = service.empty_summary(lang, place, profile)
         if phase == "locked":
             info["long_range"] = longrange.status(subject, longrange.page_days(subject), profile, lang)
+            _mark_restricted(info, event)
         payload["event"] = info
         payload["allergy"] = allergy.describe(place, allergies)
         return payload
@@ -941,7 +965,7 @@ def page_summary(
     days, summary = day_outlook(subject, series, lang, profile, service.hour_now())
     info["days"] = days
     info["summary"] = summary
-    info["status"] = status_of(phase, days)
+    info["status"] = "restricted" if payload.get("restricted") else status_of(phase, days)
     if not stand:
         info["hourly_at"] = _hourly_at(days, series, now)
     info["long_range"] = longrange.status(
@@ -952,6 +976,8 @@ def page_summary(
         # the real dates is the crystal ball, which the page shows first.
         info["long_range"] = longrange.status(event, longrange.page_days(event), profile, lang)
     info["warnings_scope"] = payload.get("warnings_scope")
+    info["warnings_issuer"] = payload.get("warnings_issuer")
+    info["forecast_policy"] = payload.get("forecast_policy")
 
     # Trim to what the page shows: the strip's next day (with its bit of past
     # context) and the event's own days. Ten days of hourly detail is most of
@@ -1006,7 +1032,7 @@ def page_summary(
             daily.append({**entry, "continues": continues[entry["date"]]})
     payload["daily"] = daily
     payload["event"] = info
-    return payload
+    return service.respect_law(payload, event.country.upper())
 
 
 # ---------------------------------------------------------------- front page
@@ -1203,7 +1229,7 @@ def featured(
         out["by_suit"] = {"basis": "event" if has_days else "now", "suits": by_suit}
     except Exception as exc:  # noqa: BLE001
         logger.error("Suit example for %s unavailable: %s", event.slug, exc)
-    return out
+    return service.respect_law(out, event.country.upper())
 
 
 def partners(events: List[Event], now: Optional[datetime] = None) -> List[Dict[str, Any]]:

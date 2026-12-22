@@ -427,6 +427,14 @@ class CacheTTL(_Section):
     warnings: int = 180
 
 
+class WorldWarningSettings(_Section):
+    """Official warnings outside Germany (app/worldwarn, 2026-12-22): read
+    only for countries that have events, from each country's own service or
+    WMO's copy of it. Off: such events say official warnings are not here."""
+
+    enabled: bool = True
+
+
 class Settings(_Section):
     config_version: int = CONFIG_VERSION
     event: Event = Field(default_factory=Event)
@@ -449,6 +457,7 @@ class Settings(_Section):
     admin: AdminSettings = Field(default_factory=AdminSettings)
     observing: ObservingSettings = Field(default_factory=ObservingSettings)
     hub: HubSettings = Field(default_factory=HubSettings)
+    world_warnings: WorldWarningSettings = Field(default_factory=WorldWarningSettings)
     #: The default forecast chain for every event without its own: which
     #: models, in which order (app/providers/sources.py). Empty: MOSMIX alone.
     sources: Dict[str, Any] = Field(default_factory=dict)

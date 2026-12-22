@@ -8,6 +8,7 @@
    page, the page it is on), "Check now" (reads the con's
    /.well-known/weatherfur.json, then the page's links), "Verify" (only
    after a check passes; the hub's own events can be verified directly),
+   "Verify by hand" (the owner's override: no proof read, never re-checked),
    "Revoke". The log says what happened, including the daily re-checks and a
    tick dropped after three failed days in a row. ES2018. */
 (function (A) {
@@ -18,7 +19,7 @@
   const METHOD = {
     'well-known': 'the file /.well-known/weatherfur.json',
     link: 'a link on the official page',
-    admin: 'the admin directly',
+    admin: 'the hub owner, by hand',
   };
   const STATUS = {
     own: ['This hub\u2019s own', 'is-quiet'],
@@ -140,6 +141,15 @@
     if (ev.domain) actions.append(action('Check now', '', (b) => act(b, `${base}/check`, { method: 'POST' })));
     if (!ev.verified && (ev.domain || !ev.instance)) {
       actions.append(action(ev.domain ? 'Verify' : 'Verify directly', 'is-primary', (b) => act(b, `${base}/verify`, { method: 'POST' })));
+    }
+    // The owner's override: the tick without a proof, for a con known to run
+    // the page whose site cannot carry the file or a link.
+    if (!ev.verified && ev.instance) {
+      const vouch = el('button', 'press is-small', 'Verify by hand');
+      vouch.type = 'button';
+      vouch.title = 'Give the tick without reading a proof. The daily check leaves it alone; Revoke takes it away.';
+      twice(vouch, 'Click again: tick without proof', () => act(vouch, `${base}/vouch`, { method: 'POST' }));
+      actions.append(vouch);
     }
     if (ev.verified) {
       const revoke = el('button', 'press is-small is-danger', 'Revoke');

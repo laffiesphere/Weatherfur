@@ -79,6 +79,16 @@ class Warning:
     #: False for a warning that is official but harmless to someone in a suit
     #: (fog). Listed like any other, but it never sets the mascot to "danger".
     hazard: bool = True
+    #: Who issued it, as the page must credit it, and when (2026-12-22: the
+    #: warnings from outside Germany, app/worldwarn). Empty for DWD's.
+    issuer: str = ""
+    sent: Optional[datetime] = None
+    #: The issuer's own page for it.
+    web: str = ""
+    #: "dwd" or "cap" or "nws".
+    source: str = "dwd"
+    #: The language the issuer wrote it in ("en-au", "es-ar"); "" for DWD's (German).
+    language: str = ""
 
     def to_dict(self) -> Dict[str, Any]:
         return _clean(asdict(self))

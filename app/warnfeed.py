@@ -36,12 +36,12 @@ def rss(payload: Dict[str, Any]) -> bytes:
     tz = ZoneInfo(event["timezone"])
     root = ET.Element("rss", version="2.0")
     channel = ET.SubElement(root, "channel")
-    _add(channel, "title", f"{event['name']}: furcaster warnings")
+    _add(channel, "title", f"{event['name']}: furcaster advisories")
     _add(channel, "link", event["page"])
     _add(
         channel,
         "description",
-        f"Weather warnings from the furcasters, the weather volunteers at {event['name']}. Not official warnings.",
+        f"Weather advice from the furcasters, the weather volunteers at {event['name']}. Not official warnings.",
     )
     _add(channel, "ttl", str(TTL))
     for warning in payload["warnings"]:
@@ -49,10 +49,10 @@ def rss(payload: Dict[str, Any]) -> bytes:
         start, end = (datetime.fromisoformat(warning[k]).astimezone(tz) for k in ("start", "end"))
         # A test from the desk (2026-12-13) has its own title, which says so.
         test = warning.get("test")
-        signed = "Only a test, nothing has happened." if test else "Not an official warning."
+        signed = "Only a test, nothing has happened." if test else "Advice, not an official warning."
         lines = [warning["text"], _span(start, end), f"{warning['author']}, furcaster. {signed}"]
         item = ET.SubElement(channel, "item")
-        label = warning["level_label"] if warning["active"] else "Pre-warning"
+        label = warning["level_label"] if warning["active"] else "Advance advisory"
         _add(item, "title", warning["title"] if test else f"{label}: {warning['title']}")
         _add(item, "link", event["page"])
         # Readers take the description for HTML, so people's words are escaped.

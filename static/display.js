@@ -54,6 +54,8 @@ const KIOSK_STRINGS = {
     'alerts.head': 'Warnings & advisories',
     'alerts.label': 'Warnings and advisories',
     'alerts.none': 'No warnings right now.',
+    'alerts.elsewhere': 'Official warnings: {issuer}, {site}',
+    'chart.restricted': 'No forecast from us here: the law lets only {issuer} forecast. See their forecast.',
     'alerts.more': '+{n} more',
     'pollen.badge': 'Pollen',
     'pollen.grains': '{n} grains/m³',
@@ -118,6 +120,8 @@ const KIOSK_STRINGS = {
     'alerts.head': 'Warnungen & Hinweise',
     'alerts.label': 'Warnungen und Hinweise',
     'alerts.none': 'Gerade keine Warnungen.',
+    'alerts.elsewhere': 'Amtliche Warnungen: {issuer}, {site}',
+    'chart.restricted': 'Hier keine Vorhersage von uns: das Gesetz erlaubt nur {issuer} Vorhersagen. Bitte dort nachsehen.',
     'alerts.more': '+{n} weitere',
     'pollen.badge': 'Pollen',
     'pollen.grains': '{n} Pollen/m³',
@@ -339,7 +343,7 @@ function renderAlerts(data) {
         title: KIOSK_LANG === 'de' ? warning.event || warning.event_en : warning.event_en || warning.event,
         start: warning.start,
         end: warning.end,
-        author: 'DWD',
+        author: warning.issuer || 'DWD',
       }, { lang: KIOSK_LANG, official: true, danger: EFW.isHazard(warning) }),
     });
   }
@@ -369,6 +373,15 @@ function renderAlerts(data) {
   for (const row of rows) host.append(row.card || alertRow(row));
   const tile = $('alerts-tile');
   if (tile) tile.classList.toggle('is-empty', rows.length === 0);
+  // Nobody could look (no area codes, a feed down): not "no warnings", but
+  // who has them (2026-12-22).
+  const none = document.querySelector('.alerts-none');
+  const issuer = data.warnings_issuer;
+  if (none) {
+    none.textContent = !data.warnings_scope && issuer
+      ? K('alerts.elsewhere', { issuer: issuer.name, site: (issuer.url || '').replace(/^https?:\/\/(www\.)?/, '').split('/')[0] })
+      : K('alerts.none');
+  }
 }
 
 /** When they do not all fit, the furcaster's words go to one line, then
@@ -882,6 +895,17 @@ function pickHour(time) {
 
 function drawTimeline() {
   if (!latest) return;
+  // A country whose law keeps forecasts to its own service (app/worldwarn/
+  // policy.py): say so, and whose forecast to look at instead.
+  if (latest.restricted) {
+    const host = $('timeline');
+    host.innerHTML = '';
+    const note = document.createElement('p');
+    note.className = 'empty';
+    note.textContent = K('chart.restricted', { issuer: latest.restricted.issuer || '' });
+    host.append(note);
+    return;
+  }
   if (simple) {
     renderEasyHours();
     return;

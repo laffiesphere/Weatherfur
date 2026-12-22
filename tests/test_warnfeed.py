@@ -64,7 +64,7 @@ def test_a_pre_warning_is_announced_again_when_it_begins(catalogue, monkeypatch)
     start = datetime.now(timezone.utc) + timedelta(hours=2)
     _post(furcaster_client(), notify=True, start=start.isoformat(), end=(start + timedelta(hours=1)).isoformat())
     before = _items()[0]
-    assert before.findtext("title") == "Pre-warning: Storm over the park"
+    assert before.findtext("title") == "Advance advisory: Storm over the park"
     real = furcasters.notices
     monkeypatch.setattr(furcasters, "notices", lambda slug: real(slug, start + timedelta(minutes=1)))
     begun = _items()[0]

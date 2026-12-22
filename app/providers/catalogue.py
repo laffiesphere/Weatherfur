@@ -80,6 +80,16 @@ class Model:
     #: projection (the Met Office UKV): (lat0, lon0, x_min, x_max, y_min,
     #: y_max), the extents in km. ``bbox`` is then only its enclosing box.
     laea: Optional[Tuple[float, float, float, float, float, float]] = None
+    #: A rectangle on a Lambert conformal conic projection (NOAA's HRRR, RRFS,
+    #: NBM): (lat1, lat2, lon0, sw_lat, sw_lon, ne_lat, ne_lon), the corners
+    #: being the grid's first and last points (Open-Meteo's meta.json BBOX for
+    #: these grids). ``bbox`` is then only its enclosing box. 2026-12-22.
+    lcc: Optional[Tuple[float, float, float, float, float, float, float]] = None
+    #: A rectangle on a rotated latitude/longitude grid (ECCC's GEM, RRFS North
+    #: America): (pole_lat, pole_lon, sw_lat, sw_lon, ne_lat, ne_lon), the
+    #: rotated grid's north pole and its corner points. From PROJ's ob_tran
+    #: in meta.json: pole_lat = o_lat_p, pole_lon = lon_0 - 180. 2026-12-22.
+    rotated: Optional[Tuple[float, float, float, float, float, float]] = None
     #: dwd_icon*: the folder under opendata.dwd.de/weather/nwp/v1/m.
     native: str = ""
     #: The family answering while native data is missing, or "".
@@ -109,6 +119,16 @@ class Model:
         MOSMIX is not decided here: whether a station is close enough is the
         station catalogue's question (``app.dwd.stations``)."""
         if self.bbox is None:
+            return True, ""
+        frame = projected_frame(self)
+        if frame is not None:
+            to_xy, (x0, x1, y0, y1), unit = frame
+            x, y = to_xy(latitude, longitude)
+            if not (x0 <= x <= x1 and y0 <= y <= y1):
+                return False, f"outside the {self.name} domain"
+            margin = self.edge_deg * (111.2 if unit == "km" else 1.0)
+            if not (x0 + margin <= x <= x1 - margin and y0 + margin <= y <= y1 - margin):
+                return False, f"within {round(margin) if unit == 'km' else margin:g} {unit} of the {self.name} domain edge"
             return True, ""
         if self.laea is not None:
             x, y = laea_xy(self.laea[0], self.laea[1], latitude, longitude)
@@ -185,8 +205,110 @@ def laea_latlon(lat0: float, lon0: float, x: float, y: float) -> Tuple[float, fl
     return math.degrees(phi), math.degrees(lam)
 
 
+# ---------------------------------------------------------------- conformal and rotated grids
+
+RADIUS_KM = 6371.229
+
+
+def _lcc_constants(lat1: float, lat2: float) -> Tuple[float, float]:
+    phi1, phi2 = math.radians(lat1), math.radians(lat2)
+    if abs(lat1 - lat2) < 1e-9:
+        n = math.sin(phi1)
+    else:
+        n = math.log(math.cos(phi1) / math.cos(phi2)) / math.log(
+            math.tan(math.pi / 4 + phi2 / 2) / math.tan(math.pi / 4 + phi1 / 2)
+        )
+    f = math.cos(phi1) * math.tan(math.pi / 4 + phi1 / 2) ** n / n
+    return n, f
+
+
+def lcc_xy(lat1: float, lat2: float, lon0: float, latitude: float, longitude: float) -> Tuple[float, float]:
+    """Lambert conformal conic on a sphere, in km (origin at the pole's apex)."""
+    n, f = _lcc_constants(lat1, lat2)
+    phi = max(-89.999, min(89.999, latitude))
+    rho = RADIUS_KM * f / math.tan(math.pi / 4 + math.radians(phi) / 2) ** n
+    dlon = (longitude - lon0 + 180.0) % 360.0 - 180.0
+    theta = n * math.radians(dlon)
+    return rho * math.sin(theta), -rho * math.cos(theta)
+
+
+def lcc_latlon(lat1: float, lat2: float, lon0: float, x: float, y: float) -> Tuple[float, float]:
+    """The inverse of ``lcc_xy``."""
+    n, f = _lcc_constants(lat1, lat2)
+    rho = math.copysign(math.hypot(x, y), n)
+    theta = math.atan2(x * math.copysign(1, n), -y * math.copysign(1, n))
+    phi = 2 * math.atan((RADIUS_KM * f / rho) ** (1 / n)) - math.pi / 2
+    return math.degrees(phi), lon0 + math.degrees(theta / n)
+
+
+def rotate(pole_lat: float, pole_lon: float, latitude: float, longitude: float) -> Tuple[float, float]:
+    """Geographic to rotated latitude/longitude, the rotated north pole at
+    (pole_lat, pole_lon). Degrees in and out; rotated longitude -180..180."""
+    sp, cp = math.sin(math.radians(pole_lat)), math.cos(math.radians(pole_lat))
+    phi, lam = math.radians(latitude), math.radians(longitude - pole_lon)
+    x, y, z = math.cos(phi) * math.cos(lam), math.cos(phi) * math.sin(lam), math.sin(phi)
+    x2, z2 = x * sp - z * cp, x * cp + z * sp
+    return math.degrees(math.asin(max(-1.0, min(1.0, z2)))), math.degrees(math.atan2(y, x2))
+
+
+def unrotate(pole_lat: float, pole_lon: float, rlat: float, rlon: float) -> Tuple[float, float]:
+    """The inverse of ``rotate``."""
+    sp, cp = math.sin(math.radians(pole_lat)), math.cos(math.radians(pole_lat))
+    phi, lam = math.radians(rlat), math.radians(rlon)
+    x2, y, z2 = math.cos(phi) * math.cos(lam), math.cos(phi) * math.sin(lam), math.sin(phi)
+    x, z = x2 * sp + z2 * cp, -x2 * cp + z2 * sp
+    lon = (math.degrees(math.atan2(y, x)) + pole_lon + 180.0) % 360.0 - 180.0
+    return math.degrees(math.asin(max(-1.0, min(1.0, z)))), lon
+
+
+def projected_frame(model: "Model"):
+    """For a Lambert conformal or rotated domain: (to_xy, (x0, x1, y0, y1),
+    unit), the rectangle the corners span in the grid's own coordinates;
+    None for any other domain. A rotated grid's longitudes are counted from
+    the middle of its two corners, so a domain across the rotated date line
+    stays one rectangle."""
+    if model.lcc is not None:
+        lat1, lat2, lon0, s_lat, s_lon, n_lat, n_lon = model.lcc
+        to_xy = lambda la, lo: lcc_xy(lat1, lat2, lon0, la, lo)  # noqa: E731
+        (xa, ya), (xb, yb) = to_xy(s_lat, s_lon), to_xy(n_lat, n_lon)
+        return to_xy, (min(xa, xb), max(xa, xb), min(ya, yb), max(ya, yb)), "km"
+    if model.rotated is not None:
+        p_lat, p_lon, s_lat, s_lon, n_lat, n_lon = model.rotated
+        (ra, oa), (rb, ob) = rotate(p_lat, p_lon, s_lat, s_lon), rotate(p_lat, p_lon, n_lat, n_lon)
+        mid = oa + ((ob - oa + 180.0) % 360.0 - 180.0) / 2
+
+        def to_xy(la: float, lo: float) -> Tuple[float, float]:
+            r_lat, r_lon = rotate(p_lat, p_lon, la, lo)
+            return (r_lon - mid + 180.0) % 360.0 - 180.0, r_lat
+
+        xa, xb = (oa - mid + 180.0) % 360.0 - 180.0, (ob - mid + 180.0) % 360.0 - 180.0
+        return to_xy, (min(xa, xb), max(xa, xb), min(ra, rb), max(ra, rb)), "°"
+    return None
+
+
+def _from_frame(model: "Model", x: float, y: float) -> Tuple[float, float]:
+    if model.lcc is not None:
+        lat1, lat2, lon0 = model.lcc[:3]
+        return lcc_latlon(lat1, lat2, lon0, x, y)
+    p_lat, p_lon, s_lat, s_lon, n_lat, n_lon = model.rotated
+    oa, ob = rotate(p_lat, p_lon, s_lat, s_lon)[1], rotate(p_lat, p_lon, n_lat, n_lon)[1]
+    mid = oa + ((ob - oa + 180.0) % 360.0 - 180.0) / 2
+    return unrotate(p_lat, p_lon, y, x + mid)
+
+
 def outline(model: "Model", per_side: int = 24) -> Optional[List[Tuple[float, float]]]:
     """The domain's edge as (lat, lon) points, for a map; None if global."""
+    frame = projected_frame(model)
+    if frame is not None:
+        _to_xy, (x0, x1, y0, y1), _unit = frame
+        corners = [(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]
+        points = []
+        for (ax, ay), (bx, by) in zip(corners, corners[1:]):
+            for i in range(per_side):
+                t = i / per_side
+                lat, lon = _from_frame(model, ax + (bx - ax) * t, ay + (by - ay) * t)
+                points.append((round(lat, 3), round(lon, 3)))
+        return points
     if model.laea is not None:
         lat0, lon0, x0, x1, y0, y1 = model.laea
         corners = [(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]
@@ -242,6 +364,18 @@ def _model(model_id: str, raw: Dict[str, object]) -> Model:
             raise CatalogueError(f"models.toml [{model_id}]: laea is [lat0, lon0, x_min, x_max, y_min, y_max] in km, with a bbox")
         laea = tuple(float(v) for v in laea)
 
+    lcc = raw.get("lcc")
+    if lcc is not None:
+        if len(lcc) != 7 or bbox is None:
+            raise CatalogueError(f"models.toml [{model_id}]: lcc is [lat1, lat2, lon0, sw_lat, sw_lon, ne_lat, ne_lon], with a bbox")
+        lcc = tuple(float(v) for v in lcc)
+
+    rotated = raw.get("rotated")
+    if rotated is not None:
+        if len(rotated) != 6 or bbox is None:
+            raise CatalogueError(f"models.toml [{model_id}]: rotated is [pole_lat, pole_lon, sw_lat, sw_lon, ne_lat, ne_lon], with a bbox")
+        rotated = tuple(float(v) for v in rotated)
+
     missing = tuple(str(v) for v in raw.get("variables_missing") or ())
     unknown = [v for v in missing if v not in VARIABLES]
     if unknown:
@@ -267,6 +401,8 @@ def _model(model_id: str, raw: Dict[str, object]) -> Model:
         grid_km=float(raw["grid_km"]) if raw.get("grid_km") is not None else None,
         bbox=bbox,
         laea=laea,
+        lcc=lcc,
+        rotated=rotated,
         edge_deg=float(raw.get("edge_deg") or 0.0),
         steps=tuple(tuple(int(x) for x in s) for s in raw.get("steps") or ()),
         probability=bool(raw.get("probability", False)),

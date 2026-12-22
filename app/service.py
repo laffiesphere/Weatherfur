@@ -21,6 +21,7 @@ from app.config import settings
 from app.dwd import mosmix, observations, pollen, radar
 from app import observing
 from app.dwd import warnings as dwd_warnings
+from app import worldwarn
 from app.meteo import beaufort, is_daylight, wind_direction_name
 from app.models import OBSERVED_SOURCES, WeatherPoint, Warning
 from app.places import Place, venue
@@ -536,6 +537,37 @@ def _collect(fetch, label: str, default):
         return default, f"{label} unavailable"
 
 
+def _warnings_issuer(place: Place) -> Optional[Dict[str, str]]:
+    """Who the place's official warnings come from: the credit under them."""
+    if place.warncells:
+        return {"name": "Deutscher Wetterdienst", "short": "DWD", "url": "https://www.dwd.de/warnungen"}
+    found = worldwarn.policy.country(place.country)
+    if found is None or found.kind == "none":
+        return None
+    return {"name": found.issuer, "short": found.issuer, "url": found.home,
+            **({"credit": found.extra["credit"]} if "credit" in found.extra else {})}
+
+
+def respect_law(payload: Any, country: str) -> Any:
+    """The payload as the place's country lets this site show it (app/
+    worldwarn/policy.py): without our own words about the weather where
+    those would count as a forecast of ours (Japan). In place, returned."""
+    if worldwarn.policy.allows(country, "words"):
+        return payload
+
+    def strip(node: Any) -> None:
+        if isinstance(node, dict):
+            node.pop("verdict", None)
+            for value in node.values():
+                strip(value)
+        elif isinstance(node, list):
+            for value in node:
+                strip(value)
+
+    strip(payload)
+    return payload
+
+
 def _pollen_here(place: Optional[Place] = None) -> List[Dict[str, Any]]:
     """Today's pollen over the place, heaviest species first: DWD's ICON-ART
     in Germany, CAMS Europe elsewhere in Europe, as the admin chose
@@ -896,10 +928,17 @@ def build_summary(
         "forecast",
         {"points": [], "issued": None, "extremes": {}},
     )
+    warnings_scope = place.name if place.warncells else None
     if place.warncells:
         fetched_warnings, warnings_error = _collect(
             lambda: dwd_warnings.fetch_warnings(list(place.warncells), lang=lang), "warnings", []
         )
+    elif place.country and place.country != "DE":
+        # Outside Germany: the country's own service, where this site reads
+        # it (app/worldwarn, 2026-12-22). None for the scope while nothing
+        # could be looked at, so the page does not read silence as "none".
+        found, warnings_error = _collect(lambda: worldwarn.for_place(place, lang), "warnings", ([], None))
+        fetched_warnings, warnings_scope = found
     else:
         # No warning areas known for this place: say nothing rather than
         # borrow somebody else's.
@@ -1009,7 +1048,12 @@ def build_summary(
         "warnings": [w.to_dict() for w in warning_list],
         # Which warning areas were watched, or None when there are none to
         # watch -- "no warnings" and "nobody checked" are different answers.
-        "warnings_scope": place.name if place.warncells else None,
+        "warnings_scope": warnings_scope,
+        # Where the warnings come from, for the credit under them.
+        "warnings_issuer": _warnings_issuer(place),
+        # What the country's weather law lets this site show (app/worldwarn/
+        # policy.py), enforced by the chain and here (respect_law).
+        "forecast_policy": worldwarn.policy.mode_of(place.country),
         # Alongside the warnings rather than among them: DWD issues those, this
         # is our own reading of a research forecast, and the two should never be
         # mistaken for one another. `warn` marks the ones heavy enough to say
@@ -1035,4 +1079,6 @@ def build_summary(
         # Only with an allergy, so the summary without one is unchanged.
         payload["subscore_labels"] = {**payload["subscore_labels"], "pollen": t(lang, "sub.pollen")}
         payload["allergy"] = allergy.describe(place, allergies, loads)
-    return payload
+    if forecast.get("restricted"):
+        payload["restricted"] = forecast["restricted"]
+    return respect_law(payload, place.country)

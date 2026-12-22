@@ -254,7 +254,7 @@
     if (hours <= 0) problem = 'It ends before it starts.';
     else if (hours > 96) problem = 'Four days at most. Post a new one after that.';
     else if (until.getTime() <= Date.now()) problem = 'That time is already over.';
-    else if (from.getTime() - Date.now() > 6 * 3600000) problem = 'A pre-warning is at most 6 hours ahead.';
+    else if (from.getTime() - Date.now() > 6 * 3600000) problem = 'An advance advisory is at most 6 hours ahead.';
     if (problem) {
       note.textContent = problem;
       note.className = 'is-bad';
@@ -263,7 +263,7 @@
     const length = hours < 1 ? `${Math.round(hours * 60)} min` : `${Math.round(hours * 10) / 10} h`;
     const sameDay = from.toDateString() === until.toDateString();
     const pre = from.getTime() > Date.now() + 5 * 60000;
-    note.textContent = `${pre ? 'Pre-warning, ' : ''}${length}: ${D.whenTime.format(from)} to ${sameDay ? D.clock.format(until) : D.whenTime.format(until)}`;
+    note.textContent = `${pre ? 'Advance advisory, ' : ''}${length}: ${D.whenTime.format(from)} to ${sameDay ? D.clock.format(until) : D.whenTime.format(until)}`;
   }
 
   /** Light the chips that match the times set, so the choice shows. */
@@ -378,8 +378,8 @@
     suggestTitle();
     for (const b of document.querySelectorAll('.dk-tpl.on')) b.classList.remove('on');
     $('pane-write').classList.remove('is-open', 'is-editing');
-    $('post-title').textContent = 'New warning';
-    $('post-button').textContent = 'Post warning';
+    $('post-title').textContent = 'New advisory';
+    $('post-button').textContent = 'Post advisory';
     $('post-cancel').hidden = true;
     preview();
   }
@@ -390,7 +390,7 @@
     const author = D.authorName();
     const chosen = D.currentEvent();
     if (!chosen) {
-      D.say(message, 'There is no event to warn about: the admin adds them.', 'error');
+      D.say(message, 'There is no event to advise on: the admin adds them.', 'error');
       return;
     }
     if (!author) {
@@ -450,7 +450,7 @@
     form.start.value = D.local(new Date(w.start));
     form.end.value = D.local(new Date(w.end));
     D.setAuthor(w.author);
-    $('post-title').textContent = 'Change warning';
+    $('post-title').textContent = 'Change advisory';
     $('post-button').textContent = 'Save change';
     $('post-cancel').hidden = false;
     $('pane-write').classList.add('is-open', 'is-editing');
@@ -537,8 +537,8 @@
       $('notify-rss').href = `${feed}.rss?event=${encodeURIComponent(chosen.slug)}`;
       $('notify-api').href = `${feed}?event=${encodeURIComponent(chosen.slug)}`;
       $('official-note').textContent = chosen.country === 'DE'
-        ? 'Beside DWD’s official warnings, never instead of them.'
-        : 'Beside the official warnings of the national weather service, never instead of them.';
+        ? 'Advice, never a warning: DWD’s official warnings stay beside it.'
+        : 'Advice, never a warning: the national weather service’s official warnings stay beside it.';
     }
     preview();
   });

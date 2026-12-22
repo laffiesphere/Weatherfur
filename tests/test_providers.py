@@ -552,3 +552,94 @@ def test_a_full_station_fetches_no_stand_in(models, monkeypatch):
     out = chain.forecast(_place(POZNAN, None, station_id="12330"), 24)
     assert out["sources"]["mosmix_only"] is True
     assert models["calls"] == []
+
+
+# ---------------------------------------------------------------- conformal and rotated domains (2026-12-22)
+# Each case was checked against Open-Meteo's answers on 2026-12-22.
+
+
+@pytest.mark.parametrize(
+    "model_id, inside, outside",
+    [
+        ("hrrr", [(39.1, -94.6), (49.28, -123.12), (25.2, -97.5)], [(23.5, -97.5), (53.4, -97.5), (21.3, -157.8)]),
+        ("nbm", [(23.7, -97.9), (56.1, -99.0)], [(21.5, -97.8), (58.0, -99.1)]),
+        ("gem_hrdps", [(43.65, -79.38), (66.3, -80.0), (40.7, -96.8)], [(39.1, -97.4), (37.1, -54.2), (25.8, -80.2)]),
+        ("gem_hrdps_west", [(49.28, -123.12), (57.8, -125.0)], [(58.4, -125.5), (43.65, -79.38)]),
+        ("gem_rdps", [(19.43, -99.13), (52.5, 13.4), (61.2, -149.9)], [(6.6, -93.9), (26.6, -162.0)]),
+        ("jma_msm", [(35.68, 139.69), (25.03, 121.56)], [(39.9, 116.4), (22.3, 114.2)]),
+    ],
+)
+def test_projected_domains_match_open_meteo(model_id, inside, outside):
+    model = catalogue.get(model_id)
+    for lat, lon in inside:
+        assert model.covers(lat, lon)[0], (model_id, lat, lon)
+    for lat, lon in outside:
+        assert not model.covers(lat, lon)[0], (model_id, lat, lon)
+
+
+def test_projections_go_there_and_back():
+    x, y = catalogue.lcc_xy(38.5, 38.5, -97.5, 39.1, -94.6)
+    assert catalogue.lcc_latlon(38.5, 38.5, -97.5, x, y) == pytest.approx((39.1, -94.6), abs=1e-6)
+    r = catalogue.rotate(36.0885, 65.305, 43.65, -79.38)
+    assert catalogue.unrotate(36.0885, 65.305, *r) == pytest.approx((43.65, -79.38), abs=1e-6)
+
+
+def test_a_projected_outline_closes_around_the_domain():
+    edge = catalogue.outline(catalogue.get("hrrr"), per_side=8)
+    assert len(edge) == 32
+    lats = [p[0] for p in edge]
+    assert min(lats) == pytest.approx(21.14, abs=0.05) and max(lats) == pytest.approx(52.62, abs=0.1)
+
+
+def test_a_model_with_only_past_hours_is_no_working_model():
+    now = _now()
+    assert openmeteo.has_future([now - 3 * HOUR, now], now=now)
+    assert not openmeteo.has_future([now - 30 * HOUR, now - 2 * HOUR], now=now)
+
+
+# ---------------------------------------------------------------- local weather laws (2026-12-22)
+
+
+def _abroad(lat_lon, country, chain_sources, tz="Asia/Tokyo") -> Place:
+    lat, lon = lat_lon
+    return Place(name="Abroad", latitude=lat, longitude=lon, timezone=tz, station_id="",
+                 sources=chain_sources, country=country)
+
+
+TOKYO = (35.6895, 139.6917)
+
+
+def test_where_only_the_national_service_may_forecast_nothing_is_fetched(models):
+    chosen = sources.parse({"forecast": ["ecmwf_ifs"]})
+    for country in ("CN", "TW"):
+        out = chain.forecast(_abroad((25.03, 121.56), country, chosen, "Asia/Taipei"), 24)
+        assert out["points"] == [] and out["sources"] is None
+        assert out["restricted"]["mode"] in ("none", "official") and out["restricted"]["forecast_home"]
+    assert models["calls"] == []
+
+
+def test_japan_gets_one_model_unchanged_never_stitched_or_filled(models):
+    # The first model runs out after 12 hours and lacks gusts: elsewhere the
+    # second would take over and fill them; in Japan it stays one model.
+    models["forecast"]["jma_msm"] = _points("jma_msm", 12, wind_gust=None)
+    models["forecast"]["ecmwf_ifs"] = _points("ecmwf_ifs", 48, wind_gust=20.0)
+    models["probability"]["ecmwf_ens"] = {}
+    chosen = sources.parse({"forecast": ["jma_msm", "ecmwf_ifs"], "fill": ["ecmwf_ifs"],
+                            "probability": ["ecmwf_ens"]})
+    out = chain.forecast(_abroad(TOKYO, "JP", chosen), 24)
+    assert {p.source for p in out["points"]} == {"jma_msm"}
+    assert all(p.wind_gust is None for p in out["points"])
+    assert out["sources"]["relay"] is True and out["sources"]["fills"] == []
+    assert [s["model"] for s in out["sources"]["segments"]] == ["jma_msm"]
+    assert models["calls"] == ["jma_msm"]
+    # The same chain in the US stitches as ever.
+    out = chain.forecast(_abroad((40.7, -74.0), "US", chosen, "America/New_York"), 24)
+    assert "ecmwf_ifs" in {p.source for p in out["points"]}
+
+
+def test_japan_falls_to_the_next_model_only_when_the_first_gives_nothing(models):
+    models["fail"].add("jma_msm")
+    models["forecast"]["ecmwf_ifs"] = _points("ecmwf_ifs", 48)
+    out = chain.forecast(_abroad(TOKYO, "JP", sources.parse({"forecast": ["jma_msm", "ecmwf_ifs"]})), 24)
+    assert {p.source for p in out["points"]} == {"ecmwf_ifs"}
+    assert out["sources"]["problems"] == [f"{catalogue.get('jma_msm').name} unavailable"]

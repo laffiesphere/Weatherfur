@@ -282,6 +282,22 @@ def test_the_hubs_own_event_can_be_verified_directly(hub):
     assert not verify.public_record("test-meet")["verified"]
 
 
+def test_the_owner_can_verify_any_event_by_hand(hub, web):
+    # No domain, no proof: the hub owner vouches for it.
+    rec = verify.vouch("nfc", SLUG)
+    assert rec["verified"] and rec["method"] == "admin" and rec["base_url"] == BASE
+    assert rec["log"][0]["what"] == "Verified by hand"
+    assert verify.public_record(SLUG)["verified"]
+    # The daily check never touches it, even with a domain whose proof fails.
+    verify.set_domain("nfc", SLUG, DOMAIN)
+    assert verify.public_record(SLUG)["verified"]
+    _age("nfc", SLUG, days=5)
+    assert verify.recheck_due(now=time.time() + 5 * 86400) == []
+    assert verify.public_record(SLUG)["verified"]
+    verify.revoke("nfc", SLUG)
+    assert not verify.public_record(SLUG)["verified"]
+
+
 def test_the_tick_is_only_for_what_the_hub_shows(hub, web):
     web.well_known(good_file())
     verify.set_domain("nfc", SLUG, DOMAIN)

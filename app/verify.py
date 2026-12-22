@@ -21,7 +21,9 @@ answers) and treated as hostile.
 
 **The admin decides.** A check passing only says what the con's site says;
 the tick needs the admin's "Verify". "Revoke" takes it away at any time. The
-hub's own events can be verified by the admin directly (method ``admin``).
+hub's own events can be verified by the admin directly (method ``admin``),
+and so can any listed event with "Verify by hand" (``vouch``): no proof is
+read, the daily check skips it, it stays until revoked.
 
 **Kept true.** A verified event's proof is read again every day (the hub's
 reader, federation.Reader). One failed day does not take the tick away: after
@@ -586,6 +588,22 @@ def mark_verified(instance: str, slug: str,
     return rec
 
 
+def vouch(instance: str, slug: str) -> Dict[str, Any]:
+    """The hub owner's "Verify by hand" (2026-12-22): the tick for any event,
+    with no proof read. For a con the owner knows runs the page but whose site
+    cannot carry the file or a link. Method ``admin``: the daily re-check
+    leaves it alone, so it stays until the owner revokes it."""
+    target = _target(instance, slug)
+    rec = record(instance, slug) or _blank(instance, slug)
+    now = time.time()
+    rec["verified"], rec["method"], rec["base_url"], rec["failures"] = True, "admin", target["base"], 0
+    rec["first_verified"] = rec["first_verified"] or now
+    rec["last_ok"] = rec["last_checked"] = now
+    _log(rec, "Verified by hand", "by the hub owner, no proof read" + (f", domain {rec['domain']}" if rec["domain"] else ""))
+    _save(rec)
+    return rec
+
+
 def revoke(instance: str, slug: str, why: str = "by the admin") -> Dict[str, Any]:
     rec = record(instance, slug)
     if rec is None:
@@ -875,7 +893,7 @@ def admin_domain(key: str, slug: str, body: DomainIn, _role: str = Depends(_guar
 @admin_router.post("/{key}/{slug}/{action}")
 def admin_action(key: str, slug: str, action: str, _role: str = Depends(_guard)) -> JSONResponse:
     actions: Dict[str, Callable[..., Any]] = {
-        "check": run_check, "verify": mark_verified, "revoke": revoke, "forget": forget,
+        "check": run_check, "verify": mark_verified, "vouch": vouch, "revoke": revoke, "forget": forget,
     }
     if action not in actions:
         raise HTTPException(status_code=404, detail="Not found")

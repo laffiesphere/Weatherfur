@@ -82,6 +82,12 @@ def status(
     """
     if not days:
         return None
+    from app.worldwarn import policy  # noqa: PLC0415
+
+    if not policy.allows((getattr(event, "country", "") or ""), "longrange"):
+        # A country whose law keeps forecasts to its own service: no crystal
+        # ball for its events (2026-12-22).
+        return None
     out: Dict[str, Any] = {
         "available": False,
         "preparing": False,

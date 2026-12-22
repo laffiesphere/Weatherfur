@@ -497,3 +497,261 @@ members = 3
 attribution = "Met Office MOGREPS-UK via Open-Meteo.com"
 licence = "CC BY-SA 4.0"
 url = "https://www.metoffice.gov.uk"
+
+# ---------------------------------------------------------------- North America (2026-12-22)
+#
+# From the regional research (docs/research/models/). Domains checked on
+# 2026-12-22 against Open-Meteo's answers: points 3 % inside each edge have
+# data, points 3 % outside have none. `lcc` and `rotated` are the grids' own
+# rectangles (app/providers/catalogue.py); `bbox` only encloses them. NOAA's
+# NAM is not here: retired 2026-11-03 (NWS SCN 26-47), RRFS replaced it. RRFS
+# North America is not here either: its grid is not a rotated rectangle and
+# a safe one would leave Mexico City out.
+
+[hrrr]
+name = "NOAA HRRR"
+family = "openmeteo"
+upstream = "ncep_hrrr_conus"
+meta = "ncep_hrrr_conus"
+kind = "nwp"
+origin = "NOAA"
+grid_km = 3
+lcc = [38.5, 38.5, -97.5, 21.137995, -122.72, 47.842403, -60.918]
+bbox = [21.14, -134.1, 52.62, -60.92]
+edge_deg = 0.3
+# Hourly runs to 18 h; the 00, 06, 12 and 18 UTC runs to 48 h.
+horizon_h = 48
+update_h = 1
+thunder = "derived"
+# Lambert conformal: the maps read regular and equal-area grids only.
+maps = []
+attribution = "NOAA HRRR via Open-Meteo.com"
+licence = "Public domain (US government)"
+url = "https://rapidrefresh.noaa.gov/hrrr/"
+
+[rrfs]
+name = "NOAA RRFS"
+family = "openmeteo"
+upstream = "ncep_rrfs_conus"
+meta = "ncep_rrfs_conus"
+kind = "nwp"
+origin = "NOAA"
+grid_km = 3
+lcc = [38.5, 38.5, -97.5, 21.138098, -122.72, 47.84246, -60.91774]
+bbox = [21.14, -134.1, 52.62, -60.92]
+edge_deg = 0.3
+horizon_h = 84
+update_h = 6
+thunder = "derived"
+maps = []
+attribution = "NOAA RRFS via Open-Meteo.com"
+licence = "Public domain (US government)"
+url = "https://gsl.noaa.gov/focus-areas/unified_forecast_system/rrfs"
+
+[nbm]
+name = "NOAA NBM"
+family = "openmeteo"
+upstream = "ncep_nbm_conus"
+meta = "ncep_nbm_conus"
+# The National Blend of Models: calibrated from many models and ensembles,
+# the US forecasters' own starting point. Its precipitation probability is
+# not read yet (the chain's ensembles give one).
+kind = "mos"
+origin = "NOAA"
+grid_km = 2.5
+lcc = [25.0, 25.0, -95.0, 19.228985, -126.27699, 54.372913, -59.042786]
+bbox = [19.23, -138.37, 57.09, -59.04]
+edge_deg = 0.3
+horizon_h = 264
+update_h = 1
+# NBM v4: hourly to 36 h, 3-hourly to 192 h, then 6-hourly (NOAA's
+# documentation; not bisected against Open-Meteo's hours).
+steps = [[36, 192, 3], [192, 264, 6]]
+variables_missing = ["pressure"]
+thunder = "derived"
+maps = []
+attribution = "NOAA NBM via Open-Meteo.com"
+licence = "Public domain (US government)"
+url = "https://vlab.noaa.gov/web/mdl/nbm"
+
+[gem_hrdps]
+name = "ECCC HRDPS"
+family = "openmeteo"
+upstream = "gem_hrdps_continental"
+meta = "cmc_gem_hrdps"
+kind = "nwp"
+origin = "ECCC"
+grid_km = 2.5
+rotated = [36.0885, 65.305, 39.626034, -133.62952, 47.87646, -40.708527]
+bbox = [27.29, -152.73, 70.61, -40.71]
+edge_deg = 0.3
+horizon_h = 48
+update_h = 6
+variables_missing = ["visibility"]
+thunder = "derived"
+maps = []
+attribution = "ECCC GEM HRDPS via Open-Meteo.com. Data source: Environment and Climate Change Canada"
+licence = "ECCC Data Server End-use Licence"
+url = "https://eccc-msc.github.io/open-data/licence/readme_en/"
+
+[gem_hrdps_west]
+name = "ECCC HRDPS West 1 km (experimental)"
+family = "openmeteo"
+upstream = "gem_hrdps_west"
+meta = "cmc_gem_hrdps_west"
+kind = "nwp"
+origin = "ECCC"
+grid_km = 1
+rotated = [-33.443382, -93.53642, 45.92686, -126.25641, 60.2894, -114.45587]
+bbox = [45.93, -134.63, 60.29, -109.54]
+edge_deg = 0.2
+horizon_h = 48
+update_h = 12
+variables_missing = ["visibility"]
+thunder = "derived"
+maps = []
+attribution = "ECCC GEM HRDPS West via Open-Meteo.com. Data source: Environment and Climate Change Canada"
+licence = "ECCC Data Server End-use Licence"
+url = "https://eccc-msc.github.io/open-data/licence/readme_en/"
+
+[gem_rdps]
+name = "ECCC RDPS"
+family = "openmeteo"
+upstream = "gem_regional"
+# Not cmc_gem_rdps: that metadata stopped on 2026-05-26 while the data go on.
+meta = "cmc_gem_rdps_10km"
+kind = "nwp"
+origin = "ECCC"
+grid_km = 10
+# Reaches from the Arctic to southern Mexico and the Caribbean.
+rotated = [-31.758286, -92.403015, -3.771976, -124.61325, 50.039913, 32.107147]
+bbox = [-3.77, -179.04, 76.28, 179.14]
+edge_deg = 0.5
+horizon_h = 84
+update_h = 6
+# Hourly to 48 h, then 3-hourly (read from Open-Meteo's hours, not ECCC's files).
+steps = [[48, 84, 3]]
+variables_missing = ["visibility"]
+thunder = "derived"
+maps = []
+attribution = "ECCC GEM RDPS via Open-Meteo.com. Data source: Environment and Climate Change Canada"
+licence = "ECCC Data Server End-use Licence"
+url = "https://eccc-msc.github.io/open-data/licence/readme_en/"
+
+[gem_global]
+name = "ECCC GDPS"
+family = "openmeteo"
+upstream = "gem_global"
+meta = "cmc_gem_gdps_15km"
+maps = ["cmc_gem_gdps_15km"]
+kind = "nwp"
+origin = "ECCC"
+grid_km = 15
+horizon_h = 240
+update_h = 12
+steps = [[120, 240, 3]]
+variables_missing = ["visibility"]
+thunder = "derived"
+attribution = "ECCC GEM GDPS via Open-Meteo.com. Data source: Environment and Climate Change Canada"
+licence = "ECCC Data Server End-use Licence"
+url = "https://eccc-msc.github.io/open-data/licence/readme_en/"
+
+[geps]
+name = "ECCC GEPS"
+family = "openmeteo_ensemble"
+upstream = "gem_global_ensemble"
+meta = "cmc_gem_geps"
+kind = "ensemble"
+origin = "ECCC"
+grid_km = 25
+horizon_h = 384
+update_h = 12
+steps = [[0, 384, 3]]
+members = 21
+attribution = "ECCC GEM GEPS via Open-Meteo.com. Data source: Environment and Climate Change Canada"
+licence = "ECCC Data Server End-use Licence"
+url = "https://eccc-msc.github.io/open-data/licence/readme_en/"
+
+# ---------------------------------------------------------------- East Asia (2026-12-22)
+#
+# Open-Meteo serves "a limited version" of JMA's data (its own words). KMA's
+# models are not here: Open-Meteo's kma_* have answered nothing but nulls
+# since 2026-04-01. For events in Japan, China and Taiwan see
+# docs/research/models/DECISIONS.md: their laws limit what a site may show.
+
+[jma_msm]
+name = "JMA MSM"
+family = "openmeteo"
+upstream = "jma_msm"
+meta = "jma_msm"
+maps = ["jma_msm"]
+kind = "nwp"
+origin = "JMA"
+grid_km = 5
+bbox = [22.4, 120.0, 47.6, 150.0]
+edge_deg = 0.3
+# The 00 and 12 UTC runs to 78 h, the others to 39 h.
+horizon_h = 78
+update_h = 3
+variables_missing = ["wind_gust", "visibility"]
+thunder = "derived"
+attribution = "JMA MSM via Open-Meteo.com. Source: Japan Meteorological Agency"
+licence = "As Open-Meteo provides it (JMA terms apply)"
+url = "https://open-meteo.com/en/docs/jma-api"
+
+[jma_gsm]
+name = "JMA GSM"
+family = "openmeteo"
+upstream = "jma_gsm"
+meta = "jma_gsm"
+maps = ["jma_gsm"]
+kind = "nwp"
+origin = "JMA"
+grid_km = 55
+horizon_h = 264
+update_h = 6
+# Stored 6-hourly at Open-Meteo (temporal_resolution 21600 s).
+steps = [[0, 264, 6]]
+variables_missing = ["wind_gust", "solar_radiation", "sunshine_minutes", "visibility"]
+thunder = "derived"
+attribution = "JMA GSM via Open-Meteo.com. Source: Japan Meteorological Agency"
+licence = "As Open-Meteo provides it (JMA terms apply)"
+url = "https://open-meteo.com/en/docs/jma-api"
+
+[cma_grapes]
+name = "CMA GRAPES"
+family = "openmeteo"
+upstream = "cma_grapes_global"
+meta = "cma_grapes_global"
+maps = ["cma_grapes_global"]
+kind = "nwp"
+origin = "CMA"
+grid_km = 15
+# 00 and 12 UTC to 240 h, 06 and 18 UTC to 120 h; lands about 7.5 h late.
+horizon_h = 240
+update_h = 6
+# Stored 3-hourly at Open-Meteo (temporal_resolution 10800 s).
+steps = [[0, 240, 3]]
+thunder = "derived"
+attribution = "CMA GRAPES via Open-Meteo.com. Data: China Meteorological Administration"
+licence = "As Open-Meteo provides it"
+url = "https://open-meteo.com/en/docs/cma-api"
+
+# ---------------------------------------------------------------- worldwide ensembles (2026-12-22)
+
+[icon_global_eps]
+name = "DWD ICON-EPS (global)"
+family = "openmeteo_ensemble"
+upstream = "icon_global_eps"
+meta = "dwd_icon_global_eps_native"
+kind = "ensemble"
+origin = "DWD"
+grid_km = 26
+horizon_h = 180
+update_h = 12
+# Hourly to 48 h, 3-hourly to 72 h, then 6-hourly (DWD's ICON-EPS output).
+steps = [[48, 72, 3], [72, 180, 6]]
+members = 40
+attribution = "DWD ICON-EPS via Open-Meteo.com"
+licence = "CC BY 4.0"
+url = "https://www.dwd.de/opendata"

@@ -1472,7 +1472,8 @@
     if (!inst.data) return;
     const usable = inst.data.models.filter((m) => m.coverage === 'full' && !m.too_much_of_domain);
     const byGrid = (a, b) => (a.grid_km || 99) - (b.grid_km || 99);
-    const det = usable.filter((m) => !m.ensemble && m.family !== 'dwd_mosmix' && (m.missing || []).length <= 1);
+    // Visibility does not count: most models lack it, and a fill supplies it.
+    const det = usable.filter((m) => !m.ensemble && m.family !== 'dwd_mosmix' && (m.missing || []).filter((v) => v !== 'visibility').length <= 1);
     // Among regional models of about the same grid, the one the area lies
     // deepest inside: a domain's edge is relaxed towards its driving model.
     // Several areas (2026-11-30): the shallowest of them counts.
