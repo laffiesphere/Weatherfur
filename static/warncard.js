@@ -15,12 +15,12 @@ const FW_WARN = (() => {
 
   const WORDS = {
     en: {
-      left: '{t} left', starts: 'Pre-warning: starts in {t}', startsOfficial: 'Starts in {t}',
+      left: '{t} left', starts: 'Advance advisory: starts in {t}', startsOfficial: 'Starts in {t}',
       until: 'until {a}', range: '{a} to {b}', open: 'Until further notice', danger: 'Danger',
       by: 'Furcaster:', official: 'Official warning:', d: 'd', h: 'h', min: 'min',
     },
     de: {
-      left: 'noch {t}', starts: 'Vorwarnung: beginnt in {t}', startsOfficial: 'Beginnt in {t}',
+      left: 'noch {t}', starts: 'Vorab-Hinweis: beginnt in {t}', startsOfficial: 'Beginnt in {t}',
       until: 'bis {a}', range: '{a} bis {b}', open: 'Bis auf Weiteres', danger: 'Gefahr',
       by: 'Furcaster:', official: 'Amtliche Warnung:', d: 'T', h: 'Std.', min: 'Min.',
     },

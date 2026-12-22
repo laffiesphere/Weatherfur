@@ -15,6 +15,10 @@
     climate  one pass of the climate view's refresher in the foreground:
              ERA5 then and now and the climate models for every event's
              place, whatever is missing (fetched once, kept for good).
+    freshness  ask every upstream the cheapest question that would show it
+             stopped, moved or went stale: the Open-Meteo models, the
+             warning feeds, the change feeds (app/freshness.py). Exit code 1
+             when something needs a look; --json for scripts.
     password admin|furcaster
              set the admin's or the furcasters' password (asked twice, never
              shown); stored as a hash in auth.json in the data directory.
@@ -275,6 +279,14 @@ def password_cmd(args: argparse.Namespace) -> int:
     return 0
 
 
+def freshness_cmd(args: argparse.Namespace) -> int:
+    from app import freshness  # noqa: PLC0415
+
+    report = freshness.run(say=(lambda _m: None) if args.json else (lambda m: print(f"  ... {m}", file=sys.stderr)))
+    print(json.dumps(report, indent=1, default=str) if args.json else freshness.text(report))
+    return 1 if report["problems"] else 0
+
+
 def main(argv: List[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description=__doc__.split("\n\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
@@ -301,6 +313,10 @@ def main(argv: List[str] | None = None) -> int:
 
     p_clim = commands.add_parser("climate", help="fetch what the climate view needs")
     p_clim.set_defaults(run=climate_cmd)
+
+    p_fresh = commands.add_parser("freshness", help="check every upstream for silence, staleness and moves")
+    p_fresh.add_argument("--json", action="store_true", help="the whole report as JSON")
+    p_fresh.set_defaults(run=freshness_cmd)
 
     p_pass = commands.add_parser("password", help="set the admin's or the furcasters' password")
     p_pass.add_argument("role", choices=["admin", "furcaster"])

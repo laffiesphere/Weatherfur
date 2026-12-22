@@ -462,6 +462,7 @@
     form.country.value = loc.country || '';
     const dwd = e.dwd || {};
     form.warncells.value = (dwd.warncells || []).join(', ');
+    form.warn_codes.value = ((e.warnings || {}).codes || []).join(', ');
     mosmixStation = dwd.station_id ? { id: dwd.station_id, name: dwd.station_name || '' } : null;
     observed = e.observed && e.observed.source ? { source: e.observed.source, id: e.observed.id } : null;
     state.near = null;
@@ -1388,6 +1389,9 @@
     const cells = form.warncells.value.split(/[\s,;]+/).filter(Boolean);
     if (cells.length) dwd.warncells = cells;
     else delete dwd.warncells;
+    const codes = form.warn_codes.value.split(/[\s,;]+/).filter(Boolean).slice(0, 20);
+    if (codes.length) e.warnings = { codes };
+    else delete e.warnings;
     if (mosmixStation) {
       dwd.station_id = mosmixStation.id;
       if (mosmixStation.name) dwd.station_name = mosmixStation.name;

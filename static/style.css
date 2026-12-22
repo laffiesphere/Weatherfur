@@ -477,6 +477,12 @@ a { color: var(--link); }
 .warning p { margin: 0.35rem 0 0; font-size: 0.85rem; }
 .warning .official { font-weight: var(--bold); }
 .warning .instruction { color: var(--muted); }
+.warning .warning-credit { color: var(--muted); font-size: 0.78rem; }
+/* Outside Germany, when this site could not look: where the issuer's own
+   warnings are (2026-12-22). */
+.warnings-elsewhere { margin: 0 0 12px; padding: 10px 14px; border: 1px dashed var(--line, #cbd5e1); border-radius: 10px; font-size: 0.9rem; }
+.ev-status-link { display: inline-block; margin-top: 8px; font-weight: 600; }
+.maps-raw-note { margin: 6px 0; color: var(--muted); font-size: 0.82rem; }
 
 /* ---------- Fursuiting index (the panel takes the score colour) ---------- */
 
@@ -1919,7 +1925,8 @@ a { color: var(--link); }
 }
 .ev-alerts > .warnings, .ev-alerts > .fc-warnings { display: contents; }
 .ev-alerts > .fc-warnings[hidden] { display: none; }
-.ev-alerts:not(:has(.wcard)) { display: none; }
+.ev-alerts:not(:has(.wcard, .warnings-elsewhere)) { display: none; }
+.ev-alerts .warnings-elsewhere { grid-column: 1 / -1; margin: 0; }
 .ev-alerts .warnings-summary { margin: 0; }
 .ev-alerts .warnings-summary[open] { grid-column: 1 / -1; }
 /* Cards in one row are as tall as the tallest. */

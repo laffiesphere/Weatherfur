@@ -238,7 +238,7 @@ window.FW_DESK = (function () {
     const closed = info && info.password_set === false;
     $('login-lead').textContent = closed
       ? 'The desk is closed: the admin has not set a furcaster password yet.'
-      : 'Warn your con about the weather. Log in with the furcaster password from your admin.';
+      : 'Give your con weather advice. Log in with the furcaster password from your admin.';
     $('login-button').disabled = closed;
     if (!closed) $('login-password').focus();
   }

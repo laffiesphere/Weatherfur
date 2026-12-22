@@ -205,25 +205,27 @@
   </section>
 
   <section class="card" id="en-furcasters">
-    <h2>Furcasters and your own warnings</h2>
+    <h2>Furcasters and their advisories</h2>
     <p>
       Furcasters are weather volunteers at the con. On the furcaster desk,
-      <code>/furcaster</code>, they post warnings from their phone wherever they
+      <code>/furcaster</code>, they post advisories from their phone wherever they
       are: a traffic light (<strong>green</strong> good to know or all clear,
       <strong>yellow</strong> take care, <strong>red</strong> act now), what it is
       about (thunderstorm, heat, gusts, Saharan dust and 20 more), a headline,
       what to do, and from when until when.
     </p>
     <p>
-      A warning shows at once on the event page, the info kiosk, the widget
+      An advisory shows at once on the event page, the info kiosk, the widget
       and the front page, with the furcaster's name and picture and how long
-      it still lasts. One that starts within 6 hours is a pre-warning and counts
-      down. <a href="/furcasters">Who the furcasters are</a>. The desk has one password per instance, set by the
+      it still lasts. One that starts within 6 hours is an advance advisory and
+      counts down. Furcasters advise, they never warn: only national weather
+      services issue warnings, and in some countries (Japan, Taiwan) the law
+      says so in as many words. <a href="/furcasters">Who the furcasters are</a>. The desk has one password per instance, set by the
       instance's admin; who becomes a furcaster is up to your con.
     </p>
     <p>
       New, and still an experiment: with "Also send it to apps and feed readers"
-      ticked, the warning also goes into your event's RSS feed and the API, so
+      ticked, the advisory also goes into your event's RSS feed and the API, so
       people can get it in their own weather app or feed reader.
       <a href="/api-docs#furcaster-warnings">How to follow it</a>.
     </p>
@@ -493,9 +495,9 @@ docker compose logs -f    # what it is doing; Ctrl+C leaves it running</code></p
         around the venue. A coloured strip at the top of the event page, also
         marked on the hourly bars; open it for what, when and what to do.
       </dd>
-      <dt>Furcaster warnings</dt>
+      <dt>Furcaster advisories</dt>
       <dd>
-        From the con's furcasters, weather volunteers on site. A card with a
+        From the con's furcasters, weather volunteers on site. Advice, not warnings. A card with a
         traffic light (green good to know, yellow take care, red act now) and
         the furcaster's name. Helpful, but not official.
       </dd>
@@ -507,13 +509,23 @@ docker compose logs -f    # what it is doing; Ctrl+C leaves it running</code></p
         <thead><tr><th>Region</th><th>Official warnings</th></tr></thead>
         <tbody>
           <tr><td>Germany</td><td>Yes, from the national weather service (DWD)</td></tr>
-          <tr><td>Rest of Europe</td><td>Not yet</td></tr>
-          <tr><td>United States</td><td>Not yet</td></tr>
-          <tr><td>Everywhere else</td><td>Not yet</td></tr>
+          <tr><td>United States</td><td>Yes, from the National Weather Service</td></tr>
+          <tr><td>Canada, Mexico, Brazil, Argentina, Chile, South Africa, Kenya, New Zealand, Indonesia</td><td>Yes, from the national weather service</td></tr>
+          <tr><td>Australia, mainland China, Japan, Taiwan</td><td>Yes, from the national weather service, once the admin sets the event's warning area codes</td></tr>
+          <tr><td>Rest of Europe, everywhere else</td><td>Not yet: the page links to the national service instead</td></tr>
         </tbody>
       </table>
     </div>
-    <p>Furcaster warnings work anywhere, for every con that has furcasters.</p>
+    <p>Furcaster advisories work anywhere, for every con that has furcasters.</p>
+    <h3>Local weather laws</h3>
+    <p>
+      Some countries let only their own weather service publish forecasts, and
+      Weatherfur keeps to that. In mainland China and Taiwan an event page shows
+      no forecast of ours, only the official warnings and the climate, and links
+      to the national service's forecast. In Japan it passes on one model's
+      forecast unchanged, without words of its own, and the maps are marked as
+      raw model output.
+    </p>
 
     <h3>Official warning levels</h3>
     <ul class="guide-levels">
@@ -688,26 +700,28 @@ docker compose logs -f    # what it is doing; Ctrl+C leaves it running</code></p
   </section>
 
   <section class="card" id="de-furcasters">
-    <h2>Furcaster und eigene Warnungen</h2>
+    <h2>Furcaster und ihre Hinweise</h2>
     <p>
       Furcaster sind Wetter-Freiwillige auf der Con. Am Furcaster-Pult,
-      <code>/furcaster</code>, posten sie Warnungen vom Handy, wo immer sie gerade
+      <code>/furcaster</code>, posten sie Hinweise vom Handy, wo immer sie gerade
       sind: eine Ampel (<strong>grün</strong> gut zu wissen oder Entwarnung,
       <strong>gelb</strong> aufpassen, <strong>rot</strong> jetzt handeln), worum
       es geht (Gewitter, Hitze, Böen, Saharastaub und 20 weitere), eine
       Überschrift, was zu tun ist, und von wann bis wann.
     </p>
     <p>
-      Eine Warnung erscheint sofort auf der Eventseite, dem Info-Kiosk, dem
+      Ein Hinweis erscheint sofort auf der Eventseite, dem Info-Kiosk, dem
       Widget und der Startseite, mit Name und Bild des Furcasters und wie lange
-      sie noch gilt. Beginnt sie erst in bis zu 6 Stunden, ist sie eine Vorwarnung
-      und zählt herunter. <a href="/furcasters">Wer die Furcaster sind</a>. Das Pult hat ein Passwort pro Instanz, das
+      er noch gilt. Beginnt er erst in bis zu 6 Stunden, ist er ein Vorab-Hinweis
+      und zählt herunter. Furcaster geben Hinweise, sie warnen nie: Warnungen
+      gibt nur der staatliche Wetterdienst heraus, und in manchen Ländern
+      (Japan, Taiwan) steht das so im Gesetz. <a href="/furcasters">Wer die Furcaster sind</a>. Das Pult hat ein Passwort pro Instanz, das
       der Admin der Instanz setzt; wer Furcaster wird, entscheidet eure Con.
     </p>
     <p>
       Neu und noch ein Experiment: Mit dem Haken bei „Also send it to apps and
-      feed readers“ geht die Warnung auch in den RSS-Feed eures Events und in die
-      API. So kommt sie in die eigene Wetter-App oder den Feedreader.
+      feed readers“ geht der Hinweis auch in den RSS-Feed eures Events und in die
+      API. So kommt er in die eigene Wetter-App oder den Feedreader.
       <a href="/api-docs#furcaster-warnings">So folgt man ihr</a> (Englisch).
     </p>
   </section>
@@ -1002,9 +1016,9 @@ docker compose logs -f    # was er tut; Strg+C lässt ihn weiterlaufen</code></p
         auch auf den Stundenbalken markiert; aufgeklappt steht dort was, wann
         und was zu tun ist.
       </dd>
-      <dt>Furcaster-Warnungen</dt>
+      <dt>Furcaster-Hinweise</dt>
       <dd>
-        Von den Furcastern der Con, Wetter-Freiwilligen vor Ort. Eine Karte mit
+        Von den Furcastern der Con, Wetter-Freiwilligen vor Ort. Hinweise, keine Warnungen. Eine Karte mit
         Ampel (grün gut zu wissen, gelb aufpassen, rot jetzt handeln) und dem
         Namen des Furcasters. Hilfreich, aber nicht amtlich.
       </dd>
@@ -1016,13 +1030,23 @@ docker compose logs -f    # was er tut; Strg+C lässt ihn weiterlaufen</code></p
         <thead><tr><th>Region</th><th>Amtliche Warnungen</th></tr></thead>
         <tbody>
           <tr><td>Deutschland</td><td>Ja, vom nationalen Wetterdienst (DWD)</td></tr>
-          <tr><td>Übriges Europa</td><td>Noch nicht</td></tr>
-          <tr><td>USA</td><td>Noch nicht</td></tr>
-          <tr><td>Überall sonst</td><td>Noch nicht</td></tr>
+          <tr><td>USA</td><td>Ja, vom National Weather Service</td></tr>
+          <tr><td>Kanada, Mexiko, Brasilien, Argentinien, Chile, Südafrika, Kenia, Neuseeland, Indonesien</td><td>Ja, vom nationalen Wetterdienst</td></tr>
+          <tr><td>Australien, Festlandchina, Japan, Taiwan</td><td>Ja, vom nationalen Wetterdienst, sobald der Admin die Warngebiets-Codes des Events einträgt</td></tr>
+          <tr><td>Übriges Europa, überall sonst</td><td>Noch nicht: die Seite verlinkt stattdessen den nationalen Wetterdienst</td></tr>
         </tbody>
       </table>
     </div>
-    <p>Furcaster-Warnungen gibt es überall, bei jeder Con mit Furcastern.</p>
+    <p>Furcaster-Hinweise gibt es überall, bei jeder Con mit Furcastern.</p>
+    <h3>Wettergesetze vor Ort</h3>
+    <p>
+      Manche Länder erlauben nur ihrem eigenen Wetterdienst, Vorhersagen zu
+      veröffentlichen, und Weatherfur hält sich daran. In Festlandchina und
+      Taiwan zeigt eine Eventseite keine Vorhersage von uns, nur die amtlichen
+      Warnungen und das Klima, und verlinkt die Vorhersage des Wetterdienstes.
+      In Japan gibt sie die Vorhersage eines Modells unverändert weiter, ohne
+      eigene Worte, und die Karten sind als rohe Modelldaten markiert.
+    </p>
 
     <h3>Stufen der amtlichen Warnungen</h3>
     <ul class="guide-levels">

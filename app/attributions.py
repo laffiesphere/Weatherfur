@@ -29,6 +29,9 @@ LICENCES = {
     "MIT": "https://opensource.org/license/mit",
     "SIL OFL 1.1": "https://openfontlicense.org",
     "ODbL": "https://www.openstreetmap.org/copyright",
+    "ECCC Data Server End-use Licence": "https://eccc-msc.github.io/open-data/licence/readme_en/",
+    "As Open-Meteo provides it (JMA terms apply)": "https://www.jma.go.jp/jma/en/copyright.html",
+    "As Open-Meteo provides it": "https://open-meteo.com/en/licence",
 }
 
 #: Who runs each catalogue origin, and where to find them.
@@ -38,6 +41,9 @@ PRODUCERS = {
     "NOAA": ("NOAA National Centers for Environmental Prediction", "https://www.nco.ncep.noaa.gov"),
     "Météo-France": ("Météo-France", "https://meteo.data.gouv.fr"),
     "Met Office": ("Met Office", "https://www.metoffice.gov.uk"),
+    "ECCC": ("Environment and Climate Change Canada (ECCC)", "https://eccc-msc.github.io/open-data/"),
+    "JMA": ("Japan Meteorological Agency (JMA)", "https://www.jma.go.jp/jma/indexe.html"),
+    "CMA": ("China Meteorological Administration (CMA)", "https://www.cma.gov.cn/en/"),
 }
 
 

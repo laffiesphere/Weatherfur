@@ -57,7 +57,7 @@
   <div class="dk-login-card">
     <div class="dk-login-light" aria-hidden="true"><i class="is-red"></i><i class="is-yellow"></i><i class="is-green"></i></div>
     <h1>Furcaster desk</h1>
-    <p id="login-lead">Warn your con about the weather. Log in with the furcaster password from your admin.</p>
+    <p id="login-lead">Give your con weather advice. Log in with the furcaster password from your admin.</p>
     <form id="login-form" class="dk-login-form">
       <input type="text" name="username" value="furcaster" autocomplete="username" hidden>
       <label class="dk-field-label" for="login-password">Password</label>
@@ -121,7 +121,7 @@
              (desk-notify.js, app/furcasters.py send_test). -->
         <details class="dk-fold dk-test" id="desk-test">
           <summary>Test notification</summary>
-          <p class="dk-note">Goes to apps and feed readers like a warning, marked as a test. Never on the pages, gone after 5 minutes.</p>
+          <p class="dk-note">Goes to apps and feed readers like an advisory, marked as a test. Never on the pages, gone after 5 minutes.</p>
           <button type="button" class="press dk-testbtn" id="test-send">Send a test notification</button>
           <p class="dk-message" id="test-message" hidden></p>
           <ul class="dk-channels" id="test-report" hidden></ul>
@@ -133,7 +133,7 @@
     <!-- The main thing: write a warning. Templates first, then the fields. -->
     <section class="dk-pane dk-write" id="pane-write" data-pane="write" aria-labelledby="post-title">
       <div class="dk-pane-head">
-        <h2 id="post-title">New warning</h2>
+        <h2 id="post-title">New advisory</h2>
         <!-- Shown while only the templates are: the way to an empty form. -->
         <button type="button" class="dk-own" id="write-own"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Write your own</button>
       </div>
@@ -213,11 +213,11 @@
         <!-- What Post would send, in one line: the fields may be scrolled away. -->
         <p class="dk-sum" id="post-sum"></p>
         <div class="dk-postrow">
-          <button type="submit" form="post-form" class="press is-primary dk-post" id="post-button">Post warning</button>
+          <button type="submit" form="post-form" class="press is-primary dk-post" id="post-button">Post advisory</button>
           <button type="button" class="press" id="post-cancel" hidden>Cancel</button>
           <span class="dk-keys" aria-hidden="true">Ctrl + Enter</span>
         </div>
-        <p class="dk-foot"><span>Live at once on the event page, kiosk and widget.</span> <span id="official-note">Beside the official warnings, never instead of them.</span></p>
+        <p class="dk-foot"><span>Live at once on the event page, kiosk and widget.</span> <span id="official-note">Advice, never a warning: the official warnings stay beside it.</span></p>
       </div>
     </section>
 

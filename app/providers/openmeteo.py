@@ -300,6 +300,15 @@ def _window(hours: int) -> tuple:
     return now - timedelta(hours=36), now + timedelta(hours=hours)
 
 
+def has_future(times, now: Optional[datetime] = None) -> bool:
+    """Whether any hour is from the last one on. A model that stopped (NOAA's
+    NAM on 2026-11-03, BoM's ACCESS-G in 2025, KMA's in 2026) still answers
+    with HTTP 200, nulls from its last run on: its past hours alone must not
+    pass for a working model (2026-12-22)."""
+    now = now or datetime.now(timezone.utc)
+    return any(t >= now - timedelta(hours=1) for t in times)
+
+
 # ---------------------------------------------------------------- deterministic
 
 
@@ -347,6 +356,8 @@ def fetch(model: Model, latitude: float, longitude: float, hours: int) -> Dict[s
         points = parse_forecast(payload, model, hours)
         if not points:
             raise ProviderError(f"Open-Meteo returned no {model.name} hours for this point")
+        if not has_future([p.time for p in points]):
+            raise ProviderError(f"Open-Meteo has only past {model.name} hours: the model stopped or was retired")
         logger.info(
             "Open-Meteo %s at %.3f,%.3f: %d hours, run %s",
             model.id, latitude, longitude, len(points),
@@ -447,6 +458,8 @@ def fetch_probability(
         probability = parse_probability(payload, model, hours, threshold)
         if not probability:
             raise ProviderError(f"Open-Meteo returned no {model.name} members for this point")
+        if not has_future(list(probability)):
+            raise ProviderError(f"Open-Meteo has only past {model.name} hours: the model stopped or was retired")
         return {
             "probability": probability,
             "thunder": parse_thunder(payload, model, hours),

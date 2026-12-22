@@ -296,7 +296,7 @@ def _box_coverage(model: Model, area: Sequence[float]) -> Tuple[str, str, float]
     """One box: the coverage word, why, and the share covered (0..1)."""
     if model.bbox is None:
         return ("full", "global", 1.0) if model.family != "dwd_mosmix" else ("full", "stations in Germany and around", 1.0)
-    if model.laea is not None:
+    if model.laea is not None or model.lcc is not None or model.rotated is not None:
         # A projected rectangle: count a 13 x 13 sample of the area.
         a_s, a_w, a_n, a_e = area
         steps = 12

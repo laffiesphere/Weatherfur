@@ -42,6 +42,9 @@ class Place:
     #: Two letters, "" when not known: "Right now" comes from the country's
     #: own service when there is one (DWD in Germany, else NOAA's METARs).
     country: str = ""
+    #: Warning area codes outside Germany (app/worldwarn), for feeds whose
+    #: warnings name areas by code rather than draw them (BoM's AMOC codes).
+    warn_codes: Tuple[str, ...] = field(default_factory=tuple)
 
     @property
     def tz(self) -> ZoneInfo:

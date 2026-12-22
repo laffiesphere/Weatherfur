@@ -33,7 +33,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app import admin, api_v1, auth, config, content, events, federation, feedback, howdemo, look, maps, fsi, furcasters, measurements, observing, point, presence, profiles, ratelimit, schemas, service, switches
 from app.worker import worker
 from app.longrange import state as longrange_state
-from app import allergy, climate
+from app import allergy, climate, worldwarn
 from app.climate import data as climate_data
 from app.config import settings
 from app.dwd import icon, pollen, radar
@@ -579,7 +579,7 @@ def get_model_info(
     # Pollen rides alongside the ICON fields rather than among them: it is a
     # different model on a different grid in daily steps, and folding it into
     # `parameters` would have every consumer assume those hold for it too.
-    if settings.pollen.enabled:
+    if settings.pollen.enabled and pollen.covers(bbox):
         try:
             payload["pollen"] = pollen.describe(bbox)
         except Exception as exc:  # noqa: BLE001 - one absent layer, not a dead card
@@ -637,6 +637,19 @@ def _map_box(event: Optional[str]) -> tuple:
         raise HTTPException(status_code=404, detail="No such event") from None
 
 
+def _event_law(event: Optional[str]) -> Dict[str, Any]:
+    """What the event's country lets the maps show: ``maps`` and, where a
+    rule applies, the ``policy`` (app/worldwarn/policy.py)."""
+    if not event:
+        return {}
+    found = events.get(event)
+    country = (getattr(found, "country", "") or "").upper() if found else ""
+    rule = worldwarn.policy.mode_of(country)
+    if rule["mode"] == "full":
+        return {}
+    return {"maps": worldwarn.policy.allows(country, "maps"), "policy": rule}
+
+
 @app.get("/api/maps", include_in_schema=False)
 def get_maps(event: Optional[str] = SlugParam) -> JSONResponse:
     """What the map card offers: models, their hours, the kinds and their keys."""
@@ -645,10 +658,21 @@ def get_maps(event: Optional[str] = SlugParam) -> JSONResponse:
         # The admin's low spec mode: no public maps, and the page greys the
         # tab with a word on why (maps.describe_off, app/switches.py).
         return JSONResponse(maps.describe_off("public", bbox, maps.place_for(event)), headers={"Cache-Control": "no-store"})
+    law = _event_law(event)
+    if not law.get("maps", True):
+        # The country lets no one but its own service forecast (app/worldwarn/
+        # policy.py): no model maps for its events, and the page says why.
+        payload = maps.describe_off("public", bbox, maps.place_for(event))
+        payload.update({"low_spec": False, "restricted": law["policy"]})
+        return JSONResponse(payload, headers={"Cache-Control": "public, max-age=300"})
     payload = maps.describe("public", bbox, maps.place_for(event))
-    if payload["pollen_on"]:
+    if law.get("policy"):
+        # Japan: maps only as raw model output, said so on the map.
+        payload["raw_output"] = True
+    pollen_box = _model_bbox(1.6, event)
+    if payload["pollen_on"] and pollen.covers(pollen_box):
         try:
-            payload["pollen"] = pollen.describe(_model_bbox(1.6, event))
+            payload["pollen"] = pollen.describe(pollen_box)
         except Exception as exc:  # noqa: BLE001 - one absent layer, not a dead card
             logger.error("Pollen metadata unavailable: %s", exc)
     return JSONResponse(payload, headers={"Cache-Control": "public, max-age=300"})

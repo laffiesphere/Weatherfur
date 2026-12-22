@@ -27,7 +27,7 @@ import logging
 import math
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import requests
@@ -187,6 +187,16 @@ def season_dates(key: str, year: Optional[int] = None) -> Tuple[date, date]:
     start = date(year, 1, 1) + timedelta(days=species.season_start - 1)
     end = date(year, 1, 1) + timedelta(days=species.season_end - 1)
     return start, end
+
+
+def covers(bbox: Sequence[float]) -> bool:
+    """Whether any of ``bbox`` lies on DWD's pollen grid (Germany and a rim).
+
+    An event elsewhere (Melbourne, Pittsburgh) simply has no pollen layer:
+    that is not an error worth a log line on every map request.
+    """
+    return (max(bbox[0], DOMAIN[0]) <= min(bbox[2], DOMAIN[2])
+            and max(bbox[1], DOMAIN[1]) <= min(bbox[3], DOMAIN[3]))
 
 
 def map_bounds(

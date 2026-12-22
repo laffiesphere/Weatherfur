@@ -97,9 +97,26 @@ function warningBadge(warning, compact) {
   return badge;
 }
 
-function renderWarnings(warnings) {
+function renderWarnings(warnings, data) {
   const host = $('warnings');
   host.innerHTML = '';
+  // Outside Germany, when this site could not look (no area codes, a feed
+  // down, a country it does not read): not "no warnings", but where the
+  // issuer's own are (2026-12-22).
+  const issuer = data && data.warnings_issuer;
+  if (!warnings.length && issuer && !data.warnings_scope && /^https:\/\//.test(issuer.url || '')) {
+    const box = document.createElement('p');
+    box.className = 'warnings-elsewhere';
+    box.append(document.createTextNode(`${T('warnings.elsewhere', { issuer: issuer.name })} `));
+    const link = document.createElement('a');
+    link.href = issuer.url;
+    link.rel = 'noopener';
+    link.target = '_blank';
+    link.textContent = T('warnings.elsewhereLink');
+    box.append(link);
+    host.append(box);
+    return;
+  }
   if (!warnings.length) return;
   const worst = warnings[0];
 
@@ -117,7 +134,7 @@ function renderWarnings(warnings) {
     title: worst.event_en || worst.event,
     start: worst.start,
     end: worst.end,
-    author: 'DWD',
+    author: worst.issuer || 'DWD',
   }, { tag: 'span', official: true, danger: EFW.isHazard(worst), keep: true }));
 
   if (warnings.length > 1) {
@@ -196,9 +213,29 @@ function warningCard(warning) {
     if (!value) continue;
     const paragraph = document.createElement('p');
     if (className) paragraph.className = className;
-    paragraph.lang = 'de';
+    paragraph.lang = warning.language || 'de';
     paragraph.textContent = value;
     article.append(paragraph);
+  }
+  // Outside Germany (2026-12-22): the issuer, when it was issued and its own
+  // page, as every service asks of anyone passing a warning on.
+  if (warning.issuer) {
+    const credit = document.createElement('p');
+    credit.className = 'warning-credit';
+    const sent = warning.sent ? EFW_I18N.dateTime(warning.sent, { weekday: 'short' }) : '';
+    credit.append(document.createTextNode(sent
+      ? T('warnings.issuedBy', { issuer: warning.issuer, when: sent })
+      : T('warnings.issuedByNoTime', { issuer: warning.issuer })));
+    if (warning.web && /^https?:\/\//.test(warning.web)) {
+      credit.append(document.createTextNode(' '));
+      const link = document.createElement('a');
+      link.href = warning.web;
+      link.rel = 'noopener';
+      link.target = '_blank';
+      link.textContent = T('warnings.original');
+      credit.append(link);
+    }
+    article.append(credit);
   }
   return article;
 }
@@ -2947,14 +2984,16 @@ async function initModel() {
     text($('model-status'), T('model.unavailable'));
     return;
   }
-  if (modelInfo.low_spec) {
-    // The admin's low spec mode: no maps on purpose, not a fault. The empty
-    // card of showMapsEmpty, in words of its own.
+  if (modelInfo.low_spec || modelInfo.restricted) {
+    // The admin's low spec mode, or a country whose law keeps forecasts to
+    // its own service: no maps on purpose, not a fault. The empty card of
+    // showMapsEmpty, in words of its own.
     const card = $('model-map') ? $('model-map').closest('.map-card') : null;
     if (card) card.classList.add('is-empty');
     const empty = $('maps-empty');
+    const why = modelInfo.restricted ? ['maps.restrictedTitle', 'maps.restrictedText'] : ['maps.lowSpecTitle', 'maps.lowSpecText'];
     if (empty) {
-      const words = [[empty.querySelector('h3'), 'maps.lowSpecTitle'], [empty.querySelector('p'), 'maps.lowSpecText']];
+      const words = [[empty.querySelector('h3'), why[0]], [empty.querySelector('p'), why[1]]];
       for (const [node, key] of words) {
         if (!node) continue;
         node.dataset.i18n = key;
@@ -2965,6 +3004,18 @@ async function initModel() {
     return;
   }
   // Not a model that misses the place (ICON-D2 over Chicago drew an empty map).
+  // Japan (app/worldwarn/policy.py): the maps are raw model output, which
+  // the law allows only when it says so.
+  const mapCard = $('model-map') ? $('model-map').closest('.map-card') : null;
+  const heading = mapCard ? mapCard.querySelector('h2') : null;
+  if (modelInfo.raw_output && heading && !$('maps-raw-note')) {
+    const note = document.createElement('p');
+    note.id = 'maps-raw-note';
+    note.className = 'maps-raw-note';
+    note.dataset.i18n = 'maps.rawOutput';
+    note.textContent = T('maps.rawOutput');
+    heading.after(note);
+  }
   const models = (modelInfo.models || []).filter((m) => (m.kinds || []).length && m.covers !== 'none');
   let remembered = '';
   try {
@@ -3783,14 +3834,14 @@ function syncTabs(event, forecastAvail, crystalAvail) {
     ? new Date(event.opens_at).toLocaleDateString(EFW_I18N.locale(), EFW_I18N.zoned({ day: 'numeric', month: 'short' }))
     : '';
   const why = {
-    home: forecastAvail ? '' : (event.status === 'past' ? T('ev.pastTitle') : opens ? T('ev.tabOpens', { date: opens }) : T('ev.unavailableTitle')),
+    home: forecastAvail ? '' : (event.status === 'past' ? T('ev.pastTitle') : event.status === 'restricted' ? T('ev.restrictedTab') : opens ? T('ev.tabOpens', { date: opens }) : T('ev.unavailableTitle')),
     crystal: crystalAvail ? '' : T('ev.tabNoCrystal'),
     // The admin chooses which maps the public sees (2026-11-25).
     radar: mapsOffer && mapsOffer.radar === false
       ? T('maps.notOffered')
       : (latest && latest.radar && Array.isArray(latest.radar.sources) && !latest.radar.sources.length ? T(latest.radar.low_spec ? 'radar.lowSpec' : 'radar.none') : ''),
     // Low spec mode (app/switches.py, 2026-12-21): off on purpose, said so.
-    maps: mapsOffered() ? '' : T(mapsOffer && mapsOffer.low_spec ? 'maps.lowSpec' : 'maps.notOffered'),
+    maps: mapsOffered() ? '' : T(mapsOffer && mapsOffer.restricted ? 'maps.restricted' : mapsOffer && mapsOffer.low_spec ? 'maps.lowSpec' : 'maps.notOffered'),
   };
   for (const link of document.querySelectorAll('.ev-menu [data-page-link]')) {
     const name = link.dataset.pageLink;
@@ -3944,6 +3995,11 @@ function renderEvent(data) {
   } else if (status === 'unavailable') {
     title = T('ev.unavailableTitle');
     body = T('ev.unavailableBody');
+  } else if (status === 'restricted') {
+    // The country's weather law keeps forecasts to its own service
+    // (app/worldwarn/policy.py): its words, and the way there.
+    title = T('ev.restrictedTitle');
+    body = T('ev.restrictedBody', { issuer: (event.forecast_policy || {}).issuer || '' });
   } else if (status === 'longrange') {
     title = T('ev.longrangeTitle');
     body = T('ev.longrangeBody', { days: event.access_days || 14 });
@@ -3960,6 +4016,16 @@ function renderEvent(data) {
       dates.append(FW_LONGRANGE.opensLine(event, 'is-status'));
     }
     if (status === 'longrange') dates.append(longRangeDays(event.days || []));
+    const home = (event.forecast_policy || {}).forecast_home;
+    if (status === 'restricted' && /^https:\/\//.test(home || '')) {
+      const go = document.createElement('a');
+      go.className = 'ev-status-link';
+      go.href = home;
+      go.rel = 'noopener';
+      go.target = '_blank';
+      go.textContent = T('ev.restrictedLink', { issuer: event.forecast_policy.issuer || '' });
+      dates.append(go);
+    }
   }
   // Days too far ahead for the hourly forecast: the long-range outlook
   // (static/longrange.js), for a locked event all of its days.
@@ -4126,7 +4192,9 @@ function renderEventSummary(data) {
       ? T('ev.observedAt', { station: observed.name, source, km: String(observed.km).replace('.', EFW_I18N.getLang() === 'de' ? ',' : '.') })
       : T('ev.observedAtNoKm', { station: observed.name, source }));
   }
-  if (!event.warnings_scope) parts.push(T('ev.noWarnings'));
+  if (!event.warnings_scope && !event.warnings_issuer) parts.push(T('ev.noWarnings'));
+  // A country whose weather law limits what this site may show (app/worldwarn/policy.py).
+  if (event.forecast_policy && event.forecast_policy.note) parts.push(event.forecast_policy.note);
   text(station, parts.join(' '));
 }
 
@@ -4254,7 +4322,7 @@ function render(data) {
   const phase = renderEvent(data);
   renderAllergy(data);
   attachMascot(data);
-  renderWarnings(phase.held ? [] : data.warnings);
+  renderWarnings(phase.held ? [] : data.warnings, data);
   renderFurcasterWarnings(data.furcaster_warnings || []);
   if (!phase.forecast) {
     if (window.FW_LOOK) FW_LOOK.clear();

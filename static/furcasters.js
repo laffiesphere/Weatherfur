@@ -47,7 +47,7 @@
 
   /* How their warnings work is in the guide, which holds both languages
      (sections en-… and de-…). */
-  const GUIDE = { en: 'How furcaster warnings work', de: 'So funktionieren Furcaster-Warnungen' };
+  const GUIDE = { en: 'How furcaster advisories work', de: 'So funktionieren Furcaster-Hinweise' };
   function guideLink() {
     const link = document.getElementById('fcp-guide');
     if (!link) return;

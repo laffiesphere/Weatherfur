@@ -232,6 +232,50 @@ def _credits(model_ids: List[str], fetcher: Optional["_Fetcher"] = None) -> List
     return out
 
 
+def _relay(place: Any, hours: int, sources: Sources) -> Dict[str, Any]:
+    """One model's forecast passed on unchanged: the first in the chain that
+    answers, all its hours as it gave them, nothing filled in from another
+    and no other model's rain chance (Japan: relaying a provider's forecast
+    needs no licence, stitching one of our own would)."""
+    tz = place.tz
+    now = _hour_now()
+    floor = mosmix.day_floor(now, place.timezone).astimezone(timezone.utc)
+    end = now + timedelta(hours=hours)
+    fetcher = _Fetcher(place, hours, sources)
+    for link in sources.forecast:
+        result = fetcher.get(link.model)
+        if not result:
+            continue
+        hours_given = sorted(
+            (at, p) for at, p in result["by_hour"].items() if floor <= at <= end and p.temperature is not None
+        )
+        if not hours_given:
+            continue
+        chosen = [(at, link.model, not _real(result, at)) for at, _ in hours_given]
+        return {
+            "points": [p for _, p in hours_given],
+            "issued": result.get("issued"),
+            "station_name": result.get("station_name"),
+            "coordinates": result.get("coordinates"),
+            "extremes": result.get("extremes") or {} if link.model == "mosmix" else {},
+            "sources": {
+                "chain": sources.to_dict(),
+                "mosmix_only": False,
+                "relay": True,
+                "segments": _segments(chosen, fetcher, tz),
+                "probability": [],
+                "own_probability": [link.model],
+                "fills": [],
+                "skipped": fetcher.skipped,
+                "problems": fetcher.problems,
+                "warnings": sources.warnings(),
+                "credits": _credits([link.model], fetcher),
+            },
+        }
+    reasons = fetcher.problems + [f"{s['name']}: {s['reason']}" for s in fetcher.skipped]
+    raise RuntimeError("no model in the chain covers this place: " + "; ".join(reasons))
+
+
 def _mosmix_only(place: Any, hours: int, sources: Sources) -> Dict[str, Any]:
     """The forecast exactly as it was before chains: the MOSMIX answer itself,
     plus a record that says so."""
@@ -273,9 +317,30 @@ def _mosmix_only(place: Any, hours: int, sources: Sources) -> Dict[str, Any]:
     }
 
 
+def restricted(place: Any) -> Dict[str, Any]:
+    """The answer for a place whose country lets no one but its own service
+    forecast (app/worldwarn/policy.py): no hours at all, and why."""
+    from app.worldwarn import policy  # noqa: PLC0415
+
+    return {"points": [], "issued": None, "station_name": None, "coordinates": None, "extremes": {},
+            "sources": None, "restricted": policy.mode_of(getattr(place, "country", ""))}
+
+
 def forecast(place: Any, hours: int, sources: Optional[Sources] = None) -> Dict[str, Any]:
-    """The stitched forecast for ``place`` out to ``hours`` from now."""
+    """The stitched forecast for ``place`` out to ``hours`` from now.
+
+    The place's country has the last word (app/worldwarn/policy.py, the
+    owner's rule of 2026-12-22): where only the national service may
+    forecast, nothing; where one provider may be passed on unchanged, one
+    model alone, never stitched or filled (``_relay``)."""
+    from app.worldwarn import policy  # noqa: PLC0415
+
+    country = getattr(place, "country", "") or ""
+    if not policy.allows(country, "forecast"):
+        return restricted(place)
     sources = sources or getattr(place, "sources", None) or default_sources()
+    if not policy.allows(country, "stitch"):
+        return _relay(place, hours, sources)
     if sources.mosmix_only:
         answer = _mosmix_only(place, hours, sources)
         if not station_gaps(answer.get("points") or []):

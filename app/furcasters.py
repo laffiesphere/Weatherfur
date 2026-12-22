@@ -324,7 +324,7 @@ def _checked(body: WarningIn, now: datetime) -> Dict[str, Any]:
     if end <= now:
         raise HTTPException(status_code=422, detail="That time is already over")
     if start - now > FURTHEST:
-        raise HTTPException(status_code=422, detail="A pre-warning is at most 6 hours ahead")
+        raise HTTPException(status_code=422, detail="An advance advisory is at most 6 hours ahead")
     return {
         "event": body.event,
         "kind": body.kind,
