@@ -643,3 +643,67 @@ def test_japan_falls_to_the_next_model_only_when_the_first_gives_nothing(models)
     out = chain.forecast(_abroad(TOKYO, "JP", sources.parse({"forecast": ["jma_msm", "ecmwf_ifs"]})), 24)
     assert {p.source for p in out["points"]} == {"ecmwf_ifs"}
     assert out["sources"]["problems"] == [f"{catalogue.get('jma_msm').name} unavailable"]
+
+
+# ---------------------------------------------------------------- a busy Open-Meteo (2026-12-23)
+
+
+class _Answer:
+    def __init__(self, status, payload):
+        self.status_code, self._payload = status, payload
+
+    def json(self):
+        return self._payload
+
+
+@pytest.fixture
+def two_runs(monkeypatch):
+    """Open-Meteo with a run that moves on and an answer that can be spoilt."""
+    now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    state = {"init": now - timedelta(hours=6), "status": 200, "reason": "The service is overloaded", "now": now}
+    good = {"hourly": {"time": [int((now + timedelta(hours=h)).timestamp()) for h in range(24)],
+                       "temperature_2m": [5.0] * 24, "dew_point_2m": [2.0] * 24}}
+
+    class _Session:
+        def get(self, url, params=None, timeout=None):
+            if state["status"] == 200:
+                return _Answer(200, good)
+            return _Answer(state["status"], {"error": True, "reason": state["reason"]})
+
+    monkeypatch.setattr(openmeteo, "get_session", lambda: _Session())
+    monkeypatch.setattr(openmeteo, "run_info",
+                        lambda model: {"init": state["init"], "available": None, "confirmed": True})
+    openmeteo.forecast_cache.clear()
+    openmeteo._last_run.clear()
+    yield state
+    openmeteo.forecast_cache.clear()
+    openmeteo._last_run.clear()
+
+
+@pytest.mark.parametrize("status", [429, 503])
+def test_a_new_run_that_will_not_load_leaves_the_one_before_it(two_runs, status, caplog):
+    model = catalogue.get("icon_eu")
+    first = openmeteo.fetch(model, 53.561, 9.986, 24)
+    old = two_runs["init"]
+    two_runs.update(init=two_runs["now"] - timedelta(hours=3), status=status)
+    with caplog.at_level("WARNING"):
+        held = openmeteo.fetch(model, 53.561, 9.986, 24)
+    assert held is first and held["issued"] == old
+    assert not [r for r in caplog.records if r.levelname == "ERROR"]
+    # Not kept as the new run's: the next request gets the real one.
+    two_runs["status"] = 200
+    assert openmeteo.fetch(model, 53.561, 9.986, 24)["issued"] == two_runs["init"]
+
+
+def test_without_an_earlier_run_a_busy_open_meteo_is_still_an_error(two_runs):
+    two_runs["status"] = 503
+    with pytest.raises(openmeteo.Busy):
+        openmeteo.fetch(catalogue.get("icon_eu"), 53.561, 9.986, 24)
+
+
+def test_a_refusal_is_not_papered_over_with_the_run_before(two_runs):
+    model = catalogue.get("icon_eu")
+    openmeteo.fetch(model, 53.561, 9.986, 24)
+    two_runs.update(init=two_runs["now"] - timedelta(hours=3), status=400, reason="no such model")
+    with pytest.raises(openmeteo.ProviderError):
+        openmeteo.fetch(model, 53.561, 9.986, 24)

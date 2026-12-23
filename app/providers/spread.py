@@ -107,7 +107,9 @@ def _ask(kind: str, latitude: float, longitude: float, days: int) -> Dict[str, S
 
     def _fetch() -> Tuple[float, Dict[str, Series]]:
         if time.monotonic() - _failed.get(key, -math.inf) < PAUSE_S:
-            raise openmeteo.ProviderError("asked a moment ago, without an answer")
+            # A plain LookupError: only the failure itself is logged as an
+            # error, not every page opened in the ten minutes after it.
+            raise LookupError("asked a moment ago, without an answer")
         params = {
             "latitude": round(latitude, 4),
             "longitude": round(longitude, 4),

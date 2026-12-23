@@ -541,3 +541,29 @@ def test_a_resent_bot_check_form_gets_the_page(catalogue, forecast):
     # Data keeps its honest 405, with or without a browser's Accept.
     assert client.post("/api/load", headers=html).status_code == 405
     assert client.post("/").status_code == 405
+
+
+def test_travel_days_show_their_own_weather_not_the_whole_cons(catalogue):
+    """A con with opening times: 17 August is before it, and was given all four
+    days' hours, so arrival showed the con's coldest night and warmest noon."""
+    catalogue(_entry("con", "2030-08-18T10:00", "2030-08-21T16:00"))
+    event = events.get("con")
+    for day in (date(2030, 8, 17), date(2030, 8, 22)):
+        lo, hi = (at.astimezone(event.tz) for at in event.core_hours(day))
+        assert (lo.date(), lo.hour, hi.hour) == (day, 7, 23)
+    # Its own first day still begins with the con.
+    assert event.core_hours(date(2030, 8, 18))[0] == event.start
+
+
+def test_the_front_pages_now_takes_the_forecast_once_the_measurement_is_old():
+    now = datetime(2030, 8, 18, 14, 29, tzinfo=timezone.utc)
+    assert events._measured_long_ago("2030-08-18T15:00:00+02:00", now)
+    assert not events._measured_long_ago("2030-08-18T16:00:00+02:00", now)
+    assert not events._measured_long_ago(None, now)
+
+    entry = {"time": "2030-08-18T14:00:00+00:00", "time_local": "2030-08-18T16:00:00+02:00", "score": 6.9, "label": "Okay",
+             "color": "#fff", "temperature": 5.3, "weather": {"text": "Light rain"}, "precipitation_prob": 60.0}
+    shown = events._now_from_forecast(entry, "en", profiles.preset("fullsuit"))
+    assert shown["observed"] is False and shown["precipitation"] is None
+    assert (shown["score"], shown["precipitation_prob"], shown["time"]) == (6.9, 60.0, "2030-08-18T16:00:00+02:00")
+    assert shown["advice"]

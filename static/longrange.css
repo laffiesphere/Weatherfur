@@ -642,7 +642,9 @@
    it. Lines, not boxes; no pills inside.
    ====================================================================== */
 .lr-slots .lr-s-now.fw-main:not(.has-days) {
-  grid-template-columns: max-content max-content;
+  /* The second may shrink: "Regen an 2 von 5 Tagen" pushed the whole page past
+     a phone's edge (2026-12-23). */
+  grid-template-columns: max-content minmax(0, max-content);
   justify-content: start;
   column-gap: clamp(1.5rem, 4vw, 3rem);
 }
