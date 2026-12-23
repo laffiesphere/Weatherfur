@@ -40,6 +40,7 @@ from app.models import OBSERVED_SOURCES as MEASURED_SOURCES
 from app.places import Place
 from app.profiles import SuitProfile
 from app.providers import sources as provider_sources
+from app.providers import spread
 from app.providers.chain import default_sources
 from app.providers.catalogue import CatalogueError as ModelError
 
@@ -1033,6 +1034,15 @@ def page_summary(
         elif entry["date"] in continues:
             daily.append({**entry, "continues": continues[entry["date"]]})
     payload["daily"] = daily
+    # Between which temperatures the models lie (app/providers/spread.py): a
+    # reading of several models, so only where the law lets them be combined.
+    from app.worldwarn import policy  # noqa: PLC0415
+
+    if policy.allows(event.country.upper(), "stitch") and not payload.get("restricted"):
+        try:
+            spread.add(payload, place)
+        except Exception as exc:  # noqa: BLE001 - the forecast stands without it
+            logger.error("Model spread for %s failed: %s", event.slug, exc)
     payload["event"] = info
     return service.respect_law(payload, event.country.upper())
 

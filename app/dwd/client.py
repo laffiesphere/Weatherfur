@@ -87,7 +87,10 @@ class TTLCache:
                         "Refresh of %s failed (%s); serving %ss old data", key, exc, age
                     )
                     return entry[1]
-                logger.error("Fetch of %s failed with no cached fallback: %s", key, exc)
+                # A plain LookupError is an answer: the source was reached and
+                # has nothing (a station that sends no reports). Not an outage.
+                level = logging.WARNING if type(exc) is LookupError else logging.ERROR
+                logger.log(level, "Fetch of %s failed with no cached fallback: %s", key, exc)
                 raise
 
             self._store(key, now, value)
