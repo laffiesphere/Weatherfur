@@ -140,6 +140,8 @@
    lines, so the parts under them start level in every column. */
 .lk-col-hilo { display: grid; grid-template-rows: 1.4rem auto auto; align-content: start; color: var(--muted); font-size: 1.2rem; line-height: 1.25; font-variant-numeric: tabular-nums; }
 .lk-col-hilo .lk-day-rain { justify-self: end; font-size: 1rem; }
+.lk-day-rain .lk-chance { white-space: nowrap; }
+.lk-day-when { margin-right: 0.4rem; color: var(--muted); font-size: 0.85rem; }
 .lk-col-hilo .lk-day-temps { justify-self: end; white-space: nowrap; }
 .lk-col-hilo b { font-size: 1.5rem; }
 /* Between which temperatures the models lie, under the high and low

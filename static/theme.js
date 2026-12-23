@@ -74,6 +74,8 @@
     else if (system.addListener) system.addListener(follow);
   }
 
+  document.addEventListener('fw:lang', () => apply(theme)); // the button's name
+
   function wire() {
     const button = document.getElementById('theme-toggle');
     if (!button) return;

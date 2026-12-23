@@ -48,7 +48,7 @@
     return EFW_I18N.dayStart(iso).toLocaleDateString(locale(), Object.assign({ weekday: 'short' }, extra || {}));
   }
 
-  /** "18 – 21 Aug 2027", "Sat 14 Nov, 13:00 – 17:00". */
+  /** "18 – 21 Aug 2027", "Sat 14 Nov, 13:00 – 17:00", "Sun 27 Dec, 10:00 – Fri 1 Jan, 22:00". */
   function when(event) {
     const dates = event.dates || [];
     if (event.all_day && dates.length) {
@@ -63,7 +63,10 @@
     const start = new Date(event.start);
     const end = new Date(event.end);
     const day = start.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' });
-    return `${day}, ${EFW_I18N.time(start)} – ${EFW_I18N.time(end)}`;
+    // Several days: the last one needs its name too. "Sun 27 Dec, 10:00 – 22:00"
+    // read as one day of a con that runs to 1 January (2026-12-23).
+    const till = dates.length > 1 ? `${end.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' })}, ` : '';
+    return `${day}, ${EFW_I18N.time(start)} – ${till}${EFW_I18N.time(end)}`;
   }
 
   function opensOn(event) {

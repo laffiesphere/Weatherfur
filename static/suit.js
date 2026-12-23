@@ -255,6 +255,13 @@ window.FW_SUIT = (function () {
         customise.setAttribute('aria-expanded', String(!body.hidden));
         draw();
       });
+      const escape = (event) => {
+        if (event.key !== 'Escape' || body.hidden) return;
+        customise.click();
+        customise.focus();
+      };
+      customise.addEventListener('keydown', escape);
+      body.addEventListener('keydown', escape);
       presets.after(customise);
       body.hidden = true;
     }
@@ -295,6 +302,9 @@ window.FW_SUIT = (function () {
         // Into its label when the page gave the button an icon (app.js).
         const label = customise.querySelector('.suit-customise-label') || customise;
         label.textContent = T(body.hidden ? 'suit.customise' : 'suit.customiseDone');
+        // On a phone the button is an icon and this is its only name.
+        if (customise.hasAttribute('aria-label')) customise.setAttribute('aria-label', label.textContent);
+        if (customise.title) customise.title = T('suit.outfit');
       }
 
       hint.textContent = T('suit.hint');

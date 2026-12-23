@@ -32,7 +32,7 @@ window.FW_LOOK = (function () {
   const WORDS = {
     en: {
       summary: 'Summary', now: 'Now', measured: 'Measured in {place} at {time}', of10: 'of 10', rain: '{p}% rain', dry: 'dry', high: 'High', low: 'Low',
-      rainChance: '{p}% chance of rain', thunderChance: '{p}% chance of a thunderstorm',
+      rainChance: '{p}% chance of rain', daytime: 'daytime', thunderChance: '{p}% chance of a thunderstorm',
       thunder: 'Thunderstorms are possible {when}.',
       highLow: 'High {high}, low {low}',
       best: 'Best time outside: {day}, {from} to {to}.',
@@ -53,7 +53,7 @@ window.FW_LOOK = (function () {
     },
     de: {
       summary: 'Zusammenfassung', now: 'Jetzt', measured: 'Gemessen in {place} um {time}', of10: 'von 10', rain: '{p} % Regen', dry: 'trocken', high: 'Höchst', low: 'Tiefst',
-      rainChance: '{p} % Regenwahrscheinlichkeit', thunderChance: '{p} % Gewitterwahrscheinlichkeit',
+      rainChance: '{p} % Regenwahrscheinlichkeit', daytime: 'tagsüber', thunderChance: '{p} % Gewitterwahrscheinlichkeit',
       thunder: 'Gewitter sind {when} möglich.',
       highLow: 'Höchstens {high}, mindestens {low}',
       best: 'Beste Zeit draußen: {day}, {from} bis {to}.',
@@ -475,6 +475,9 @@ window.FW_LOOK = (function () {
     const rain = rains.length ? Math.max.apply(null, rains) : item.day.precipitation_prob;
     const thunder = highest(own.map((part) => part.thunder).concat(item.day.thunder_prob));
     const wet = isNum(rain) ? chances(rain, thunder, 'lk-chances lk-day-rain', true) : null;
+    // Said, as the detailed view counts all 24 hours: 2 % here and 24 % there
+    // looked like a mistake (2026-12-23).
+    if (wet && rains.length) wet.firstChild.prepend(el('span', 'lk-day-when', W('daytime')));
     const hilo = el('span', 'lk-day-temps');
     const high = EFW_I18N.tempShort(item.day.temp_max);
     const low = EFW_I18N.tempShort(item.day.temp_min);

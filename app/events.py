@@ -258,12 +258,16 @@ class Event:
         """The hours of ``day`` that count for its score: the daytime, cut to
         the event's own times on a day it starts or ends part-way through."""
         tz = self.tz
-        if self.one_sitting:
+        own = day in self.local_dates()
+        if own and self.one_sitting:
             return self.start, self.end
         lo = datetime.combine(day, time(DAY_FROM), tzinfo=tz).astimezone(timezone.utc)
         hi = datetime.combine(day, time(0), tzinfo=tz) + timedelta(hours=DAY_TO)
         hi = hi.astimezone(timezone.utc)
-        if not self.all_day:
+        # Arrival and departure lie outside the event's times: cutting them to
+        # those left nothing, and the day showed the whole event's weather
+        # (Silvestertreffen, 2026-12-23).
+        if own and not self.all_day:
             # The last night runs on to the end, past midnight if it does:
             # those hours are the event's, not the next morning's.
             if day == self.local_dates()[-1] and self.end > hi:
@@ -1136,6 +1140,33 @@ def _hour_card(entry: Dict[str, Any]) -> Dict[str, Any]:
     return card
 
 
+#: How old a station's report may be and still be "right now" on the front page
+#: (2026-12-23, the owner): at 14:29 it said dry and 10.0, measured at 13:00,
+#: while the event's own page had this hour's forecast, light rain and 6.9.
+MEASURED_FOR = timedelta(hours=1)
+
+
+def _measured_long_ago(stamp: Optional[str], now: Optional[datetime] = None) -> bool:
+    if not stamp:
+        return False
+    return (now or datetime.now(timezone.utc)) - datetime.fromisoformat(stamp) > MEASURED_FOR
+
+
+def _now_from_forecast(entry: Dict[str, Any], lang: str, profile: SuitProfile) -> Dict[str, Any]:
+    """The hour we are in as its forecast has it, in the shape of ``now``."""
+    keys = ("temperature", "weather", "wind_speed_kmh", "wind_gust_kmh", "wind_direction_name", "humidity",
+            "precipitation_prob", "score", "label", "color", "verdict")
+    return {
+        **{key: entry.get(key) for key in keys},
+        "time": entry.get("time_local") or entry.get("time"),
+        "observed": False,
+        "precipitation": None,
+        "pressure_hpa": None,
+        "pressure_tendency_24h": None,
+        "advice": _band(entry["score"], lang, profile)["advice"] if entry.get("score") is not None else None,
+    }
+
+
 def featured(
     event: Event, info: Dict[str, Any], lang: str, profile: SuitProfile, every_outfit: bool = False
 ) -> Dict[str, Any]:
@@ -1187,6 +1218,8 @@ def featured(
     ]
     out["next_hours"] = [_hour_card(entry) for entry in upcoming]
     if out["now"] and upcoming:
+        if out["now"]["observed"] and _measured_long_ago(out["now"]["time"]):
+            out["now"] = _now_from_forecast(upcoming[0], lang, profile)
         # A chance belongs to a forecast: a measurement says what fell.
         if not out["now"]["observed"]:
             out["now"]["precipitation_prob"] = upcoming[0].get("precipitation_prob")

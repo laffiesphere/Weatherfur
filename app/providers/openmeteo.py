@@ -34,6 +34,8 @@ from collections import deque
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
+import requests
+
 from app.config import settings
 from app.dwd.client import TTLCache, cache, get_session
 from app.meteo import relative_humidity
@@ -70,8 +72,25 @@ CONFIRMED_TTL = 12 * 3600
 forecast_cache = TTLCache(max_entries=96)
 
 
+#: A forecast's key without its run -> the key of the last run that answered.
+_last_run: Dict[str, str] = {}
+#: How old that answer may be when it stands in for a run that will not load.
+PREVIOUS_RUN_MAX_AGE = 24 * 3600
+
+#: Open-Meteo refuses a client with too many requests open ("429: Too many
+#: concurrent requests", 2026-12-23, when a new run emptied every place's key
+#: at once). A request that waited this long for its turn goes ahead anyway.
+MAX_CONCURRENT = 4
+TURN_WAIT_S = 5
+_turns = threading.BoundedSemaphore(MAX_CONCURRENT)
+
+
 class ProviderError(RuntimeError):
     pass
+
+
+class Busy(ProviderError):
+    """Open-Meteo is overloaded or wants fewer requests: the next try may work."""
 
 
 # ---------------------------------------------------------------- usage
@@ -167,14 +186,20 @@ def _get(url: str, params: Dict[str, Any]) -> Dict[str, Any]:
     if key:
         params = {**params, "apikey": key}
     _count_call()
-    response = get_session().get(url, params=params, timeout=settings.request_timeout)
+    my_turn = _turns.acquire(timeout=TURN_WAIT_S)
+    try:
+        response = get_session().get(url, params=params, timeout=settings.request_timeout)
+    finally:
+        if my_turn:
+            _turns.release()
     try:
         payload = response.json()
     except ValueError:
         payload = None
     if response.status_code != 200 or not isinstance(payload, dict) or payload.get("error"):
         reason = (payload or {}).get("reason") if isinstance(payload, dict) else None
-        raise ProviderError(f"Open-Meteo {response.status_code}: {reason or 'no usable answer'}")
+        kind = Busy if response.status_code == 429 or response.status_code >= 500 else ProviderError
+        raise kind(f"Open-Meteo {response.status_code}: {reason or 'no usable answer'}")
     return payload
 
 
@@ -276,6 +301,29 @@ def _cache_key(kind: str, model: Model, latitude: float, longitude: float, hours
     return f"om:{kind}:{model.id}:{latitude:.3f}:{longitude:.3f}:{hours}:{when}", ttl
 
 
+def _fetch_or_previous(key: str, ttl: int, fetch) -> Dict[str, Any]:
+    """The run the metadata names or, when Open-Meteo is too busy to send it,
+    the one before it. Every new run starts with an empty key, so without this
+    a hiccup in that minute cost the model although a forecast from a few
+    hours earlier was still in memory (2026-12-23). It keeps its own ``issued``,
+    so the page names the run it really shows."""
+    # om:<kind>:<model>:<lat>:<lon>:<hours>:<run>
+    series_key = ":".join(key.split(":")[:6])
+
+    def _previous(exc: Exception) -> Optional[Dict[str, Any]]:
+        if not isinstance(exc, (Busy, requests.RequestException)):
+            return None  # an answer, not a hiccup: this model has nothing here
+        before = _last_run.get(series_key)
+        return forecast_cache.peek(before, PREVIOUS_RUN_MAX_AGE) if before else None
+
+    value = forecast_cache.get_or_fetch(key, ttl, fetch, _previous)
+    if forecast_cache.age(key) is not None:
+        _last_run[series_key] = key
+        while len(_last_run) > 512:
+            _last_run.pop(next(iter(_last_run)), None)
+    return value
+
+
 def interpolated(model: Model, times, run: Optional[datetime]) -> frozenset:
     """The hours Open-Meteo filled in between the model's own steps: further
     from the run's start than its output is hourly (``steps`` in the
@@ -375,7 +423,7 @@ def fetch(model: Model, latitude: float, longitude: float, hours: int) -> Dict[s
             },
         }
 
-    return forecast_cache.get_or_fetch(key, ttl, _fetch)
+    return _fetch_or_previous(key, ttl, _fetch)
 
 
 # ---------------------------------------------------------------- ensembles
@@ -469,4 +517,4 @@ def fetch_probability(
             "members": model.members,
         }
 
-    return forecast_cache.get_or_fetch(key, ttl, _fetch)
+    return _fetch_or_previous(key, ttl, _fetch)

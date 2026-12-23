@@ -1779,6 +1779,8 @@ window.EFW_I18N = (function () {
       const query = params.toString();
       history.replaceState(null, '', `${location.pathname}${query ? `?${query}` : ''}`);
     }
+    // For what draws its own words on any page: the notice, the night button.
+    document.dispatchEvent(new CustomEvent('fw:lang'));
   }
 
   function getUnit() {

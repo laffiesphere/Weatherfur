@@ -187,9 +187,9 @@ class DailyEntry(BaseModel):
     humidity_percent: Optional[float] = None
     sunshine_hours: Optional[float] = None
     weather: Weather
-    fsi_max: Optional[float] = None
-    fsi_min: Optional[float] = None
-    fsi_avg: Optional[float] = None
+    fsi_max: Optional[float] = Field(default=None, description="Best score of the hours 07:00 to 22:00 local time (today: those still to come)")
+    fsi_min: Optional[float] = Field(default=None, description="Worst score of the hours 07:00 to 22:00 local time (today: those still to come)")
+    fsi_avg: Optional[float] = Field(default=None, description="Mean score of the hours 07:00 to 22:00 local time (today: those still to come)")
     best_hour: Optional[str] = Field(default=None, examples=["07:00"])
     worst_hour: Optional[str] = Field(default=None, examples=["14:00"])
     best_window: Optional[Window] = Field(

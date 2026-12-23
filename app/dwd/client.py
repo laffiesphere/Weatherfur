@@ -60,7 +60,16 @@ class TTLCache:
         self._refreshing: Dict[str, threading.Lock] = {}
         self._max_entries = max_entries
 
-    def get_or_fetch(self, key: str, ttl: int, fetch: Callable[[], Any]) -> Any:
+    def get_or_fetch(
+        self,
+        key: str,
+        ttl: int,
+        fetch: Callable[[], Any],
+        fallback: Optional[Callable[[Exception], Optional[Any]]] = None,
+    ) -> Any:
+        """``fallback`` is asked when a cold key cannot be fetched, with the
+        error: what it returns is served but not stored, so the next request
+        tries again. None means there is nothing to serve."""
         entry = self._get(key)
         if entry and time.time() - entry[0] < ttl:
             return entry[1]
@@ -87,6 +96,10 @@ class TTLCache:
                         "Refresh of %s failed (%s); serving %ss old data", key, exc, age
                     )
                     return entry[1]
+                stand_in = fallback(exc) if fallback else None
+                if stand_in is not None:
+                    logger.warning("Fetch of %s failed (%s); serving what came before it", key, exc)
+                    return stand_in
                 # A plain LookupError is an answer: the source was reached and
                 # has nothing (a station that sends no reports). Not an outage.
                 level = logging.WARNING if type(exc) is LookupError else logging.ERROR
@@ -97,6 +110,11 @@ class TTLCache:
             return value
         finally:
             refresh.release()
+
+    def peek(self, key: str, max_age: float) -> Optional[Any]:
+        """The value held for ``key`` if it is younger than ``max_age`` seconds."""
+        entry = self._get(key)
+        return entry[1] if entry and time.time() - entry[0] < max_age else None
 
     def age(self, key: str) -> Optional[float]:
         entry = self._get(key)
