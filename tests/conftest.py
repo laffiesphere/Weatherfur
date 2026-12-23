@@ -6,6 +6,7 @@ import pytest
 
 from app import auth, content, discord, furcasters, observing, ratelimit, store
 from app.config import settings
+from app.providers import spread
 
 
 @pytest.fixture(autouse=True)
@@ -28,6 +29,9 @@ def _own_store(tmp_path, monkeypatch):
     monkeypatch.setattr(settings.observing, "noaa", False)
     monkeypatch.setattr(observing, "poi_index", lambda: None)
     observing._failed.clear()
+    # No test asks Open-Meteo for the models' spread (tests/test_spread.py
+    # switches it on, with answers of its own).
+    monkeypatch.setattr(spread, "enabled", lambda: False)
     yield
     store.use(None)
     content.use(None)

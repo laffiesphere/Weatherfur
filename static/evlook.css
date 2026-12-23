@@ -138,10 +138,14 @@
 .lk-col h3 { margin: 0 0 0.3rem; font-weight: var(--plain); }
 /* The day's rain, then its high and low, both at the right end: always two
    lines, so the parts under them start level in every column. */
-.lk-col-hilo { display: grid; grid-template-rows: 1.4rem auto; color: var(--muted); font-size: 1.2rem; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.lk-col-hilo { display: grid; grid-template-rows: 1.4rem auto auto; align-content: start; color: var(--muted); font-size: 1.2rem; line-height: 1.25; font-variant-numeric: tabular-nums; }
 .lk-col-hilo .lk-day-rain { justify-self: end; font-size: 1rem; }
 .lk-col-hilo .lk-day-temps { justify-self: end; white-space: nowrap; }
 .lk-col-hilo b { font-size: 1.5rem; }
+/* Between which temperatures the models lie, under the high and low
+   (2026-12-23): quiet, and only on a day they differ. */
+.lk-day-spread { justify-self: end; font-size: 0.85rem; line-height: 1.25; white-space: nowrap; color: var(--muted); }
+.lk-table tbody .lk-hilo .lk-day-spread { display: block; }
 .lk-slots { display: contents; }
 /* A part: its name; the temperature and the index, the rain at the right
    end; a thunderstorm under the rain; the sky and its words. */
@@ -193,6 +197,7 @@
 .lk-c-day { stroke: var(--text); stroke-opacity: 0.22; }
 .lk-c-day.is-midnight { stroke-dasharray: 3 4; }
 .lk-c-rain { fill: #4a8fd0; opacity: 0.42; }
+.lk-c-band { fill: var(--text-strong); opacity: 0.14; }
 .lk-c-temp { fill: none; stroke: var(--text-strong); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
 .lk-c-hi, .lk-c-lo, .lk-c-score { text-anchor: middle; font-variant-numeric: tabular-nums; }
 .lk-c-hi { fill: var(--text-strong); font-size: 1.2rem; font-weight: var(--bold); }

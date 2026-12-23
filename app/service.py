@@ -533,7 +533,10 @@ def _collect(fetch, label: str, default):
     try:
         return fetch(), None
     except Exception as exc:  # noqa: BLE001
-        logger.error("Source %s unavailable: %s", label, exc)
+        # No station reports here: "now" is the forecast then, which is not an
+        # error. Anything else, and any other source without data, is.
+        quiet = label == "observations" and type(exc) is LookupError
+        logger.log(logging.WARNING if quiet else logging.ERROR, "Source %s unavailable: %s", label, exc)
         return default, f"{label} unavailable"
 
 

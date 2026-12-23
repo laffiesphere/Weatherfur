@@ -141,6 +141,26 @@ counts as certain rain, the cautious reading for a suit, but says so. The
 score is unchanged. A chain with deterministic models and no ensemble gets a
 warning in `sources.warnings`.
 
+## How far the models agree (2026-12-23)
+
+Code: `app/providers/spread.py`; event pages only (`events.page_summary`), not
+widgets, the kiosk or the API. Six weather services' models (DWD, ECMWF, NOAA,
+Met Office, Météo-France, ECCC), temperature only, in **one** request per
+place, kept three hours. A coming day gets `temp_spread` (highs and lows from
+lowest to highest model), its hours `temp_from`/`temp_to`.
+
+- **At the venue's height**, unlike the chain's raw cells: for Innsbruck raw
+  cells lay 10° apart, at one height 4° (measured 2026-12-23).
+- **Far out**, with fewer than four models covering the whole day (from about
+  day 8), the middle 80 % of ECMWF's ensemble widens the range. It is asked
+  only then, at most twice a day per place. Two models without it: no range.
+- The page says "high 5 to 8°" from 2° apart, draws a band on the meteogram,
+  and the summary calls a day's high open from 5° apart. It never says
+  "ensemble". The score does not change.
+- Not where a country's law forbids combining models (`stitch`,
+  app/worldwarn/policy.py), and off with
+  `providers.openmeteo.model_spread: false`.
+
 ## What Open-Meteo does to model output
 
 It serves raw NWP, not MOS. From their documentation and our own checks:
@@ -420,6 +440,10 @@ codes); it has no precipitation amounts, so it never fills elapsed hours of
 the chart (`_fill_elapsed_gaps` stays with DWD's reports). An own station is
 one sensor of `/api/v1/measurements`; its key (`fws_...`, shown once, kept as
 SHA-256) writes only as that sensor, and needs no instance token.
+
+A picked DWD or NOAA station that sends nothing is replaced for "now" by the
+station the site would choose itself (`observing.current`); an own station is
+not. A silent station is logged as a warning, a failed request as an error.
 
 **Furcaster warnings** are a traffic light: `green` (good to know, all clear),
 `yellow` (take care), `red` (act now); the first version's `info`, `caution`

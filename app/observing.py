@@ -642,7 +642,31 @@ RETRY_AFTER = 3600
 
 def current(place: Any) -> Tuple[WeatherPoint, Dict[str, Any]]:
     """The newest reading for a place and the station it is from. LookupError
-    when there is none."""
+    when there is none.
+
+    A DWD or airport station picked for an event that sends nothing gives way
+    to the one the site would choose by itself (2026-12-23: Essendon, picked
+    for a con in Melbourne, is in NOAA's list and never reports, while the
+    airports around it do). It is asked again every hour, so it takes over
+    once it reports. An own station does not: a door sensor that is off is
+    not replaced by an airport."""
+    chosen = tuple(getattr(place, "observed", ()) or ())
+    try:
+        return _current(place)
+    except Exception as exc:
+        if len(chosen) != 2 or chosen[0] not in ("dwd", "noaa"):
+            raise
+        try:
+            point, station = _current(replace(place, observed=()))
+        except Exception:  # noqa: BLE001 - what the picked station said counts
+            raise exc from None
+        if (station["source"], station["id"]) == chosen:
+            raise
+        logger.info("%s: %s %s sends no reports, %s %s stands in", place.name, *chosen, station["source"], station["id"])
+        return point, station
+
+
+def _current(place: Any) -> Tuple[WeatherPoint, Dict[str, Any]]:
     station, found = _resolve(place)
     if station is None:
         raise LookupError(f"no observing station near {place.name}")

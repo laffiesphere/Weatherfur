@@ -38,6 +38,10 @@ window.FW_LOOK = (function () {
       best: 'Best time outside: {day}, {from} to {to}.',
       // The summary (summaryText): the temperatures, the rain, the best time.
       feel: { cold: 'Cold', cool: 'Cool', mild: 'Mild', warm: 'Warm', hot: 'Hot' }, temps: '{feel}, {low} to {high}.',
+      // The models' spread (app/providers/spread.py): under a day's high, and
+      // in the summary where they are far apart.
+      spread: 'high {from} to {to}', spreadTitle: 'The weather models are between {from} and {to} for the high, and between {lowFrom} and {lowTo} for the low',
+      open: 'The high {when} is still open: the models say {from} to {to}.', keyBand: 'The pale band around the line shows how far the weather models differ.',
       rainLikely: 'Rain is likely {when}.', rainMaybe: 'Maybe a shower {when}.', dryRest: 'Otherwise it looks dry.',
       allDry: 'It looks dry.', mostlyDry: 'It looks mostly dry.', and: 'and',
       today: { day: 'today', morning: 'this morning', afternoon: 'this afternoon', evening: 'this evening', night: 'tonight' },
@@ -54,6 +58,8 @@ window.FW_LOOK = (function () {
       highLow: 'Höchstens {high}, mindestens {low}',
       best: 'Beste Zeit draußen: {day}, {from} bis {to}.',
       feel: { cold: 'Kalt', cool: 'Kühl', mild: 'Mild', warm: 'Warm', hot: 'Heiß' }, temps: '{feel}, {low} bis {high}.',
+      spread: 'Höchst {from} bis {to}', spreadTitle: 'Die Wettermodelle liegen beim Höchstwert zwischen {from} und {to}, beim Tiefstwert zwischen {lowFrom} und {lowTo}',
+      open: 'Der Höchstwert {when} ist noch offen: Die Modelle sagen {from} bis {to}.', keyBand: 'Das blasse Band um die Linie zeigt, wie weit die Wettermodelle auseinanderliegen.',
       rainLikely: 'Regen ist {when} wahrscheinlich.', rainMaybe: 'Vielleicht ein Schauer {when}.', dryRest: 'Sonst sieht es trocken aus.',
       allDry: 'Es sieht trocken aus.', mostlyDry: 'Es sieht weitgehend trocken aus.', and: 'und',
       today: { day: 'heute', morning: 'heute Morgen', afternoon: 'heute Nachmittag', evening: 'heute Abend', night: 'heute Nacht' },
@@ -316,6 +322,23 @@ window.FW_LOOK = (function () {
     return found;
   }
 
+  /* ---------- how far the models agree (2026-12-23) ---------- */
+
+  const SPREAD_SHOWN = 2; // degrees C between the models from which a day says so
+  const SPREAD_OPEN = 5; // and from which the summary says the high is open
+
+  /** A day's models: {from, to, lowFrom, lowTo} in words, or null where they
+      agree, where the day has none, or where both ends read the same. */
+  function spreadOf(day, least) {
+    const own = day.temp_spread;
+    if (!own || !own.high || own.high[1] - own.high[0] < least) return null;
+    const [from, to] = own.high.map((t) => EFW_I18N.tempShort(t));
+    if (from === to) return null;
+    const [lowFrom, lowTo] = own.low.map((t) => EFW_I18N.tempShort(t));
+    // One degree sign for the pair: "5 to 8°".
+    return { from: from.replace('°', ''), to, lowFrom: lowFrom.replace('°', ''), lowTo };
+  }
+
   /** The con's forecast in a few plain sentences, from the same days the page
       shows: how warm, where the rain is, the best time to be out. Only the
       parts still to come count. */
@@ -336,6 +359,10 @@ window.FW_LOOK = (function () {
         high: EFW_I18N.tempShort(Math.max.apply(null, highs)),
       }));
     }
+    // The day the models disagree on most, when they really do.
+    const widest = open.filter((item) => spreadOf(item.day, SPREAD_OPEN))
+      .sort((a, b) => (b.day.temp_spread.high[1] - b.day.temp_spread.high[0]) - (a.day.temp_spread.high[1] - a.day.temp_spread.high[0]))[0];
+    if (widest) said.push(W('open', Object.assign({ when: whenWords(widest) }, spreadOf(widest.day, SPREAD_OPEN))));
 
     const likely = rainWhen(open, LIKELY, Infinity);
     const maybe = rainWhen(open, MAYBE, LIKELY);
@@ -457,6 +484,12 @@ window.FW_LOOK = (function () {
     // An empty line where a day has no chance of rain, so the columns stay level.
     if (!rainUnder) facts.append(wet || el('span'));
     facts.append(hilo);
+    const range = spreadOf(item.day, SPREAD_SHOWN);
+    if (range) {
+      const said = el('span', 'lk-day-spread', W('spread', range));
+      said.title = W('spreadTitle', range);
+      facts.append(said);
+    }
     if (wet && rainUnder) facts.append(wet);
     return facts;
   }
@@ -605,7 +638,8 @@ window.FW_LOOK = (function () {
 
     const scroller = el('div', 'lk-chart');
     const foot = el('div', 'lk-foot');
-    foot.append(el('p', 'lk-quiet', W('key')));
+    const banded = days.some((item) => item.hours.some((entry) => isNum(entry.temp_from)));
+    foot.append(el('p', 'lk-quiet', W('key').replace('. ', banded ? `. ${W('keyBand')} ` : '. ')));
     host.append(top, summaryBlock(days), scroller, foot);
     noteFirst(host);
     drawChart(scroller, say, data, days);
@@ -656,8 +690,10 @@ window.FW_LOOK = (function () {
 
     const temps = hours.map((entry) => entry.temperature).filter(isNum);
     if (!temps.length) return;
-    const low = Math.min.apply(null, temps) - 1;
-    const span = Math.max(8, Math.max.apply(null, temps) + 1 - low); // a calm con stays a calm line
+    // The models' band (below) has to fit too.
+    const reach = temps.concat(hours.map((entry) => entry.temp_from), hours.map((entry) => entry.temp_to)).filter(isNum);
+    const low = Math.min.apply(null, reach) - 1;
+    const span = Math.max(8, Math.max.apply(null, reach) + 1 - low); // a calm con stays a calm line
     const y = (t) => plotEnd - 46 - ((t - low) / span) * (plotEnd - 46 - plotTop);
 
     const pic = svg('svg', { width: wide, height: high, viewBox: `0 0 ${wide} ${high}`, role: 'img', 'aria-label': W('chartLabel') });
@@ -714,6 +750,19 @@ window.FW_LOOK = (function () {
         }
       });
     });
+
+    // How far the models are apart: a band round the line, one piece for each
+    // unbroken run of hours that have it.
+    let run = [];
+    const band = () => {
+      if (run.length > 1) {
+        const edge = (list, key) => list.map((i) => `${(x(i) + step / 2).toFixed(1)} ${y(hours[i][key]).toFixed(1)}`).join('L');
+        pic.append(svg('path', { class: 'lk-c-band', d: `M${edge(run, 'temp_to')}L${edge(run.slice().reverse(), 'temp_from')}Z` }));
+      }
+      run = [];
+    };
+    hours.forEach((entry, i) => { if (isNum(entry.temp_from) && isNum(entry.temp_to)) run.push(i); else band(); });
+    band();
 
     // The temperature, its highest and lowest of each day written on it.
     let path = '';
