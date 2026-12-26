@@ -494,7 +494,7 @@ class Settings(_Section):
     hub: HubSettings = Field(default_factory=HubSettings)
     world_warnings: WorldWarningSettings = Field(default_factory=WorldWarningSettings)
     #: The default forecast chain for every event without its own: which
-    #: models, in which order (app/providers/sources.py). Empty: MOSMIX alone.
+    #: models, in which order (app/providers/sources.py). Empty: the best for each region.
     sources: Dict[str, Any] = Field(default_factory=dict)
     #: Per provider family, e.g. {"openmeteo": {"forecast_url": ..., "api_key": ...}}
     #: for a self-hosted or paid Open-Meteo. Empty: the public free API.

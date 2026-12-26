@@ -35,7 +35,7 @@
     mp.radar = cur.radar !== false;
     mp.pollen = cur.pollen !== false;
     mp.contours = cur.contours !== false;
-    mp.first = cur.default_model || mp.models[0] || '';
+    mp.first = cur.default_model || ''; // '': the best for each event
     mp.saved = { models: mp.models.slice(), kinds: Object.assign({}, mp.kinds) };
     $('maps-radar').checked = mp.radar;
     $('maps-pollen').checked = mp.pollen;
@@ -90,7 +90,7 @@
       radar: mp.radar,
       pollen: mp.pollen,
       contours: mp.contours,
-      default_model: mp.models.includes(mp.first) ? mp.first : mp.models[0] || '',
+      default_model: mp.models.includes(mp.first) ? mp.first : '',
     };
   }
 
@@ -161,9 +161,12 @@
     return box;
   }
 
+  $('maps-first-auto').addEventListener('change', () => { mp.first = ''; renderMaps(); });
+
   function renderMaps() {
     const data = mp.data;
     if (!data) return;
+    $('maps-first-auto').checked = !mp.first;
     const host = $('maps-models');
     host.innerHTML = '';
     // Models this site may not use fold away below (2026-12-26).
@@ -180,7 +183,7 @@
       box.addEventListener('change', () => {
         if (box.checked) mp.models.push(row.id);
         else mp.models = mp.models.filter((id) => id !== row.id);
-        if (!mp.models.includes(mp.first)) mp.first = mp.models[0] || '';
+        if (!mp.models.includes(mp.first)) mp.first = '';
         renderMaps();
       });
       head.append(box, el('b', '', row.name));
@@ -202,13 +205,13 @@
       // Pollen models have no weather map to open with.
       if (on && row.allowed && mp.models.length > 1 && (row.kinds || []).includes('temperature')) {
         const first = el('label', 'mt-first');
-        first.title = 'An event right at the edge of this model opens with the next finest one that shows the ground around it.';
+        first.title = 'Where it does not reach an event, or ends right beside it, the best model for the region opens.';
         const radio = el('input');
         radio.type = 'radio';
         radio.name = 'maps-first';
         radio.checked = mp.first === row.id;
         radio.addEventListener('change', () => { mp.first = row.id; renderMaps(); });
-        first.append(radio, document.createTextNode('shown first'));
+        first.append(radio, document.createTextNode('open every event with it'));
         first.addEventListener('click', (event) => event.stopPropagation());
         tile.append(first);
       }
@@ -279,7 +282,7 @@
   $('maps-reset').addEventListener('click', async () => {
     try {
       mapsIn(await api('/maps', { method: 'DELETE' }));
-      say($('maps-message'), 'Back to the usual maps: ICON-D2 clouds, temperature and wind, radar and pollen.', 'ok');
+      say($('maps-message'), 'Back to the usual maps: clouds, temperature and wind, radar and pollen.', 'ok');
     } catch (problem) {
       say($('maps-message'), problem.message, 'error');
     }

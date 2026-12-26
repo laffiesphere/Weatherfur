@@ -684,7 +684,7 @@ def get_maps(event: Optional[str] = SlugParam) -> JSONResponse:
         payload = maps.describe_off("public", bbox, maps.place_for(event))
         payload.update({"low_spec": False, "restricted": law["policy"]})
         return JSONResponse(payload, headers={"Cache-Control": "public, max-age=300"})
-    payload = maps.describe("public", bbox, maps.place_for(event))
+    payload = maps.describe("public", bbox, maps.place_for(event), maps.country_of(event))
     if law.get("policy"):
         # Japan: maps only as raw model output, said so on the map.
         payload["raw_output"] = True

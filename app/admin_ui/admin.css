@@ -771,6 +771,8 @@ details.fold-card[open] > summary { margin-bottom: 0.7rem; }
 .mg-head { grid-column: 1 / -1; margin: 0.6rem 0 0; font-size: 0.9rem; }
 .mg-head:first-child { margin-top: 0; }
 #model-more { margin-top: 0.8rem; }
+.region-list { margin: 0.6rem 0 0; font-size: 0.88rem; }
+.maps-auto { margin: 0 0 0.7rem; }
 #maps-other { margin-top: 0.9rem; }
 #maps-other .maps-models { margin-top: 0.7rem; }
 

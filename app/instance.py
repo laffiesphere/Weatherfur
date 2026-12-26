@@ -12,9 +12,10 @@ A convention that runs Weatherfur chooses, when it sets up its instance:
   with each one's coverage of the area and an estimate of what it costs
   (app/providers/usage.py);
 * **the chain**: which allowed model leads, which follow, which fill gaps and
-  which ensembles give the rain probability. This becomes the default for
-  every event without a chain of its own; ``sources`` in config.json is the
-  fallback below it.
+  which ensembles give the rain probability. "Automatic" (2026-12-26, saved
+  as no ``sources``) gives every event the best chain for its region
+  (app/providers/recommend.py); a chain set by hand is the default for every
+  event without one of its own.
 
 The furcasters may later switch the chain between allowed models from their
 desk, if the admin lets them. Every change is kept in a short history with
@@ -33,7 +34,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Sequence
 
 from app import content, events
-from app.providers import catalogue, usage
+from app.providers import catalogue, recommend, usage
 from app.providers import sources as provider_sources
 from app.providers.catalogue import CatalogueError
 from app.providers.sources import Sources
@@ -97,9 +98,17 @@ def _reload(force: bool = False) -> None:
 
 
 def sources() -> Optional[Sources]:
-    """The instance's chain, or None (then config.json's, then MOSMIX alone)."""
+    """The chain set by hand, or None (then app/providers/chain.py default_sources)."""
     _reload()
     return _cache["sources"]
+
+
+def automatic() -> bool:
+    """Whether the admin chose the best chain per region. Never set up at all
+    is False: then config.json may still name a chain."""
+    _reload()
+    value = _cache["raw"] or {}
+    return "sources" in value and not value["sources"]
 
 
 def is_set_up() -> bool:
@@ -313,6 +322,7 @@ def places_in(area: Any, now: Optional[datetime] = None) -> List[Dict[str, Any]]
                 "name": event.name,
                 "latitude": event.latitude,
                 "longitude": event.longitude,
+                "country": event.country,
                 "inside": inside,
                 "sample": event.sample,
                 "own_chain": bool(event.sources),
@@ -403,7 +413,8 @@ def review(
     # No longer a refusal (2026-11-30): forecasts are asked per place, so a
     # big area costs nothing more on Open-Meteo. The model tile still says so
     # (too_much_of_domain).
-    if not allowed:
+    # The automatic chains bring their own models (_with_automatic).
+    if not allowed and sources_raw:
         problems.append("Allow at least one model.")
     if place and not places[0]["inside"]:
         problems.append(f"{place['name']} lies outside the area{'s' if len(boxes) > 1 else ''}: move an area over it.")
@@ -414,7 +425,7 @@ def review(
             model = catalogue.models().get(model_id)
             if row and model and model.family != "dwd_mosmix" and not model.covers(place["latitude"], place["longitude"])[0]:
                 warnings.append(f"{row['name']} does not reach {place['name']}.")
-    chosen = [m for m in (parsed.models() if parsed else allowed)]
+    chosen = parsed.models() if parsed else automatic_models(places) or list(allowed)
     return {
         "area": list(boxes[0]),
         "areas": [list(box) for box in boxes],
@@ -452,6 +463,15 @@ def history() -> List[Dict[str, Any]]:
     return value if isinstance(value, list) else []
 
 
+def automatic_models(places: Sequence[Dict[str, Any]]) -> List[str]:
+    """Every model the automatic chains of these places use."""
+    out: List[str] = []
+    for place in places:
+        chain = recommend.automatic(place["latitude"], place["longitude"], place.get("country") or "")
+        out += [m for m in chain.models() if m not in out]
+    return out
+
+
 def save(
     area: Any,
     allowed: Sequence[str],
@@ -466,7 +486,7 @@ def save(
     note: str = "",
 ) -> Dict[str, Any]:
     """``venue``, ``hub_listed``, ``pollen`` and ``share_feedback`` left out
-    keep what is saved."""
+    keep what is saved. No ``sources_raw``: the best chain per region."""
     previous = raw()
     allowed = [m for m in dict.fromkeys(allowed) if m in catalogue.models()]
     place = (previous or {}).get("venue") if venue is ... else _venue(venue)
@@ -474,13 +494,16 @@ def save(
     result = review(area, allowed, sources_raw, place)
     if result["problems"]:
         raise InstanceError(" ".join(result["problems"]))
+    if not sources_raw:
+        # What the events use now may also be picked for maps and by furcasters.
+        allowed += [m for m in automatic_models(result["places"]) if m not in allowed]
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     old_hub = (previous or {}).get("hub") or {}
     value = {
         "area": result["area"],
         "areas": result["areas"],
         "allowed": allowed,
-        "sources": provider_sources.parse(sources_raw, "chain").to_dict(),
+        "sources": provider_sources.parse(sources_raw, "chain").to_dict() if sources_raw else None,
         "furcasters_may_switch": bool(furcasters_may_switch),
         "venue": place,
         "hub": {
@@ -498,7 +521,7 @@ def save(
             "at": value["set_at"],
             "by": by,
             "note": note[:200],
-            "chain": _chain_words(value["sources"]),
+            "chain": _chain_words(value["sources"]) if value["sources"] else "automatic, by region",
             "before": previous,
         }
     )
@@ -622,7 +645,7 @@ def health() -> Dict[str, Any]:
     current = raw() or {}
     in_use = list(current.get("allowed") or [])
     chain = sources()
-    chain_models = chain.models() if chain else []
+    chain_models = chain.models() if chain else automatic_models(places_in(areas_of(current))) if automatic() else []
     for model_id in chain_models:
         if model_id not in in_use:
             in_use.append(model_id)

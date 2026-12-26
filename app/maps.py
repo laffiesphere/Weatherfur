@@ -46,7 +46,7 @@ from app.config import settings
 from app.dwd import icon
 from app.dwd.client import TTLCache
 from app.dwd import pollen as dwd_pollen
-from app.providers import cams, catalogue, spatial
+from app.providers import cams, catalogue, recommend, spatial
 from app.providers.catalogue import CatalogueError, Model
 
 logger = logging.getLogger(__name__)
@@ -391,7 +391,9 @@ def widen(bbox: Sequence[float], factor: float) -> Tuple[float, float, float, fl
     return on_globe((lat - half_lat, lon - half_lon, lat + half_lat, lon + half_lon))
 
 #: What the maps showed before there was a choice.
-DEFAULT_MODELS = ("icon_d2",)
+#: One for each kind of region (app/providers/regions.toml); each event opens
+#: with the best that has room around it, and only what is opened is read.
+DEFAULT_MODELS = ("icon_d2", "icon_eu", "ecmwf_ifs")
 
 
 # ---------------------------------------------------------------- the models
@@ -474,7 +476,7 @@ def defaults() -> Dict[str, Any]:
         "radar": True,
         "pollen": bool(settings.pollen.enabled),
         "contours": True,
-        "default_model": DEFAULT_MODELS[0],
+        "default_model": "",  # automatic: _opening_model
     }
 
 
@@ -546,9 +548,10 @@ def save(value: Dict[str, Any], *, by: str = "admin") -> Dict[str, Any]:
         kinds[key] = state
     if any(s != "off" for s in kinds.values()) and not models:
         raise MapsError("Choose at least one model for the maps, or switch every map off.")
-    default_model = value.get("default_model") or (models[0] if models else "")
-    if models and default_model not in models:
-        default_model = models[0]
+    # "": the best for each event (_opening_model).
+    default_model = value.get("default_model") or ""
+    if default_model not in models:
+        default_model = ""
     saved = {
         "models": models,
         "kinds": {**{k: "off" for k in KINDS}, **kinds},
@@ -585,7 +588,7 @@ def visible(level: str) -> Dict[str, Any]:
         "radar": bool(value["radar"]),
         "pollen": bool(value["pollen"]) and bool(settings.pollen.enabled),
         "contours": bool(value["contours"]),
-        "default_model": value.get("default_model") if value.get("default_model") in models else (models[0] if models else ""),
+        "default_model": value.get("default_model") if value.get("default_model") in models else "",
     }
 
 
@@ -1520,7 +1523,9 @@ def time_key(when: datetime) -> str:
 # ---------------------------------------------------------------- the page
 
 
-def describe(level: str, bbox: Sequence[float], place: Optional[Tuple[float, float]] = None) -> Dict[str, Any]:
+def describe(
+    level: str, bbox: Sequence[float], place: Optional[Tuple[float, float]] = None, country: str = "",
+) -> Dict[str, Any]:
     """What the map card needs: the models with their hours and kinds, and a
     key per kind. ``place`` is what the map is about (the con), the middle of
     the box unless given: a model whose domain misses it is left out."""
@@ -1569,7 +1574,7 @@ def describe(level: str, bbox: Sequence[float], place: Optional[Tuple[float, flo
         "catalogue": _catalogue_view(view, lat, lon),
         "all_kinds": [k for k in sorted(KINDS, key=_order) if KINDS[k].group != "pollen" or k in view["kinds"]],
         "kind_groups": {k: KINDS[k].group for k in KINDS},
-        "default_model": _opening_model(view["default_model"], models, lat, lon),
+        "default_model": _opening_model(view["default_model"], models, lat, lon, country),
         "kinds": {
             k: {**_with_box(k, bbox), **({"desk_only": True} if level == "desk" and view["states"].get(k) == "desk" else {})}
             for k in view["kinds"]
@@ -1662,16 +1667,20 @@ def _has_room(model: Model, lat: float, lon: float) -> bool:
     )
 
 
-def _opening_model(wanted: str, offered: Sequence[Dict[str, Any]], lat: float, lon: float) -> str:
-    """The model an event's maps open with: the admin's choice, unless it ends
-    right beside the event or misses it (ICON-D2 stops just east of Sopot,
-    2026-12-26). Then the finest one on offer that has room around it. The
-    picker still lists the admin's choice where it reaches the event."""
+def _opening_model(wanted: str, offered: Sequence[Dict[str, Any]], lat: float, lon: float, country: str = "") -> str:
+    """The model an event's maps open with: the one the admin chose, else the
+    first of the region's chain (app/providers/regions.toml) on offer. One
+    that ends right beside the event is passed over (ICON-D2 stops just east
+    of Sopot, 2026-12-26); it stays in the picker."""
     usable = {e["id"]: get_model(e["id"]) for e in offered if e["kinds"] and e["id"] not in EXTRA_MODELS}
-    if wanted in usable and _has_room(usable[wanted], lat, lon):
-        return wanted
     roomy = [m for m in usable.values() if _has_room(m, lat, lon)]
-    return min(roomy, key=lambda m: m.grid_km or 99).id if roomy else wanted
+    best = [wanted] + [link.model for link in recommend.automatic(lat, lon, country).forecast]
+    for model_id in best:
+        if any(m.id == model_id for m in roomy):
+            return model_id
+    if roomy:
+        return min(roomy, key=lambda m: m.grid_km or 99).id
+    return next(iter(usable), "")
 
 
 def _covers_box(model: Model, bbox: Sequence[float]) -> str:
@@ -1753,6 +1762,13 @@ def place_for(event_slug: Optional[str] = None) -> Tuple[float, float]:
         if place:
             lat, lon = place["latitude"], place["longitude"]
     return lat, lon
+
+
+def country_of(event_slug: Optional[str]) -> str:
+    from app import events  # noqa: PLC0415
+
+    found = events.get(event_slug) if event_slug else None
+    return found.country if found else ""
 
 
 def bbox_for(event_slug: Optional[str] = None) -> Tuple[float, float, float, float]:

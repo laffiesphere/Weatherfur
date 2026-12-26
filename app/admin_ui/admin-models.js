@@ -4,8 +4,8 @@
      - your convention (one of the events) and the hub listing,
      - four short parts since 2026-12-26 (#models-parts): Forecast, Region,
        Models, Pollen and data; the save panel holds for all of them,
-     - the recommended chain, for the site and per event, one press to use
-       (app/providers/recommend.py, "recommended" in /instance),
+     - the site's forecast: automatic, the best chain for each event's region
+       (app/providers/recommend.py, "recommended" in /instance), or one by hand,
      - the areas (boxes on a map) the events are in,
      - the models it may use (tiles, sortable, the domain on hover),
      - the forecast chain: which model the page shows, hour by hour, plus
@@ -246,7 +246,7 @@
   }
 
   function renderChain() {
-    const links = evForm.chain_mode.value === 'default' ? evDefault().forecast : chainState.forecast;
+    const links = evForm.chain_mode.value === 'default' ? evDefault(evc.slug).forecast : chainState.forecast;
     chainBar($('ev-chain-bar'), links, instModel, { reaches: reachOf(evc.slug) });
     renderList($('chain-forecast'), chainState.forecast, 'forecast');
     renderList($('chain-probability'), chainState.probability, 'probability');
@@ -302,6 +302,8 @@
     sel: 0,
     boxes: [],
     allowed: [],
+    // Automatic: the best chain per region; `chain` counts only by hand.
+    auto: true,
     chain: { forecast: [], probability: [], fill: [] },
     mayswitch: false,
     venue: { event: '', name: '', latitude: '', longitude: '', image: '' },
@@ -373,25 +375,25 @@
     return JSON.stringify([parts, rain]);
   }
   const linkId = (item) => (typeof item === 'string' ? item : item.model);
-  const chainIds = (src) => JSON.stringify([src.forecast || [], src.probability || []].map((list) => list.map((l) => [linkId(l), l.until_h || 0])));
 
   /** What an event shows now, saved or not: its own chain or the site's. */
   function evShown(slug) {
     const raw = inst.events.find((item) => item.slug === slug);
-    return (raw && evSources(raw)) || evDefault();
+    return (raw && evSources(raw)) || evDefault(slug);
   }
-  /** Events that need models of their own to show what is recommended there.
-      One that follows the site and is right as soon as the site takes its
-      recommendation is not counted: one button above does that. */
+  /** Events that show something else than is best for their region. */
   function evBetter() {
-    const site = recommended().default;
-    return inst.events.filter((raw) => {
-      const rec = recFor(raw.slug);
-      if (!rec) return false;
-      const want = shownAt(raw.slug, rec);
-      if (want === shownAt(raw.slug, evShown(raw.slug))) return false;
-      return Boolean(evSources(raw)) || !site || want !== shownAt(raw.slug, site);
-    });
+    return inst.events.filter((raw) => recFor(raw.slug) && shownAt(raw.slug, recFor(raw.slug)) !== shownAt(raw.slug, evShown(raw.slug)));
+  }
+
+  /** Every model in the forecast now: the chain by hand, or each event's. */
+  function usedIds() {
+    const chains = inst.auto ? inst.events.map((raw) => evShown(raw.slug)) : [instChainOut()];
+    const ids = [];
+    for (const src of chains) {
+      for (const part of ['forecast', 'probability', 'fill']) ids.push(...(src[part] || []).map(linkId));
+    }
+    return ids.filter((id, i) => ids.indexOf(id) === i);
   }
 
   /** The models of a chain a person took over count as allowed. */
@@ -401,36 +403,48 @@
     }
   }
 
-  function inWords(src) {
-    const { parts, backups } = spans(src.forecast, instModel, null);
-    const list = (names) => names.map((n) => n.replace(/^(DWD|NOAA|ECMWF) /, '')).join(', then ');
-    return `${list(parts.map((p) => p.name))}${backups.length ? `; ${list(backups)} as a backup` : ''}`;
+  /** "ICON-D2, then ICON-EU to 78 h, then IFS HRES" */
+  function inWords(forecast) {
+    return forecast.map((link) => {
+      const m = instModel(linkId(link));
+      return `${m ? m.name.replace(/^(DWD|NOAA|ECMWF|Météo-France|Met Office) /, '') : linkId(link)}${link.until_h ? ` to ${link.until_h} h` : ''}`;
+    }).join(', then ');
   }
 
-  function renderRecommended() {
-    const rec = recommended().default;
-    const box = $('rec-box');
-    box.hidden = !rec;
-    if (rec) {
-      const same = chainIds(rec) === chainIds(instChainOut());
-      box.classList.toggle('is-ok', same);
-      $('rec-title').textContent = same ? '✓ The recommended setup for your events' : 'We recommend another setup for your events';
-      $('rec-why').textContent = `${inWords(rec)}. The finest model that reaches the event leads, the next reaches further.${same ? '' : ' Your present one stays until you save.'}`;
-      $('inst-suggest').hidden = same;
+  /** The site's choice: automatic by region, or one chain by hand. */
+  function renderSiteMode() {
+    for (const radio of document.querySelectorAll('input[name="site_mode"]')) radio.checked = (radio.value === 'auto') === inst.auto;
+    $('site-auto').hidden = !inst.auto;
+    $('site-hand').hidden = inst.auto;
+    const list = $('region-list');
+    if (!list.childNodes.length) {
+      for (const region of recommended().regions || []) list.append(el('dt', null, region.name), el('dd', null, inWords(region.forecast)));
     }
     const better = evBetter();
     $('ev-rec-box').hidden = !better.length;
     if (better.length) {
-      $('ev-rec-title').textContent = better.length === 1 ? 'One event would do better with its own models' : `${better.length} events would do better with their own models`;
+      $('ev-rec-title').textContent = better.length === 1 ? 'One event does not have the best models for its region' : `${better.length} events do not have the best models for their region`;
       $('ev-rec-why').textContent = better.map((raw) => raw.short_name || raw.name).join(', ');
     }
+  }
+
+  for (const radio of document.querySelectorAll('input[name="site_mode"]')) {
+    radio.addEventListener('change', () => {
+      inst.auto = radio.value === 'auto';
+      // By hand starts from the main event's chain, not from nothing.
+      if (!inst.auto && !inst.chain.forecast.length && recommended().default) {
+        instChainIn(recommended().default);
+        allowAll(recommended().default);
+      }
+      instChanged();
+    });
   }
 
   $('ev-rec-use').addEventListener('click', () => {
     for (const raw of evBetter()) {
       const rec = recFor(raw.slug);
       // Where the site's own chain does the same, no chain of its own.
-      const want = shownAt(raw.slug, rec) === shownAt(raw.slug, evDefault()) ? null : clone(rec);
+      const want = shownAt(raw.slug, rec) === shownAt(raw.slug, evDefault(raw.slug)) ? null : clone(rec);
       if (want) allowAll(want);
       if (chainKey(want) === chainKey(raw.sources || null)) delete evc.pending[raw.slug];
       else evc.pending[raw.slug] = want;
@@ -476,7 +490,8 @@
     return {
       areas: inst.areas,
       allowed: inst.allowed,
-      sources: instChainOut(),
+      // None: the best chain per region.
+      sources: inst.auto ? {} : instChainOut(),
       furcasters_may_switch: inst.mayswitch,
       venue: venueOut(),
       hub_listed: inst.hub,
@@ -631,12 +646,7 @@
       inst.sel = Math.min(inst.sel, inst.areas.length - 1);
       inst.allowed = (cur.allowed || []).slice();
       instChainIn(cur.sources || null);
-      // Never set up: the recommendation is filled in, ready to save.
-      const fresh = !inst.chain.forecast.length && data.recommended && data.recommended.default;
-      if (fresh) {
-        instChainIn(fresh);
-        allowAll(fresh);
-      }
+      inst.auto = Boolean(data.automatic);
       inst.mayswitch = Boolean(cur.furcasters_may_switch);
       inst.pollen = cur.pollen || 'auto';
       inst.lowSpecSaved = Boolean(data.switches && data.switches.low_spec);
@@ -685,7 +695,6 @@
         renderEvChains();
       }
       loadInstHealth();
-      if (fresh) reviewSoon();
     } catch (problem) {
       say($('inst-message'), problem.message, 'error');
     }
@@ -1136,7 +1145,7 @@
       size: (a, b) => size(a) - size(b),
       range: (a, b) => (b.horizon_h || 0) - (a.horizon_h || 0),
     };
-    const used = inst.chain.forecast.concat(inst.chain.probability).map((l) => l.model).concat(inst.chain.fill);
+    const used = usedIds();
     const rank = (m) => (used.indexOf(m.id) !== -1 ? 0 : inst.allowed.indexOf(m.id) !== -1 ? 1 : 2);
     if (modelSort === 'use') {
       list.sort((a, b) => rank(a) - rank(b));
@@ -1155,7 +1164,7 @@
         group = rank(m);
         host.append(el('h3', 'mg-head', ['In the forecast now', 'Allowed, not in the forecast', 'Can be added'][group]));
       }
-      host.append(modelRow(m));
+      host.append(modelRow(m, inst.auto && used.indexOf(m.id) !== -1));
     }
     $('model-more').hidden = !far.length;
     $('model-more').textContent = modelsAll ? 'Hide the models that do not reach you' : `Show ${far.length} more that do not reach you`;
@@ -1172,12 +1181,14 @@
     });
   }
 
-  function modelRow(m) {
-    const tile = el('label', `model-tile cover-${m.coverage}${inst.allowed.indexOf(m.id) !== -1 ? ' is-on' : ''}`);
+  /** `held`: the automatic choice uses it, so it cannot be unticked. */
+  function modelRow(m, held) {
+    const tile = el('label', `model-tile cover-${m.coverage}${held || inst.allowed.indexOf(m.id) !== -1 ? ' is-on' : ''}`);
     const box = el('input');
     box.type = 'checkbox';
-    box.checked = inst.allowed.indexOf(m.id) !== -1;
-    box.disabled = m.coverage === 'none' && !box.checked;
+    box.checked = held || inst.allowed.indexOf(m.id) !== -1;
+    box.disabled = held || (m.coverage === 'none' && !box.checked);
+    if (held) box.title = 'In use: the automatic choice for your events';
     box.addEventListener('change', () => {
       if (box.checked) {
         if (inst.allowed.indexOf(m.id) === -1) inst.allowed.push(m.id);
@@ -1312,7 +1323,7 @@
       renderEvChains();
       if (evc.slug) sayEvChain();
     }
-    renderRecommended();
+    renderSiteMode();
     instList($('inst-forecast'), inst.chain.forecast, 'forecast');
     instList($('inst-probability'), inst.chain.probability, 'probability');
     instList($('inst-fill'), inst.chain.fill, 'fill');
@@ -1436,7 +1447,7 @@
       row.append(what);
       // What it shows there: models that do not reach it are left out.
       const bar = el('span', 'chain-bar is-mini');
-      chainBar(bar, (src || evDefault()).forecast || [], instModel, { mini: true, reaches: reachOf(raw.slug) });
+      chainBar(bar, (src || evDefault(raw.slug)).forecast || [], instModel, { mini: true, reaches: reachOf(raw.slug) });
       row.append(bar);
       const state = el('span', 'ecr-tags');
       if (has(evc.pending, raw.slug)) state.append(el('span', 'ecr-dirty', 'not saved'));
@@ -1468,6 +1479,8 @@
     const rec = recFor(slug);
     evc.byHand = Boolean(src) && !(rec && chainKey(rec) === chainKey(src));
     evForm.chain_mode.value = !src ? 'default' : evc.byHand ? 'own' : 'recommended';
+    // The same as "Like the site" while the site is automatic.
+    $('chain-mode-rec').hidden = inst.auto && evForm.chain_mode.value !== 'recommended';
     $('chain-own').hidden = !evc.byHand;
     renderEvChains();
     const loc = raw.location || {};
@@ -1487,9 +1500,9 @@
     sayEvChain();
   }
 
-  /** "Like the site" is the chain above as it stands now, saved or not.
-      MOSMIX alone only before one is set. */
-  function evDefault() {
+  /** "Like the site" is the choice above as it stands now, saved or not. */
+  function evDefault(slug) {
+    if (inst.auto) return recFor(slug) || recommended().default;
     if (inst.chain.forecast.length) return instChainOut();
     return evModels.list ? evModels.list.default : { forecast: ['mosmix'] };
   }
@@ -1498,10 +1511,11 @@
   function sayEvChain() {
     const mode = evForm.chain_mode.value;
     const rec = recFor(evc.slug);
-    const same = rec && shownAt(evc.slug, rec) === shownAt(evc.slug, evDefault());
+    const same = rec && shownAt(evc.slug, rec) === shownAt(evc.slug, evDefault(evc.slug));
     $('ev-chain-say').textContent = mode === 'default'
-      ? same ? 'Follows the site, which is what we recommend here too.' : 'Follows the site. We recommend other models for this place.'
-      : mode === 'recommended' ? 'Made for this place. It stays as it is when the site changes.' : 'Your own order, for this event only.';
+      ? inst.auto ? `The best models for this region: ${(recommended().events[evc.slug] || {}).region || ''}.`
+        : same ? 'Follows the site, which has the best models for this region.' : 'Follows the site. Other models are better for this region.'
+      : mode === 'recommended' ? 'The best models for this region. They stay when the site changes.' : 'Your own order, for this event only.';
   }
 
   function chainTouched() {
@@ -1512,7 +1526,7 @@
     if (chainKey(now) === chainKey(raw.sources || null)) delete evc.pending[raw.slug];
     else evc.pending[raw.slug] = now;
     renderEvChains();
-    renderRecommended();
+    renderSiteMode();
     sayEvChain();
     refreshBar();
   }
@@ -1610,7 +1624,7 @@
     const om = (e) => e.openmeteo || {};
     const iconFiles = () => {
       let sum = 0;
-      for (const id of inst.chain.forecast.concat(inst.chain.probability).map((l) => l.model)) {
+      for (const id of usedIds()) {
         const m = instModel(id);
         if (m && /^dwd_icon/.test(m.family || '') && m.native) sum += m.native.mb_per_day || 0;
       }
@@ -1646,17 +1660,8 @@
     key.append(el('span', 'lv-ok', 'light'), el('span', 'lv-warn', 'noticeable'), el('span', 'lv-bad', 'heavy'),
       info('Calls: up to 2,500, 6,000 or more of the free 10,000 a day. Downloads: up to 200 MB, 1 GB or more a day, about 6 GB, 30 GB or more a month on your line.'));
     host.append(key);
-    $('inst-save').disabled = !parts.length || (instDirty && (Boolean((inst.data.problems || []).length) || !inst.chain.forecast.length));
+    $('inst-save').disabled = !parts.length || (instDirty && (Boolean((inst.data.problems || []).length) || (!inst.auto && !inst.chain.forecast.length)));
   }
-
-  /* The recommendation: a proposal, never a verdict. Saved like any change. */
-  $('inst-suggest').addEventListener('click', () => {
-    const rec = recommended().default;
-    if (!rec) return;
-    instChainIn(rec);
-    allowAll(rec);
-    instChanged();
-  });
 
   $('inst-save').addEventListener('click', async () => {
     const message = $('inst-message');
@@ -1701,7 +1706,7 @@
         inst.dirty = false;
         $('inst-note').value = '';
         $('setup-hello').hidden = true;
-        done.push('Events without a chain of their own use the new one from now on.');
+        done.push(inst.auto ? 'Every event without its own models has the best ones for its region.' : 'Events without a chain of their own use the new one from now on.');
         renderInstance();
         renderHistory();
         loadInstHealth();
@@ -1731,8 +1736,7 @@
       say($('inst-message'), 'Choose your convention first, at the top of this tab.', 'error');
       return;
     }
-    const chainIds = inst.chain.forecast.concat(inst.chain.probability).map((l) => l.model).concat(inst.chain.fill);
-    const ids = inst.allowed.concat(chainIds).filter((id, i, all) => all.indexOf(id) === i);
+    const ids = inst.allowed.concat(usedIds()).filter((id, i, all) => all.indexOf(id) === i);
     if (!ids.length) {
       say($('inst-message'), 'Tick a model first.', 'error');
       return;
