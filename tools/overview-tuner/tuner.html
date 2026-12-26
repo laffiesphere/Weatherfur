@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overview map tuner</title>
+<meta name="claude:search" content="A tuner for the overview weather map: temperature colours, clouds, rain and snow, isobars and 500 hPa lines drawn on a zoomable map, with sliders for opacity, colours, steps and line styles beside it. A person adjusts the sliders, compares with the current look, and copies the result as text.">
+<style>{{STYLE}}</style>
+</head>
+<body>
+<main>
+  <section class="stage">
+    <div class="bar">
+      <select id="sample" aria-label="Weather"></select>
+      <select id="size" aria-label="Map size">
+        <option value="">Map: full width</option>
+        <option value="620">Map: about desk size</option>
+        <option value="360">Map: phone</option>
+      </select>
+      <button type="button" id="compare">Hold: as it is now</button>
+    </div>
+    <div id="frame"><div id="map"></div><div id="legend"></div></div>
+  </section>
+  <aside>
+    <div class="presets">Start from <span id="presets"></span></div>
+    <div id="controls"></div>
+    <div class="result">
+      <b id="count"></b>
+      <textarea id="result" rows="5" spellcheck="false" aria-label="Result"></textarea>
+      <div class="row">
+        <button type="button" id="copy" class="main">Copy result</button>
+        <button type="button" id="load">Load pasted result</button>
+        <button type="button" id="reset">Reset all</button>
+      </div>
+      <p id="said" role="status"></p>
+    </div>
+  </aside>
+</main>
+{{SCRIPTS}}
+</body>
+</html>
