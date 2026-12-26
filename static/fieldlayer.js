@@ -1124,7 +1124,7 @@
       frame = 0;
       // Mid-gesture the picture already painted rides along with the map
       // (follow, zoomAnim); a fresh one comes when the hand lets go (moveend).
-      if (moving) return;
+      if (moving || !map.getPane('mapPane')) return; // or the map is gone: another event
       const { width, height, dpr } = place();
       if (!width || !height) return;
       const project = projector(map);

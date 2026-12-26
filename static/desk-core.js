@@ -34,7 +34,12 @@ window.FW_DESK = (function () {
        'changed'   a warning was posted, changed, ended or deleted
        'pane'      a part came into view on a narrow screen (its name) */
   const listeners = {};
-  function on(name, run) {
+  /* A map popped out into its own window (deskmaps.js) is this same page with
+     ?map=...: only the parts that say so (`solo`) listen there, so the window
+     does not fetch the weather and the posted list as well. */
+  const SOLO = new URLSearchParams(location.search).has('map');
+  function on(name, run, solo) {
+    if (SOLO && !solo) return;
     (listeners[name] = listeners[name] || []).push(run);
   }
   function emit(name, data) {
@@ -305,7 +310,7 @@ window.FW_DESK = (function () {
       try {
         await api('/login', { method: 'POST', body: { password: loginForm.password.value } });
         loginForm.reset();
-        history.replaceState(null, '', '/furcaster');
+        history.replaceState(null, '', SOLO ? location.href : '/furcaster');
         state.session = await api('/session');
         start();
       } catch (problem) {
@@ -321,6 +326,12 @@ window.FW_DESK = (function () {
       }
     });
     $('dk-event').addEventListener('change', eventChanged);
+    // A popped-out map follows the event picked at the desk.
+    if (SOLO) {
+      window.addEventListener('storage', (change) => {
+        if (change.key === EVENT_KEY && state.events.some((e) => e.slug === change.newValue)) setEvent(change.newValue);
+      });
+    }
     $('dk-author-pick').addEventListener('change', () => {
       drawMe();
       if ($('dk-author-pick').value === '') $('dk-author').focus();
@@ -355,6 +366,7 @@ window.FW_DESK = (function () {
   }
 
   async function boot() {
+    document.documentElement.classList.toggle('dk-solo', SOLO);
     wire();
     try {
       state.session = await api('/session');
@@ -372,7 +384,7 @@ window.FW_DESK = (function () {
 
   return {
     $, el, api, say, remember, twice, local, fromLocal, whenTime, clock,
-    state, on, emit, levelInfo, kindLabel, currentEvent, eventName, setEvent, authorName, setAuthor, card,
+    SOLO, state, on, emit, levelInfo, kindLabel, currentEvent, eventName, setEvent, authorName, setAuthor, card,
     rememberName: (name) => remember(NAME_KEY, name),
   };
 })();

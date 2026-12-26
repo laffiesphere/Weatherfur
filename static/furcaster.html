@@ -298,10 +298,13 @@
     <section class="dk-pane dk-maps" id="pane-maps" data-pane="maps" aria-label="Maps">
       <section class="dk-mapcard map-card" id="desk-maps" hidden>
         <!-- What the map shows, from which model: the button says it and
-             opens the choice (deskmaps.js). -->
+             opens the choice. Further maps stand beside it as tabs
+             (deskmaps.js). -->
         <div class="card-head dm-head">
           <h2 class="visually-hidden">Model maps</h2>
-          <button type="button" class="dm-open" id="dm-open" aria-expanded="false" aria-controls="dm-panel"><b id="dm-what"></b><span id="dm-model"></span></button>
+          <div class="dm-tabs" id="dm-tabs" role="group" aria-label="Maps">
+            <button type="button" class="dm-open" id="dm-open" aria-expanded="false" aria-controls="dm-panel"><b id="dm-what"></b><span id="dm-model"></span></button>
+          </div>
           <p class="dm-status" id="dm-status"></p>
         </div>
         <div class="dm-panel" id="dm-panel" hidden><div class="model-tabs" id="dm-pick"></div></div>
