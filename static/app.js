@@ -171,18 +171,20 @@ function renderFurcasterWarnings(list) {
     when the page draws itself again. */
 const openForecasts = new Set();
 function renderForecasts(list, contacts) {
-  FW_ASK.contacts($('furcaster-contacts'), contacts);
+  // Who signed a forecast is asked there: nobody is named twice.
+  const named = new Set([].concat(...list.map((item) => (item.authors || []).map((a) => a.name))));
+  FW_ASK.contacts($('furcaster-contacts'), contacts.filter((c) => !named.has(c.name)));
   const host = $('furcaster-forecasts');
   if (!host) return;
   host.hidden = !list.length;
-  host.replaceChildren(...list.map((item) => FW_FORECAST.card(item, {
+  host.replaceChildren(...FW_FORECAST.cards(list, {
     contacts,
-    isOpen: openForecasts.has(item.id),
-    onToggle: (open) => {
+    isOpen: (item) => openForecasts.has(item.id),
+    onToggle: (item, open) => {
       openForecasts[open ? 'add' : 'delete'](item.id);
       queueFit();
     },
-  })));
+  }));
   queueFit(); // it moves where the one-screen layout starts
 }
 

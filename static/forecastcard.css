@@ -10,13 +10,19 @@
   text-align: left;
 }
 .fcast-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1em 0.8em; font-size: 0.88em; color: var(--muted); }
-.fcast .fcast-who { font-size: 1.1em; }
+.fcast .fcast-who { flex-wrap: wrap; gap: 0 0.5em; font-size: 1.1em; }
+.fcast-by, .fcast-ask { white-space: nowrap; }
 .fcast-by { font-size: 0.9em; color: var(--muted); }
+.fcast-ask { color: var(--link); font-size: 0.9em; font-weight: var(--bold); }
+/* Several by the same people: their names once, then one after the other. */
+.fcast-part { margin-top: 0.6em; }
+.fcast-part + .fcast-part { margin-top: 0.8em; }
+.fcast-part > .fcast-head { margin: 0; }
 .fcast-day { color: var(--text-strong); }
 .fcast-when { margin-left: auto; }
 .fcast .fcast-title { margin: 0.35em 0 0.1em; font-size: 1.1em; font-weight: var(--bold); line-height: 1.25; color: var(--text-strong); overflow-wrap: anywhere; }
 .fcast .fcast-text { margin: 0; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
-.fcast.is-folded .fcast-text { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.is-folded > .fcast-text { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .fcast-more { min-height: 2rem; padding: 0; border: 0; background: none; color: var(--link); font: inherit; font-size: 0.9em; font-weight: var(--bold); cursor: pointer; }
 .fcast-more:hover { text-decoration: underline; }
 .fcast-more[hidden] { display: none; }
