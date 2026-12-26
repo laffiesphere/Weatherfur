@@ -179,6 +179,10 @@ def build(basemap: Dict[str, Any]) -> Dict[str, Any]:
                       _t("QR codes on the info kiosk", "QR-Codes am Info-Kiosk")),
                 _item("Fredoka and Nunito", "https://fonts.google.com", "SIL OFL 1.1",
                       _t("Fonts, served by the site itself", "Schriften, von der Seite selbst ausgeliefert")),
+                _item("Bangers, Bebas Neue, Cinzel Decorative, Orbitron, Pacifico and Press Start 2P", "https://fonts.google.com",
+                      "SIL OFL 1.1", _t("The names on the furcasters' cards", "Die Namen auf den Karten der Furcaster")),
+                _item("Permanent Marker by Font Diner", "https://fonts.google.com/specimen/Permanent+Marker", "Apache 2.0",
+                      _t("The names on the furcasters' cards", "Die Namen auf den Karten der Furcaster")),
             ],
         },
     ]

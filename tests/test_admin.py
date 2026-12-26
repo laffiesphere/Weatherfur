@@ -285,3 +285,56 @@ def test_the_admin_closes_the_furcasters_page_and_ends_warnings(catalogue):
     assert furcasters.public("test-meet") == []
     assert admin.post("/admin/api/password", json={"role": "furcaster", "password": ""}, headers=W).status_code == 200
     assert poster.get("/furcaster/api/warnings").status_code == 401
+
+
+# ---------------------------------------------------------------- one login for both
+
+
+def test_the_admin_login_opens_the_desk_too(catalogue):
+    client = admin_client()
+    assert client.get("/furcaster/api/session").json()["role"] is None
+    assert client.post("/admin/api/desk", headers=W).status_code == 200
+    session = client.get("/furcaster/api/session").json()
+    assert session["role"] == "furcaster" and session["via"] == "admin" and session["events"] is None
+    assert {"cards_all", "card_facts", "advisories", "forecasts", "models"} <= set(session["can"])
+    assert client.get("/furcaster/api/cards").json()["may_add"] is True
+    # Out of the admin is out of both.
+    client.post("/admin/api/logout", headers=W)
+    assert client.get("/furcaster/api/session").json()["role"] is None
+    assert client.post("/admin/api/desk", headers=W).status_code == 401
+
+
+def test_a_desk_login_opens_no_admin(catalogue):
+    auth.set_password("admin", "correct horse battery")
+    auth.set_password("furcaster", "fluffy tail 2027")
+    client = TestClient(app)
+    assert client.post("/furcaster/api/login", json={"password": "fluffy tail 2027"}, headers=W).status_code == 200
+    desk = client.cookies.get("fw_furcaster")
+    assert client.post("/admin/api/desk", headers=W).status_code == 401
+    # Neither a desk session nor one that came from the admin is good as the admin's.
+    made, _lasts = auth.desk_from_admin(auth.issue("admin")[0])
+    for token in (desk, made):
+        assert auth.desk_from_admin(token) is None
+        other = TestClient(app, cookies={"fw_admin": token})
+        assert other.get("/admin/api/furcasters").status_code == 401
+        assert other.post("/admin/api/desk", headers=W).status_code == 401
+
+
+def test_the_desk_from_the_admin_needs_the_admins_own_checks(catalogue):
+    client = admin_client()
+    assert client.post("/admin/api/desk", headers={**W, **CF}).status_code == 404  # not from outside
+    assert client.post("/admin/api/desk").status_code == 403  # not from another site's page
+    assert client.get("/furcaster/api/session").json()["admin_near"] is True
+    assert client.get("/furcaster/api/session", headers=CF).json()["admin_near"] is False
+
+
+def test_the_desk_from_the_admin_ends_with_the_admin_session():
+    auth.set_password("admin", "correct horse battery")
+    now = datetime.now().timestamp()
+    admin, lasts = auth.issue("admin", now=now)
+    desk, left = auth.desk_from_admin(admin, now=now + 600)
+    assert abs(left - (lasts - 600)) <= 1  # not a new stretch of time
+    assert auth.session_role(desk, now=now + lasts - 5) == "furcaster"
+    assert auth.session_role(desk, now=now + lasts + 5) is None
+    auth.set_password("admin", "another horse battery")
+    assert auth.session_role(desk) is None
