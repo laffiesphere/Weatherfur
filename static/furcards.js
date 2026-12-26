@@ -16,6 +16,14 @@ const FW_FURCARD = (() => {
   /** A card's stars are its furcaster's degree in meteorology. */
   const DEGREES = { hobby: 1, bachelor: 2, master: 3 };
 
+  /** The fonts for a name (app/furcards.py FONTS): its label, and how wide a
+      letter is in it (in em), so a long name is set smaller, not cut off. */
+  const FONTS = {
+    '': ['Signika', 0.6], fredoka: ['Fredoka', 0.6], bangers: ['Bangers', 0.5], bebas: ['Bebas Neue', 0.44],
+    marker: ['Marker', 0.7], pacifico: ['Pacifico', 0.56], orbitron: ['Orbitron', 0.88], pixel: ['Pixel', 1.04],
+    cinzel: ['Cinzel', 0.78],
+  };
+
   /** One card. The article is the card's place in the hand: it turns with
       the fan and takes the pointer, but never moves, so a card pulled out
       does not slip away from the pointer and drop back. Its inside
@@ -38,6 +46,9 @@ const FW_FURCARD = (() => {
     } else {
       name = el('b', 'tcg-name', who ? who.name : '? ? ?');
     }
+    const font = who && FONTS[who.font] ? who.font : '';
+    if (font) name.dataset.font = font;
+    name.style.setProperty('--ems', (Math.max(4, name.textContent.length) * FONTS[font][1]).toFixed(2));
     head.append(name, el('span', 'tcg-mark holo-logo'));
     const art = el('div', 'tcg-art');
     if (who && who.image) {
@@ -118,5 +129,5 @@ const FW_FURCARD = (() => {
     });
   }
 
-  return { card: draw, load, foil };
+  return { card: draw, load, foil, FONTS };
 })();

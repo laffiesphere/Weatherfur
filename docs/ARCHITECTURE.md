@@ -393,6 +393,17 @@ and the log (ERROR and CRITICAL, or `DISCORD_LOG_LEVEL=critical`; bundled,
 one line at most once an hour, ten posts an hour at most, secrets hidden).
 Posts go out from one background thread and never mention anybody.
 
+**One login for both (2026-12-26).** Whoever is logged in to the admin gets the
+desk without logging in again: a desk page without a login of its own asks
+`POST /admin/api/desk`, which has the admin's checks in front of it (home network
+or Access, the admin cookie, the site's own header) and sets a desk cookie from
+the admin session. That cookie has the Admin role's rights at the desk, ends when
+the admin session does, and is void once the admin password changes (or, after a
+Discord login, once those are ended). It is never the other way round: a desk
+login opens no admin. Logging out of the admin ends both. Both pages must be on
+the same host, as cookies are per host: on the admin's own address the desk is
+`/furcaster` there.
+
 **Applications (2026-12-22).** `app/applications.py`, the form at
 `/add-event` (the front page's "Yes, add my event" and For organisers lead
 there). An application never publishes anything: it waits in the admin's
