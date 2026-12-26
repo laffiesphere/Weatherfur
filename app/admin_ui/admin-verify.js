@@ -130,11 +130,14 @@
     const formActions = el('div', 'actions');
     formActions.append(save);
     form.append(formActions);
-    what.append(form);
     what.append(el('p', 'message vf-message'));
     what.lastChild.hidden = true;
-    what.append(proofHelp(ev, hub));
-    what.append(logList(ev));
+    // Folded (2026-12-26): ten open forms hid which event needs something.
+    // Open by itself while a domain waits for its proof.
+    const more = el('details', 'fold vf-more');
+    more.open = Boolean(ev.domain) && !ev.verified;
+    more.append(el('summary', null, ev.domain ? `Domain: ${ev.domain}` : 'Set its domain'), form, proofHelp(ev, hub), logList(ev));
+    what.append(more);
 
     const base = `/${encodeURIComponent(ev.key)}/${encodeURIComponent(ev.slug)}`;
     const actions = el('div', 'do');

@@ -31,6 +31,8 @@
 }
 /* The bar runs the full width: the brand sits over the sidebar. */
 body.admin .topbar-inner { max-width: none; }
+/* English only: no room kept for a language button, so the bar ends at the edge. */
+body.admin .topbar .topbar-end:not(:has(.lang-switch))::after { content: none; }
 .admin [hidden] { display: none !important; }
 .admin code { font-family: var(--font-mono); font-size: 0.85em; }
 
@@ -729,10 +731,7 @@ details.fold-card[open] > summary { margin-bottom: 0.7rem; }
 .discord-note { margin: 0.9rem 0 0; font-size: 0.86rem; color: var(--muted); }
 .discord-note a { font-weight: var(--bold); }
 
-/* The forecast chain, explained, and as a bar along the days. */
-.chain-explain { margin: 0.2rem 0 0.8rem; font-size: 0.9rem; color: var(--text); }
-.chain-explain p { margin: 0; }
-.chain-explain b { color: var(--text-strong); }
+/* The forecast chain as a bar along the days. */
 .chain-bar { margin: 0.3rem 0 1rem; }
 .cb-track { display: flex; height: 1.9rem; border-radius: var(--radius-small); overflow: hidden; }
 .cb-seg { display: flex; align-items: center; min-width: 0; padding: 0 0.45rem; color: #fff; font-size: 0.76rem; }
@@ -744,17 +743,36 @@ details.fold-card[open] > summary { margin-bottom: 0.7rem; }
 .cb-tick.is-start { left: 0; transform: none; }
 .cb-tick.is-end { right: 0; left: auto; transform: none; }
 .cb-tick.is-start::before, .cb-tick.is-end::before { display: none; }
-.cb-skip { margin: 0.35rem 0 0; font-size: 0.8rem; color: var(--notice); }
+.cb-skip { margin: 0.35rem 0 0; font-size: 0.82rem; color: var(--muted); }
 
-.suggest-box {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem 1.2rem;
-  margin: 0.8rem 0 1rem; padding: 0.9rem 1rem; border-radius: var(--radius-small);
+/* The recommendation (2026-12-26): what we would take, and one press for it. */
+.rec-box {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem 1.2rem;
+  margin: 0.8rem 0; padding: 0.8rem 1rem; border-radius: var(--radius-small);
   background: color-mix(in srgb, var(--accent) 14%, var(--surface-2));
 }
-.suggest-text { flex: 1 1 20rem; display: grid; gap: 0.2rem; }
-.suggest-text b { color: var(--text-strong); }
-.suggest-text span { color: var(--text); font-size: 0.88rem; line-height: 1.4; }
-.suggest-box .press { flex: none; }
+.rec-box[hidden] { display: none; }
+.rec-box.is-ok { background: color-mix(in srgb, #2a8f4f 14%, var(--surface-2)); }
+.rec-text { flex: 1 1 18rem; display: grid; gap: 0.2rem; }
+.rec-text b { color: var(--text-strong); }
+.rec-text span { color: var(--text); font-size: 0.88rem; line-height: 1.4; }
+.rec-box .press { flex: none; }
+
+/* The four parts of Forecast models. */
+.sub-tabs { margin: 0 0 1rem; }
+.sub-tabs button {
+  padding: 0.45rem 0.95rem; border: 0; border-radius: var(--radius-small); background: none;
+  color: var(--muted); font: inherit; font-size: 0.92rem; cursor: pointer; white-space: nowrap;
+}
+.sub-tabs button:hover { color: var(--text-strong); }
+.sub-tabs button[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); font-weight: var(--bold); }
+.sub-tabs button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.sub-part[hidden] { display: none; }
+.mg-head { grid-column: 1 / -1; margin: 0.6rem 0 0; font-size: 0.9rem; }
+.mg-head:first-child { margin-top: 0; }
+#model-more { margin-top: 0.8rem; }
+#maps-other { margin-top: 0.9rem; }
+#maps-other .maps-models { margin-top: 0.7rem; }
 
 /* The chain: models in order, each a row with its hours and arrows. */
 .chain { list-style: none; margin: 0.4rem 0 0; padding: 0; display: grid; gap: 0.3rem; counter-reset: link; }
@@ -818,11 +836,10 @@ li.drag-ghost::before { content: none; }
 .chain-bar.is-mini { display: block; flex: 0 1 45%; min-width: 8rem; margin: 0; }
 .chain-bar.is-mini .cb-track { height: 1.25rem; border-radius: var(--radius-small); }
 .chain-bar.is-mini .cb-seg { font-size: 0.7rem; padding: 0 0.35rem; }
-.ev-chain-edit { margin-top: 0.9rem; padding-top: 0.9rem; border-top: 1px solid var(--line); }
-.ev-chain-for { margin: 0 0 0.5rem; color: var(--text-strong); }
-.chain-mode { margin-bottom: 0.4rem; }
-.chain-mode span span { display: inline; padding: 0; }
-.chain-mosmix { color: var(--notice); font-weight: var(--bold); }
+.ecr-tags { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.3rem; min-width: 7.5rem; }
+/* The editor sits right under its event. */
+.ev-chain-edit { padding: 0.8rem 0.9rem 0.9rem; margin-bottom: 0.4rem; border-radius: var(--radius-small); background: var(--surface-2); }
+.ev-chain-edit .chain li { background: var(--surface-1); }
 
 /* Data use: three tiles. */
 .use-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.6rem; }
@@ -834,6 +851,7 @@ li.drag-ghost::before { content: none; }
 .use-tile[class*='lv-'] b { color: var(--lv); }
 .problems { margin: 0.6rem 0; padding-left: 1.2rem; font-size: 0.9rem; }
 .problems:empty { display: none; }
+.save-bar .problems { margin: 0; font-size: 0.84rem; }
 .problems .is-bad { color: var(--avoid-text); font-weight: var(--bold); }
 .problems .is-warn { color: var(--notice); }
 
@@ -1054,6 +1072,9 @@ html[data-theme='light'] .admin { --lv-warning: #a86400; --lv-error: #c62f35; --
   .bar-pair s { margin-left: 0; }
   .save-bar-act { flex: 1 1 18rem; flex-direction: row; align-items: end; }
   .save-bar-act .inst-note-label { flex: 1; }
+  /* Nothing to save: one line, not a quarter of a phone (2026-12-26). */
+  .save-bar.is-idle { padding: 0.5rem 0.9rem; }
+  .save-bar.is-idle .bar-levels, .save-bar.is-idle .save-bar-act { display: none; }
 }
 
 /* A phone or a small tablet: the sections as a row that scrolls sideways,
@@ -1082,12 +1103,20 @@ html[data-theme='light'] .admin { --lv-warning: #a86400; --lv-error: #c62f35; --
   .log-line { grid-template-columns: auto auto minmax(0, 1fr); padding: 0.3rem 0.7rem; }
   .log-line .msg, .log-line .exc { grid-column: 1 / -1; }
   .rows .do { justify-content: flex-start; }
-  .chain li { grid-template-columns: 2.2rem minmax(0, 1fr); }
-  .chain .until, .chain .moves { grid-column: 2; }
+  /* Two lines a model on a phone: the name, then "until" beside the arrows. */
+  .chain li { grid-template-columns: 2.2rem minmax(0, 1fr) auto; row-gap: 0.35rem; }
+  .chain li > .name { grid-column: 2 / -1; }
+  .chain .until { grid-column: 2; }
+  .chain .moves { grid-column: 3; }
+  .sub-tabs { display: flex; flex-wrap: nowrap; width: auto; overflow-x: auto; scrollbar-width: none; }
+  .sub-tabs button { flex: 1 0 auto; padding: 0.6rem 0.7rem; }
+  .ecr-tags { min-width: 0; }
   .unit-row { grid-template-columns: minmax(0, 1fr); gap: 0.2rem; }
   .ev-chain-row { flex-wrap: wrap; }
   .chain-bar.is-mini { flex-basis: 100%; order: 5; }
   .save-bar-act .inst-note-label { display: none; }
+  .save-bar.is-idle .bar-use { display: none; }
+  .save-bar.is-idle { width: max-content; }
   .adm .card { padding: 1rem; }
   .ed-bar { top: calc(var(--topbar-h) + 3rem); }
 }
@@ -1139,3 +1168,10 @@ html[data-theme='light'] .admin { --lv-warning: #a86400; --lv-error: #c62f35; --
 .ap-proof-no { color: var(--muted); }
 .ap-decide { display: flex; flex-wrap: wrap; align-items: end; gap: 0.6rem; margin-top: 0.6rem; }
 .ap-decide label { display: grid; gap: 0.25rem; font-size: 0.85rem; color: var(--muted); }
+
+/* Fingers (2026-12-26): the small buttons were 26 px high, some 19. */
+@media (pointer: coarse) {
+  .admin .press.is-small, .admin .pick button, .admin .seg button { min-height: 2.25rem; }
+  .admin .chain .moves button { width: 2.25rem; height: 2.25rem; }
+  .admin .ev-copy { min-height: 1.9rem; padding-inline: 0.7rem; }
+}

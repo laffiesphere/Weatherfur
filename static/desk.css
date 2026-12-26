@@ -18,6 +18,8 @@
 body.desk-page { padding-bottom: 0; }
 /* The desk uses the whole width: the top bar's logo lines up with it. */
 .desk-page .topbar-inner { max-width: 2200px; }
+/* English only: no room kept for a language button. */
+.desk-page .topbar .topbar-end:not(:has(.lang-switch))::after { content: none; }
 .desk-page [hidden] { display: none !important; }
 
 /* ---------- shared bits ---------- */
@@ -425,8 +427,11 @@ details.dk-post-sec[open] > summary::after { transform: rotate(-135deg) translat
 .dk-write > .dk-message { margin-bottom: var(--space-4); }
 
 /* The templates, a section per kind group, Recent last. */
-.dk-tpls { display: grid; gap: var(--space-4); margin-bottom: var(--space-5); }
-.dk-tpl-sec.is-recent { margin-top: var(--space-2); }
+/* The sections side by side, each as wide as its templates (--n, desk-write.js):
+   one under the other left half the desk empty (2026-12-26). */
+.dk-tpls { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-5); margin-bottom: var(--space-5); }
+.dk-tpl-sec { flex: 0 1 calc(var(--n, 1) * 15.5rem); min-width: min(100%, 14.5rem); }
+.dk-tpl-sec.is-recent { flex-basis: 100%; margin-top: var(--space-2); }
 .dk-tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14.5rem), 1fr)); gap: var(--space-2); }
 .dk-tpl {
   display: grid;
@@ -653,3 +658,8 @@ details.dk-post-sec[open] > summary::after { transform: rotate(-135deg) translat
 .dk-foot { padding: 1.5rem 1rem 2rem; text-align: center; font-size: 0.85rem; }
 .dk-foot a { color: var(--muted); }
 .dk-foot[hidden] { display: none; }
+
+/* A phone: one column, every template as wide as the hand reaches. */
+@media (max-width: 599px) {
+  .dk-tpl-sec { flex-basis: 100%; }
+}

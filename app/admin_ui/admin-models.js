@@ -2,6 +2,10 @@
 
    The instance's own setup, /admin/api/instance (app/instance.py):
      - your convention (one of the events) and the hub listing,
+     - four short parts since 2026-12-26 (#models-parts): Forecast, Region,
+       Models, Pollen and data; the save panel holds for all of them,
+     - the recommended chain, for the site and per event, one press to use
+       (app/providers/recommend.py, "recommended" in /instance),
      - the areas (boxes on a map) the events are in,
      - the models it may use (tiles, sortable, the domain on hover),
      - the forecast chain: which model the page shows, hour by hour, plus
@@ -124,7 +128,7 @@
   /* Each event's own chain (2026-11-29): set here, saved with the save
      panel. pending: slug -> sources (null: the default). */
   const evForm = $('sec-models');
-  const evc = { slug: '', want: '', pending: {}, started: {} };
+  const evc = { slug: '', want: '', pending: {}, byHand: false };
   evForm.addEventListener('submit', (event) => event.preventDefault());
 
   // The model catalogue as seen from the event being edited (/models?lat=&lon=):
@@ -133,10 +137,6 @@
 
   function modelInfo(id) {
     return evModels.list ? evModels.list.models.find((m) => m.id === id) : null;
-  }
-  function modelName(id) {
-    const info = modelInfo(id);
-    return info ? info.name : id;
   }
 
   /* ---------- the chain ---------- */
@@ -246,7 +246,8 @@
   }
 
   function renderChain() {
-    chainBar($('ev-chain-bar'), chainState.forecast, (id) => modelInfo(id));
+    const links = evForm.chain_mode.value === 'default' ? evDefault().forecast : chainState.forecast;
+    chainBar($('ev-chain-bar'), links, instModel, { reaches: reachOf(evc.slug) });
     renderList($('chain-forecast'), chainState.forecast, 'forecast');
     renderList($('chain-probability'), chainState.probability, 'probability');
     renderList($('chain-fill'), chainState.fill, 'fill');
@@ -282,12 +283,12 @@
 
   for (const radio of evForm.querySelectorAll('input[name="chain_mode"]')) {
     radio.addEventListener('change', () => {
-      $('chain-own').hidden = evForm.chain_mode.value !== 'own';
-      // Own choice starts from what the default does now, not from nothing.
-      if (evForm.chain_mode.value === 'own' && chainState.forecast.length === 1 && chainState.forecast[0].model === 'mosmix' && !evc.started[evc.slug]) {
-        chainFrom(evDefault());
-        evc.started[evc.slug] = true;
-      }
+      const mode = evForm.chain_mode.value;
+      if (mode === 'recommended') chainFrom(recFor(evc.slug));
+      // By hand starts from what the event shows now, not from nothing.
+      if (mode === 'own' && !evc.byHand) chainFrom(evShown(evc.slug));
+      evc.byHand = mode === 'own';
+      $('chain-own').hidden = mode !== 'own';
       renderChain();
       chainTouched();
     });
@@ -322,6 +323,113 @@
 
   const COVER_WORD = { full: 'covers the area', partial: 'part of the area', none: 'outside' };
 
+
+  /* ---------- the four parts (2026-12-26) ---------- */
+
+  function showPart(name) {
+    for (const part of document.querySelectorAll('#tab-models .sub-part')) part.hidden = part.dataset.part !== name;
+    for (const button of document.querySelectorAll('#models-parts [data-part-go]')) {
+      const on = button.dataset.partGo === name;
+      button.setAttribute('aria-selected', String(on));
+      button.tabIndex = on ? 0 : -1;
+    }
+    if (!inst.data) return;
+    // Drawn while hidden, both had no width to go by.
+    if (name === 'region' && inst.map) {
+      inst.map.invalidateSize();
+      fitAreas();
+    }
+    if (name === 'forecast') renderChainParts();
+  }
+  $('models-parts').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-part-go]');
+    if (button) showPart(button.dataset.partGo);
+  });
+  $('models-parts').addEventListener('keydown', (event) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+    if (!step) return;
+    const all = Array.from(document.querySelectorAll('#models-parts [data-part-go]'));
+    const next = all[(all.indexOf(document.activeElement) + step + all.length) % all.length];
+    next.focus();
+    showPart(next.dataset.partGo);
+  });
+
+  /* ---------- the recommended chains ---------- */
+
+  const recommended = () => (inst.data && inst.data.recommended) || { default: null, events: {} };
+  const recFor = (slug) => (recommended().events[slug] || {}).sources || null;
+  /** The models that reach an event; null when not known (then all count). */
+  const reachOf = (slug) => (recommended().events[slug] || {}).reaches || null;
+
+  /* Two chains that show an event the same: models that do not reach it and
+     backups that never get an hour within its 14 days make no difference. */
+  const SHOWN_H = 336;
+  function shownAt(slug, sources) {
+    const reaches = reachOf(slug);
+    const there = (id) => !reaches || reaches.indexOf(id) !== -1;
+    const parts = spans((sources && sources.forecast) || [], instModel, reaches).parts
+      .filter((p) => p.from < SHOWN_H).map((p) => [p.id, p.from, Math.min(p.to, SHOWN_H)]);
+    const rain = ((sources && sources.probability) || []).map(linkId).filter(there);
+    return JSON.stringify([parts, rain]);
+  }
+  const linkId = (item) => (typeof item === 'string' ? item : item.model);
+  const chainIds = (src) => JSON.stringify([src.forecast || [], src.probability || []].map((list) => list.map((l) => [linkId(l), l.until_h || 0])));
+
+  /** What an event shows now, saved or not: its own chain or the site's. */
+  function evShown(slug) {
+    const raw = inst.events.find((item) => item.slug === slug);
+    return (raw && evSources(raw)) || evDefault();
+  }
+  /** Events whose recommendation shows something else than they do now. */
+  function evBetter() {
+    return inst.events.filter((raw) => recFor(raw.slug) && shownAt(raw.slug, recFor(raw.slug)) !== shownAt(raw.slug, evShown(raw.slug)));
+  }
+
+  /** The models of a chain a person took over count as allowed. */
+  function allowAll(src) {
+    for (const part of ['forecast', 'probability', 'fill']) {
+      for (const id of (src[part] || []).map(linkId)) if (inst.allowed.indexOf(id) === -1) { inst.allowed.push(id); inst.dirty = true; }
+    }
+  }
+
+  function inWords(src) {
+    const { parts, backups } = spans(src.forecast, instModel, null);
+    const list = (names) => names.map((n) => n.replace(/^(DWD|NOAA|ECMWF) /, '')).join(', then ');
+    return `${list(parts.map((p) => p.name))}${backups.length ? `; ${list(backups)} as a backup` : ''}`;
+  }
+
+  function renderRecommended() {
+    const rec = recommended().default;
+    const box = $('rec-box');
+    box.hidden = !rec;
+    if (rec) {
+      const same = chainIds(rec) === chainIds(instChainOut());
+      box.classList.toggle('is-ok', same);
+      $('rec-title').textContent = same ? '✓ The recommended setup for your events' : 'We recommend another setup for your events';
+      $('rec-why').textContent = `${inWords(rec)}. The finest model that reaches the event leads, the next reaches further.${same ? '' : ' Your present one stays until you save.'}`;
+      $('inst-suggest').hidden = same;
+    }
+    const better = evBetter();
+    $('ev-rec-box').hidden = !better.length;
+    if (better.length) {
+      $('ev-rec-title').textContent = better.length === 1 ? 'One event would do better with its own models' : `${better.length} events would do better with their own models`;
+      $('ev-rec-why').textContent = better.map((raw) => raw.short_name || raw.name).join(', ');
+    }
+  }
+
+  $('ev-rec-use').addEventListener('click', () => {
+    for (const raw of evBetter()) {
+      const rec = recFor(raw.slug);
+      // Where the site's own chain does the same, no chain of its own.
+      const want = shownAt(raw.slug, rec) === shownAt(raw.slug, evDefault()) ? null : clone(rec);
+      if (want) allowAll(want);
+      if (chainKey(want) === chainKey(raw.sources || null)) delete evc.pending[raw.slug];
+      else evc.pending[raw.slug] = want;
+    }
+    if (evc.slug) openEvChain(evc.slug);
+    instChanged();
+    refreshBar();
+  });
 
   function instModel(id) {
     const list = (inst.data && inst.data.models) || [];
@@ -442,7 +550,7 @@
     drawPin();
   }
 
-  /* "How it looks" beside Area and models: the convention's own card. */
+  /* "How it looks" beside Forecast models: the convention's own card. */
   function renderInstLook() {
     const host = $('inst-preview');
     host.innerHTML = '';
@@ -492,7 +600,7 @@
   function addConFirst() {
     A.show('events');
     A.events.open(null);
-    say($('editor-message'), 'Add your convention first: the area and the models start around its place. Then come back to Area and models.', 'warn');
+    say($('editor-message'), 'Add your convention first: the area and the models start around its place. Then come back to Forecast models.', 'warn');
   }
 
   async function loadInstance() {
@@ -502,7 +610,6 @@
       inst.events = (both[1].events || []).filter((raw) => raw.location);
       inst.checked = both[1].checked || {};
       evc.pending = {};
-      evc.started = {};
       if (!inst.events.length) {
         addConFirst();
         return;
@@ -515,6 +622,12 @@
       inst.sel = Math.min(inst.sel, inst.areas.length - 1);
       inst.allowed = (cur.allowed || []).slice();
       instChainIn(cur.sources || null);
+      // Never set up: the recommendation is filled in, ready to save.
+      const fresh = !inst.chain.forecast.length && data.recommended && data.recommended.default;
+      if (fresh) {
+        instChainIn(fresh);
+        allowAll(fresh);
+      }
       inst.mayswitch = Boolean(cur.furcasters_may_switch);
       inst.pollen = cur.pollen || 'auto';
       inst.lowSpecSaved = Boolean(data.switches && data.switches.low_spec);
@@ -555,13 +668,15 @@
       const want = evc.want || evc.slug;
       evc.want = '';
       if (want && inst.events.some((raw) => raw.slug === want)) {
+        showPart('forecast');
         openEvChain(want);
         setTimeout(() => $('sec-models').scrollIntoView({ block: 'start', behavior: 'smooth' }), 80);
       } else {
         evc.slug = '';
-        $('ev-chain-edit').hidden = true;
+        renderEvChains();
       }
       loadInstHealth();
+      if (fresh) reviewSoon();
     } catch (problem) {
       say($('inst-message'), problem.message, 'error');
     }
@@ -999,7 +1114,8 @@
   }
 
   /* Models, by who runs them, or sorted (2026-11-29). */
-  let modelSort = 'origin';
+  let modelSort = 'use';
+  let modelsAll = false; // also the ones that reach none of the areas
   function renderModelGrid() {
     const host = $('model-groups');
     host.innerHTML = '';
@@ -1010,15 +1126,34 @@
       size: (a, b) => size(a) - size(b),
       range: (a, b) => (b.horizon_h || 0) - (a.horizon_h || 0),
     };
-    if (sorters[modelSort]) {
+    const used = inst.chain.forecast.concat(inst.chain.probability).map((l) => l.model).concat(inst.chain.fill);
+    const rank = (m) => (used.indexOf(m.id) !== -1 ? 0 : inst.allowed.indexOf(m.id) !== -1 ? 1 : 2);
+    if (modelSort === 'use') {
+      list.sort((a, b) => rank(a) - rank(b));
+    } else if (sorters[modelSort]) {
       list.sort((a, b) => sorters[modelSort](a, b) || a.name.localeCompare(b.name));
     } else {
       const origins = [];
       for (const m of list) if (origins.indexOf(m.origin) === -1) origins.push(m.origin);
       list.sort((a, b) => origins.indexOf(a.origin) - origins.indexOf(b.origin));
     }
-    for (const m of list) host.append(modelRow(m));
+    const far = list.filter((m) => m.coverage === 'none' && inst.allowed.indexOf(m.id) === -1);
+    let group = -1;
+    for (const m of list) {
+      if (!modelsAll && far.indexOf(m) !== -1) continue;
+      if (modelSort === 'use' && rank(m) !== group) {
+        group = rank(m);
+        host.append(el('h3', 'mg-head', ['In the forecast now', 'Allowed, not in the forecast', 'Can be added'][group]));
+      }
+      host.append(modelRow(m));
+    }
+    $('model-more').hidden = !far.length;
+    $('model-more').textContent = modelsAll ? 'Hide the models that do not reach you' : `Show ${far.length} more that do not reach you`;
   }
+  $('model-more').addEventListener('click', () => {
+    modelsAll = !modelsAll;
+    renderModelGrid();
+  });
   for (const button of document.querySelectorAll('.model-sort button')) {
     button.addEventListener('click', () => {
       modelSort = button.dataset.sort;
@@ -1085,62 +1220,89 @@
 
   /* ---------- the chain ---------- */
 
-  /* The chain as a bar along the hours (2026-11-29): who covers which days. */
-  const BAR_COLORS = ['#2f6fd8', '#2a8f4f', '#c77d0a', '#9a5bd8', '#c93a3f', '#11868f'];
-  function chainBar(host, items, infoOf, options) {
-    const mini = Boolean(options && options.mini);
-    if (!host) return;
-    host.innerHTML = '';
+  /* The chain as a bar along the hours (2026-11-29): who covers which days.
+     A model keeps its colour from bar to bar (2026-12-26). */
+  const BAR_COLORS = { fine: '#2f6fd8', middle: '#2a8f4f', ecmwf_ifs: '#b86f06', mosmix: '#8a4fc4', other: '#11868f' };
+  function barColor(m, id) {
+    if (BAR_COLORS[id]) return BAR_COLORS[id];
+    if (m && m.bbox) return (m.grid_km || 99) < 4 && id !== 'rrfs' ? BAR_COLORS.fine : BAR_COLORS.middle;
+    return BAR_COLORS.other;
+  }
+
+  /** Which model has which hours, as app/providers/chain.py chooses: the
+      first that reaches the place and has the hour. The rest are backups. */
+  function spans(items, infoOf, reaches) {
     let from = 0;
     const parts = [];
-    const skipped = [];
+    const backups = [];
+    const absent = [];
     for (const item of items) {
-      const id = typeof item === 'string' ? item : item.model;
+      const id = linkId(item);
       const m = infoOf(id);
+      const name = m ? m.name : id;
+      if (reaches && reaches.indexOf(id) === -1) {
+        absent.push(name);
+        continue;
+      }
       const horizon = (m && m.horizon_h) || 0;
       const to = item.until_h ? Math.min(item.until_h, horizon || item.until_h) : horizon;
       if (to > from) {
-        parts.push({ name: m ? m.name : id, from, to });
+        parts.push({ id, name, from, to, color: barColor(m, id) });
         from = to;
       } else {
-        skipped.push(m ? m.name : id);
+        backups.push(name);
       }
     }
+    return { parts, backups, absent, end: from };
+  }
+
+  function chainBar(host, items, infoOf, options) {
+    if (!host) return;
+    const mini = Boolean(options && options.mini);
+    const { parts, backups, absent, end } = spans(items, infoOf, options && options.reaches);
+    host.innerHTML = '';
     host.hidden = !parts.length;
     if (!parts.length) return;
-    const end = from;
     const track = el(mini ? 'span' : 'div', 'cb-track');
-    parts.forEach((part, i) => {
+    const days = (h) => (h / 24).toFixed(h % 24 ? 1 : 0);
+    for (const part of parts) {
       const seg = el('span', 'cb-seg');
       seg.style.flexGrow = String(part.to - part.from);
-      seg.style.background = BAR_COLORS[i % BAR_COLORS.length];
-      seg.title = `${part.name}: hours ${part.from} to ${part.to} (${(part.from / 24).toFixed(part.from % 24 ? 1 : 0)} to ${(part.to / 24).toFixed(part.to % 24 ? 1 : 0)} days)`;
+      seg.style.background = part.color;
+      seg.title = `${part.name}: day ${days(part.from)} to ${days(part.to)}`;
       seg.append(el('b', null, part.name.replace(/^(DWD|NOAA|ECMWF|Météo-France|Met Office) /, '')));
       track.append(seg);
-    });
+    }
     host.append(track);
     if (mini) return;
     const axis = el('div', 'cb-axis');
     axis.append(el('span', 'cb-tick is-start', 'now'));
+    // Only the ticks there is room for: on a phone they ran into one another.
+    const width = host.clientWidth || 600;
+    let last = 0;
     for (const day of [1, 2, 3, 5, 7, 10, 14]) {
-      if (day * 24 >= end * 0.97) continue;
+      const at = (day * 24 * width) / end;
+      if (at - last < 52 || width - at < 74) continue;
+      last = at;
       const tick = el('span', 'cb-tick', `day ${day}`);
       tick.style.left = `${(day * 24 * 100) / end}%`;
       axis.append(tick);
     }
     axis.append(el('span', 'cb-tick is-end', `${Math.round(end / 24)} days`));
     host.append(axis);
-    if (skipped.length) {
-      host.append(el('p', 'cb-skip', `${skipped.join(', ')} never ${skipped.length === 1 ? 'gets' : 'get'} a turn: the models above already reach further. Move ${skipped.length === 1 ? 'it' : 'them'} up, or give the one above an "until".`));
-    }
+    const notes = [];
+    if (backups.length) notes.push(`${backups.join(' and ')} ${backups.length === 1 ? 'stands' : 'stand'} in when the ones above do not answer.`);
+    if (absent.length) notes.push(`${absent.join(', ')} ${absent.length === 1 ? 'does' : 'do'} not reach this place.`);
+    if (notes.length) host.append(el('p', 'cb-skip', notes.join(' ')));
   }
 
   function renderChainParts() {
     chainBar($('inst-chain-bar'), inst.chain.forecast, instModel);
-    if (inst.events && !$('sec-models').hidden) {
+    if (inst.events) {
       renderEvChains();
-      if (evc.slug) showEvDefault(inst.events.find((item) => item.slug === evc.slug));
+      if (evc.slug) sayEvChain();
     }
+    renderRecommended();
     instList($('inst-forecast'), inst.chain.forecast, 'forecast');
     instList($('inst-probability'), inst.chain.probability, 'probability');
     instList($('inst-fill'), inst.chain.fill, 'fill');
@@ -1231,7 +1393,8 @@
   function chainKey(src) {
     if (!src) return 'null';
     const link = (item) => (typeof item === 'string' ? [item, 0] : [item.model, item.until_h || 0]);
-    const rest = Object.keys(src).filter((k) => ['forecast', 'probability', 'fill'].indexOf(k) === -1).sort().map((k) => [k, src[k]]);
+    const plain = { replace_own_probability: false, rain_threshold_mm: 0.1 }; // the server writes these out
+    const rest = Object.keys(src).filter((k) => ['forecast', 'probability', 'fill'].indexOf(k) === -1 && src[k] !== plain[k]).sort().map((k) => [k, src[k]]);
     return JSON.stringify([(src.forecast || []).map(link), (src.probability || []).map(link),
       (src.fill || []).map((item) => (typeof item === 'string' ? item : item.model)), rest]);
   }
@@ -1243,43 +1406,46 @@
     return String(loc.country || '').toUpperCase() === 'DE' || Boolean(raw.dwd && raw.dwd.warncells && raw.dwd.warncells.length);
   }
 
-  /* Chains per event only when switched on (2026-11-29). It stays on while
-     any event has a chain of its own: switching off would not undo those. */
-  function showPerEvent() {
-    const own = inst.events.filter((raw) => evSources(raw)).length;
-    const box = $('per-event');
-    if (own) box.checked = true;
-    box.disabled = own > 0;
-    $('per-event-note').textContent = own
-      ? `${own === 1 ? 'One event has' : `${own} events have`} a chain of its own: set ${own === 1 ? 'it' : 'them'} back to Default to switch this off.`
-      : 'For events far apart, in different countries for example. Off: every event uses the chain above.';
-    $('sec-models').hidden = !box.checked;
-  }
-  $('per-event').addEventListener('change', showPerEvent);
-
   function renderEvChains() {
     const host = $('ev-chains');
+    const editor = $('ev-chain-edit');
+    const focused = editor.contains(document.activeElement) ? document.activeElement : null;
+    $('sec-models').append(editor); // out of the list while it is rebuilt
     host.innerHTML = '';
-    showPerEvent();
+    const better = evBetter();
     for (const raw of inst.events) {
       const src = evSources(raw);
       const loc = raw.location || {};
-      const row = el('button', `ev-chain-row${raw.slug === evc.slug ? ' is-on' : ''}${has(evc.pending, raw.slug) ? ' is-dirty' : ''}`);
+      const open = raw.slug === evc.slug;
+      const row = el('button', `ev-chain-row${open ? ' is-on' : ''}${has(evc.pending, raw.slug) ? ' is-dirty' : ''}`);
       row.type = 'button';
+      row.setAttribute('aria-expanded', String(open));
       const what = el('span', 'ecr-name');
       what.append(el('b', null, raw.name || raw.slug),
         el('small', null, `${[loc.city, loc.country].filter(Boolean).join(', ')}${raw.sample ? ' (sample)' : ''}`));
       row.append(what);
-      // The chain it gets, as a small bar: differences show at a glance.
+      // What it shows there: models that do not reach it are left out.
       const bar = el('span', 'chain-bar is-mini');
-      const links = src ? (src.forecast || []) : (inst.chain.forecast.length ? inst.chain.forecast : [{ model: 'mosmix' }]);
-      chainBar(bar, links, instModel, { mini: true });
+      chainBar(bar, (src || evDefault()).forecast || [], instModel, { mini: true, reaches: reachOf(raw.slug) });
       row.append(bar);
-      if (has(evc.pending, raw.slug)) row.append(el('span', 'ecr-dirty', 'not saved'));
-      row.append(tag(src ? 'Own choice' : 'Default', src ? 'is-open' : 'is-quiet'));
-      row.addEventListener('click', () => openEvChain(raw.slug));
+      const state = el('span', 'ecr-tags');
+      if (has(evc.pending, raw.slug)) state.append(el('span', 'ecr-dirty', 'not saved'));
+      if (better.indexOf(raw) !== -1) state.append(tag('Better one', 'is-sample'));
+      state.append(tag(src ? 'Its own' : 'Like the site', src ? 'is-open' : 'is-quiet'));
+      row.append(state);
+      row.addEventListener('click', () => {
+        if (open) {
+          evc.slug = '';
+          renderEvChains();
+        } else {
+          openEvChain(raw.slug);
+        }
+      });
       host.append(row);
+      if (open) host.append(editor);
     }
+    editor.hidden = !evc.slug;
+    if (focused) focused.focus({ preventScroll: true });
     if (!inst.events.length) host.append(el('p', 'note', 'No events yet.'));
   }
 
@@ -1289,10 +1455,10 @@
     evc.slug = slug;
     const src = evSources(raw);
     chainFrom(src);
-    evForm.chain_mode.value = src ? 'own' : 'default';
-    $('chain-own').hidden = !src;
-    $('ev-chain-edit').hidden = false;
-    $('ev-chain-name').textContent = raw.name || slug;
+    const rec = recFor(slug);
+    evc.byHand = Boolean(src) && !(rec && chainKey(rec) === chainKey(src));
+    evForm.chain_mode.value = !src ? 'default' : evc.byHand ? 'own' : 'recommended';
+    $('chain-own').hidden = !evc.byHand;
     renderEvChains();
     const loc = raw.location || {};
     const key = `${Number(loc.latitude).toFixed(3)},${Number(loc.longitude).toFixed(3)}`;
@@ -1302,44 +1468,46 @@
         evModels.list = data;
         evModels.at = key;
       } catch (problem) {
-        $('default-chain').textContent = problem.message;
+        $('ev-chain-say').textContent = problem.message;
         return;
       }
     }
     if (evc.slug !== slug) return;
-    showEvDefault(raw);
     renderChain();
+    sayEvChain();
   }
 
-  /* "Default" is this instance's chain above, as it stands now (saved or
-     not): the same the rows show. MOSMIX alone only before one is set. */
+  /** "Like the site" is the chain above as it stands now, saved or not.
+      MOSMIX alone only before one is set. */
   function evDefault() {
     if (inst.chain.forecast.length) return instChainOut();
     return evModels.list ? evModels.list.default : { forecast: ['mosmix'] };
   }
-  function showEvDefault(raw) {
-    const chosen = evDefault();
-    const ids = (chosen.forecast || []).map((link) => (typeof link === 'string' ? link : link.model));
-    const mosmixOnly = ids.length === 1 && ids[0] === 'mosmix';
-    const nameOf = (id) => { const m = instModel(id); return m ? m.name : modelName(id); };
-    $('default-chain').textContent = mosmixOnly ? 'DWD MOSMIX alone' : ids.map(nameOf).join(', then ');
-    // MOSMIX is DWD's, for Germany: say so for a place abroad.
-    const mosmix = $('chain-mosmix');
-    mosmix.hidden = !(mosmixOnly && raw && !evGerman(raw));
-    mosmix.textContent = "MOSMIX is DWD's forecast for Germany. For a place abroad, set up the chain above and save it, or give this event its own choice.";
+
+  /** One line under the choice: what it means here. */
+  function sayEvChain() {
+    const mode = evForm.chain_mode.value;
+    const rec = recFor(evc.slug);
+    const same = rec && shownAt(evc.slug, rec) === shownAt(evc.slug, evDefault());
+    $('ev-chain-say').textContent = mode === 'default'
+      ? same ? 'Follows the site, which is what we recommend here too.' : 'Follows the site. We recommend other models for this place.'
+      : mode === 'recommended' ? 'Made for this place. It stays as it is when the site changes.' : 'Your own order, for this event only.';
   }
 
   function chainTouched() {
     const raw = inst.events.find((item) => item.slug === evc.slug);
     if (!raw) return;
-    const now = evForm.chain_mode.value === 'own' ? chainTo() : null;
+    const now = evForm.chain_mode.value === 'default' ? null : chainTo();
+    if (now) allowAll(now);
     if (chainKey(now) === chainKey(raw.sources || null)) delete evc.pending[raw.slug];
     else evc.pending[raw.slug] = now;
     renderEvChains();
+    renderRecommended();
+    sayEvChain();
     refreshBar();
   }
 
-  /* Leaving Area and models or Maps without saving: start afresh next time. */
+  /* Leaving Forecast models or Maps without saving: start afresh next time. */
   function dropModelsWork() {
     inst.dirty = false;
     inst.data = null;
@@ -1394,12 +1562,15 @@
     const problems = $('inst-problems');
     problems.innerHTML = '';
     for (const p of data.problems || []) problems.append(el('li', 'is-bad', p));
-    for (const w of data.warnings || []) problems.append(el('li', 'is-warn', w));
+    // The tiles under Models say themselves what they do not reach.
+    const warnings = $('chain-warnings');
+    warnings.innerHTML = '';
+    for (const w of data.warnings || []) if (!/does not reach/.test(w)) warnings.append(el('li', 'is-warn', w));
     refreshBar();
   }
 
 
-  /* Changes on Area and models a person made (not "never set up"). */
+  /* Changes on Forecast models a person made (not "never set up"). */
   function modelsUnsaved() {
     return (Boolean(inst.data) && (Boolean(inst.dirty) || A.maps.dirty() || inst.lowSpec !== inst.lowSpecSaved)) || Object.keys(evc.pending).length > 0;
   }
@@ -1410,7 +1581,7 @@
     const instDirty = Boolean(inst.dirty) || !inst.data.set_up;
     const mapDirty = A.maps.dirty();
     const parts = [];
-    if (instDirty) parts.push(inst.data.set_up ? 'area and models' : 'area and models (not set up yet)');
+    if (instDirty) parts.push(inst.data.set_up ? 'region and models' : 'region and models (not set up yet)');
     const chains = Object.keys(evc.pending).length;
     if (chains) parts.push(`${chains} event chain${chains === 1 ? '' : 's'}`);
     if (mapDirty) parts.push('maps');
@@ -1418,6 +1589,7 @@
     if (lowDirty) parts.push(inst.lowSpec ? 'low spec mode on' : 'low spec mode off');
     const state = $('bar-state');
     state.textContent = parts.length ? 'Not saved yet' : 'All saved';
+    $('models-bar').classList.toggle('is-idle', !parts.length);
     $('bar-what').textContent = parts.length ? parts.join(', ').replace(/^./, (c) => c.toUpperCase()) : '';
     $('models-bar').classList.toggle('is-dirty', parts.length > 0);
 
@@ -1467,35 +1639,12 @@
     $('inst-save').disabled = !parts.length || (instDirty && (Boolean((inst.data.problems || []).length) || !inst.chain.forecast.length));
   }
 
-  /* A first chain for the area: a suggestion, never a verdict. */
+  /* The recommendation: a proposal, never a verdict. Saved like any change. */
   $('inst-suggest').addEventListener('click', () => {
-    if (!inst.data) return;
-    const usable = inst.data.models.filter((m) => m.coverage === 'full' && !m.too_much_of_domain);
-    const byGrid = (a, b) => (a.grid_km || 99) - (b.grid_km || 99);
-    // Visibility does not count: most models lack it, and a fill supplies it.
-    const det = usable.filter((m) => !m.ensemble && m.family !== 'dwd_mosmix' && (m.missing || []).filter((v) => v !== 'visibility').length <= 1);
-    // Among regional models of about the same grid, the one the area lies
-    // deepest inside: a domain's edge is relaxed towards its driving model.
-    // Several areas (2026-11-30): the shallowest of them counts.
-    const depth = (m) => {
-      const b = m.bbox;
-      return Math.min(...inst.areas.map((a) => Math.min((a[0] - b[0]) / (b[2] - b[0]), (b[2] - a[2]) / (b[2] - b[0]), (a[1] - b[1]) / (b[3] - b[1]), (b[3] - a[3]) / (b[3] - b[1]))));
-    };
-    const gridClass = (m) => ((m.grid_km || 99) <= 3.5 ? 0 : m.grid_km);
-    const regional = det.filter((m) => m.bbox).sort((x, y) => gridClass(x) - gridClass(y) || depth(y) - depth(x));
-    const lead = regional[0];
-    const longer = lead ? regional.filter((m) => m.horizon_h > lead.horizon_h).sort(byGrid)[0] : null;
-    const global = det.filter((m) => m.id === 'ecmwf_ifs')[0] || det.filter((m) => !m.bbox).sort(byGrid)[0];
-    const forecast = [lead, longer, global].filter(Boolean).filter((m, i, all) => all.indexOf(m) === i);
-    const ens = usable.filter((m) => m.ensemble && (m.members || 0) >= 10);
-    const regionalEns = ens.filter((m) => m.bbox).sort(byGrid)[0];
-    const globalEns = ens.filter((m) => m.id === 'ecmwf_ens')[0] || ens.filter((m) => !m.bbox).sort(byGrid)[0];
-    const probability = [regionalEns, globalEns].filter(Boolean);
-    const fill = global && forecast.some((m) => m !== global && (m.missing || []).some((v) => v !== 'visibility')) ? [global] : [];
-    inst.chain.forecast = forecast.map((m) => ({ model: m.id }));
-    inst.chain.probability = probability.map((m) => ({ model: m.id }));
-    inst.chain.fill = fill.map((m) => m.id);
-    for (const m of forecast.concat(probability, fill)) if (inst.allowed.indexOf(m.id) === -1) inst.allowed.push(m.id);
+    const rec = recommended().default;
+    if (!rec) return;
+    instChainIn(rec);
+    allowAll(rec);
     instChanged();
   });
 
@@ -1652,7 +1801,7 @@
     }
   }
 
-  const UNSAVED = 'Area, models, event chains or maps have changes that are not saved yet.';
+  const UNSAVED = 'The region, models, event chains or maps have changes that are not saved yet.';
 
   A.section('models', {
     shares: 'forecast',

@@ -255,7 +255,12 @@ window.FW_ADMIN = (function () {
     for (const button of document.querySelectorAll('#tabs [data-tab]')) {
       const on = button.dataset.tab === name;
       button.classList.toggle('active', on);
-      if (on) button.setAttribute('aria-current', 'page');
+      if (on) {
+        button.setAttribute('aria-current', 'page');
+        // On a phone the sections are a row that slides: bring this one in.
+        const row = button.parentElement;
+        if (row.scrollWidth > row.clientWidth) row.scrollLeft = button.offsetLeft - (row.clientWidth - button.offsetWidth) / 2;
+      }
       else button.removeAttribute('aria-current');
     }
     for (const node of document.querySelectorAll('.adm-sec')) node.hidden = node.id !== `tab-${name}`;
