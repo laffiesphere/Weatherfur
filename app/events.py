@@ -290,7 +290,7 @@ class Event:
             if station is not None:
                 station_id = station.id
                 station_name = station_name or station.name.title()
-            elif self.chain().uses_mosmix:
+            elif all(link.model == "mosmix" for link in self.chain().forecast):
                 raise LookupError(
                     f"No DWD forecast station within {stations.MAX_DISTANCE_KM:.0f} km of {self.slug}"
                 )

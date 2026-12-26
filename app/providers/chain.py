@@ -10,10 +10,12 @@ one model.
 The rules, in order, for every hour from local midnight to the horizon:
 
 1. **Choose.** The first model in ``forecast`` that covers the place, has the
-   hour, and whose ``until_h`` has not run out -- with real output for it. An
-   hour a model has only because Open-Meteo interpolated between its 3- or
-   6-hourly steps (``interpolated``, from the catalogue's ``steps``) counts
-   only if no model in the chain has a real one, and is marked as such.
+   hour, and whose ``until_h`` has not run out. The order is the admin's word:
+   a later model never takes an hour an earlier one has. Hours a model has
+   only because Open-Meteo interpolated between its 3- or 6-hourly steps
+   (``interpolated``, from the catalogue's ``steps``) are marked as such.
+   (Until 2026-12-26 a later model with a real hour there went first, so a
+   chain jumped ICON-EU, ECMWF, GFS and back to ECMWF within days 4 to 6.)
 2. **Fill.** Variables the chosen model lacks come from the ``fill`` models,
    in order. A fill never replaces a value.
 3. **Probability.** If the hour has no rain probability of its own (or
@@ -358,7 +360,6 @@ def forecast(place: Any, hours: int, sources: Optional[Sources] = None) -> Dict[
     interpolated_hours = set()
     at = floor
     while at <= end:
-        stand_in = None
         for link in sources.forecast:
             if link.until_h is not None and at > now + timedelta(hours=link.until_h):
                 continue
@@ -366,14 +367,10 @@ def forecast(place: Any, hours: int, sources: Optional[Sources] = None) -> Dict[
             point = result["by_hour"].get(at) if result else None
             if point is None or point.temperature is None:
                 continue
-            if _real(result, at):
-                chosen.append((at, link.model, point))
-                break
-            stand_in = stand_in or (at, link.model, point)
-        else:
-            if stand_in is not None:
-                chosen.append(stand_in)
+            chosen.append((at, link.model, point))
+            if not _real(result, at):
                 interpolated_hours.add(at)
+            break
         at += HOUR
 
     if not chosen:
@@ -410,7 +407,6 @@ def forecast(place: Any, hours: int, sources: Optional[Sources] = None) -> Dict[
         if point.precipitation_prob is not None and not sources.replace_own_probability:
             own_probability.add(model_id)
         else:
-            stand_in = None
             for link in probability_links:
                 if link.until_h is not None and at > now + timedelta(hours=link.until_h):
                     continue
@@ -418,22 +414,14 @@ def forecast(place: Any, hours: int, sources: Optional[Sources] = None) -> Dict[
                 value = result["probability"].get(at) if result else None
                 if value is None:
                     continue
+                updates["precipitation_prob"] = value
                 # The chance of a thunderstorm comes with the rain, from the
                 # same members (openmeteo.parse_thunder).
                 thunder = (result.get("thunder") or {}).get(at)
-                if _real(result, at):
-                    updates["precipitation_prob"] = value
-                    if thunder is not None:
-                        updates["thunder_prob"] = thunder
-                    probability_from.append((at, link.model, False))
-                    break
-                stand_in = stand_in or (link.model, value, thunder)
-            else:
-                if stand_in is not None:
-                    updates["precipitation_prob"] = stand_in[1]
-                    if stand_in[2] is not None:
-                        updates["thunder_prob"] = stand_in[2]
-                    probability_from.append((at, stand_in[0], True))
+                if thunder is not None:
+                    updates["thunder_prob"] = thunder
+                probability_from.append((at, link.model, not _real(result, at)))
+                break
 
         # Cached points are shared between requests: never change them in place.
         points.append(replace(point, **updates) if updates else point)
