@@ -9,6 +9,9 @@
    beside the form on a wide screen, behind the Maps tab on a narrow one.
    Since 2026-12-26 the choice of parameter and model opens from a button
    over the map, which names both; the map has the room.
+   Several maps can be open as tabs, each with its own parameter, model, hour
+   and view, and any of them can be popped out into a window of its own
+   (2026-12-26). There is one Leaflet map: a tab is what it should show.
    Natural Earth under the field (europe.js), no tile server. English only,
    like the rest of the desk. ES2018. */
 (function () {
@@ -50,6 +53,16 @@
   let speed = 1; // playing at 1× or 2×
   let frameAt = 0; // when playing last moved on (performance.now)
 
+  /* The tabs. The one on show lives in the variables above and is put back
+     into its place here (keep) before another takes over (take). */
+  const MOST_TABS = 4;
+  const TABS_KEY = 'fw.desk.maps';
+  const asked = new URLSearchParams(location.search);
+  const SOLO = Boolean(window.FW_DESK && FW_DESK.SOLO); // this window is one popped-out map
+  let tabs = [{}];
+  let tab = 0;
+  let tabsDrawn = '';
+
   // Settled 2026-11-28: drawn by the page, borders on top.
   const drawsField = () => Boolean(window.FW_FIELD);
   const groundOn = () => true;
@@ -60,6 +73,143 @@
     } catch (e) {
       return '';
     }
+  }
+
+  /** The tabs of last time: which maps, not which hour. */
+  function restoreTabs() {
+    if (SOLO) {
+      tabs = [{ kind: asked.get('map') || '', model: asked.get('model') || '', own: asked.get('model') || '', at: asked.get('at') || '' }];
+    } else {
+      try {
+        const saved = JSON.parse(localStorage.getItem(TABS_KEY) || 'null');
+        if (saved && Array.isArray(saved.tabs) && saved.tabs.length) {
+          tabs = saved.tabs.slice(0, MOST_TABS).map((t) => ({ kind: String(t.kind || ''), model: String(t.model || ''), own: String(t.model || '') }));
+          tab = Math.max(0, Math.min(tabs.length - 1, Number(saved.tab) || 0));
+        }
+      } catch (e) { /* private mode, or not ours */ }
+    }
+    take(tabs[tab]);
+  }
+
+  function saveTabs() {
+    if (SOLO) {
+      // A reload of the window shows the same map again.
+      const m = current();
+      const query = new URLSearchParams({ map: kind, model, at: (m && m.times[step]) || '' });
+      history.replaceState(null, '', `/furcaster?${query}`);
+      return;
+    }
+    const now = tabs.map((t, i) => (i === tab ? { kind, model } : { kind: t.kind, model: t.model }));
+    try {
+      localStorage.setItem(TABS_KEY, JSON.stringify({ tab, tabs: now }));
+    } catch (e) { /* private mode */ }
+  }
+
+  /** What is on show, as a tab. */
+  function keep() {
+    const m = current();
+    return { kind, model, own, lines, at: (m && m.times[step]) || '', view: map ? [map.getCenter(), map.getZoom()] : null };
+  }
+
+  function take(t) {
+    kind = t.kind || '';
+    model = t.model || '';
+    own = t.own || '';
+    if (t.lines !== undefined) lines = t.lines;
+  }
+
+  /** Kind, model and hour of the tab on show, as far as this event has them. */
+  function fit(at) {
+    own = own || remembered();
+    const kinds = FW_MAPPICK.kindsOf(offered(), info.order);
+    if (kinds.indexOf(kind) < 0) kind = kinds[0];
+    if (!model) model = own || info.default_model;
+    fitModel();
+    step = Math.max(0, at ? ((current() || {}).times || []).indexOf(at) : 0);
+  }
+
+  /** Another tab on the map; the one before is already kept. */
+  function showTab(index) {
+    play(false);
+    openPicker(false);
+    tab = index;
+    const t = tabs[tab];
+    take(t);
+    fit(t.at);
+    picker();
+    draw();
+    if (map && t.view) map.setView(t.view[0], t.view[1], { animate: false });
+  }
+
+  /** A copy of the map on show, with the choice open: what should it be? */
+  function addTab() {
+    tabs[tab] = keep();
+    tabs.push(Object.assign({}, tabs[tab]));
+    showTab(tabs.length - 1);
+    openPicker(true);
+  }
+
+  function closeTab(index) {
+    tabs[tab] = keep();
+    tabs.splice(index, 1);
+    showTab(index < tab || tab === tabs.length ? tab - 1 : tab);
+  }
+
+  /** The map on show in a window of its own, for a second screen. */
+  function popOut() {
+    const m = current();
+    const query = new URLSearchParams({ map: kind, model, at: (m && m.times[step]) || '' });
+    const opened = window.open(`/furcaster?${query}`, '_blank', 'popup,width=1100,height=800');
+    if (!opened) {
+      $('dm-status').classList.add('is-error');
+      $('dm-status').textContent = 'The browser blocked the window: allow pop-ups for this page.';
+    }
+  }
+
+  /** The tabs in a row: the one on show is the button that opens the choice. */
+  function drawTabs() {
+    const words = (t) => {
+      const m = ((info && info.models) || []).find((x) => x.id === t.model);
+      return [NAMES[t.kind] || t.kind, m ? FW_MAPPICK.shortName(m) : ''];
+    };
+    const key = JSON.stringify([tab, tabs.map((t, i) => (i === tab ? '' : words(t)))]);
+    if (SOLO || key === tabsDrawn) return;
+    tabsDrawn = key;
+    const button = (cls, text, title, run) => {
+      const node = document.createElement('button');
+      node.type = 'button';
+      node.className = cls;
+      node.textContent = text;
+      node.title = title;
+      node.setAttribute('aria-label', title);
+      node.addEventListener('click', run);
+      return node;
+    };
+    const row = tabs.map((t, i) => {
+      const box = document.createElement('span');
+      box.className = `dm-tab${i === tab ? ' is-on' : ''}`;
+      if (i === tab) {
+        box.append($('dm-open'));
+      } else {
+        const [what, from] = words(t);
+        const other = button('dm-other', '', `Show ${what}${from ? `, ${from}` : ''}`, () => {
+          tabs[tab] = keep();
+          showTab(i);
+          $('dm-open').focus();
+        });
+        const name = document.createElement('b');
+        name.textContent = what;
+        const source = document.createElement('span');
+        source.textContent = from;
+        other.append(name, source);
+        box.append(other);
+      }
+      // Only the one on show can be closed: the others keep to their names.
+      if (i === tab && tabs.length > 1) box.append(button('dm-x', '\u00d7', `Close map ${i + 1}`, () => closeTab(i)));
+      return box;
+    });
+    if (tabs.length < MOST_TABS) row.push(button('dm-add', '+', 'Another map', addTab));
+    $('dm-tabs').replaceChildren(...row);
   }
 
   function offered() {
@@ -106,12 +256,10 @@
     }
     none(false);
     lines = info.contours !== false && lines;
-    own = own || remembered();
-    const kinds = FW_MAPPICK.kindsOf(offered(), info.order);
-    if (kinds.indexOf(kind) < 0) kind = kinds[0];
-    if (!model) model = own || info.default_model;
-    fitModel();
-    step = 0;
+    // A popped-out map starts at the hour it had at the desk.
+    fit(SOLO && !map ? tabs[0].at : '');
+    // Another event is another place: the other tabs start afresh there too.
+    tabs = tabs.map((t) => ({ kind: t.kind, model: t.model, own: t.own, lines: t.lines }));
     if (map) {
       map.remove();
       map = null;
@@ -230,9 +378,27 @@
         leave: () => 'Leave full screen',
         home: () => fence.home(),
       });
+      if (!SOLO) popOutButton();
     }
     const b = box();
     fence = FW_MAPFENCE.keep(map, info.place || { latitude: (b.min_lat + b.max_lat) / 2, longitude: (b.min_lon + b.max_lon) / 2 });
+  }
+
+  /** Under the full-screen button. Not on a phone, which has no windows. */
+  function popOutButton() {
+    const Control = L.Control.extend({
+      onAdd() {
+        const button = L.DomUtil.create('button', 'fw-full-btn dm-popout');
+        button.type = 'button';
+        button.title = 'Open in its own window';
+        button.setAttribute('aria-label', button.title);
+        button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5H5v14h14v-5M14 4h6v6M20 4l-9 9"/></svg>';
+        L.DomEvent.disableClickPropagation(button);
+        L.DomEvent.on(button, 'click', popOut);
+        return button;
+      },
+    });
+    map.addControl(new Control({ position: 'topright' }));
   }
 
   function fieldUrl(at) {
@@ -383,6 +549,14 @@
     $('dm-status').textContent = run
       ? `${String(run.getUTCHours()).padStart(2, '0')}Z ${runFmt.format(run)} run${at ? `, T+${Math.round((at.getTime() - run.getTime()) / 3600000)}` : ''}`
       : '';
+    if (SOLO) {
+      const about = FW_DESK.currentEvent();
+      const name = [$('dm-what').textContent, m ? FW_MAPPICK.shortName(m) : ''].filter(Boolean).join(', ');
+      document.title = about ? `${name}: ${about.name}` : name;
+      if (about) $('dm-status').textContent = [about.name, $('dm-status').textContent].filter(Boolean).join(', ');
+    }
+    drawTabs();
+    saveTabs();
     $('dm-lines').checked = lines;
     $('dm-lines').closest('label').hidden = !(info.kinds[kind] || {}).contours;
     legend();
@@ -551,6 +725,8 @@
   function boot() {
     if (!$('desk-maps') || !window.FW_MAPPICK || !window.L || !window.FW_DESK) return;
     addControls();
+    restoreTabs();
+    if (SOLO) FW_DESK.show('maps');
     $('dm-hour').addEventListener('input', () => {
       play(false);
       // Only to an hour that has loaded: the nearest one to where it was put.
@@ -581,8 +757,8 @@
     FW_DESK.on('event', () => {
       play(false);
       load();
-    });
-    FW_DESK.on('pane', shown);
+    }, true);
+    FW_DESK.on('pane', shown, true);
   }
 
   boot();

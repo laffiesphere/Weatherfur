@@ -647,6 +647,40 @@ details.dk-post-sec[open] > summary::after { transform: rotate(-135deg) translat
 .dm-open:hover, .dm-open[aria-expanded='true'] { background: var(--surface-3); }
 .dm-open:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
+/* Several maps: tabs in the same row, the one on show opens the choice. */
+.dm-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; min-width: 0; }
+.dm-tab { display: inline-flex; align-items: center; border-radius: var(--corner); }
+.dm-tab.is-on { background: var(--surface-2); }
+.dm-other { display: inline-flex; align-items: baseline; gap: 0.5rem; min-height: var(--dk-touch); padding: 0.4rem 0.7rem; border: 0; border-radius: var(--corner); background: none; color: var(--muted); font: inherit; font-size: 0.88rem; line-height: 1.9; cursor: pointer; }
+.dm-other span { font-size: 0.82rem; }
+.dm-other:hover { background: var(--surface-2); color: var(--text-strong); }
+.dm-x, .dm-add { display: inline-grid; place-items: center; min-width: 2rem; min-height: var(--dk-touch); padding: 0; border: 0; border-radius: var(--corner); background: none; color: var(--muted); font: inherit; font-size: 1.15rem; line-height: 1; cursor: pointer; }
+.dm-add { min-width: var(--dk-touch); font-size: 1.4rem; }
+.dm-x:hover, .dm-add:hover { background: var(--surface-3); color: var(--text-strong); }
+:is(.dm-other, .dm-x, .dm-add):focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.dm-popout { display: grid; place-items: center; padding: 0; }
+.dm-popout svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.dk-mapcard.is-full .dm-popout { display: none; }
+/* One row beside the map's block: many tabs shorten each other's names. */
+@media (min-width: 960px) {
+  .dk-mapcard .dm-head { flex-wrap: nowrap; }
+  .dm-tabs { flex: 1 1 auto; flex-wrap: nowrap; }
+  .dm-tab { flex: 0 1 auto; min-width: 0; }
+  .dm-tab.is-on, .dm-add, .dm-head .dm-status:not(.is-error) { flex: none; }
+  .dm-other { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dm-other span { margin-left: 0.4rem; }
+}
+@media (max-width: 959.98px), (hover: none) { .dm-popout { display: none; } }
+
+/* A map popped out: this page with nothing but the map. */
+.dk-solo .desk-page.is-in > :is(.topbar, footer),
+.dk-solo .dk-left, .dk-solo .dk-write, .dk-solo .dk-tabs, .dk-solo .dk-models { display: none !important; }
+.dk-solo .desk-page.is-in { height: 100svh; padding: 0; }
+.dk-solo .dk { max-width: none; height: 100%; padding: 0; }
+.dk-solo .dk-panes { display: block; height: 100%; }
+.dk-solo .dk-maps { height: 100%; overflow-y: auto; border-radius: 0; }
+.dk-solo .dk .dk-mapcard:not(.is-full) #dm-map { flex: 1 1 auto; height: auto; }
+
 /* The choice, over the map: models on top, the parameters in columns. */
 .dm-panel { position: absolute; z-index: 1200; top: calc(var(--dk-touch) + 0.4rem); left: 0; box-sizing: border-box; width: min(100%, 44rem); max-height: calc(100% - var(--dk-touch) - 1rem); overflow-y: auto; scrollbar-width: thin; padding: var(--space-3); border-radius: var(--radius-small); background: var(--surface-2); box-shadow: 0 14px 36px rgb(0 0 0 / 45%); }
 .dk-mapcard.is-full .dm-panel { top: calc(var(--dk-touch) + 1rem); left: 0.6rem; max-height: calc(100% - var(--dk-touch) - 2rem); }
