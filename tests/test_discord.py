@@ -147,6 +147,18 @@ def test_the_admin_role_and_only_from_home(catalogue, on, member):
     assert outside.get("/auth/discord/start?role=admin", headers=CF, follow_redirects=False).status_code == 404
 
 
+def test_the_admin_role_brings_its_name_to_the_desk(catalogue, on, member):
+    member["roles"] = ["444"]
+    client = TestClient(app)
+    assert login(client, "admin").status_code == 200
+    assert client.post("/admin/api/desk", headers={"X-FW-Request": "1"}).status_code == 200
+    session = client.get("/furcaster/api/session").json()
+    assert session["via"] == "discord" and session["name"] == "Nightpaw" and "cards_all" in session["can"]
+    assert client.get("/furcaster/api/cards").json()["discord"] is True  # known by id: a card of their own
+    auth.end_discord_sessions()
+    assert client.get("/furcaster/api/session").json()["role"] is None
+
+
 def test_a_discord_session_is_short_and_can_be_ended(catalogue, on, member):
     token, lasts = auth.issue("furcaster", who={"name": "Nightpaw", "id": "9001"})
     assert lasts == auth.DISCORD_HOURS * 3600

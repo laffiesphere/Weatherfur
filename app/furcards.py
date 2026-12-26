@@ -40,11 +40,14 @@ from app import auth, config, content, images, permissions, ratelimit
 
 logger = logging.getLogger(__name__)
 
-WORDS = ("about", "specialty", "region", "species", "links", "image", "icon")
+WORDS = ("about", "specialty", "region", "species", "links", "image", "icon", "font")
 FACTS = ("name", "number", "degree", "lead", "shown", "owner")
 #: What the public file has; never the owner's Discord id.
 PUBLIC = ("name", "slug", "lead", "image", "fallback", "icon", "specialty", "region", "species", "number", "degree",
-          "about", "links")
+          "about", "links", "font")
+#: What a name can be set in; "" is the site's own font. The files and their
+#: looks are in static/furcards.css and static/furcards.js.
+FONTS = ("", "fredoka", "bangers", "bebas", "marker", "pacifico", "orbitron", "pixel", "cinzel")
 DEGREES = ("hobby", "bachelor", "master")
 PICTURES = {"card": "furcard", "face": "furface"}
 MAX_UPLOAD = 12 * 1024 * 1024
@@ -133,6 +136,7 @@ class CardIn(BaseModel):
     icon: Optional[str] = Field(default=None, max_length=100)
     name: Optional[str] = Field(default=None, min_length=1, max_length=40)
     number: Optional[int] = Field(default=None, ge=1, le=999)
+    font: Optional[str] = None
     degree: Optional[str] = None
     lead: Optional[bool] = None
     shown: Optional[bool] = None
@@ -142,6 +146,13 @@ class CardIn(BaseModel):
     @classmethod
     def _one_line(cls, value: Optional[str]) -> Optional[str]:
         return " ".join(value.split()) if value is not None else None
+
+    @field_validator("font")
+    @classmethod
+    def _a_font(cls, value: Optional[str]) -> Optional[str]:
+        if value is not None and value not in FONTS:
+            raise ValueError(f"one of {', '.join(FONTS[1:])}")
+        return value
 
     @field_validator("degree")
     @classmethod
