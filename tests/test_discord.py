@@ -39,7 +39,7 @@ def on(monkeypatch):
 def member(monkeypatch):
     """Who Discord says is logging in; change ``member["roles"]``."""
     who: Dict[str, Any] = {"nick": "Nightpaw", "user": {"id": "9001", "username": "nightpaw"}, "roles": ["333"]}
-    monkeypatch.setattr(discord, "_exchange", lambda code, uri: "token" if code == "good" else (_ for _ in ()).throw(LookupError("Discord refused the login (400).")))
+    monkeypatch.setattr(discord, "_exchange", lambda code, uri: "token" if code == "good" else (_ for _ in ()).throw(discord.LoginRefused("Discord refused the login (400).")))
     # Other servers: who["elsewhere"] = {guild_id: member}.
     monkeypatch.setattr(discord, "_member", lambda token, guild: (who if who.get("in", True) else None)
                         if guild == "222" else who.get("elsewhere", {}).get(guild))
@@ -381,3 +381,20 @@ def test_the_admin_section_never_shows_a_webhook_key(catalogue, on, monkeypatch)
     assert "abcdefghijklmnop" not in text and "webhooks/123456789012345678/abcd" in text
     assert "s3cret" not in client.get("/admin/api/discord").text
     assert client.get("/admin/api/discord", headers=CF).status_code == 404  # not through the tunnel
+
+
+def test_a_webhook_is_only_ever_asked_at_discord(monkeypatch):
+    asked = []
+
+    class Answer:
+        status_code = 200
+
+        def json(self):
+            return {"id": "1", "name": "Whale", "guild_id": "222"}
+
+    monkeypatch.setattr(discord.requests, "get", lambda url, **k: asked.append(url) or Answer())
+    monkeypatch.setattr(discord, "_names", {})
+    assert discord.webhook_info("http://192.168.7.9/api/webhooks/1/x")["state"] == "unknown"
+    assert asked == []
+    assert discord.webhook_info(CON_HOOK)["name"] == "Whale"
+    assert asked == [f"{discord.API}/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz"]

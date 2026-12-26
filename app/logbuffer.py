@@ -8,9 +8,10 @@ only this buffer also gets the app's own DEBUG lines.
 
 Python's standard levels, lowest first: DEBUG, INFO, WARNING, ERROR, CRITICAL.
 
-Secrets never get into the buffer: every message and traceback goes through
-``redact()`` first (passwords, tokens, cookies, Authorization headers, the
-mascot pieces' edit tokens, station keys).
+Secrets never get into the buffer or to stdout: every message and traceback
+goes through ``redact()`` first (passwords, tokens, cookies, Authorization
+headers, the mascot pieces' edit tokens, station keys). It rounds coordinates
+too: a widget's place is its visitor's business (2026-12-26).
 
 Besides the lines, a count per level and hour for the last 24 hours, kept
 apart, so the counts stay right when the 2000 lines cover less than a day.
@@ -59,11 +60,41 @@ _PATTERNS = [
 ]
 
 
+# A place somebody asked about, told apart from other numbers by standing in a
+# pair (48.2101,16.3702 or 48.21° N, 16.37° E) or behind its name (latitude=).
+# One decimal is left, about ten kilometres: enough to follow a problem.
+_NUMBER = r"-?\d{1,3}\.\d{2,}"
+_PLACE_PAIR = re.compile(rf"(?<![\d.])({_NUMBER})((?:° ?[NS])?[,:_] ?)({_NUMBER})(?![\d.])")
+_PLACE_NAMED = re.compile(rf"(?i)\b(lat(?:itude)?|lon(?:gitude)?|lng)([\"']?\s*[=:]\s*)({_NUMBER})")
+
+
+def _rounded(number: str) -> str:
+    return f"{float(number):.1f}"
+
+
 def redact(text: str) -> str:
-    """``text`` with every secret the patterns above know replaced."""
+    """``text`` with every secret the patterns above know replaced, and
+    coordinates rounded to one decimal."""
     for pattern, replacement in _PATTERNS:
         text = pattern.sub(replacement, text)
-    return text
+    text = _PLACE_PAIR.sub(lambda m: _rounded(m[1]) + m[2] + _rounded(m[3]), text)
+    return _PLACE_NAMED.sub(lambda m: m[1] + m[2] + _rounded(m[3]), text)
+
+
+class RedactingFormatter(logging.Formatter):
+    """Another formatter's lines, through ``redact()``: for stdout."""
+
+    def __init__(self, inner: Optional[logging.Formatter] = None) -> None:
+        super().__init__()
+        self.inner = inner or logging.Formatter()
+
+    def format(self, record: logging.LogRecord) -> str:
+        return redact(self.inner.format(record))
+
+
+def _redact_output(existing: logging.Handler) -> None:
+    if not isinstance(existing.formatter, RedactingFormatter):
+        existing.setFormatter(RedactingFormatter(existing.formatter))
 
 
 class BufferHandler(logging.Handler):
@@ -177,10 +208,14 @@ def install() -> BufferHandler:
     for existing in root.handlers:
         if existing.level == logging.NOTSET:
             existing.setLevel(root.level)
+        _redact_output(existing)
     root.addHandler(handler)
     # uvicorn's own lines stop at its logger when uvicorn set up the logging
     # (propagate off); elsewhere (the tests) they reach the root anyway.
     server = logging.getLogger("uvicorn")
+    for existing in server.handlers:
+        if existing is not handler:
+            _redact_output(existing)
     if not server.propagate and handler not in server.handlers:
         server.addHandler(handler)
     logging.getLogger("app").setLevel(logging.DEBUG)

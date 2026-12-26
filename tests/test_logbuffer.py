@@ -135,3 +135,37 @@ def test_only_the_admin_reads_the_logs():
     assert [e["message"] for e in data["entries"]] == ["Seen by the admin, token=[hidden]"]
     assert set(data["counts"]) == {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}
     assert "app.logtest.api" in data["loggers"]
+
+
+@pytest.mark.parametrize("line, kept", [
+    ("Refresh of om:forecast:icon_d2:48.210:16.370:84:unconfirmed failed", "Refresh of om:forecast:icon_d2:48.2:16.4:84:unconfirmed failed"),
+    ("url: /v1/forecast?latitude=48.2101&longitude=-16.3702&hours=3", "url: /v1/forecast?latitude=48.2&longitude=-16.4&hours=3"),
+    ("Forecast for point 48.21° N, 16.37° E unavailable", "Forecast for point 48.2° N, 16.4° E unavailable"),
+    ("Widget long range for 48.210,-16.370 failed", "Widget long range for 48.2,-16.4 failed"),
+    ("climate normals 48.21_16.37: 90 days", "climate normals 48.2_16.4: 90 days"),
+    ("took 12.345 s, 3 files", "took 12.345 s, 3 files"),
+])
+def test_places_are_rounded(line, kept):
+    assert logbuffer.redact(line) == kept
+
+
+def test_stdout_goes_through_redact_too(monkeypatch):
+    root = logging.getLogger()
+    text = io.StringIO()
+    console = logging.StreamHandler(text)
+    console.setFormatter(logging.Formatter("%(levelname)s %(message)s"))
+    own = logbuffer.BufferHandler()
+    monkeypatch.setattr(logbuffer, "handler", own)
+    root.addHandler(console)
+    try:
+        logbuffer.install()
+        try:
+            raise ValueError("/v1/forecast?latitude=48.2101&apikey=abc123")
+        except ValueError:
+            logging.getLogger("app.logtest.out").exception("No answer")
+        assert text.getvalue().startswith("ERROR No answer")
+        assert "abc123" not in text.getvalue() and "48.2101" not in text.getvalue()
+        assert "latitude=48.2&" in text.getvalue()
+    finally:
+        root.removeHandler(console)
+        root.removeHandler(own)

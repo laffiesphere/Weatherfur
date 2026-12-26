@@ -325,6 +325,14 @@ def start(request: Request, role: str = "furcaster") -> RedirectResponse:
     return response
 
 
+class LoginRefused(LookupError):
+    """Discord did not let the login through: ``text`` is for the member."""
+
+    def __init__(self, text: str) -> None:
+        super().__init__(text)
+        self.text = text
+
+
 def _exchange(code: str, redirect_uri: str) -> str:
     c = conf()
     answer = requests.post(
@@ -334,10 +342,10 @@ def _exchange(code: str, redirect_uri: str) -> str:
         timeout=TIMEOUT_S,
     )
     if answer.status_code != 200:
-        raise LookupError(f"Discord refused the login ({answer.status_code}).")
+        raise LoginRefused(f"Discord refused the login ({answer.status_code}).")
     token = answer.json().get("access_token")
     if not token:
-        raise LookupError("Discord sent no access token.")
+        raise LoginRefused("Discord sent no access token.")
     return str(token)
 
 
@@ -348,7 +356,7 @@ def _member(token: str, guild_id: str) -> Optional[Dict[str, Any]]:
     if answer.status_code == 404:
         return None
     if answer.status_code != 200:
-        raise LookupError(f"Discord would not say which roles you have ({answer.status_code}).")
+        raise LoginRefused(f"Discord would not say which roles you have ({answer.status_code}).")
     data = answer.json()
     return data if isinstance(data, dict) else None
 
@@ -393,7 +401,7 @@ def callback(request: Request, code: str = "", state: str = "", error: str = "")
             _revoke(token)
     except (requests.RequestException, LookupError, ValueError) as exc:
         logger.warning("Discord login failed: %s", exc)
-        text = str(exc) if isinstance(exc, LookupError) else "Discord could not be reached. Try again, or use the password."
+        text = exc.text if isinstance(exc, LoginRefused) else "Discord could not be reached. Try again, or use the password."
         return done(_refuse(role, text, 502))
     wanted = "Admin" if role == "admin" else "Furcaster"
     if not found["member"]:
@@ -929,8 +937,11 @@ def webhook_info(url: str) -> Dict[str, str]:
     kept = _names.get(url)
     if kept and time.monotonic() - kept[0] < NAME_TTL_S:
         return kept[1]
+    found = WEBHOOK.match(url)
+    if not found:  # typed into the settings file: never asked anywhere else
+        return {"state": "unknown", "name": "", "guild_id": ""}
     try:
-        answer = requests.get(url, timeout=TIMEOUT_S)
+        answer = requests.get(f"{API}/webhooks/{found.group(1)}/{found.group(2)}", timeout=TIMEOUT_S)
         if answer.status_code in (401, 404):
             info = {"state": "gone", "name": "", "guild_id": ""}
         else:

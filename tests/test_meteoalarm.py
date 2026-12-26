@@ -207,7 +207,7 @@ def test_the_credit_the_terms_ask_for():
     place = Place(name="Wrocław", latitude=51.1, longitude=17.0, timezone="UTC", station_id="", country="PL")
     issuer = service._warnings_issuer(place)
     assert issuer["name"] == "IMGW-PIB"
-    assert issuer["via"]["url"].startswith("https://meteoalarm.org") and "Time delays" in issuer["via"]["note"]
+    assert issuer["via"]["url"] == meteoalarm.HOME and "Time delays" in issuer["via"]["note"]
 
 
 def test_a_code_with_its_type_means_only_that_list():
