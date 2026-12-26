@@ -82,7 +82,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
-from app import auth, config, content, logbuffer, ratelimit
+from app import auth, config, content, logbuffer, permissions, ratelimit
 
 logger = logging.getLogger(__name__)
 
@@ -184,17 +184,9 @@ def login_available(role: str) -> bool:
         return False
     if role == "admin":
         return bool(c["guild_id"] and c["role_admin"])
-    if c["guild_id"] and (c["role_furcaster"] or c["role_admin"]):
+    if c["guild_id"] and (c["role_furcaster"] or c["role_admin"] or any(r["can"] for r in permissions.table()["roles"])):
         return True
     return any(e.get("guild_id") and e.get("role_furcaster") for e in event_settings().values())
-
-
-def roles_give(role: str, member_roles: List[str]) -> bool:
-    c = conf()
-    held = {str(r) for r in member_roles}
-    if c["role_admin"] and c["role_admin"] in held:
-        return True
-    return role == "furcaster" and bool(c["role_furcaster"]) and c["role_furcaster"] in held
 
 
 # ---------------------------------------------------------------- per event
@@ -407,11 +399,11 @@ def callback(request: Request, code: str = "", state: str = "", error: str = "")
     if not found["member"]:
         return done(_refuse(role, "You are not in a Discord server this site uses."))
     name, user_id = found["name"], found["id"]
-    if found["events"] is not None and not found["events"]:
+    if not found["roles"]:
         logger.warning("Discord login as %s refused for %s: no role for it", role, name)
         return done(_refuse(role, f"You are in the server, {name}, but you do not have the {wanted} role."))
     page = _page("Logged in", f"Hello {name}. Taking you on.", HOME[role], "Go on", move_on=True)
-    auth.set_session(page, request, role, who={"name": name, "id": user_id, "events": found["events"]})
+    auth.set_session(page, request, role, who={"name": name, "id": user_id, "events": found["events"], "roles": found["roles"]})
     through = getattr(request.state, "access_email", "")
     logger.info("Discord login as %s: %s (%s)%s", role, name,
                 "every event" if found["events"] is None else ", ".join(found["events"]),
@@ -422,7 +414,8 @@ def callback(request: Request, code: str = "", state: str = "", error: str = "")
 def grants(token: str, role: str) -> Dict[str, Any]:
     """What a member may do: ``events`` None (every event: the instance's
     own server and role), a list of event slugs (their cons' servers and
-    roles), or an empty list (nothing); ``member`` whether they are in any
+    roles), or an empty list (no advisories); ``roles`` its rows of the
+    permission table (app/permissions.py), none: no login; ``member`` whether they are in any
     server asked; ``name`` and ``id``. The admin only from the instance's
     own server. Each server is asked once."""
     c = conf()
@@ -433,7 +426,7 @@ def grants(token: str, role: str) -> Dict[str, Any]:
             members[guild_id] = _member(token, guild_id)
         return members[guild_id]
 
-    out: Dict[str, Any] = {"events": [], "member": False, "name": "", "id": ""}
+    out: Dict[str, Any] = {"events": [], "roles": [], "member": False, "name": "", "id": ""}
 
     def note(member: Dict[str, Any], first: bool = False) -> None:
         out["member"] = True
@@ -445,7 +438,13 @@ def grants(token: str, role: str) -> Dict[str, Any]:
         member = member_of(c["guild_id"])
         if member is not None:
             note(member)
-            if roles_give(role, member.get("roles") or []):
+            held = permissions.held(member.get("roles") or [], c["role_furcaster"], c["role_admin"])
+            if role == "admin":
+                if "admin" in held:
+                    out.update(events=None, roles=["admin"])
+                return out
+            out["roles"] = held
+            if "advisories" in permissions.granted(held):
                 out["events"] = None
                 return out
     if role != "furcaster":
@@ -461,6 +460,8 @@ def grants(token: str, role: str) -> Dict[str, Any]:
             out["events"].append(slug)
         else:
             note(member)
+    if out["events"]:
+        out["roles"].append("con")
     return out
 
 
@@ -979,6 +980,10 @@ def admin_view(request: Request) -> Dict[str, Any]:
         "redirects": redirects,
         "session_hours": auth.DISCORD_HOURS,
         "events": listed,
+        "permissions": {
+            "labels": permissions.LABELS, "con_may": sorted(permissions.CON_MAY),
+            "password": sorted(permissions.PASSWORD_MAY), **permissions.table(),
+        },
     }
 
 
@@ -1006,6 +1011,29 @@ def admin_test(which: str, _role: str = Depends(_admin)) -> JSONResponse:
     except (requests.RequestException, RuntimeError) as exc:
         raise HTTPException(status_code=502, detail=f"Discord did not take it: {logbuffer.redact(str(exc))}") from exc
     return _no_store({"sent": which})
+
+
+class RoleIn(BaseModel):
+    id: str = Field("", max_length=30)
+    name: str = Field("", max_length=60)
+    can: List[str] = []
+
+
+class PermissionsIn(BaseModel):
+    furcaster: List[str]
+    con: List[str]
+    roles: List[RoleIn] = []
+
+
+@admin_router.put("/permissions")
+def admin_permissions_put(body: PermissionsIn, request: Request, _role: str = Depends(_admin)) -> JSONResponse:
+    c = conf()
+    try:
+        permissions.save(body.furcaster, body.con, [r.model_dump() for r in body.roles],
+                         taken=(c["role_furcaster"], c["role_admin"]))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return _no_store(admin_view(request))
 
 
 class EventDiscordIn(BaseModel):

@@ -38,7 +38,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app import auth, config, content, discord, events
+from app import auth, config, content, discord, events, furcards, permissions
 
 logger = logging.getLogger(__name__)
 
@@ -267,21 +267,15 @@ def _standing(slug: str, now: datetime, tests: bool) -> List[Dict[str, Any]]:
 
 
 def profiles() -> List[Dict[str, Any]]:
-    """The furcasters with a card (static/furcasters/furcasters.json): name,
-    small picture and their place on the furcasters' page."""
-    file = config.ROOT / "static" / "furcasters" / "furcasters.json"
-    try:
-        data = json.loads(file.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return []
+    """The furcasters with a card (app/furcards.py): name, small picture and
+    their place on the furcasters' page."""
     return [
         {
             "name": str(f["name"]),
             "icon": f.get("icon") or f.get("image") or None,
             "page": f"/furcasters#{f['slug']}" if f.get("slug") else "/furcasters",
         }
-        for f in data.get("furcasters") or []
-        if isinstance(f, dict) and f.get("name")
+        for f in furcards.public()
     ]
 
 
@@ -574,6 +568,8 @@ def session(request: Request) -> Response:
             "via": info.get("via", "") if role == "furcaster" else "",
             # A con's own Discord role: only that con's warnings, no model switch.
             "events": info.get("events") if role == "furcaster" else None,
+            # What this login may change (app/permissions.py).
+            "can": sorted(permissions.of(request)),
             "discord": discord.login_available("furcaster"),
             "password_set": auth.has_password("furcaster"),
             "names": names(),
@@ -597,6 +593,7 @@ def allowed_events(request: Request) -> Optional[List[str]]:
 
 
 def _may(request: Request, *slugs: str) -> None:
+    permissions.require(request, "advisories")
     allowed = allowed_events(request)
     if allowed is not None and any(slug not in allowed for slug in slugs):
         raise HTTPException(status_code=403, detail="Your Discord role is for another con.")
@@ -722,7 +719,7 @@ def _models_view() -> Dict[str, Any]:
 @router.get("/models")
 def list_models(request: Request, _role: str = Depends(_furcaster)) -> Response:
     view = _models_view()
-    if allowed_events(request) is not None:
+    if "models" not in permissions.of(request):
         view["may_switch"] = False
         view["scoped"] = True
     return _no_store(view)
@@ -733,8 +730,7 @@ def switch_models(body: ModelSwitch, request: Request, _role: str = Depends(_fur
     from app import instance  # noqa: PLC0415
 
     # The chain is the whole instance's: not for a login that covers one con.
-    if allowed_events(request) is not None:
-        raise HTTPException(status_code=403, detail="Switching models is for furcasters of every con on this site.")
+    permissions.require(request, "models")
 
     try:
         instance.switch_chain(body.sources, by=f"furcaster {body.author.strip()}", note=body.note)

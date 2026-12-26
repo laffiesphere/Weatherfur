@@ -32,6 +32,9 @@ KINDS: Dict[str, Tuple[Tuple[int, int], int]] = {
     # artists zoom in on them for the details.
     "fanart": ((2000, 2000), 85),
     "fanart-ref": ((2560, 2560), 90),
+    # A furcaster's card, and their face beside a warning (app/furcards.py).
+    "furcard": ((960, 1200), 86),
+    "furface": ((320, 320), 86),
 }
 
 
@@ -45,6 +48,10 @@ MIN_SIZE: Dict[str, Tuple[int, int]] = {
     # A fanart piece fills a gallery tile and opens full size on a click.
     "fanart": (600, 600),
 }
+
+
+#: Cut to their box, not only made to fit in it.
+CROPPED = ("furface",)
 
 
 class ImageError(ValueError):
@@ -105,7 +112,10 @@ def convert(
         raise ImageError(small)
     has_alpha = image.mode in ("RGBA", "LA") or (image.mode == "P" and "transparency" in image.info)
     image = image.convert("RGBA" if has_alpha else "RGB")
-    image.thumbnail(box, Image.Resampling.LANCZOS)
+    if kind in CROPPED:
+        image = ImageOps.fit(image, box, Image.Resampling.LANCZOS)
+    else:
+        image.thumbnail(box, Image.Resampling.LANCZOS)
     out = io.BytesIO()
     image.save(out, "WEBP", quality=quality, method=6)
     return out.getvalue(), image.width, image.height

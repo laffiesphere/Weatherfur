@@ -30,7 +30,7 @@ from fastapi.exception_handlers import http_exception_handler
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app import admin, api_v1, auth, config, content, events, federation, feedback, howdemo, look, maps, fsi, furcasters, measurements, observing, point, presence, profiles, ratelimit, schemas, service, switches
+from app import admin, api_v1, auth, config, content, events, federation, feedback, howdemo, look, maps, fsi, furcards, furcasters, measurements, observing, point, presence, profiles, ratelimit, schemas, service, switches
 from app.worker import worker
 from app.longrange import state as longrange_state
 from app import allergy, climate, worldwarn
@@ -180,6 +180,7 @@ if settings.admin.enabled:
 if settings.admin.enabled:
     app.include_router(admin.router)
     app.include_router(furcasters.router)
+    app.include_router(furcards.router)
     # Log in with Discord (app/discord.py): the same two roles.
     app.include_router(discord.router)
     app.include_router(discord.admin_router)
@@ -1053,6 +1054,21 @@ def furcaster_page() -> Response:
     if not settings.admin.enabled:
         raise HTTPException(status_code=404, detail="Not Found")
     return FileResponse(STATIC_DIR / "furcaster.html", headers={"Cache-Control": "no-store", "X-Frame-Options": "DENY"})
+
+
+@app.get("/furcaster/cards", include_in_schema=False)
+def furcaster_cards_page() -> Response:
+    """Where furcasters edit their cards (app/furcards.py)."""
+    if not settings.admin.enabled:
+        raise HTTPException(status_code=404, detail="Not Found")
+    return FileResponse(STATIC_DIR / "furcaster-cards.html", headers={"Cache-Control": "no-store", "X-Frame-Options": "DENY"})
+
+
+@app.get("/furcasters/furcasters.json", include_in_schema=False)
+def furcaster_cards_file() -> Response:
+    """The cards as the pages read them: from the database, not the file of
+    the same name in static/, which only fills it the first time."""
+    return JSONResponse({"furcasters": furcards.public()}, headers={"Cache-Control": REVALIDATE})
 
 
 @app.get("/embed", include_in_schema=False)

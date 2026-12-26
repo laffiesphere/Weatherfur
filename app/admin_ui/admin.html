@@ -1066,6 +1066,18 @@
       <p class="note">Ends every session that came from Discord, yours too if you logged in that way. Passwords keep working. A Discord login lasts <span id="dc-hours"></span> hours anyway.</p>
     </div>
 
+    <!-- app/permissions.py: checked by the server on every write at the desk. -->
+    <form class="card" id="dc-perms" autocomplete="off">
+      <h2>What each role may change</h2>
+      <p class="note">At the furcaster desk and on <a href="/furcaster/cards" target="_blank" rel="noopener">the cards</a>. A box counts at once; a role given or taken in Discord counts from the next login. Another role of your server also opens the desk once it may do something.</p>
+      <div class="table-wrap"><table class="health-table" id="dc-perm-table"></table></div>
+      <p class="message" id="dc-perm-message" hidden></p>
+      <div class="actions">
+        <button type="button" class="press" id="dc-perm-add">Add a role</button>
+        <button type="submit" class="press is-primary">Save</button>
+      </div>
+    </form>
+
     <div class="card">
       <h2>Each con's own Discord</h2>
       <p class="note">A con can use its own Discord server. Whoever has its Furcaster role logs in to the desk for that con only. Its warnings go to its own channel, and to this site's warnings channel too. In Discord, turn on Developer Mode (Settings, Advanced), then right-click the server or the role and Copy ID. The webhook: in the con's channel, Edit Channel, Integrations, Webhooks, New Webhook, Copy Webhook URL.</p>

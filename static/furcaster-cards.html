@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#13171d">
+  <title>Weatherfur: furcaster cards</title>
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <script src="/ab.js"></script>
+  <script src="/theme.js"></script>
+  <script src="/nav.js" defer></script>
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/logo.css">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/press.css">
+  <link rel="stylesheet" href="/furcards.css">
+  <link rel="stylesheet" href="/desk.css">
+  <link rel="stylesheet" href="/desk-cards.css">
+</head>
+<!-- The furcasters' cards, edited (2026-12-26, app/furcards.py): the card as
+     the pages show it, and beside it the fields this login may change. What
+     a role may change is set in the admin (Discord, app/permissions.py).
+     English only, like the desk. -->
+<body class="desk-page cards-page">
+<div class="backdrop" aria-hidden="true"></div>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/">
+      <span class="logo" aria-hidden="true"><span class="logo-art"></span><span class="logo-turn"><span class="logo-word is-drawn"></span></span></span>
+      <span class="brand-name">Weather<b>fur</b></span>
+    </a>
+    <nav class="site-nav" aria-label="Pages">
+      <a href="/">Front page</a>
+      <a href="/furcaster">Furcaster desk</a>
+      <a href="/furcaster/cards" class="active" aria-current="page">Cards</a>
+    </nav>
+    <div class="topbar-end">
+      <button type="button" class="press is-small" id="logout" hidden>Log out</button>
+      <button type="button" class="theme-btn" id="theme-toggle" aria-label="Switch to light mode">
+        <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M4.6 4.6l1.7 1.7M17.7 17.7l1.7 1.7M2.5 12h2.4M19.1 12h2.4M4.6 19.4l1.7-1.7M17.7 6.3l1.7-1.7"/></svg>
+        <svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="ce" id="cards">
+  <h1>Furcaster cards</h1>
+  <p class="dk-message" id="ce-note" hidden></p>
+  <p id="ce-login" hidden><a class="press is-primary" href="/furcaster">Log in at the desk</a></p>
+  <p id="ce-ask" hidden><button type="button" class="press is-primary" id="ce-ask-button">Ask for a card</button></p>
+
+  <div class="ce-pick" id="ce-pick" role="group" aria-label="Which card"></div>
+  <form class="ce-add" id="ce-add" hidden>
+    <input class="dk-input" name="name" type="text" maxlength="40" required placeholder="Name of a new furcaster" aria-label="Name of a new furcaster">
+    <button type="submit" class="press">Add a card</button>
+  </form>
+
+  <div class="ce-one" id="ce-one" hidden>
+    <div class="ce-card" id="ce-card" role="list"></div>
+    <form class="ce-form" id="ce-form" autocomplete="off" novalidate>
+      <p class="dk-state" id="ce-hidden" hidden>Hidden, not on the pages yet</p>
+      <div id="ce-fields"></div>
+      <p class="dk-message" id="ce-message" hidden></p>
+      <div class="ce-actions">
+        <button type="submit" class="press is-primary" id="ce-save">Save</button>
+        <button type="button" class="press" id="ce-undo">Undo changes</button>
+        <button type="button" class="press is-danger" id="ce-remove" hidden>Remove this card</button>
+      </div>
+    </form>
+  </div>
+</main>
+
+<script src="/i18n.js"></script>
+<script src="/furcards.js"></script>
+<script src="/desk-cards.js"></script>
+</body>
+</html>

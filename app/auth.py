@@ -243,12 +243,14 @@ def issue(role: str, now: Optional[float] = None, who: Optional[Dict[str, Any]] 
     """A signed session for ``role``, and how many seconds it lasts. ``who``
     (a Discord login): ``{"name", "id", "events"}``, kept in the session and
     tied to the Discord version instead of the password's; ``events`` None
-    for every event, else the slugs it may post for."""
+    for every event, else the slugs it may post for. ``roles``: which rows of
+    the permission table (app/permissions.py) it was in at the login."""
     lasts = _hours(role) * 3600
     if who:
         lasts = min(lasts, DISCORD_HOURS * 3600)
         data = {"r": role, "e": int((now or time.time()) + lasts), "v": discord_version(), "s": "discord",
-                "n": str(who.get("name", ""))[:40], "d": str(who.get("id", ""))[:24]}
+                "n": str(who.get("name", ""))[:40], "d": str(who.get("id", ""))[:24],
+                "ro": [str(r)[:24] for r in who.get("roles") or []]}
         if who.get("events") is not None:
             data["ev"] = [str(slug)[:80] for slug in who["events"]][:50]
     else:
@@ -276,8 +278,11 @@ def session_info(token: Optional[str], now: Optional[float] = None) -> Optional[
         if not discord.login_available(role) or data.get("v") != discord_version():
             return None
         events = data.get("ev")
+        # A login from before the permission table: the row it would be in.
+        roles = data["ro"] if isinstance(data.get("ro"), list) else ["con" if isinstance(events, list) else "furcaster"]
         return {"role": role, "via": "discord", "name": str(data.get("n", "")),
-                "events": [str(e) for e in events] if isinstance(events, list) else None}
+                "events": [str(e) for e in events] if isinstance(events, list) else None,
+                "id": str(data.get("d", "")), "roles": [str(r) for r in roles]}
     with _lock:
         entry = _load().get(role) or {}
     if not entry.get("hash") or data.get("v") != entry.get("version"):

@@ -416,7 +416,7 @@ approving one with a Discord server and role sets up the con's own login.
 a cache of model output and may be deleted. Tables: `events` (each entry as
 events.json has it, unknown keys kept) with `event_history` (every earlier
 version, and deleted ones), `images` (WebP, served at `/uploads/<hash>.webp`,
-cached for good), `warnings` (the furcasters'), `stations` (the instance's own,
+cached for good), `warnings` (the furcasters'), `cards` (who they are), `stations` (the instance's own,
 with a hashed key each) and `readings` (what their sensors sent), and `meta`.
 The first start with a data directory, or the first save in the admin, reads
 events.json in (`events.adopt`); from then on the catalogue reads the database
@@ -454,8 +454,18 @@ Every page draws a warning with the same card (`static/warncard.js`, 2026-12-04)
 the picture of the weather, a warning sign at yellow and red, the minutes left,
 title, text, and the furcaster with their picture. One that has not begun is a
 pre-warning, at most 6 hours ahead (`FURTHEST`). Who the furcasters are (card,
-own words, links, picture) is in `static/furcasters/furcasters.json`, shown on
-`/furcasters`.
+own words, links, picture) is in the `cards` table, shown on `/furcasters` and
+edited at `/furcaster/cards` (`app/furcards.py`). `static/furcasters/furcasters.json`
+only fills the table on the first start; the address of the same name is answered
+from the table.
+
+**What a role may change** (`app/permissions.py`, 2026-12-26) is a table in the
+admin's Discord section: advisories, the models, one's own card, everyone's card,
+and a card's facts (name, degree, number, lead, adding and removing). The Admin
+role may do everything; the instance's Furcaster role, a con's own and any further
+role of the server have their boxes; the shared password keeps advisories and
+models. The session holds the roles from the login, the table is read on every
+request, and each write asks `permissions.require(request, key)`.
 
 **Warning notifications** (2026-12-04, an experiment): a warning with `notify`
 (the desk's "Also send it to apps and feed readers") is also in
