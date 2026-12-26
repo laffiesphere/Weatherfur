@@ -30,8 +30,8 @@ window.FW_MAPFENCE = (function () {
   /* How much closer than the furthest zoom out a map opens, in zoom levels. */
   const CLOSER = 0.35;
   /* Room wanted around the place, in degrees. The same as app/dwd/reach.py. */
-  const ROOM_LAT = 0.75;
-  const ROOM_LON = 1.2;
+  const ROOM_LAT = 1;
+  const ROOM_LON = 2;
   /* Leaflet lets a view be a pixel out; the box is held this much smaller. */
   const INSET = 0.002;
   const EDGE = 85.05; // where a Web Mercator map ends
@@ -202,7 +202,8 @@ window.FW_MAPFENCE = (function () {
         const right = Math.min(r0, r1);
         const roomLat = Math.min(row0 - top, bottom - row0) * latStep;
         const roomLon = Math.min(col0 - left, right - col0) * lonStep;
-        const score = (bottom - top) * (right - left) * Math.min(1, roomLat / ROOM_LAT) * Math.min(1, roomLon / ROOM_LON);
+        const room = Math.min(1, roomLat / ROOM_LAT) * Math.min(1, roomLon / ROOM_LON);
+        const score = (bottom - top) * (right - left) * room * room;
         if (score > most) {
           most = score;
           best = [[north - bottom * latStep, west + left * lonStep], [north - top * latStep, west + right * lonStep]];
