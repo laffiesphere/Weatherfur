@@ -1315,6 +1315,15 @@ _overview_lock = threading.Lock()
 #: waits seconds whenever the five minutes have run out.
 STALE_FACTOR = 6
 _refreshing: set = set()
+#: Warnings from other services may not be passed on ten minutes late
+#: (MeteoAlarm's terms, app/worldwarn/meteoalarm.py): an answer that carries
+#: any is not served past this age, the visitor waits for the new one.
+WARNINGS_MAX_AGE_S = 420
+
+
+def _carries_foreign_warnings(value: Any) -> bool:
+    listed_events = value.get("events") or [value.get("event")] if isinstance(value, dict) else []
+    return any(e and e.get("warnings") and (e.get("location") or {}).get("country") != "DE" for e in listed_events)
 
 
 def _swr(cache: Dict[Any, Tuple[float, Any]], key: Any, build: Any) -> Any:
@@ -1328,7 +1337,9 @@ def _swr(cache: Dict[Any, Tuple[float, Any]], key: Any, build: Any) -> Any:
         hit = cache.get(key)
         if hit and now - hit[0] < ttl:
             return hit[1]
-        if hit and now - hit[0] < ttl * STALE_FACTOR:
+        if hit and now - hit[0] < ttl * STALE_FACTOR and not (
+            now - hit[0] > WARNINGS_MAX_AGE_S and _carries_foreign_warnings(hit[1])
+        ):
             mark = (id(cache), key)
             if mark not in _refreshing:
                 _refreshing.add(mark)

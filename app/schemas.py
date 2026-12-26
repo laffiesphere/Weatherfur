@@ -215,14 +215,14 @@ class Daily(BaseModel):
 
 
 class WarningItem(BaseModel):
-    event: str = Field(description="DWD's own German event name")
+    event: str = Field(description="The issuer's own name for it (DWD: German)")
     label: str = Field(description="Translated heading, e.g. 'Heat warning (moderate)'")
     kind: str = Field(examples=["heat", "thunderstorm", "wind", "rain"])
     severity: str = Field(examples=["minor", "moderate", "severe", "extreme"])
     advance: bool = Field(
         description="True for a Vorabinformation: possible severe weather, not yet certain"
     )
-    level: int = Field(description="Raw DWD level")
+    level: int = Field(description="DWD's raw level; elsewhere 1 (minor) to 4 (extreme)")
     hazard: bool = Field(
         default=True,
         description="False for a warning that is official but no danger to someone in "
@@ -232,14 +232,31 @@ class WarningItem(BaseModel):
     region: str
     start: Optional[str] = None
     end: Optional[str] = None
-    headline: str = Field(description="Official wording, German")
-    description: str = Field(description="Official wording, German")
-    instruction: str = Field(description="Official wording, German")
+    headline: str = Field(description="Official wording, in `language`")
+    description: str = Field(description="Official wording, in `language`")
+    instruction: str = Field(description="Official wording, in `language`")
+    issuer: str = Field(description="The service that issued it: name it wherever you show the warning")
+    sent: Optional[str] = Field(default=None, description="When it was issued; not known for DWD's")
+    web: Optional[str] = Field(default=None, description="The issuer's own page for it")
+    language: str = Field(description="Language of the official wording", examples=["de", "en-gb"])
+
+
+class WarningsVia(BaseModel):
+    name: str
+    url: str
+    note: str = Field(description="To be shown word for word with the warnings")
 
 
 class Warnings(BaseModel):
     warnings: List[WarningItem]
     count: int
+    checked: bool = Field(
+        description="Whether the place's official warnings could be looked at. False: an empty list "
+        "says nothing, point to `source_url`"
+    )
+    source: Optional[str] = Field(default=None, description="The place's official weather service")
+    source_url: Optional[str] = None
+    via: Optional[WarningsVia] = Field(default=None, description="Who passed them on (EUMETNET's MeteoAlarm)")
     meta: Meta
 
 

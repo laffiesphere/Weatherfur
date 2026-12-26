@@ -478,6 +478,7 @@ a { color: var(--link); }
 .warning .official { font-weight: var(--bold); }
 .warning .instruction { color: var(--muted); }
 .warning .warning-credit { color: var(--muted); font-size: 0.78rem; }
+.warnings-via { margin: 8px 0 0; color: var(--muted); font-size: 0.72rem; }
 /* Outside Germany, when this site could not look: where the issuer's own
    warnings are (2026-12-22). */
 .warnings-elsewhere { margin: 0 0 12px; padding: 10px 14px; border: 1px dashed var(--line, #cbd5e1); border-radius: 10px; font-size: 0.9rem; }

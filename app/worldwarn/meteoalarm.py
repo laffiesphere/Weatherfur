@@ -51,9 +51,9 @@ DISCLAIMER = (
 
 #: Read again after this long, and never passed on older than ``STALE_S``:
 #: the terms allow five minutes' delay on average and ten at most, and the
-#: pages keep an answer for up to two minutes themselves.
+#: pages and the API keep an answer for some minutes themselves.
 TTL_S = 120
-STALE_S = 480
+STALE_S = 300
 MAX_JSON_BYTES = 12 * 1024 * 1024
 
 LEVEL_COLOURS = {2: "#ffda22", 3: "#ff9300", 4: "#ff0000"}  # MeteoAlarm Style Guide v1.0, 2.1
