@@ -1259,7 +1259,10 @@ def privacy() -> RedirectResponse:
 def imprint_page() -> Response:
     """Who runs this instance (app/imprint.py). Built here rather than by a
     script, so it is readable whatever the browser does. Kept out of search
-    engines: it has to be found from the site, not by the operator's name."""
+    engines: it has to be found from the site, not by the operator's name.
+    Not there at all until the details are entered."""
+    if not imprint.published(settings.imprint):
+        raise HTTPException(status_code=404, detail="No operator's details entered")
     return Response(
         imprint.page(settings.imprint),
         media_type="text/html",

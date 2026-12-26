@@ -427,12 +427,10 @@
     }
   }
 
-  /* No operator's details entered (/api/nav, app/imprint.py): the links to
-     the Impressum go. Without an answer they stay: better a page that says
-     it is empty than an Impressum nobody finds. */
-  function hideImprint(data) {
-    if (!data) return;
-    for (const node of document.querySelectorAll('[data-imprint-wrap]')) node.hidden = data.imprint !== true;
+  /* The links to the Impressum: hidden in the markup, shown once the
+     operator's details are entered (/api/nav, app/imprint.py). */
+  function showImprint(data) {
+    for (const node of document.querySelectorAll('[data-imprint-wrap]')) node.hidden = !(data && data.imprint === true);
   }
 
   /* ---------- the language (2026-11-30) ----------
@@ -543,6 +541,7 @@
     langDrop();
     lastData = cached() || { events: [], staff: false };
     build(lastData);
+    showImprint(lastData);
     fetch('/api/nav', { credentials: 'same-origin' })
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null)
@@ -556,7 +555,7 @@
         }
         fillDiscord(lastData);
         hideApi(lastData);
-        hideImprint(data);
+        showImprint(lastData);
       });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

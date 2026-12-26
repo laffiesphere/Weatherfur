@@ -29,11 +29,9 @@ def test_the_public_config_names_nobody():
     assert "imprint" not in json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
 
 
-def test_without_details_the_page_says_so_and_the_links_go(client, monkeypatch):
+def test_without_details_there_is_no_page_and_no_link(client, monkeypatch):
     _use(monkeypatch)
-    page = client.get("/impressum")
-    assert page.status_code == 200
-    assert "noch nichts eingetragen" in page.text and "<address>" not in page.text
+    assert client.get("/impressum").status_code == 404
     assert client.get("/api/nav").json()["imprint"] is False
 
 
@@ -52,10 +50,11 @@ def test_the_details_are_shown_in_german_and_can_be_translated(client, monkeypat
     {"name": ""}, {"address": []}, {"address": ["Postfach 1"]}, {"email": ""}, {"name": "[Vor- und Nachname]"},
     {"responsible_name": "[Name]"},
 ])
-def test_an_unfinished_one_is_not_published(change):
-    entry = ImprintSettings(**{**FULL, **change})
-    assert not imprint.published(entry)
-    assert "<address>" not in imprint.page(entry)
+def test_an_unfinished_one_is_not_published(client, monkeypatch, change):
+    _use(monkeypatch, **{**FULL, **change})
+    page = client.get("/impressum")
+    assert page.status_code == 404 and "Musterweg" not in page.text
+    assert client.get("/api/nav").json()["imprint"] is False
 
 
 def test_a_draft_is_shown_as_a_draft():
