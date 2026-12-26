@@ -27,7 +27,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from typing import Any, Dict, Iterable, List, Set
+from typing import Any, Dict, Iterable, List, Optional, Set
 
 from fastapi import HTTPException, Request
 
@@ -40,17 +40,20 @@ META = "permissions"
 #: Every permission, as the admin's table names it.
 LABELS: Dict[str, str] = {
     "advisories": "Post advisories",
+    "forecasts": "Write forecasts",
     "models": "Switch the forecast models",
     "card_own": "Edit their own card",
     "cards_all": "Edit everyone's card",
     "card_facts": "Name, degree, number, lead, add and remove cards",
 }
-PASSWORD_MAY = frozenset({"advisories", "models"})
-CON_MAY = frozenset({"advisories", "card_own"})
+PASSWORD_MAY = frozenset({"advisories", "forecasts", "models"})
+CON_MAY = frozenset({"advisories", "forecasts", "card_own"})
+#: What is written for one con: a con's own role covers only its con.
+PER_EVENT = ("advisories", "forecasts")
 #: Until the admin saves a choice.
 DEFAULTS: Dict[str, List[str]] = {
-    "furcaster": ["advisories", "models", "card_own"],
-    "con": ["advisories"],
+    "furcaster": ["advisories", "forecasts", "models", "card_own"],
+    "con": ["advisories", "forecasts"],
 }
 MOST_ROLES = 20
 _SNOWFLAKE = re.compile(r"^\d{15,22}$")
@@ -139,6 +142,16 @@ def of(request: Request) -> Set[str]:
     if info["via"] != "discord":
         return set(PASSWORD_MAY)
     return granted(info["roles"])
+
+
+def events_for(request: Request, key: str) -> Optional[List[str]]:
+    """The events this login may use ``key`` (one of ``PER_EVENT``) for: None
+    for every one, because a role of the instance's own server gives it, else
+    the cons whose own role it has."""
+    info = session(request)
+    if not info or info["events"] is None or key in granted(r for r in info["roles"] if r != "con"):
+        return None
+    return info["events"]
 
 
 def require(request: Request, key: str) -> None:

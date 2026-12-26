@@ -8,6 +8,7 @@ What the admin and the furcasters write lives here, in the data directory:
 * ``images`` -- logos and cover photos uploaded in the admin, already WebP
   (``app/images.py``), served at ``/uploads/<id>.webp``.
 * ``warnings`` -- the furcasters' warnings (``app/furcasters.py``).
+* ``forecasts`` -- forecasts in a person's own words (``app/forecasts.py``).
 * ``cards`` -- who the furcasters are (``app/furcards.py``).
 * ``stations`` -- the instance's own weather stations, each one sensor of
   the measurements API (``app/measurements.py``), and ``readings``, what
@@ -68,6 +69,10 @@ CREATE TABLE IF NOT EXISTS images (
 CREATE TABLE IF NOT EXISTS warnings (
     id TEXT PRIMARY KEY, event TEXT NOT NULL, start TEXT NOT NULL,
     "end" TEXT NOT NULL, entry TEXT NOT NULL, updated REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS forecasts (
+    id TEXT PRIMARY KEY, event TEXT NOT NULL, entry TEXT NOT NULL,
+    updated REAL NOT NULL
 );
 CREATE TABLE IF NOT EXISTS cards (
     slug TEXT PRIMARY KEY, entry TEXT NOT NULL, updated REAL NOT NULL
@@ -410,6 +415,36 @@ def drop_warnings_ended_before(iso: str) -> int:
         with db:
             cursor = db.execute('DELETE FROM warnings WHERE "end" < ?', (iso,))
     return cursor.rowcount
+
+
+# ---------------------------------------------------------------- forecasts
+
+
+def forecast_rows(event: Optional[str] = None) -> List[Dict[str, Any]]:
+    """The forecasts written for one event, or every one."""
+    with _lock:
+        rows = _db().execute(
+            "SELECT entry FROM forecasts WHERE ? IS NULL OR event = ? ORDER BY updated", (event, event)
+        ).fetchall()
+    return [json.loads(r[0]) for r in rows]
+
+
+def put_forecast(item: Dict[str, Any]) -> None:
+    with _lock:
+        db = _db()
+        with db:
+            db.execute(
+                "INSERT OR REPLACE INTO forecasts VALUES (?, ?, ?, ?)",
+                (item["id"], item["event"], _dumps(item), time.time()),
+            )
+
+
+def delete_forecast(forecast_id: str) -> bool:
+    with _lock:
+        db = _db()
+        with db:
+            cursor = db.execute("DELETE FROM forecasts WHERE id = ?", (forecast_id,))
+    return cursor.rowcount > 0
 
 
 # ---------------------------------------------------------------- cards

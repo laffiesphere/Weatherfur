@@ -114,7 +114,7 @@ def test_a_furcaster_without_advisories_changes_none(desk):
 
 def test_the_password_posts_as_before_and_edits_no_card(catalogue):  # noqa: F811
     client = furcaster_client()
-    assert client.get("/furcaster/api/session").json()["can"] == ["advisories", "models"]
+    assert client.get("/furcaster/api/session").json()["can"] == ["advisories", "forecasts", "models"]
     assert client.post("/furcaster/api/warnings", json=_warning(), headers=H).status_code == 201
     assert client.get(CARDS).json()["cards"] == []
     assert client.put(f"{CARDS}/laffie", json={"region": "Mars"}, headers=H).status_code == 403
@@ -130,6 +130,26 @@ def test_a_cons_role_never_gets_more_than_its_con(desk, member):  # noqa: F811
     client = desk("nothing")
     session = client.get("/furcaster/api/session", headers=CF).json()
     assert session["can"] == ["advisories"] and session["events"] == ["test-meet"]
+
+
+def test_forecasts_need_their_own_box(desk, member):  # noqa: F811
+    discord.set_event("test-meet", "999999999999999999", "888888888888888888", None)
+    permissions.save(["advisories"], ["advisories"], [{"id": LEAD, "name": "Meteorologist", "can": ["forecasts"]}])
+    path = "/furcaster/api/forecasts"
+    body = {"event": "test-meet", "title": "Dry", "text": "Sun all day.", "author": "Nightpaw"}
+    client = desk("333")
+    assert client.get("/furcaster/api/session", headers=CF).json()["events"] is None
+    assert client.post(path, json=body, headers=H).status_code == 403
+    # A meteorologist here who is also a con's furcaster: each for its own events.
+    member["elsewhere"] = {"999999999999999999": {"nick": "Rainfox", "user": {"id": "7"}, "roles": ["888888888888888888"]}}
+    client = desk(LEAD)
+    session = client.get("/furcaster/api/session", headers=CF).json()
+    assert session["can"] == ["advisories", "forecasts"] and session["events"] == ["test-meet"]
+    assert client.post("/furcaster/api/warnings", json=_warning(event="other-con"), headers=H).status_code == 403
+    assert client.post("/furcaster/api/warnings", json=_warning(), headers=H).status_code == 201
+    assert client.post(path, json=body, headers=H).status_code == 201
+    # Any event: let through by the scope, refused only because there is none.
+    assert client.post(path, json={**body, "event": "other-con"}, headers=H).status_code == 422
 
 
 def test_a_login_from_before_the_table_keeps_what_it_had(catalogue, on):  # noqa: F811

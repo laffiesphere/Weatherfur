@@ -311,6 +311,10 @@ html:not([data-layout='bar']) .w-source { order: 3; margin: 0; }
   color: var(--text-strong);
 }
 .w-readout b { font-weight: var(--bold); }
+/* The hour's sky (chart.js, paintSky), as large as the text it is in. The rule
+   is style.css's, which the widget does not load: without a size of its own the
+   picture fills the whole card (2026-12-26). */
+.sky-img { display: inline-block; width: 1.2em; height: 1.2em; vertical-align: -0.28em; }
 .w-readout .chip { display: inline-block; padding: 0 0.4rem; border-radius: var(--corner); font-weight: var(--bold); background: var(--c); color: var(--c-ink); }
 
 /* ---------- messages: too far ahead, over, warnings ---------- */
