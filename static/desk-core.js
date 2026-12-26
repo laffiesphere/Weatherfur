@@ -234,6 +234,7 @@ window.FW_DESK = (function () {
   function showLogin(info) {
     $('app-view').hidden = true;
     $('logout').hidden = true;
+    $('cards-link').hidden = true;
     $('login-view').hidden = false;
     document.body.classList.remove('is-in');
     // Discord (app/discord.py): the Furcaster role logs in without the password.
@@ -253,6 +254,15 @@ window.FW_DESK = (function () {
   }
 
   async function start() {
+    // What this login may change (app/permissions.py). A role for the cards
+    // alone has nothing to do at the desk.
+    const can = state.session.can || [];
+    const cards = can.some((key) => /^card/.test(key));
+    if (cards && can.every((key) => /^card/.test(key))) {
+      location.replace('/furcaster/cards');
+      return;
+    }
+    $('cards-link').hidden = !cards;
     $('login-view').hidden = true;
     $('app-view').hidden = false;
     $('logout').hidden = false;

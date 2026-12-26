@@ -142,7 +142,7 @@
     $('models-switch').hidden = !models.may_switch;
     if (!models.may_switch) {
       $('models-chain').textContent += models.scoped
-        ? ' The models are shared by every con on this site, so only furcasters for all of them can switch.'
+        ? ' Your role does not include switching them: they are shared by every con on this site.'
         : ' Your admin has not let furcasters switch models.';
       return;
     }

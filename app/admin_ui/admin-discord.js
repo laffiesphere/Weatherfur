@@ -149,7 +149,87 @@
     }
   }
 
+  /* ---------- what each role may change (app/permissions.py) ---------- */
+
+  let perms = null;
+
+  function permRow(name, can, allowed, own) {
+    const tr = el('tr');
+    const head = el('th');
+    if (own) {
+      for (const [key, hint, most] of [['name', 'Name, e.g. Lead furcaster', 40], ['id', 'Role ID', 22]]) {
+        const input = el('input');
+        input.type = 'text';
+        input.maxLength = most;
+        input.value = own[key];
+        input.placeholder = hint;
+        input.setAttribute('aria-label', hint);
+        input.addEventListener('input', () => { own[key] = input.value; });
+        head.append(input);
+      }
+      const drop = el('button', 'press is-small', 'Remove');
+      drop.type = 'button';
+      drop.addEventListener('click', () => {
+        perms.roles.splice(perms.roles.indexOf(own), 1);
+        renderPerms();
+      });
+      head.append(drop);
+    } else head.textContent = name;
+    tr.append(head);
+    for (const key of Object.keys(perms.labels)) {
+      const cell = el('td');
+      const box = el('input');
+      box.type = 'checkbox';
+      box.checked = can.indexOf(key) !== -1;
+      box.disabled = allowed.indexOf(key) === -1;
+      box.setAttribute('aria-label', `${own ? own.name || 'New role' : name}: ${perms.labels[key]}`);
+      box.addEventListener('change', () => {
+        if (box.checked) can.push(key);
+        else can.splice(can.indexOf(key), 1);
+      });
+      cell.append(box);
+      tr.append(cell);
+    }
+    return tr;
+  }
+
+  function renderPerms() {
+    const table = $('dc-perm-table');
+    const all = Object.keys(perms.labels);
+    table.innerHTML = '';
+    const head = el('tr');
+    head.append(el('th', null, 'Role'));
+    for (const key of all) head.append(el('th', null, perms.labels[key]));
+    table.append(head,
+      permRow('Admin', all.slice(), []),
+      permRow('Furcaster', perms.furcaster, all));
+    for (const role of perms.roles) table.append(permRow(role.name, role.can, all, role));
+    table.append(
+      permRow("A con's own Furcaster role", perms.con, perms.con_may),
+      permRow('The shared password', perms.password, []));
+  }
+
+  $('dc-perm-add').addEventListener('click', () => {
+    perms.roles.push({ id: '', name: '', can: [] });
+    renderPerms();
+  });
+
+  $('dc-perms').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    try {
+      const data = await api('/discord/permissions', {
+        method: 'PUT', body: { furcaster: perms.furcaster, con: perms.con, roles: perms.roles },
+      });
+      render(data);
+      say($('dc-perm-message'), 'Saved.', 'ok');
+    } catch (problem) {
+      say($('dc-perm-message'), problem.message, 'error');
+    }
+  });
+
   function render(data, open) {
+    perms = data.permissions;
+    renderPerms();
     $('dc-file').textContent = data.file || 'discord.env in the data directory';
     $('dc-hours').textContent = data.session_hours;
     renderSite(data);

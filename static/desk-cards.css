@@ -1,0 +1,31 @@
+/* Editing the furcasters' cards (/furcaster/cards, desk-cards.js). The inputs
+   are the desk's (desk.css), the card the pages' (furcards.css). */
+.ce { width: min(66rem, 100% - 2.4rem); margin: 0 auto; padding: 1.8rem 0 3rem; }
+.ce h1 { margin: 0 0 1rem; font-size: clamp(1.6rem, 4vw, 2.2rem); color: var(--text-strong); }
+.ce > .dk-message { margin-bottom: 1rem; }
+.ce-pick { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+.ce-pick button { min-height: var(--dk-touch); padding: 0.4rem 1rem; border: 0; border-radius: var(--radius-small); background: var(--surface-1, var(--card)); color: var(--text); font: inherit; cursor: pointer; }
+.ce-pick button[aria-pressed="true"] { background: var(--surface-3, var(--surface-2)); color: var(--text-strong); font-weight: var(--bold); }
+.ce-pick small { margin-left: 0.4rem; color: var(--muted); }
+.ce-add { display: flex; gap: 0.6rem; max-width: 28rem; margin-bottom: 1.2rem; }
+.ce-add .press { flex: none; }
+.ce-one { display: grid; grid-template-columns: 17rem minmax(0, 1fr); gap: 1.5rem 2.2rem; align-items: start; padding: 1.6rem; border-radius: var(--radius); background: var(--surface-1, var(--card)); }
+.ce-card { --card-w: min(17rem, 78vw); position: sticky; top: 5rem; }
+.ce-card .tcg-card { position: relative; left: auto; bottom: auto; margin: 0; --pull-out: 0rem; cursor: default; }
+#ce-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.2rem; }
+#ce-fields .is-wide { grid-column: 1 / -1; }
+#ce-fields .dk-check { display: flex; align-items: center; gap: 0.5rem; min-height: var(--dk-touch); }
+.ce-link { display: grid; grid-template-columns: 9rem minmax(0, 1fr) auto; gap: 0.5rem; margin-bottom: 0.5rem; }
+.ce-face { width: 3.5rem; height: 3.5rem; border-radius: 50%; object-fit: cover; background: var(--surface-2); }
+.ce-pictures { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem; }
+.ce-form > .dk-state { margin: 0 0 1rem; }
+.ce-form > .dk-message { margin-top: 1rem; }
+.ce-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.2rem; }
+#ce-remove { margin-left: auto; }
+@media (max-width: 760px) {
+  .ce-one { grid-template-columns: minmax(0, 1fr); padding: 1.1rem; }
+  .ce-card { position: static; justify-self: center; }
+  #ce-fields { grid-template-columns: minmax(0, 1fr); }
+  .ce-link { grid-template-columns: minmax(0, 1fr) auto; }
+  .ce-link input:nth-of-type(2) { grid-column: 1 / -1; grid-row: 2; }
+}

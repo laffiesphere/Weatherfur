@@ -8,6 +8,7 @@ What the admin and the furcasters write lives here, in the data directory:
 * ``images`` -- logos and cover photos uploaded in the admin, already WebP
   (``app/images.py``), served at ``/uploads/<id>.webp``.
 * ``warnings`` -- the furcasters' warnings (``app/furcasters.py``).
+* ``cards`` -- who the furcasters are (``app/furcards.py``).
 * ``stations`` -- the instance's own weather stations, each one sensor of
   the measurements API (``app/measurements.py``), and ``readings``, what
   those sensors sent, so a restart no longer loses them.
@@ -67,6 +68,9 @@ CREATE TABLE IF NOT EXISTS images (
 CREATE TABLE IF NOT EXISTS warnings (
     id TEXT PRIMARY KEY, event TEXT NOT NULL, start TEXT NOT NULL,
     "end" TEXT NOT NULL, entry TEXT NOT NULL, updated REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS cards (
+    slug TEXT PRIMARY KEY, entry TEXT NOT NULL, updated REAL NOT NULL
 );
 CREATE TABLE IF NOT EXISTS stations (
     id TEXT PRIMARY KEY, entry TEXT NOT NULL, key_hash TEXT NOT NULL DEFAULT '',
@@ -349,6 +353,8 @@ def prune_images(referenced: Iterable[str], older_than_s: float = 30 * 86400) ->
                 keep.update(image_ids(text))
         except sqlite3.OperationalError:
             pass  # not a hub
+        for (text,) in db.execute("SELECT entry FROM cards").fetchall():
+            keep.update(image_ids(text))
         # Fanart pieces and the owner's reference sheets (legacy/mascot-page):
         # the page is gone, the pictures are kept.
         try:
@@ -404,6 +410,35 @@ def drop_warnings_ended_before(iso: str) -> int:
         with db:
             cursor = db.execute('DELETE FROM warnings WHERE "end" < ?', (iso,))
     return cursor.rowcount
+
+
+# ---------------------------------------------------------------- cards
+
+
+def card_rows() -> List[Dict[str, Any]]:
+    """Oldest first: a card keeps its place when it is changed."""
+    with _lock:
+        rows = _db().execute("SELECT entry FROM cards ORDER BY rowid").fetchall()
+    return [json.loads(r[0]) for r in rows]
+
+
+def put_card(card: Dict[str, Any]) -> None:
+    with _lock:
+        db = _db()
+        with db:
+            db.execute(
+                "INSERT INTO cards VALUES (?, ?, ?)"
+                " ON CONFLICT (slug) DO UPDATE SET entry = excluded.entry, updated = excluded.updated",
+                (card["slug"], _dumps(card), time.time()),
+            )
+
+
+def delete_card(slug: str) -> bool:
+    with _lock:
+        db = _db()
+        with db:
+            cursor = db.execute("DELETE FROM cards WHERE slug = ?", (slug,))
+    return cursor.rowcount > 0
 
 
 # ---------------------------------------------------------------- stations
