@@ -1,16 +1,18 @@
 /* A forecast in a person's own words (app/forecasts.py, 2026-12-26): their
-   picture and name, which day it is about, the headline and the text. Used
+   pictures and names, which day it is about, the headline and the text. Used
    by the event page and, as a preview, by the furcaster desk.
 
    Long texts show their first lines and open with a tap, so the scores keep
    the first screen. The words are shown as written, in whatever language.
-   Needs no other script: with i18n.js it speaks its language. ES2018. */
+   The faces overlap when several signed it; on the event page they are one
+   button that shows their cards (askcard.js). With i18n.js it speaks its
+   language. ES2018. */
 const FW_FORECAST = (() => {
   'use strict';
 
   const WORDS = {
-    en: { by: 'Forecast by', whole: 'The whole event', more: 'Read more', less: 'Show less', written: 'written {t}' },
-    de: { by: 'Vorhersage von', whole: 'Das ganze Event', more: 'Weiterlesen', less: 'Weniger', written: 'geschrieben {t}' },
+    en: { by: 'Forecast by', whole: 'The whole event', more: 'Read more', less: 'Show less', ask: 'Ask us', written: 'written {t}' },
+    de: { by: 'Vorhersage von', whole: 'Das ganze Event', more: 'Weiterlesen', less: 'Weniger', ask: 'Frag uns', written: 'geschrieben {t}' },
   };
 
   const i18n = () => (typeof EFW_I18N === 'undefined' ? null : EFW_I18N);
@@ -39,56 +41,91 @@ const FW_FORECAST = (() => {
     return word(opts, 'written').replace('{t}', t);
   }
 
-  /** Who says so, first and large: it is their forecast. */
+  /** Who says so, first and large: it is their forecast. A contact of the
+      event among them is asked here, not named in a line of their own. */
   function who(item, opts) {
-    const line = el(item.author_page && !opts.plain ? 'a' : 'span', 'fcast-who');
-    if (line.tagName === 'A') line.href = item.author_page;
-    line.append(el('span', 'fcast-by', word(opts, 'by')));
-    if (item.author_icon) {
-      const face = el('img', 'fcast-face');
-      face.src = item.author_icon;
-      face.alt = '';
-      line.append(face);
-    }
-    line.append(el('b', null, item.author || ''));
+    const line = FW_ASK.people(item.authors || [], opts.plain ? null : { contacts: opts.contacts });
+    line.classList.add('fcast-who');
+    line.prepend(el('span', 'fcast-by', word(opts, 'by')));
+    const asked = (opts.contacts || []).some((c) => (item.authors || []).some((a) => a.name === c.name));
+    if (asked && !opts.plain) line.append(el('span', 'fcast-ask', word(opts, 'ask')));
     return line;
   }
 
-  /** opts: lang, plain (no link), open (the whole text, no fold), isOpen
-      (unfolded already) and onToggle(open), to keep it so over a redraw. */
-  function card(item, opts) {
-    const o = opts || {};
-    const node = el('article', 'fcast');
-    const head = el('header', 'fcast-head');
-    head.append(who(item, o), el('span', 'fcast-day', dayName(item.day, o)));
-    if (item.updated) head.append(el('span', 'fcast-when', written(item.updated, o)));
+  /** The day and when it was written. */
+  function about(item, o) {
+    const parts = [el('span', 'fcast-day', dayName(item.day, o))];
+    if (item.updated) parts.push(el('span', 'fcast-when', written(item.updated, o)));
+    return parts;
+  }
+
+  /** Headline and text of one forecast, into its host; folded unless o.open. */
+  function fill(host, item, o) {
     const text = el('p', 'fcast-text', item.text);
-    node.append(head, el('h3', 'fcast-title', item.title), text);
-    if (o.open) return node;
+    host.append(el('h3', 'fcast-title', item.title), text);
+    if (o.open) return;
 
     const more = el('button', 'fcast-more');
     more.type = 'button';
     const set = (open) => {
-      node.classList.toggle('is-folded', !open);
+      host.classList.toggle('is-folded', !open);
       more.textContent = word(o, open ? 'less' : 'more');
       more.setAttribute('aria-expanded', open ? 'true' : 'false');
     };
     more.addEventListener('click', () => {
-      const open = node.classList.contains('is-folded');
+      const open = host.classList.contains('is-folded');
       set(open);
-      if (o.onToggle) o.onToggle(open);
+      if (o.onToggle) o.onToggle(item, open);
     });
-    set(Boolean(o.isOpen));
-    node.append(more);
+    set(Boolean(o.isOpen && o.isOpen(item)));
+    host.append(more);
     // The button only where lines are really hidden; the width decides, so
     // again whenever it changes.
     if (window.ResizeObserver) {
       new ResizeObserver(() => {
-        if (node.classList.contains('is-folded')) more.hidden = text.scrollHeight <= text.clientHeight + 1;
+        if (host.classList.contains('is-folded')) more.hidden = text.scrollHeight <= text.clientHeight + 1;
       }).observe(text);
+    }
+  }
+
+  /** One card for the forecasts the same people signed: their names stand
+      once, over all of them. */
+  function signed(items, o) {
+    const node = el('article', 'fcast');
+    const head = el('header', 'fcast-head');
+    head.append(who(items[0], o));
+    node.append(head);
+    if (items.length === 1) {
+      head.append(...about(items[0], o));
+      fill(node, items[0], o);
+      return node;
+    }
+    for (const item of items) {
+      const part = el('section', 'fcast-part');
+      const line = el('p', 'fcast-head');
+      line.append(...about(item, o));
+      part.append(line);
+      fill(part, item, o);
+      node.append(part);
     }
     return node;
   }
 
-  return { card, dayName };
+  /** opts: lang, plain (no button), contacts (for the cards), open (the whole
+      text, no fold), isOpen(item) (unfolded already) and onToggle(item, open),
+      to keep it so over a redraw. */
+  const card = (item, opts) => signed([item], opts || {});
+
+  /** All forecasts of an event, a card for each set of authors. */
+  function cards(list, opts) {
+    const groups = new Map();
+    for (const item of list) {
+      const key = JSON.stringify((item.authors || []).map((a) => a.name).sort());
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(item);
+    }
+    return [...groups.values()].map((items) => signed(items, opts || {}));
+  }
+
+  return { card, cards, dayName };
 })();

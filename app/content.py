@@ -9,6 +9,7 @@ What the admin and the furcasters write lives here, in the data directory:
   (``app/images.py``), served at ``/uploads/<id>.webp``.
 * ``warnings`` -- the furcasters' warnings (``app/furcasters.py``).
 * ``forecasts`` -- forecasts in a person's own words (``app/forecasts.py``).
+* ``contacts`` -- whom to ask at which event (``app/contacts.py``).
 * ``cards`` -- who the furcasters are (``app/furcards.py``).
 * ``stations`` -- the instance's own weather stations, each one sensor of
   the measurements API (``app/measurements.py``), and ``readings``, what
@@ -73,6 +74,10 @@ CREATE TABLE IF NOT EXISTS warnings (
 CREATE TABLE IF NOT EXISTS forecasts (
     id TEXT PRIMARY KEY, event TEXT NOT NULL, entry TEXT NOT NULL,
     updated REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS contacts (
+    event TEXT NOT NULL, who TEXT NOT NULL, onsite INTEGER NOT NULL,
+    since REAL NOT NULL, PRIMARY KEY (event, who)
 );
 CREATE TABLE IF NOT EXISTS cards (
     slug TEXT PRIMARY KEY, entry TEXT NOT NULL, updated REAL NOT NULL
@@ -447,6 +452,34 @@ def delete_forecast(forecast_id: str) -> bool:
     return cursor.rowcount > 0
 
 
+# ---------------------------------------------------------------- contacts
+
+
+def contact_rows(event: str) -> List[Dict[str, Any]]:
+    """Whom to ask at one event, the first to offer first."""
+    with _lock:
+        rows = _db().execute("SELECT who, onsite FROM contacts WHERE event = ? ORDER BY since", (event,)).fetchall()
+    return [{"who": who, "onsite": bool(onsite)} for who, onsite in rows]
+
+
+def put_contact(event: str, who: str, onsite: bool) -> None:
+    with _lock:
+        db = _db()
+        with db:
+            db.execute(
+                "INSERT INTO contacts VALUES (?, ?, ?, ?) ON CONFLICT (event, who) DO UPDATE SET onsite = excluded.onsite",
+                (event, who, int(onsite), time.time()),
+            )
+
+
+def delete_contact(event: str, who: str) -> bool:
+    with _lock:
+        db = _db()
+        with db:
+            cursor = db.execute("DELETE FROM contacts WHERE event = ? AND who = ?", (event, who))
+    return cursor.rowcount > 0
+
+
 # ---------------------------------------------------------------- cards
 
 
@@ -676,7 +709,7 @@ def status() -> Dict[str, Any]:
             db = _db()
             counts = {
                 table: db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]  # noqa: S608 - fixed names
-                for table in ("events", "event_history", "images", "warnings", "stations", "readings")
+                for table in ("events", "event_history", "images", "warnings", "forecasts", "contacts", "stations", "readings")
             }
             image_bytes = db.execute("SELECT COALESCE(SUM(bytes), 0) FROM images").fetchone()[0]
         size = path().stat().st_size if path().exists() else 0

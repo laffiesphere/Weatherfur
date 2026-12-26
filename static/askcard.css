@@ -1,0 +1,30 @@
+/* The furcasters behind something, and how to ask them (static/askcard.js). */
+.ask-people { display: inline-flex; align-items: center; gap: 0.5em; min-width: 0; padding: 0; border: 0; background: none; color: var(--text-strong); font: inherit; text-align: left; }
+button.ask-people { min-height: 2.2rem; cursor: pointer; }
+button.ask-people:hover b { text-decoration: underline; }
+button.ask-people:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--corner); }
+.ask-faces { display: inline-flex; flex: none; }
+.ask-face { box-sizing: border-box; width: 2em; height: 2em; border-radius: 50%; object-fit: cover; background: #fff; box-shadow: 0 0 0 2px var(--card-solid, var(--card, #fff)); }
+.ask-face + .ask-face { margin-left: -0.65em; }
+.ask-face.is-letter { display: inline-grid; place-items: center; background: var(--accent); color: var(--accent-ink); font-weight: var(--bold); }
+
+/* The line over the forecast: whom to ask. */
+.ask-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.6em; margin: 0 0 0.6rem; font-size: 0.95rem; color: var(--muted); }
+.ask-line[hidden] { display: none; }
+
+.ask-dialog { box-sizing: border-box; width: fit-content; max-width: min(62rem, 100vw - 1.5rem); max-height: calc(100dvh - 1.5rem); padding: 1.1rem 1.3rem 1.4rem; border: 0; border-radius: var(--radius); background: var(--surface-1, var(--card-solid, #fff)); color: var(--text); overflow: auto; overscroll-behavior: contain; }
+.ask-dialog::backdrop { background: rgb(0 0 0 / 60%); }
+.ask-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.ask-head h2 { margin: 0; font-size: 1.4rem; color: var(--text-strong); }
+/* Side by side; on a phone to slide, the next card peeking in. Out to the dialog's edges, so the cards' shadows are not cut off. */
+.ask-row { display: flex; gap: 1.3rem; overflow-x: auto; scroll-snap-type: x proximity; margin: 0 -1.3rem; padding: 0.4rem 1.5rem; }
+.ask-one { flex: none; width: min(16rem, 72vw); scroll-snap-align: center; }
+.ask-card { --card-w: min(16rem, 72vw); }
+/* Flat here, not pulled out of a hand. */
+.ask-card .tcg-card { position: relative; left: auto; bottom: auto; margin: 0; --pull-out: 0rem; }
+.ask-plain { display: flex; align-items: center; gap: 0.7em; margin: 0; font-size: 1.2rem; color: var(--text-strong); }
+.ask-here { margin: 0.9rem 0 0; color: var(--text); }
+.ask-here.is-onsite { font-weight: var(--bold); color: var(--text-strong); }
+.ask-here.is-onsite::before { content: ''; display: inline-block; width: 0.6em; height: 0.6em; margin-right: 0.45em; border-radius: 50%; background: #2e9a4a; }
+.ask-to { align-self: center; overflow-wrap: anywhere; }
+.ask-links { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.9rem 0 0; }

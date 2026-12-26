@@ -480,10 +480,18 @@ request, and each write asks `permissions.require(request, key)`.
 
 **Forecasts in a person's own words** (2026-12-26, `app/forecasts.py`): a
 furcaster writes a headline and a text for one day of an event or all of it;
-the event page shows it with their name and picture (`static/forecastcard.js`)
-until that day is over. Never part of a score, never a notification. Where
+several can work on a draft at the desk and sign it together (a save that began
+from an older version is a 409). The event page shows it with their names and
+pictures (`static/forecastcard.js`), several by the same people under one
+mention of them, until that day is over. Never part of a score, never a notification. Where
 `policy.allows(country, "words")` says no (Japan, mainland China, Taiwan) none
 can be written and none is shown.
+
+**Contacts** (2026-12-26, `app/contacts.py`): a furcaster puts themselves down as
+a contact for an event, on site or not, until it is over. The event page names
+them, unless a forecast on it already does; pressing the names, or the faces on a forecast, opens their cards under
+"Ask us about it" with the contact each prefers (`contact` on the card,
+`static/askcard.js`), or all their links if they chose none.
 
 **Warning notifications** (2026-12-04, an experiment): a warning with `notify`
 (the desk's "Also send it to apps and feed readers") is also in

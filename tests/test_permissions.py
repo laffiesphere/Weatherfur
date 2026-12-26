@@ -115,7 +115,7 @@ def test_a_furcaster_without_advisories_changes_none(desk):
 
 def test_the_password_posts_as_before_and_edits_no_card(catalogue):  # noqa: F811
     client = furcaster_client()
-    assert client.get("/furcaster/api/session").json()["can"] == ["advisories", "forecasts", "models"]
+    assert client.get("/furcaster/api/session").json()["can"] == ["advisories", "contacts", "forecasts", "models"]
     assert client.post("/furcaster/api/warnings", json=_warning(), headers=H).status_code == 201
     assert client.get(CARDS).json()["cards"] == []
     assert client.put(f"{CARDS}/laffie", json={"region": "Mars"}, headers=H).status_code == 403
@@ -137,7 +137,7 @@ def test_forecasts_need_their_own_box(desk, member):  # noqa: F811
     discord.set_event("test-meet", "999999999999999999", "888888888888888888", None)
     permissions.save(["advisories"], ["advisories"], [{"id": LEAD, "name": "Meteorologist", "can": ["forecasts"]}])
     path = "/furcaster/api/forecasts"
-    body = {"event": "test-meet", "title": "Dry", "text": "Sun all day.", "author": "Nightpaw"}
+    body = {"event": "test-meet", "title": "Dry", "text": "Sun all day.", "authors": ["Nightpaw"]}
     client = desk("333")
     assert client.get("/furcaster/api/session", headers=CF).json()["events"] is None
     assert client.post(path, json=body, headers=H).status_code == 403
