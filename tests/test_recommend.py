@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from app import instance
+from app import instance, maps
 from app.config import settings
 from app.dwd import stations
 from app.providers import catalogue, recommend, sources
@@ -123,3 +123,13 @@ def test_automatic_needs_no_model_ticked():
     assert value["sources"] is None
     places = instance.places_in(AREA)
     assert set(instance.automatic_models(places)) <= set(value["allowed"])
+
+
+def test_a_map_model_no_longer_allowed_does_not_block_a_save():
+    kinds = {"temperature": "public"}
+    maps.save({"models": ["icon_d2", "ukmo_global"], "kinds": kinds})
+    instance.save(AREA, ["icon_d2", "icon_d2_eps"], {"forecast": ["icon_d2"], "probability": ["icon_d2_eps"]}, furcasters_may_switch=False)
+    saved = maps.save({"models": ["icon_d2", "ukmo_global"], "kinds": kinds})
+    assert saved["models"] == ["icon_d2"] and saved["default_model"] == ""
+    with pytest.raises(maps.MapsError):  # a new one still has to be allowed first
+        maps.save({"models": ["icon_d2", "gfs"], "kinds": kinds})
