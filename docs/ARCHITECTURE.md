@@ -416,7 +416,7 @@ approving one with a Discord server and role sets up the con's own login.
 a cache of model output and may be deleted. Tables: `events` (each entry as
 events.json has it, unknown keys kept) with `event_history` (every earlier
 version, and deleted ones), `images` (WebP, served at `/uploads/<hash>.webp`,
-cached for good), `warnings` (the furcasters'), `stations` (the instance's own,
+cached for good), `warnings` and `forecasts` (the furcasters'), `stations` (the instance's own,
 with a hashed key each) and `readings` (what their sensors sent), and `meta`.
 The first start with a data directory, or the first save in the admin, reads
 events.json in (`events.adopt`); from then on the catalogue reads the database
@@ -456,6 +456,13 @@ title, text, and the furcaster with their picture. One that has not begun is a
 pre-warning, at most 6 hours ahead (`FURTHEST`). Who the furcasters are (card,
 own words, links, picture) is in `static/furcasters/furcasters.json`, shown on
 `/furcasters`.
+
+**Forecasts in a person's own words** (2026-12-26, `app/forecasts.py`): a
+furcaster writes a headline and a text for one day of an event or all of it;
+the event page shows it with their name and picture (`static/forecastcard.js`)
+until that day is over. Never part of a score, never a notification. Where
+`policy.allows(country, "words")` says no (Japan, mainland China, Taiwan) none
+can be written and none is shown.
 
 **Warning notifications** (2026-12-04, an experiment): a warning with `notify`
 (the desk's "Also send it to apps and feed readers") is also in
