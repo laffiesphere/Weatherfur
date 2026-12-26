@@ -344,7 +344,8 @@ function renderAlerts(data) {
       card: FW_WARN.card({
         kind: warning.kind,
         color: warning.advance ? '#e53935' : EFW.isHazard(warning) ? warning.color : '#8f76f4',
-        title: KIOSK_LANG === 'de' ? warning.event || warning.event_en : warning.event_en || warning.event,
+        // DWD names its warnings in German; everyone else's label is translated.
+        title: KIOSK_LANG === 'de' && (warning.source || 'dwd') === 'dwd' ? warning.event || warning.event_en : warning.event_en || warning.event,
         start: warning.start,
         end: warning.end,
         author: warning.issuer || 'DWD',

@@ -14,6 +14,7 @@ from __future__ import annotations
 from typing import Any, Dict, List
 
 from app.providers import catalogue
+from app.worldwarn import meteoalarm
 
 LICENCES = {
     "GeoNutzV": "https://www.gesetze-im-internet.de/geonutzv/",
@@ -109,6 +110,9 @@ def build(basemap: Dict[str, Any]) -> Dict[str, Any]:
                 _item("Deutscher Wetterdienst (DWD)", "https://opendata.dwd.de", "GeoNutzV",
                       _t("Station measurements, official warnings, rain radar over Germany, pollen forecast",
                          "Stationsmessungen, amtliche Warnungen, Regenradar über Deutschland, Pollenflugvorhersage")),
+                _item(meteoalarm.CREDIT, meteoalarm.HOME, "CC BY 4.0",
+                      _t(f"Official warnings of the national weather services in Europe. {meteoalarm.DISCLAIMER}",
+                         f"Amtliche Warnungen der nationalen Wetterdienste in Europa. {meteoalarm.DISCLAIMER}")),
                 _item("EUMETNET OPERA via MeteoGate", "https://meteogate.eu", "CC BY 4.0",
                       _t("European rain radar composite", "Europäisches Radarkomposit")),
                 _item("NOAA/NWS MRMS", "https://www.nssl.noaa.gov/projects/mrms/", "Public domain (US government)",
