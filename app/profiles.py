@@ -28,6 +28,7 @@ a starting point, not a measurement.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Dict, FrozenSet, Iterable, List, Optional, Tuple
 
 from app.config import settings
@@ -85,9 +86,11 @@ class SuitProfile:
 
     def exposure(self, factor: str) -> float:
         """0.0 (none of this factor reaches a suit part) to 1.0 (a full suit)."""
-        table = exposure_table()
-        total = sum(table.get(part, {}).get(factor, 0.0) for part in self.parts)
-        return max(0.0, min(1.0, round(total, 4)))
+        # Asked eight times for every scored hour, so the defaults are added
+        # up once; an operator's own table (config.json) is read each time.
+        if not settings.fsi.suit.get("exposure"):
+            return _default_exposure(self.parts, factor)
+        return _exposure(exposure_table(), self.parts, factor)
 
     def token(self) -> str:
         """The shortest way to write this profile in a query string."""
@@ -104,6 +107,16 @@ class SuitProfile:
             "suited": self.suited,
             "exposure": {factor: self.exposure(factor) for factor in FACTORS},
         }
+
+
+def _exposure(table: Dict[str, Dict[str, float]], parts: FrozenSet[str], factor: str) -> float:
+    total = sum(table.get(part, {}).get(factor, 0.0) for part in parts)
+    return max(0.0, min(1.0, round(total, 4)))
+
+
+@lru_cache(maxsize=1024)
+def _default_exposure(parts: FrozenSet[str], factor: str) -> float:
+    return _exposure(DEFAULT_EXPOSURE, parts, factor)
 
 
 def exposure_table() -> Dict[str, Dict[str, float]]:
