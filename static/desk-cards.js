@@ -106,6 +106,28 @@
     return wrap(label, area, true);
   }
 
+  /** The font of the name, each shown as this name in it. */
+  function fonts() {
+    const host = el('div', 'ce-fonts');
+    host.setAttribute('role', 'group');
+    host.setAttribute('aria-label', 'Font of the name');
+    for (const id of Object.keys(FW_FURCARD.FONTS)) {
+      const button = el('button', null, draft.name);
+      button.type = 'button';
+      button.title = FW_FURCARD.FONTS[id][0];
+      if (id) button.dataset.font = id;
+      button.setAttribute('aria-label', FW_FURCARD.FONTS[id][0]);
+      button.setAttribute('aria-pressed', String((draft.font || '') === id));
+      button.addEventListener('click', () => {
+        draft.font = id;
+        for (const other of host.children) other.setAttribute('aria-pressed', String(other === button));
+        preview();
+      });
+      host.append(button);
+    }
+    return wrap('Font of the name', host, true, 'div');
+  }
+
   function tick(label, key) {
     const box = el('label', 'dk-check');
     const input = el('input');
@@ -259,6 +281,7 @@
     if (may('name')) host.append(line('Name', 'name', 40), number());
     if (may('about')) {
       host.append(
+        fonts(),
         line('Knows best', 'specialty', 80, 'Thunderstorms, clouds'), line('Region', 'region', 60, 'Northern Germany'),
         line('Species', 'species', 40), pictures(), words('About, English', 'en'), words('About, German', 'de'), links(),
       );
@@ -282,6 +305,8 @@
     if (!card) return;
     draft.links = draft.links || [];
     saved.links = saved.links || [];
+    draft.font = draft.font || '';
+    saved.font = saved.font || '';
     drawFields();
     preview();
   }

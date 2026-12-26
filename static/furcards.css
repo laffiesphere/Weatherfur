@@ -80,6 +80,9 @@
   border: 1px solid rgb(255 255 255 / 14%);
 }
 .tcg-name { font-size: calc(0.95 * var(--u)); letter-spacing: 0.12em; }
+/* In a font of their own: larger, and smaller again for a long name (--ems,
+   its length, from furcards.js). */
+.tcg-name[data-font] { font-size: min(1.15 * var(--u), 11.5 * var(--u) / var(--ems)); letter-spacing: 0.02em; white-space: nowrap; }
 .tcg-art {
   position: relative;
   display: grid;
@@ -285,6 +288,97 @@
 .tcg-art .tcg-q { position: relative; }
 .tcg-card .tcg-q { transition: text-shadow 300ms ease; }
 .tcg-card:hover .tcg-q { text-shadow: 0 0 30px color-mix(in srgb, var(--tcg-accent) 70%, transparent); }
+
+/* ---------- the fonts for a name ----------
+   Served by the site itself, each loaded only where a name is set in it. A
+   letter a font does not have comes from the site's own. */
+@font-face { font-family: 'Fredoka'; font-weight: 300 700; font-display: swap; src: url('/vendor/fonts/fredoka-latin-wght-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Bangers'; font-weight: 400; font-display: swap; src: url('/vendor/fonts/bangers-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Bebas Neue'; font-weight: 400; font-display: swap; src: url('/vendor/fonts/bebas-neue-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Permanent Marker'; font-weight: 400; font-display: swap; src: url('/vendor/fonts/permanent-marker-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Pacifico'; font-weight: 400; font-display: swap; src: url('/vendor/fonts/pacifico-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Orbitron'; font-weight: 700; font-display: swap; src: url('/vendor/fonts/orbitron-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Press Start 2P'; font-weight: 400; font-display: swap; src: url('/vendor/fonts/press-start-2p-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Cinzel Decorative'; font-weight: 700; font-display: swap; src: url('/vendor/fonts/cinzel-decorative-latin-700-normal.woff2') format('woff2'); }
+[data-font='fredoka'] { font-family: 'Fredoka', Signika, sans-serif; font-weight: 600; }
+[data-font='bangers'] { font-family: 'Bangers', Signika, sans-serif; font-weight: 400; }
+[data-font='bebas'] { font-family: 'Bebas Neue', Signika, sans-serif; font-weight: 400; }
+[data-font='marker'] { font-family: 'Permanent Marker', Signika, sans-serif; font-weight: 400; }
+[data-font='pacifico'] { font-family: 'Pacifico', Signika, sans-serif; font-weight: 400; }
+[data-font='orbitron'] { font-family: 'Orbitron', Signika, sans-serif; font-weight: 700; }
+[data-font='pixel'] { font-family: 'Press Start 2P', Signika, sans-serif; font-weight: 400; }
+[data-font='cinzel'] { font-family: 'Cinzel Decorative', Signika, sans-serif; font-weight: 700; }
+
+/* ---------- three designs with the name up the left side (2026-12-26) ----------
+   Compared with ?ab (ab.js, key "card"): spine, poster, paper. In all three
+   the head is a column at the left edge, turned so that the name reads from
+   the bottom to the top. The left edge is also what shows of a card in the
+   hand on the front page. */
+/* .tcg-card too: stronger than the hand's own rows for a small card (home.css). */
+:is([data-ab-card='spine'], [data-ab-card='poster'], [data-ab-card='paper']) .tcg-card .tcg-frame {
+  --side: calc(3.1 * var(--u));
+  grid-template-columns: var(--side) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto auto auto;
+  gap: calc(0.35 * var(--u)) calc(0.5 * var(--u));
+}
+:is([data-ab-card='spine'], [data-ab-card='poster'], [data-ab-card='paper']) .tcg-frame > * { grid-column: 2; margin: 0; }
+/* Each in its row: a small card leaves the facts out (home.css). */
+:is([data-ab-card='spine'], [data-ab-card='poster'], [data-ab-card='paper']) .tcg-frame > .tcg-art { grid-row: 1; }
+:is([data-ab-card='spine'], [data-ab-card='poster'], [data-ab-card='paper']) .tcg-frame > .tcg-type { grid-row: 2; }
+:is([data-ab-card='spine'], [data-ab-card='poster'], [data-ab-card='paper']) .tcg-frame > .tcg-text { grid-row: 3; }
+:is([data-ab-card='spine'], [data-ab-card='poster'], [data-ab-card='paper']) .tcg-frame > .tcg-foot { grid-row: 4; }
+:is([data-ab-card='spine'], [data-ab-card='poster'], [data-ab-card='paper']) .tcg-frame > .tcg-head {
+  grid-column: 1;
+  grid-row: 1 / -1;
+  min-height: 0;
+  padding: calc(0.6 * var(--u)) 0;
+  border: 0;
+  border-radius: calc(0.5 * var(--u));
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+:is([data-ab-card='spine'], [data-ab-card='poster'], [data-ab-card='paper']) .tcg-name {
+  font-size: min(2.5 * var(--u), 17 * var(--u) / var(--ems));
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+/* The mark stands upright in the turned column. */
+:is([data-ab-card='spine'], [data-ab-card='poster'], [data-ab-card='paper']) .tcg-mark { flex: none; transform: rotate(180deg); }
+:is([data-ab-card='spine'], [data-ab-card='poster'], [data-ab-card='paper']) :is(.tcg-type, .tcg-text) { padding: 0 calc(0.2 * var(--u)); border: 0; background: none; }
+:is([data-ab-card='spine'], [data-ab-card='poster'], [data-ab-card='paper']) .tcg-type { font-size: calc(0.82 * var(--u)); }
+:is([data-ab-card='spine'], [data-ab-card='poster'], [data-ab-card='paper']) .tcg-foot { padding: 0 calc(0.2 * var(--u)) calc(0.2 * var(--u)); }
+
+/* Spine: like the back of a book, a coloured column beside the picture. */
+[data-ab-card='spine'] .tcg-frame { padding: 0 calc(0.6 * var(--u)) calc(0.4 * var(--u)) 0; background: #12171f; box-shadow: none; }
+[data-ab-card='spine'] .tcg-frame > .tcg-head { margin-bottom: calc(-0.4 * var(--u)); border-radius: 0; background: linear-gradient(0deg, color-mix(in srgb, var(--tcg-accent) 62%, #10151d), color-mix(in srgb, var(--tcg-accent) 26%, #10151d)); }
+[data-ab-card='spine'] .tcg-art { margin-top: calc(0.6 * var(--u)); border: 0; box-shadow: none; }
+
+/* Poster: the picture is the whole card, the words lie on it. */
+[data-ab-card='poster'] .tcg-frame { padding: calc(0.5 * var(--u)); background: #10151d; box-shadow: none; }
+[data-ab-card='poster'] .tcg-frame > .tcg-art { position: absolute; inset: 0 0 0 calc(2 * var(--u)); border: 0; border-radius: 0; box-shadow: none; }
+[data-ab-card='poster'] .tcg-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, #10151d 0, rgb(16 21 29 / 78%) 12%, rgb(16 21 29 / 30%) 26%, transparent 42%),
+    linear-gradient(0deg, rgb(10 14 20 / 94%) 12%, rgb(10 14 20 / 70%) 30%, transparent 52%);
+}
+[data-ab-card='poster'] .tcg-frame > :not(.tcg-art) { position: relative; z-index: 1; }
+[data-ab-card='poster'] .tcg-frame > .tcg-head { background: none; }
+[data-ab-card='poster'] .tcg-name { font-size: min(2.7 * var(--u), 17 * var(--u) / var(--ems)); }
+[data-ab-card='poster'] :is(.tcg-text dt, .tcg-type span, .tcg-foot) { color: #c3cbd6; }
+
+/* Paper: a light card with the name printed in ink. */
+[data-ab-card='paper'] .tcg-frame { padding: calc(0.7 * var(--u)) calc(0.7 * var(--u)) calc(0.5 * var(--u)) calc(0.3 * var(--u)); border-color: rgb(0 0 0 / 18%); background: #f3f0e8; box-shadow: none; color: #1a2230; }
+[data-ab-card='paper'] .tcg-frame > .tcg-head { padding: 0; background: none; }
+[data-ab-card='paper'] .tcg-name { font-size: min(2.6 * var(--u), 17 * var(--u) / var(--ems)); background: none; color: #1a2230; animation: none; }
+[data-ab-card='paper'] .tcg-art { border: 0; box-shadow: none; border-radius: calc(0.7 * var(--u)); }
+[data-ab-card='paper'] .tcg-type { padding-top: calc(0.2 * var(--u)); }
+[data-ab-card='paper'] :is(.tcg-text dt, .tcg-type span, .tcg-foot) { color: #5c6675; }
+[data-ab-card='paper'] .tcg-rarity { color: #b0761a; }
+[data-ab-card='paper'] .tcg-mark.holo-logo { filter: brightness(0.72) saturate(1.5); }
 
 @media (prefers-reduced-motion: reduce) {
   .tcg-body { transition: none; --rx: 0deg; --ry: 0deg; }
