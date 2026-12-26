@@ -96,7 +96,7 @@
   /** A section: a small heading over its row of template buttons. */
   function section(name, templates, extraClass) {
     const box = el('section', `dk-tpl-sec${extraClass ? ` ${extraClass}` : ''}`);
-    box.style.setProperty('--n', String(Math.min(3, templates.length)));
+    box.style.setProperty('--n', String(Math.min(2, templates.length)));
     box.append(el('h3', 'dk-sec-head', name));
     const row = el('div', 'dk-tpl-grid');
     for (const t of templates) row.append(templateButton(t));

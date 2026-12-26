@@ -821,7 +821,7 @@ li.drag-ghost::before { content: none; }
 .switch-line small { display: block; font-weight: var(--plain); color: var(--muted); }
 
 /* Chains per event: a row per event with a small bar, the editor under. */
-.ev-chains { display: grid; gap: 0.3rem; margin: 0.6rem 0 0.4rem; }
+.ev-chains { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.3rem; margin: 0.6rem 0 0.4rem; }
 .ev-chain-row {
   display: flex; align-items: center; gap: 0.6rem; width: 100%; padding: 0.5rem 0.75rem; text-align: left;
   border: 0; border-radius: var(--radius-small); background: var(--tile); color: var(--text); font: inherit; cursor: pointer;
@@ -836,7 +836,7 @@ li.drag-ghost::before { content: none; }
 .chain-bar.is-mini { display: block; flex: 0 1 45%; min-width: 8rem; margin: 0; }
 .chain-bar.is-mini .cb-track { height: 1.25rem; border-radius: var(--radius-small); }
 .chain-bar.is-mini .cb-seg { font-size: 0.7rem; padding: 0 0.35rem; }
-.ecr-tags { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.3rem; min-width: 7.5rem; }
+.ecr-tags { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.3rem; width: 11.5rem; }
 /* The editor sits right under its event. */
 .ev-chain-edit { padding: 0.8rem 0.9rem 0.9rem; margin-bottom: 0.4rem; border-radius: var(--radius-small); background: var(--surface-2); }
 .ev-chain-edit .chain li { background: var(--surface-1); }
@@ -880,14 +880,14 @@ li.drag-ghost::before { content: none; }
 .pchip { display: inline-block; padding: 0.05rem 0.45rem; border-radius: var(--corner); background: var(--surface-3); color: var(--muted); font-size: 0.72rem; font-weight: var(--plain); line-height: 1.5; white-space: nowrap; }
 .pchip.is-public { background: var(--accent); color: var(--accent-ink); }
 .pchip.is-desk { background: #f0a830; color: #2a1d00; }
-.pchip-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin: 0 0 0.6rem; }
+.maps-card .pchip-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin: 0 0 0.6rem; }
 
 .maps-kinds-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 1rem; margin-bottom: 0.6rem; }
 .maps-kinds-head h2 { margin: 0 !important; }
 .maps-quick { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; font-size: 0.82rem; color: var(--muted); }
 .maps-quick .press { display: inline-flex; align-items: center; gap: 0.3rem; }
 .maps-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.4rem; }
-.kind-tile { display: grid; gap: 0.3rem; padding: 0.55rem 0.65rem; border-radius: var(--radius-small); background: var(--tile); font-size: 0.8rem; color: var(--muted); }
+.kind-tile { display: grid; grid-template-rows: auto 1fr auto; gap: 0.3rem; padding: 0.55rem 0.65rem; border-radius: var(--radius-small); background: var(--tile); font-size: 0.8rem; color: var(--muted); }
 .kind-tile.is-public { background: var(--tile-on); }
 .kind-tile.is-desk { background: color-mix(in srgb, #f0a830 16%, var(--surface-2)); }
 .kind-tile b { color: var(--text-strong); font-size: 0.88rem; }
@@ -1074,6 +1074,8 @@ html[data-theme='light'] .admin { --lv-warning: #a86400; --lv-error: #c62f35; --
   .save-bar-act .inst-note-label { flex: 1; }
   /* Nothing to save: one line, not a quarter of a phone (2026-12-26). */
   .save-bar.is-idle { padding: 0.5rem 0.9rem; }
+  /* It follows the reader only to say something: unsaved, or the answer to a save. */
+  .save-bar.is-idle:not(:has(.message:not([hidden]))) { position: static; box-shadow: none; }
   .save-bar.is-idle .bar-levels, .save-bar.is-idle .save-bar-act { display: none; }
 }
 
@@ -1114,9 +1116,11 @@ html[data-theme='light'] .admin { --lv-warning: #a86400; --lv-error: #c62f35; --
   .unit-row { grid-template-columns: minmax(0, 1fr); gap: 0.2rem; }
   .ev-chain-row { flex-wrap: wrap; }
   .chain-bar.is-mini { flex-basis: 100%; order: 5; }
+  .ecr-tags { width: auto; }
   .save-bar-act .inst-note-label { display: none; }
   .save-bar.is-idle .bar-use { display: none; }
-  .save-bar.is-idle { width: max-content; }
+  .save-bar.is-idle .save-bar-state { flex-basis: auto; }
+  .save-bar.is-idle { width: max-content; max-width: 100%; }
   .adm .card { padding: 1rem; }
   .ed-bar { top: calc(var(--topbar-h) + 3rem); }
 }
