@@ -4,7 +4,9 @@ Two roles, one password each per instance: no personal accounts (decision 6
 in docs/ARCHITECTURE.md). Since 2026-12-22 also a Discord login
 (app/discord.py): a role in the instance's Discord server gives the same
 session, with the member's name in it, for at most ``DISCORD_HOURS``; the
-passwords stay beside it. The admin runs the instance from the home network;
+passwords stay beside it. Whoever is logged in to the admin gets the desk
+without a second login (``desk_from_admin``, 2026-12-26), never the other way
+round. The admin runs the instance from the home network;
 the furcasters, the con's weather volunteers, post warnings from their phones
 at the venue, so their page is reachable wherever the site is.
 
@@ -260,12 +262,28 @@ def issue(role: str, now: Optional[float] = None, who: Optional[Dict[str, Any]] 
     return sign(data), lasts
 
 
+def desk_from_admin(token: Optional[str], now: Optional[float] = None) -> Optional[Tuple[str, int]]:
+    """A desk session for whoever holds this good admin session, and how many
+    seconds it lasts; None if it is not one. It ends when the admin session
+    does, and with whatever ends that one early: a new admin password, or
+    ending the Discord logins. It is good for the desk only."""
+    info = session_info(token, now)
+    if info is None or info["role"] != "admin":
+        return None
+    admin = unsign(token) or {}
+    data = {"r": "furcaster", "e": admin["e"], "v": admin["v"], "s": "admin"}
+    if info["via"] == "discord":
+        data.update(s="discord", n=info["name"], d=info["id"], ro=["admin"])
+    return sign(data), int(admin["e"] - (now or time.time()))
+
+
 def session_info(token: Optional[str], now: Optional[float] = None) -> Optional[Dict[str, Any]]:
     """``{"role", "via", "name", "events"}`` for a good session cookie
     (``events`` None: every event), or None:
     unsigned, expired, or issued before the role's password last changed (a
     password login) or before Discord logins were ended or switched off (a
-    Discord login)."""
+    Discord login). ``via`` "admin": a desk session that came from an admin
+    password login (``desk_from_admin``), tied to the admin's password."""
     data = unsign(token)
     if data is None:
         return None
@@ -283,10 +301,13 @@ def session_info(token: Optional[str], now: Optional[float] = None) -> Optional[
         return {"role": role, "via": "discord", "name": str(data.get("n", "")),
                 "events": [str(e) for e in events] if isinstance(events, list) else None,
                 "id": str(data.get("d", "")), "roles": [str(r) for r in roles]}
+    from_admin = role == "furcaster" and data.get("s") == "admin"
     with _lock:
-        entry = _load().get(role) or {}
+        entry = _load().get("admin" if from_admin else role) or {}
     if not entry.get("hash") or data.get("v") != entry.get("version"):
         return None
+    if from_admin:
+        return {"role": role, "via": "admin", "name": "", "events": None, "id": "", "roles": ["admin"]}
     return {"role": role, "via": "password", "name": "", "events": None}
 
 
@@ -337,7 +358,18 @@ def _secure(request: Request) -> bool:
 
 
 def set_session(response: Response, request: Request, role: str, who: Optional[Dict[str, Any]] = None) -> None:
-    token, lasts = issue(role, who=who)
+    _set_cookie(response, request, role, *issue(role, who=who))
+
+
+def set_desk_from_admin(response: Response, request: Request) -> bool:
+    """The desk's cookie from this request's admin session, if it has one."""
+    made = desk_from_admin(request.cookies.get(COOKIES["admin"]))
+    if made is not None:
+        _set_cookie(response, request, "furcaster", *made)
+    return made is not None
+
+
+def _set_cookie(response: Response, request: Request, role: str, token: str, lasts: int) -> None:
     response.set_cookie(
         COOKIES[role],
         token,
