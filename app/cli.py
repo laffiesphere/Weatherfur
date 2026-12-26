@@ -115,6 +115,16 @@ def _check_events(path: Path, default_chain) -> Dict[str, int]:
     return counts
 
 
+def _admin_choice():
+    """What the admin chose under Forecast models: (the chain by hand or None,
+    whether "Automatic"). A check never creates the admin's database."""
+    from app import content, instance  # noqa: PLC0415
+
+    if not content.path().exists():
+        return None, False
+    return instance.sources(), instance.automatic()
+
+
 def check(args: argparse.Namespace) -> int:
     from app import imprint  # noqa: PLC0415
     from app.providers import catalogue, sources  # noqa: PLC0415
@@ -151,13 +161,21 @@ def check(args: argparse.Namespace) -> int:
         _print("ERROR", f"model catalogue: {exc}")
         return 1
 
+    # In the order the site itself goes by (providers/chain.py default_sources):
+    # the admin's choice, then config.json, then automatic (None here).
+    origin = "config.json"
     try:
         default_chain = sources.parse(settings.sources, "config.json sources") if settings.sources else None
-        _print("ok", "default chain: " + (" → ".join(l.model for l in default_chain.forecast) if default_chain else "automatic, by region"))
     except CatalogueError as exc:
-        _print("ERROR", f"{exc} -- MOSMIX alone is used instead")
+        _print("ERROR", f"{exc} -- MOSMIX alone is used instead, unless the admin chose the models")
         errors += 1
         default_chain = sources.DEFAULT
+    by_hand, automatic = _admin_choice()
+    if by_hand or automatic:
+        default_chain, origin = by_hand, "set in the admin"
+    _print("ok", "default chain: " + (
+        f"{' → '.join(l.model for l in default_chain.forecast)} ({origin})" if default_chain else "automatic, by region"
+    ))
 
     events_path = Path(args.events) if args.events else config.resolve_file(settings.events.file)
     counts = _check_events(events_path, default_chain)
