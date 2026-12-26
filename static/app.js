@@ -167,6 +167,23 @@ function renderFurcasterWarnings(list) {
   for (const item of list) host.append(FW_WARN.card(item));
 }
 
+/** Forecasts a person signed (app/forecasts.py), unfolded ones kept open
+    when the page draws itself again. */
+const openForecasts = new Set();
+function renderForecasts(list) {
+  const host = $('furcaster-forecasts');
+  if (!host) return;
+  host.hidden = !list.length;
+  host.replaceChildren(...list.map((item) => FW_FORECAST.card(item, {
+    isOpen: openForecasts.has(item.id),
+    onToggle: (open) => {
+      openForecasts[open ? 'add' : 'delete'](item.id);
+      queueFit();
+    },
+  })));
+  queueFit(); // it moves where the one-screen layout starts
+}
+
 function warningCard(warning) {
   const article = document.createElement('article');
   article.className = `warning${warning.advance ? ' is-advance' : ''}${EFW.isHazard(warning) ? '' : ' is-info'}`;
@@ -4324,6 +4341,7 @@ function render(data) {
   attachMascot(data);
   renderWarnings(phase.held ? [] : data.warnings, data);
   renderFurcasterWarnings(data.furcaster_warnings || []);
+  renderForecasts(data.furcaster_forecasts || []);
   if (!phase.forecast) {
     if (window.FW_LOOK) FW_LOOK.clear();
     renderFooterMeta(data);
