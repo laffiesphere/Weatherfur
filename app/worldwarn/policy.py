@@ -140,7 +140,8 @@ COUNTRIES: Dict[str, Country] = {c.code: c for c in (
     _europe("FR", "france", "Météo-France", "https://vigilance.meteofrance.fr"),
     _europe("GB", "united-kingdom", "Met Office",
             "https://weather.metoffice.gov.uk/warnings-and-advice/uk-warnings", shapes=True),
-    _europe("GR", "greece", "Hellenic National Meteorological Service", "https://www.emy.gr"),
+    _europe("GR", "greece", "Hellenic National Meteorological Service", "https://www.emy.gr",
+            issuer_from="row"),  # signs its warnings "Hnms Forecaster"
     _europe("HR", "croatia", "DHMZ", "https://meteo.hr"),
     _europe("HU", "hungary", "HungaroMet", "https://www.met.hu"),
     _europe("IE", "ireland", "Met Éireann", "https://www.met.ie/warnings"),
