@@ -51,57 +51,98 @@
    once. Their own colours, never the theme's. */
 .tcg-card { --tcg-accent: #6fa8ff; }
 
-/* The card itself: a dark border, an inner frame, a name bar, the art
-   window, the type line, the text box, the small print. */
+/* The card itself (the poster, picked 2026-12-26 over the framed card, the
+   spine and the paper one): the picture is large and lies under everything,
+   the name runs up the left side from the bottom to the top, the facts stand
+   on the dark at the foot. */
 .tcg-frame {
+  --ground: #10151d;
+  --side: calc(3.1 * var(--u));
   position: absolute;
   inset: 0;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto auto auto;
-  gap: calc(0.4 * var(--u));
-  padding: calc(0.55 * var(--u));
+  grid-template-columns: var(--side) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto auto auto;
+  gap: calc(0.35 * var(--u)) calc(0.5 * var(--u));
+  padding: calc(0.5 * var(--u));
   border-radius: calc(1 * var(--u));
-  background:
-    linear-gradient(160deg, color-mix(in srgb, var(--tcg-accent) 22%, #232b38) 0%, #141922 55%, #0d1117 100%);
+  background: var(--ground);
   border: 1px solid rgb(255 255 255 / 34%);
-  box-shadow: inset 0 0 0 4px #0b0e13, inset 0 0 0 5px color-mix(in srgb, var(--tcg-accent) 40%, #8b95a3);
   color: #eef1f4;
   overflow: hidden;
 }
+/* Each in its row: a small card leaves the facts out (home.css). */
+.tcg-type { grid-area: 2 / 2; }
+.tcg-text { grid-area: 3 / 2; }
+.tcg-foot { grid-area: 4 / 2; }
+.tcg-head, .tcg-type, .tcg-text, .tcg-foot { position: relative; z-index: 1; }
+/* Turned as a whole, so that the name starts at the foot; the mark then
+   stands upright again at the top. */
 .tcg-head {
+  grid-area: 1 / 1 / -1 / 2;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: calc(0.4 * var(--u));
-  margin: calc(0.25 * var(--u)) calc(0.25 * var(--u)) 0;
-  padding: calc(0.3 * var(--u)) calc(0.55 * var(--u));
-  border-radius: calc(0.5 * var(--u));
-  background: rgb(255 255 255 / 8%);
-  border: 1px solid rgb(255 255 255 / 14%);
+  min-height: 0;
+  padding: calc(0.4 * var(--u)) 0 calc(0.2 * var(--u));
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
 }
-.tcg-name { font-size: calc(0.95 * var(--u)); letter-spacing: 0.12em; }
-/* In a font of their own: larger, and smaller again for a long name (--ems,
-   its length, from furcards.js). */
-.tcg-name[data-font] { font-size: min(1.15 * var(--u), 11.5 * var(--u) / var(--ems)); letter-spacing: 0.02em; white-space: nowrap; }
+/* A long name is set smaller (--ems, its length, from furcards.js). */
+.tcg-name {
+  font-size: min(2.7 * var(--u), 16 * var(--u) / var(--ems));
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+/* The picture keeps its own shape (480 x 610), so no ear is cut off. It ends
+   towards the name in one of three edges (--edge, below) and fades into the
+   ground at the foot, under the words. */
 .tcg-art {
-  position: relative;
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: calc(12.8 * var(--u));
+  height: calc(16.3 * var(--u));
   display: grid;
   place-items: center;
-  margin: 0 calc(0.25 * var(--u));
-  border-radius: calc(0.375 * var(--u));
-  border: 2px solid #0b0e13;
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 18%);
-  background:
-    radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--tcg-accent) 28%, transparent), transparent 65%),
-    repeating-linear-gradient(135deg, transparent 0 10px, rgb(255 255 255 / 4%) 10px 11px),
-    #10151d;
   overflow: hidden;
+  /* Faded by a mask, not covered by a gradient: that left a hairline. The
+     edge's own mask joins this one. */
+  --fade: linear-gradient(0deg, transparent 4%, rgb(0 0 0 / 18%) 22%, #000 46%);
+  --edge: linear-gradient(#000, #000);
+  -webkit-mask-image: var(--edge), var(--fade);
+  mask-image: var(--edge), var(--fade);
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
 }
-/* A known face (static/furcasters/furcasters.json): the art fills the
-   window, on white as the badges are drawn. */
+.tcg-card.is-mystery .tcg-art { background: radial-gradient(circle at 55% 40%, color-mix(in srgb, var(--tcg-accent) 34%, #18202c), #18202c 70%); }
 .tcg-art picture { position: absolute; inset: 0; display: block; }
 .tcg-card.is-known .tcg-art { background: #fff; }
 .tcg-img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; display: block; }
+/* What lies behind the picture's edge and shows as its rim. */
+.tcg-frame::before { content: ''; position: absolute; top: 0; right: 0; width: calc(12.8 * var(--u)); height: calc(16.3 * var(--u)); }
+
+/* The edge, three ways (?ab, ab.js, key "edge").
+   Slant: a clean diagonal cut with a rim in foil. */
+[data-ab-edge='slant'] .tcg-art { clip-path: polygon(27% 0, 100% 0, 100% 100%, 5% 100%); }
+[data-ab-edge='slant'] .tcg-frame::before {
+  clip-path: polygon(24.5% 0, 28% 0, 6% 100%, 2.5% 100%);
+  background: linear-gradient(180deg, hsl(176 100% 76%), hsl(228 100% 76%) 30%, hsl(283 100% 78%) 55%, transparent 88%);
+}
+/* Clouds: the picture comes out from behind a bank of them. */
+[data-ab-edge='clouds'] .tcg-art { --edge: url("/furcasters/edge-clouds.svg"); }
+[data-ab-edge='clouds'] .tcg-frame::before {
+  -webkit-mask: url("/furcasters/edge-clouds.svg") 0 0 / 100% 100% no-repeat;
+  mask: url("/furcasters/edge-clouds.svg") 0 0 / 100% 100% no-repeat;
+  transform: translateX(calc(-0.75 * var(--u)));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tcg-accent) 62%, var(--ground)), var(--ground) 82%);
+}
+/* Dots: it comes apart into the dots of a printed comic. */
+[data-ab-edge='dots'] .tcg-art { --edge: url("/furcasters/edge-dots.svg"); }
+
 /* A real specialty is longer than '???': smaller, and allowed to wrap. */
 .tcg-card.is-known .tcg-text dd { font-size: calc(0.64 * var(--u)); letter-spacing: 0.03em; line-height: 1.25; }
 /* The unknown face: a big question mark where the art will be. */
@@ -114,40 +155,12 @@
   -webkit-text-stroke: 2px color-mix(in srgb, var(--tcg-accent) 70%, #fff);
   text-shadow: 0 0 24px color-mix(in srgb, var(--tcg-accent) 45%, transparent);
 }
-.tcg-type {
-  display: flex;
-  justify-content: space-between;
-  gap: calc(0.4 * var(--u));
-  margin: 0 calc(0.25 * var(--u));
-  padding: calc(0.22 * var(--u)) calc(0.55 * var(--u));
-  border-radius: calc(0.375 * var(--u));
-  background: rgb(255 255 255 / 8%);
-  border: 1px solid rgb(255 255 255 / 12%);
-  font-size: calc(0.7 * var(--u));
-}
+.tcg-type { display: flex; justify-content: space-between; gap: calc(0.4 * var(--u)); padding: 0 calc(0.2 * var(--u)); font-size: calc(0.82 * var(--u)); }
 .tcg-type b { letter-spacing: 0.06em; }
-.tcg-type span { color: #8a94a2; }
-.tcg-text {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: calc(0.15 * var(--u)) calc(0.5 * var(--u));
-  margin: 0 calc(0.25 * var(--u));
-  padding: calc(0.45 * var(--u)) calc(0.6 * var(--u));
-  border-radius: calc(0.375 * var(--u));
-  background: rgb(0 0 0 / 28%);
-  font-size: calc(0.74 * var(--u));
-}
-.tcg-text dt { color: #8a94a2; }
+.tcg-text { display: grid; grid-template-columns: auto 1fr; gap: calc(0.15 * var(--u)) calc(0.5 * var(--u)); margin: 0; padding: 0 calc(0.2 * var(--u)); font-size: calc(0.74 * var(--u)); }
 .tcg-text dd { margin: 0; font-weight: var(--bold); letter-spacing: 0.1em; text-align: right; }
-.tcg-foot {
-  display: flex;
-  justify-content: space-between;
-  margin: 0 calc(0.35 * var(--u)) calc(0.15 * var(--u));
-  font-size: calc(0.62 * var(--u));
-  font-weight: var(--bold);
-  letter-spacing: 0.08em;
-  color: #8a94a2;
-}
+.tcg-foot { display: flex; justify-content: space-between; padding: 0 calc(0.2 * var(--u)) calc(0.2 * var(--u)); font-size: calc(0.62 * var(--u)); font-weight: var(--bold); letter-spacing: 0.08em; }
+.tcg-type span, .tcg-text dt, .tcg-foot { color: #c3cbd6; }
 .tcg-rarity { color: color-mix(in srgb, var(--tcg-accent) 60%, #fff); letter-spacing: 0.1em; }
 
 /* Holographic foil, on every card. The gloss sits on the site's mark: a
@@ -207,7 +220,7 @@
   -webkit-mask: var(--brand-mark) center / contain no-repeat;
   mask: var(--brand-mark) center / contain no-repeat;
 }
-.tcg-mark.holo-logo { width: calc(1.25 * var(--u)); height: calc(1.25 * var(--u)); }
+.tcg-mark.holo-logo { flex: none; width: calc(2.9 * var(--u)); height: calc(2.9 * var(--u)); transform: rotate(180deg); }
 /* The mosaic: the mark twice per tile, offset half a tile, the tiles turned
    on the diagonal; sparse. Glossy: the rainbow at full strength under a
    white sweep that runs with the pointer. */
@@ -308,77 +321,6 @@
 [data-font='orbitron'] { font-family: 'Orbitron', Signika, sans-serif; font-weight: 700; }
 [data-font='pixel'] { font-family: 'Press Start 2P', Signika, sans-serif; font-weight: 400; }
 [data-font='cinzel'] { font-family: 'Cinzel Decorative', Signika, sans-serif; font-weight: 700; }
-
-/* ---------- three designs with the name up the left side (2026-12-26) ----------
-   Compared with ?ab (ab.js, key "card"): spine, poster, paper. In all three
-   the head is a column at the left edge, turned so that the name reads from
-   the bottom to the top. The left edge is also what shows of a card in the
-   hand on the front page. */
-/* .tcg-card too: stronger than the hand's own rows for a small card (home.css). */
-:is([data-ab-card='spine'], [data-ab-card='poster'], [data-ab-card='paper']) .tcg-card .tcg-frame {
-  --side: calc(3.1 * var(--u));
-  grid-template-columns: var(--side) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto auto auto;
-  gap: calc(0.35 * var(--u)) calc(0.5 * var(--u));
-}
-:is([data-ab-card='spine'], [data-ab-card='poster'], [data-ab-card='paper']) .tcg-frame > * { grid-column: 2; margin: 0; }
-/* Each in its row: a small card leaves the facts out (home.css). */
-:is([data-ab-card='spine'], [data-ab-card='poster'], [data-ab-card='paper']) .tcg-frame > .tcg-art { grid-row: 1; }
-:is([data-ab-card='spine'], [data-ab-card='poster'], [data-ab-card='paper']) .tcg-frame > .tcg-type { grid-row: 2; }
-:is([data-ab-card='spine'], [data-ab-card='poster'], [data-ab-card='paper']) .tcg-frame > .tcg-text { grid-row: 3; }
-:is([data-ab-card='spine'], [data-ab-card='poster'], [data-ab-card='paper']) .tcg-frame > .tcg-foot { grid-row: 4; }
-:is([data-ab-card='spine'], [data-ab-card='poster'], [data-ab-card='paper']) .tcg-frame > .tcg-head {
-  grid-column: 1;
-  grid-row: 1 / -1;
-  min-height: 0;
-  padding: calc(0.6 * var(--u)) 0;
-  border: 0;
-  border-radius: calc(0.5 * var(--u));
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-}
-:is([data-ab-card='spine'], [data-ab-card='poster'], [data-ab-card='paper']) .tcg-name {
-  font-size: min(2.5 * var(--u), 17 * var(--u) / var(--ems));
-  line-height: 1.1;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-}
-/* The mark stands upright in the turned column. */
-:is([data-ab-card='spine'], [data-ab-card='poster'], [data-ab-card='paper']) .tcg-mark { flex: none; transform: rotate(180deg); }
-:is([data-ab-card='spine'], [data-ab-card='poster'], [data-ab-card='paper']) :is(.tcg-type, .tcg-text) { padding: 0 calc(0.2 * var(--u)); border: 0; background: none; }
-:is([data-ab-card='spine'], [data-ab-card='poster'], [data-ab-card='paper']) .tcg-type { font-size: calc(0.82 * var(--u)); }
-:is([data-ab-card='spine'], [data-ab-card='poster'], [data-ab-card='paper']) .tcg-foot { padding: 0 calc(0.2 * var(--u)) calc(0.2 * var(--u)); }
-
-/* Spine: like the back of a book, a coloured column beside the picture. */
-[data-ab-card='spine'] .tcg-frame { padding: 0 calc(0.6 * var(--u)) calc(0.4 * var(--u)) 0; background: #12171f; box-shadow: none; }
-[data-ab-card='spine'] .tcg-frame > .tcg-head { margin-bottom: calc(-0.4 * var(--u)); border-radius: 0; background: linear-gradient(0deg, color-mix(in srgb, var(--tcg-accent) 62%, #10151d), color-mix(in srgb, var(--tcg-accent) 26%, #10151d)); }
-[data-ab-card='spine'] .tcg-art { margin-top: calc(0.6 * var(--u)); border: 0; box-shadow: none; }
-
-/* Poster: the picture is the whole card, the words lie on it. */
-[data-ab-card='poster'] .tcg-frame { padding: calc(0.5 * var(--u)); background: #10151d; box-shadow: none; }
-[data-ab-card='poster'] .tcg-frame > .tcg-art { position: absolute; inset: 0 0 0 calc(2 * var(--u)); border: 0; border-radius: 0; box-shadow: none; }
-[data-ab-card='poster'] .tcg-art::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(90deg, #10151d 0, rgb(16 21 29 / 78%) 12%, rgb(16 21 29 / 30%) 26%, transparent 42%),
-    linear-gradient(0deg, rgb(10 14 20 / 94%) 12%, rgb(10 14 20 / 70%) 30%, transparent 52%);
-}
-[data-ab-card='poster'] .tcg-frame > :not(.tcg-art) { position: relative; z-index: 1; }
-[data-ab-card='poster'] .tcg-frame > .tcg-head { background: none; }
-[data-ab-card='poster'] .tcg-name { font-size: min(2.7 * var(--u), 17 * var(--u) / var(--ems)); }
-[data-ab-card='poster'] :is(.tcg-text dt, .tcg-type span, .tcg-foot) { color: #c3cbd6; }
-
-/* Paper: a light card with the name printed in ink. */
-[data-ab-card='paper'] .tcg-frame { padding: calc(0.7 * var(--u)) calc(0.7 * var(--u)) calc(0.5 * var(--u)) calc(0.3 * var(--u)); border-color: rgb(0 0 0 / 18%); background: #f3f0e8; box-shadow: none; color: #1a2230; }
-[data-ab-card='paper'] .tcg-frame > .tcg-head { padding: 0; background: none; }
-[data-ab-card='paper'] .tcg-name { font-size: min(2.6 * var(--u), 17 * var(--u) / var(--ems)); background: none; color: #1a2230; animation: none; }
-[data-ab-card='paper'] .tcg-art { border: 0; box-shadow: none; border-radius: calc(0.7 * var(--u)); }
-[data-ab-card='paper'] .tcg-type { padding-top: calc(0.2 * var(--u)); }
-[data-ab-card='paper'] :is(.tcg-text dt, .tcg-type span, .tcg-foot) { color: #5c6675; }
-[data-ab-card='paper'] .tcg-rarity { color: #b0761a; }
-[data-ab-card='paper'] .tcg-mark.holo-logo { filter: brightness(0.72) saturate(1.5); }
 
 @media (prefers-reduced-motion: reduce) {
   .tcg-body { transition: none; --rx: 0deg; --ry: 0deg; }

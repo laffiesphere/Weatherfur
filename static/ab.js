@@ -95,11 +95,12 @@ window.FW_AB = (function () {
   // and charcoal went); boxes = cards, the parts of a page in flat boxes
   // (plain.css, evlook.css; open parts with a line went); corners = soft,
   // slightly rounded (theme.css; square and round went).
-  // Open since 2026-12-26: the furcasters' card (furcards.css), the name
-  // running up its left side in three looks, beside the card as it is.
+  // Settled 2026-12-26 (furcaster card, furcards.css): card = poster, a large
+  // picture with the name running up the left side (the framed card, the
+  // spine and the paper one went). Open: how the picture ends towards the name.
   const EXPERIMENTS = [
-    { key: 'card', label: 'Furcaster card', pages: ['/', '/furcasters', '/furcaster/cards'],
-      options: [['now', 'As it is now'], ['spine', 'Spine'], ['poster', 'Poster'], ['paper', 'Paper']] },
+    { key: 'edge', label: 'Card: edge of the picture', pages: ['/', '/furcasters', '/furcaster/cards'],
+      options: [['slant', 'Slant, with a foil rim'], ['clouds', 'Clouds'], ['dots', 'Comic dots']] },
   ];
   const PANEL_KEY = 'fw.ab';
   const root = document.documentElement;
