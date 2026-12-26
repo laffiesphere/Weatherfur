@@ -7,8 +7,7 @@ since the image is built from it.
 
 Published only when it is whole: a name, an address and an e-mail address.
 Anything less, or a value still in [square brackets] like the example's, is
-treated as nothing entered. The page then says so, the footers drop their link
-and ``python -m app.cli check`` says what is missing. ``draft`` shows an
+treated as nothing entered. The page is then a 404, nothing links to it, and ``python -m app.cli check`` says what is missing. ``draft`` shows an
 unfinished one under a clear notice, for trying it out.
 
 Not legal advice, and no check that the details are right or sufficient.
@@ -75,8 +74,6 @@ def _address(name: str, lines: List[str]) -> str:
 
 
 def _body(entry: ImprintSettings) -> str:
-    if not published(entry):
-        return f'<section class="card">{_said("imprint.none", "Wer diese Seite betreibt, hat hier noch nichts eingetragen.", "p")}</section>'
     parts = []
     if entry.draft:
         parts.append(f'<p class="imprint-draft" role="note">{_said("imprint.draft", "Entwurf: Die Angaben sind Platzhalter und noch nicht gültig.")}</p>')

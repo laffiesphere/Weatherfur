@@ -35,7 +35,7 @@ repository's:
     }
 
 Name, address and e-mail are the least it takes; until they are there, the page
-says nothing was entered and nothing links to it. Also possible: `phone`,
+is a 404 and nothing links to it. Also possible: `phone`,
 `responsible_name` and `responsible_address` (who answers for journalistic
 content, § 18 (2) MStV), and `draft: true` to show it unfinished under a notice.
 Restart the container after a change. What you need to enter is a legal question
