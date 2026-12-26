@@ -46,6 +46,19 @@
       <a href="/furcaster/cards" id="cards-link" hidden>Cards</a>
     </nav>
     <div class="topbar-end">
+      <!-- Who is writing: photo and name, the whole chip opens the choice
+           (desk-core.js). "Someone else" asks for the name under it. -->
+      <div class="dk-me" id="dk-me" hidden>
+        <label class="dk-me-pick">
+          <span class="dk-me-face" id="dk-me-face" aria-hidden="true"></span>
+          <span class="dk-me-name" id="dk-me-name" aria-hidden="true"></span>
+          <select id="dk-author-pick" aria-label="You are"></select>
+        </label>
+        <label class="dk-me-other" id="author-other" hidden>
+          <span>Your name</span>
+          <input class="dk-input" id="dk-author" type="text" maxlength="40" placeholder="as people know you">
+        </label>
+      </div>
       <button type="button" class="press is-small" id="logout" hidden>Log out</button>
       <button type="button" class="theme-btn" id="theme-toggle" aria-label="Switch to light mode">
         <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M4.6 4.6l1.7 1.7M17.7 17.7l1.7 1.7M2.5 12h2.4M19.1 12h2.4M4.6 19.4l1.7-1.7M17.7 6.3l1.7-1.7"/></svg>
@@ -77,23 +90,7 @@
 
 <!-- ============================================================ the desk -->
 <main class="dk" id="app-view" hidden>
-  <!-- Set once per shift: which event, and who is writing. -->
-  <header class="dk-bar">
-    <h1 class="dk-title">Furcaster desk</h1>
-    <label class="dk-pick">
-      <span>Event</span>
-      <select id="dk-event"></select>
-    </label>
-    <a class="dk-pagelink" id="dk-event-link" target="_blank" rel="noopener" hidden>Its page</a>
-    <label class="dk-pick">
-      <span>You are</span>
-      <select id="dk-author-pick"></select>
-    </label>
-    <label class="dk-pick" id="author-other" hidden>
-      <span>Your name</span>
-      <input class="dk-input" id="dk-author" type="text" maxlength="40" placeholder="as people know you">
-    </label>
-  </header>
+  <h1 class="visually-hidden">Furcaster desk</h1>
 
   <div class="dk-panes" id="dk-panes">
     <!-- On a narrow screen: one part at a time (desk-panes.js). -->
@@ -106,6 +103,13 @@
 
     <!-- The weather there and what is posted: one column on a wide screen. -->
     <div class="dk-left">
+      <!-- Which event the whole desk is about; on a phone it stays over every part. -->
+      <div class="dk-event">
+        <label class="visually-hidden" for="dk-event">Event</label>
+        <select id="dk-event"></select>
+        <a class="dk-pagelink" id="dk-event-link" target="_blank" rel="noopener" hidden>Its page</a>
+      </div>
+
       <section class="dk-pane dk-weather" id="pane-weather" data-pane="weather" aria-labelledby="now-title">
         <div class="dk-pane-head">
           <h2 id="now-title">Weather</h2>
@@ -293,8 +297,14 @@
     <!-- Model maps (deskmaps.js) and the forecast models (desk-models.js). -->
     <section class="dk-pane dk-maps" id="pane-maps" data-pane="maps" aria-label="Maps">
       <section class="dk-mapcard map-card" id="desk-maps" hidden>
-        <div class="card-head dk-pane-head"><h2>Model maps</h2></div>
-        <div class="model-tabs" id="dm-pick"></div>
+        <!-- What the map shows, from which model: the button says it and
+             opens the choice (deskmaps.js). -->
+        <div class="card-head dm-head">
+          <h2 class="visually-hidden">Model maps</h2>
+          <button type="button" class="dm-open" id="dm-open" aria-expanded="false" aria-controls="dm-panel"><b id="dm-what"></b><span id="dm-model"></span></button>
+          <p class="dm-status" id="dm-status"></p>
+        </div>
+        <div class="dm-panel" id="dm-panel" hidden><div class="model-tabs" id="dm-pick"></div></div>
         <div class="dm-figure model-figure"><div id="dm-map" class="map"></div></div>
         <div class="dm-step model-step">
           <button type="button" class="press is-small" id="dm-play" aria-pressed="false" aria-label="Play"><svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false" style="display:block;margin:auto"><path d="M4.5 2.6v10.8L13.2 8z" fill="currentColor"/></svg></button>
@@ -302,16 +312,16 @@
           <span class="dm-when" id="dm-when"></span>
           <label class="dm-lines"><input type="checkbox" id="dm-lines" checked> Lines</label>
         </div>
-        <p class="dm-status" id="dm-status"></p>
         <div class="dm-legend" id="dm-legend"></div>
       </section>
       <p class="dk-note" id="maps-none" hidden>No model maps for this event. The admin switches them on (Maps tab).</p>
 
-      <section class="dk-models" id="desk-models" hidden>
-        <div class="dk-pane-head">
+      <!-- Folded: the map keeps the height, the state shows on the fold. -->
+      <details class="dk-models" id="desk-models" hidden>
+        <summary class="dk-pane-head">
           <h2>Forecast models</h2>
           <span class="dk-state" id="models-status"></span>
-        </div>
+        </summary>
         <p class="dk-note" id="models-chain"></p>
         <div class="dk-switch" id="models-switch" hidden>
           <div class="dk-switch-row"><span class="dk-switch-k">Lead</span><div class="dk-pills" id="switch-lead"></div></div>
@@ -329,7 +339,7 @@
         </div>
         <details class="dk-fold" id="models-health"><summary id="models-health-sum">Model health</summary><ul class="dk-modellist" id="models-list"></ul></details>
         <details class="dk-fold"><summary>Recent changes</summary><ol class="dk-history" id="models-history"></ol></details>
-      </section>
+      </details>
     </section>
   </div>
 </main>

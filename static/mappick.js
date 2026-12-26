@@ -183,7 +183,10 @@
       g.list.append(node);
     }
     for (const g of groups) {
-      kindsBox.append(section((words.groups && words.groups[g.key]) || g.key, g.list));
+      const name = (words.groups && words.groups[g.key]) || g.key;
+      // "Overview" over a single "Overview" says nothing.
+      const only = g.list.children.length === 1 && g.list.firstElementChild.textContent === name;
+      kindsBox.append(only ? g.list : section(name, g.list));
     }
     host.append(kindsBox);
     if (extra) {
