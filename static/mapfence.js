@@ -33,7 +33,7 @@ window.FW_MAPFENCE = (function () {
   const ROOM_LAT = 1;
   const ROOM_LON = 2;
   /* Leaflet lets a view be a pixel out; the box is held this much smaller. */
-  const INSET = 0.002;
+  const INSET = 0.006;
   const EDGE = 85.05; // where a Web Mercator map ends
 
   function inset(bounds) {
