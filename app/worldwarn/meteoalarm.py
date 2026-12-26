@@ -29,6 +29,7 @@ import gzip
 import io
 import json
 import logging
+import math
 import re
 import threading
 from typing import Any, Callable, Dict, Iterator, List, Optional, Set, Tuple
@@ -189,8 +190,11 @@ ALIASES_NAME = re.compile(r"^MeteoAlarm_Geocodes-Aliases_\d{4}_\d{2}_\d{2}\.csv$
 #: The codes alone, for a start without reading the shapes again.
 CODES_FILE = "meteoalarm_codes.json"
 MAX_SHAPES_BYTES = 80 * 1024 * 1024
-#: A venue this close outside every region (a pier, a harbour hall) takes the nearest.
-NEAR_KM = 3.0
+#: A venue outside every land region (the outlines are coarse: Helsinki lies
+#: 3 km out at sea) takes the nearest within this many km; and the shore
+#: region this close, if any.
+NEAR_LAND_KM = 10.0
+NEAR_SEA_KM = 3.0
 
 #: Regions numbered from 800 are stretches of sea and shore. Austria's are
 #: ordinary districts (AT801 is Bludenz).
@@ -298,12 +302,27 @@ def _inside(polygons: List[List[List[Tuple[float, float]]]], lat: float, lon: fl
     return any(sum(cap.in_polygon(lat, lon, ring) for ring in rings) % 2 for rings in polygons)
 
 
+def _ring_km(ring: List[Tuple[float, float]], lat: float, lon: float) -> float:
+    """How far the point is from the outline, on a map flat around the point;
+    infinite for one plainly too far to matter."""
+    kx, ky = 111.2 * math.cos(math.radians(lat)), 111.2
+    ys, xs = [p[0] for p in ring], [p[1] for p in ring]
+    reach_y, reach_x = NEAR_LAND_KM / ky, NEAR_LAND_KM / kx
+    if min(ys) - reach_y > lat or max(ys) + reach_y < lat or min(xs) - reach_x > lon or max(xs) + reach_x < lon:
+        return math.inf
+    best = math.inf
+    for (y1, x1), (y2, x2) in zip(ring, ring[1:]):
+        ax, ay, dx, dy = (x1 - lon) * kx, (y1 - lat) * ky, (x2 - x1) * kx, (y2 - y1) * ky
+        along = max(0.0, min(1.0, -(ax * dx + ay * dy) / ((dx * dx + dy * dy) or 1e-12)))
+        best = min(best, math.hypot(ax + along * dx, ay + along * dy))
+    return best
+
+
 def codes_at(lat: float, lon: float, country: str,
              fetch: Optional[Callable[[str, int], bytes]] = None) -> Dict[str, Any]:
     """The regions the point lies in: ``{"codes", "label"}``, on land and, at
-    the coast, the stretch of shore. Each takes the nearest one within
-    ``NEAR_KM`` where the point is in none: the outlines are coarse, and
-    Helsinki lies in the sea by them. No codes where MeteoAlarm lists none for
+    the coast, the stretch of shore; the nearest one (``NEAR_LAND_KM``,
+    ``NEAR_SEA_KM``) where the point is in none. No codes where MeteoAlarm lists none for
     the country: its warnings carry shapes."""
     from app.worldwarn import feeds  # noqa: PLC0415
 
@@ -311,7 +330,8 @@ def codes_at(lat: float, lon: float, country: str,
         _regions(fetch or feeds._get)  # noqa: SLF001
         packed, aliases = _held["shapes"], _held["aliases"]
     inside: Dict[bool, List[Dict[str, Any]]] = {True: [], False: []}
-    nearest: Dict[bool, Tuple[float, Optional[Dict[str, Any]]]] = {True: (NEAR_KM, None), False: (NEAR_KM, None)}
+    nearest: Dict[bool, Tuple[float, Optional[Dict[str, Any]]]] = {
+        True: (NEAR_SEA_KM, None), False: (NEAR_LAND_KM, None)}
     for feature in _features(gzip.decompress(packed).decode("utf-8")):
         p = feature["properties"]
         if p["country"] != country:
@@ -321,13 +341,9 @@ def codes_at(lat: float, lon: float, country: str,
         if _inside(polygons, lat, lon):
             inside[sea].append(p)
         elif not inside[sea]:
-            for rings in polygons:
-                # Only corners near the point: a distance is slow to work out.
-                for y, x in rings[0]:
-                    if abs(y - lat) < 0.05 and abs(x - lon) < 0.15:
-                        distance = cap._km(lat, lon, y, x)  # noqa: SLF001
-                        if distance < nearest[sea][0]:
-                            nearest[sea] = (distance, p)
+            distance = min((_ring_km(rings[0], lat, lon) for rings in polygons), default=math.inf)
+            if distance < nearest[sea][0]:
+                nearest[sea] = (distance, p)
     chosen = [p for sea in (False, True) for p in (inside[sea] or [nearest[sea][1]]) if p]
     codes: List[str] = []
     for p in chosen:

@@ -156,12 +156,15 @@ def _from_meteoalarm(place: Any, country: policy.Country, entry: Dict[str, Any],
         if not meteoalarm.is_warning(info) or (info["expires"] is not None and info["expires"] <= now):
             continue
         placed = bool(info["areas"])
-        wanted = codes if meteoalarm.awareness_type(info) in meteoalarm.SHORE_TYPES else on_land
+        for_shore = meteoalarm.awareness_type(info) in meteoalarm.SHORE_TYPES
+        wanted = codes if for_shore else on_land
         for area in (cap.usable_area(info, a) for a in info["areas"]):
             if cap.area_holds(area, place.latitude, place.longitude, wanted):
                 break
             if not area["polygons"] and not area["circles"]:
                 named = {f"{name}:{value}".upper() for name, value in area["geocodes"]}
+                if named and not for_shore and all(map(meteoalarm.is_sea, named)):
+                    continue  # for ships, wherever the venue is
                 placed = placed and bool(codes) and bool(named) and (not listed or bool(named & listed))
         else:
             certain = certain and placed
