@@ -171,7 +171,7 @@
     $('now-source').textContent = current.hour ? `${current.source === 'metar' ? 'Measured' : 'At'} ${current.hour}` : '';
     host.innerHTML = '';
     host.append(nowBlock(data), hoursTable(data));
-    host.append(el('p', 'dk-note dk-hours-note', 'Gusts in km/h. Suit score for a full suit, ▲ ▼ change from now.'));
+    host.append(el('p', 'dk-note dk-hours-note', 'Gusts in km/h. Score for a full suit, ▲ ▼ from now.'));
     const official = officialList(data);
     if (official) host.append(official);
   }

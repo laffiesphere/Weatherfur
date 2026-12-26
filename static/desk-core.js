@@ -2,7 +2,7 @@
 
    The desk is split by what it does (2026-12-13, clean round):
      desk-core.js     this file: talking to the server, the login, the event
-                      and the name in the bar, and a small message board the
+                      (left column), who is writing (top bar), and a small message board the
                       parts use to tell each other what happened
      desk-weather.js  the weather at the event now and the next hours
      desk-write.js    writing a warning: templates, light, kind, words, time
@@ -169,7 +169,7 @@ window.FW_DESK = (function () {
     }), { lang: 'en', keep: true, plain: true });
   }
 
-  /* ---------- the bar: which event, who is writing ---------- */
+  /* ---------- which event (left column), who is writing (top bar) ---------- */
 
   function fillEvents() {
     const select = $('dk-event');
@@ -192,6 +192,7 @@ window.FW_DESK = (function () {
     if (chosen) {
       link.href = chosen.page || `/e/${chosen.slug}`;
       link.title = `${chosen.name}: its public page`;
+      $('dk-event').title = chosen.name; // a long one is cut short in the column
       remember(EVENT_KEY, chosen.slug);
     }
     emit('event', chosen);
@@ -209,24 +210,39 @@ window.FW_DESK = (function () {
     pick.innerHTML = '';
     for (const name of state.session.names || []) pick.append(new Option(name, name));
     pick.append(new Option('Someone else...', ''));
-    // The name last used here, else the Discord name of this login.
-    const known = remember(NAME_KEY) || state.session.name || '';
-    if (known && (state.session.names || []).indexOf(known) !== -1) pick.value = known;
-    else if (known) {
-      pick.value = '';
-      $('dk-author').value = known;
+    // The name last used here, else the Discord name of this login, else the
+    // first furcaster there is.
+    setAuthor(remember(NAME_KEY) || state.session.name || (state.session.names || [])[0] || '');
+  }
+
+  /** The chip in the top bar: the writer's photo, or their initial. */
+  function drawMe() {
+    const name = authorName();
+    const known = (state.session.profiles || []).find((p) => p.name === name) || {};
+    const face = $('dk-me-face');
+    face.innerHTML = '';
+    if (known.icon) {
+      const img = el('img');
+      img.src = known.icon;
+      img.alt = '';
+      face.append(img);
+    } else {
+      face.textContent = name ? name.charAt(0).toUpperCase() : '?';
     }
-    $('author-other').hidden = pick.value !== '';
+    $('dk-me-name').textContent = name || 'Who are you?';
+    $('author-other').hidden = $('dk-author-pick').value !== '';
   }
 
   /** Set the writer (editing someone's warning shows their name). */
   function setAuthor(name) {
-    if ((state.session.names || []).indexOf(name) !== -1) $('dk-author-pick').value = name;
-    else {
-      $('dk-author-pick').value = '';
-      $('dk-author').value = name || '';
+    const pick = $('dk-author-pick');
+    // A name that is typed joins the list, so the field can close again.
+    if (name && !Array.from(pick.options).some((o) => o.value === name)) {
+      pick.insertBefore(new Option(name, name), pick.lastElementChild);
     }
-    $('author-other').hidden = $('dk-author-pick').value !== '';
+    pick.value = name || '';
+    $('dk-author').value = '';
+    drawMe();
   }
 
   /* ---------- the login ---------- */
@@ -234,6 +250,7 @@ window.FW_DESK = (function () {
   function showLogin(info) {
     $('app-view').hidden = true;
     $('logout').hidden = true;
+    $('dk-me').hidden = true;
     $('cards-link').hidden = true;
     $('login-view').hidden = false;
     document.body.classList.remove('is-in');
@@ -266,6 +283,7 @@ window.FW_DESK = (function () {
     $('login-view').hidden = true;
     $('app-view').hidden = false;
     $('logout').hidden = false;
+    $('dk-me').hidden = false;
     document.body.classList.add('is-in');
     try {
       state.events = (await api('/events')).events;
@@ -304,11 +322,21 @@ window.FW_DESK = (function () {
     });
     $('dk-event').addEventListener('change', eventChanged);
     $('dk-author-pick').addEventListener('change', () => {
-      $('author-other').hidden = $('dk-author-pick').value !== '';
+      drawMe();
       if ($('dk-author-pick').value === '') $('dk-author').focus();
       emit('author');
     });
-    $('dk-author').addEventListener('input', () => emit('author'));
+    $('dk-author').addEventListener('input', () => {
+      drawMe();
+      emit('author');
+    });
+    // The name is in: Enter or a click elsewhere takes it and closes the field.
+    $('dk-author').addEventListener('change', () => {
+      const typed = $('dk-author').value.trim();
+      if (!typed) return;
+      setAuthor(typed);
+      emit('author');
+    });
   }
 
   /** Logged in to the admin in this browser: the desk opens without a second
