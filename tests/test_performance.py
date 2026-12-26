@@ -141,3 +141,22 @@ def test_an_operators_exposure_table_counts_at_once(monkeypatch):
     assert head.exposure("heat") == 0.9
     monkeypatch.setitem(settings.fsi.suit, "exposure", {})
     assert head.exposure("heat") == usual
+
+
+def test_the_widgets_additions_stay_out_of_the_shared_answer(monkeypatch):
+    from app import point
+
+    made = []
+
+    def forecast(**kw):
+        made.append(kw)
+        return {"window": {"ranged": False, "start": None, "end": None}, "status": "ok", "now": None}
+
+    monkeypatch.setattr(point, "forecast", forecast)
+    events.clear_cache()
+    first = client.get("/api/embed?lat=50&lon=8").json()
+    assert client.get("/api/embed?lat=50&lon=8").json() == first and len(made) == 1
+    assert "bands" in first and "bands" not in next(iter(events._shared.values()))[2]
+    client.get("/api/embed?lat=51&lon=8")
+    assert len(made) == 2
+    events.clear_cache()
