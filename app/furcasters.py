@@ -95,6 +95,8 @@ LEVELS: Dict[str, Dict[str, str]] = {
 #: The first version's three levels, read as the lights they became.
 LEGACY_LEVELS = {"info": "green", "caution": "yellow", "warning": "red"}
 
+#: A forecast or an assignment names at most this many people.
+MOST_NAMES = 6
 #: Kept this long after it ended, then dropped.
 KEEP = timedelta(days=7)
 #: A warning lasts at most this long.
@@ -277,6 +279,25 @@ def profiles() -> List[Dict[str, Any]]:
         }
         for f in furcards.public()
     ]
+
+
+def faces() -> Dict[str, Dict[str, Any]]:
+    return {who["name"]: who for who in profiles()}
+
+
+def clean_names(found: List[str]) -> List[str]:
+    """Names as typed or picked: trimmed, each once, in their order."""
+    out: List[str] = []
+    for name in found:
+        name = " ".join(str(name).split())[:40]
+        if name and name not in out:
+            out.append(name)
+    return out
+
+
+def faces_of(found: List[str], known: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Each with their picture and page, when they have a card."""
+    return [{"name": n, "icon": known.get(n, {}).get("icon"), "page": known.get(n, {}).get("page")} for n in found]
 
 
 def names() -> List[str]:
@@ -605,8 +626,8 @@ def _event_of(warning_id: str) -> str:
 @router.get("/events")
 def list_events(request: Request, _role: str = Depends(_furcaster)) -> Response:
     allowed = allowed_events(request)
-    if allowed is not None and allowed_events(request, "forecasts") is None:
-        allowed = None  # forecasts for every con: the desk lists them all
+    if any(allowed_events(request, key) is None for key in ("forecasts", "duties")):
+        allowed = None  # one of them for every con: the desk lists them all
     found = postable_events()
     if allowed is not None:
         found = [e for e in found if e["slug"] in allowed]

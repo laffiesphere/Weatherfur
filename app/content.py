@@ -9,6 +9,7 @@ What the admin and the furcasters write lives here, in the data directory:
   (``app/images.py``), served at ``/uploads/<id>.webp``.
 * ``warnings`` -- the furcasters' warnings (``app/furcasters.py``).
 * ``forecasts`` -- forecasts in a person's own words (``app/forecasts.py``).
+* ``duties`` -- which furcaster is at which event, when (``app/duties.py``).
 * ``cards`` -- who the furcasters are (``app/furcards.py``).
 * ``stations`` -- the instance's own weather stations, each one sensor of
   the measurements API (``app/measurements.py``), and ``readings``, what
@@ -71,6 +72,10 @@ CREATE TABLE IF NOT EXISTS warnings (
     "end" TEXT NOT NULL, entry TEXT NOT NULL, updated REAL NOT NULL
 );
 CREATE TABLE IF NOT EXISTS forecasts (
+    id TEXT PRIMARY KEY, event TEXT NOT NULL, entry TEXT NOT NULL,
+    updated REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS duties (
     id TEXT PRIMARY KEY, event TEXT NOT NULL, entry TEXT NOT NULL,
     updated REAL NOT NULL
 );
@@ -447,6 +452,32 @@ def delete_forecast(forecast_id: str) -> bool:
     return cursor.rowcount > 0
 
 
+# ---------------------------------------------------------------- duties
+
+
+def duty_rows(event: Optional[str] = None) -> List[Dict[str, Any]]:
+    """Who is assigned to one event, or to every one."""
+    with _lock:
+        rows = _db().execute("SELECT entry FROM duties WHERE ? IS NULL OR event = ?", (event, event)).fetchall()
+    return [json.loads(r[0]) for r in rows]
+
+
+def put_duty(item: Dict[str, Any]) -> None:
+    with _lock:
+        db = _db()
+        with db:
+            db.execute("INSERT OR REPLACE INTO duties VALUES (?, ?, ?, ?)",
+                       (item["id"], item["event"], _dumps(item), time.time()))
+
+
+def delete_duty(duty_id: str) -> bool:
+    with _lock:
+        db = _db()
+        with db:
+            cursor = db.execute("DELETE FROM duties WHERE id = ?", (duty_id,))
+    return cursor.rowcount > 0
+
+
 # ---------------------------------------------------------------- cards
 
 
@@ -676,7 +707,7 @@ def status() -> Dict[str, Any]:
             db = _db()
             counts = {
                 table: db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]  # noqa: S608 - fixed names
-                for table in ("events", "event_history", "images", "warnings", "stations", "readings")
+                for table in ("events", "event_history", "images", "warnings", "forecasts", "duties", "stations", "readings")
             }
             image_bytes = db.execute("SELECT COALESCE(SUM(bytes), 0) FROM images").fetchone()[0]
         size = path().stat().st_size if path().exists() else 0
