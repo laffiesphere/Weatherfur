@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import re
 
 import pytest
 from fastapi.testclient import TestClient
@@ -178,9 +179,22 @@ def test_pictures(desk):
 
 def test_what_a_card_takes(desk):
     client = desk("444")
-    for bad in ({"links": [{"label": "x", "url": "javascript:alert(1)"}]}, {"degree": "professor"}, {"name": "  "},
+    for bad in ({"links": [{"label": "x", "url": "javascript:alert(1)"}]}, {"font": "comic-sans"}, {"degree": "professor"}, {"name": "  "},
                 {"number": 0}, {"slug": "other"}, {"about": {"en": "x" * 601}}, {"owner": "abc"}):
         assert client.put(f"{CARDS}/laffie", json=bad, headers=H).status_code == 422, bad
+
+
+def test_a_name_in_a_font_of_its_own(desk):
+    from app.config import ROOT
+    client = desk("444")
+    assert client.put(f"{CARDS}/laffie", json={"font": "bangers"}, headers=H).status_code == 200
+    assert furcards.public()[0]["font"] == "bangers"
+    # Every font the server takes is one the card can draw, from this site.
+    css, js = ((ROOT / "static" / f"furcards.{kind}").read_text(encoding="utf-8") for kind in ("css", "js"))
+    for font in furcards.FONTS[1:]:
+        assert f"[data-font='{font}']" in css and f"{font}: [" in js, font
+    for file in re.findall(r"url\('/(vendor/fonts/[^']+)'\)", css):
+        assert (ROOT / "static" / file).is_file(), file
 
 
 def test_the_admin_sets_the_table(catalogue, on, monkeypatch):  # noqa: F811
