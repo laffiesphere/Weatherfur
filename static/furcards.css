@@ -150,20 +150,25 @@
   mask: url("/furcasters/edge-picture.svg") 0 0 / 100% 100% no-repeat;
   background: var(--ground);
 }
-/* The site's name in the corner, readable on light and on dark art. */
+/* The label in the corner: the site's name and the card's number as a real
+   barcode. On a light ground of its own, so both read on any art. */
 .tcg-brand {
   position: absolute;
-  top: calc(0.28 * var(--u));
-  right: calc(0.75 * var(--u));
+  top: 0;
+  right: 0;
   z-index: 1;
-  font-size: calc(0.8 * var(--u));
-  font-weight: var(--bold);
-  letter-spacing: 0.04em;
-  line-height: 1.2;
+  display: flex;
+  align-items: center;
+  gap: calc(0.45 * var(--u));
+  height: calc(1.4 * var(--u));
+  padding: 0 calc(0.75 * var(--u)) 0 calc(0.55 * var(--u));
+  border-radius: 0 0 0 calc(0.5 * var(--u));
+  background: #fff;
   color: #10151d;
-  text-shadow: 0 0 calc(0.18 * var(--u)) #fff, 0 0 calc(0.18 * var(--u)) #fff, 0 0 calc(0.4 * var(--u)) #fff;
 }
-.tcg-card.is-mystery .tcg-brand { color: #c3cbd6; text-shadow: none; }
+.tcg-brand b { font: 700 calc(0.62 * var(--u))/1 Orbitron, Signika, sans-serif; letter-spacing: 0.04em; }
+.tcg-code { width: calc(3.8 * var(--u)); height: calc(0.85 * var(--u)); fill: currentcolor; }
+.tcg-card.is-mystery .tcg-brand { background: none; color: #c3cbd6; }
 
 /* A real specialty is longer than '???': smaller, and allowed to wrap. */
 .tcg-card.is-known .tcg-text dd { font-size: calc(0.64 * var(--u)); letter-spacing: 0.03em; line-height: 1.25; }
