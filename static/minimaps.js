@@ -248,6 +248,11 @@ window.FW_MINIMAPS = (function () {
       });
   }
 
+  /** A credit's words without its links' markup; nothing in it is loaded or run. */
+  function plainText(markup) {
+    return new DOMParser().parseFromString(markup, 'text/html').body.textContent;
+  }
+
   const DRAW = { radar, maps, stations };
 
   function draw() {
@@ -262,7 +267,7 @@ window.FW_MINIMAPS = (function () {
       if (mine !== state) return;
       mine.host.hidden = mine.tiles.every((part) => part.node.hidden);
       const credits = mine.tiles.filter((part) => !part.node.hidden && part.credit).map((part) => part.credit);
-      mine.credit.textContent = credits.filter((c, i) => credits.indexOf(c) === i).join(' · ').replace(/<[^>]+>/g, '');
+      mine.credit.textContent = credits.filter((c, i) => credits.indexOf(c) === i).map(plainText).join(' · ');
     });
   }
 

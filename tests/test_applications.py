@@ -14,6 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import applications, discord, events, verify
+from app import federation
 from app.config import settings
 from app.main import app
 from tests.test_admin import CF, W, admin_client, catalogue  # noqa: F401  (a fixture)
@@ -200,3 +201,13 @@ def test_a_token_for_another_form_is_refused(catalogue, quick, tmp_path, monkeyp
 
     monkeypatch.setattr(applications.requests, "post", lambda *a, **k: Answer())
     assert _send(TestClient(app), turnstile="token").status_code == 400
+
+
+def test_the_applicant_reads_no_address_of_this_network(monkeypatch):
+    monkeypatch.setattr(federation.socket, "getaddrinfo", lambda *a, **k: [(2, 1, 6, "", ("192.168.7.9", 443))])
+    monkeypatch.setattr(applications, "dns_txt", lambda name: [])
+    item = {"id": "x", "domain": "printer.example.org", "slug": "con-2027", "dns_token": "t"}
+    result = applications.check_proof(item)
+    assert not result["ok"]
+    assert "printer.example.org could not be reached" in result["detail"]
+    assert "192.168" not in result["detail"] and "resolve" not in result["detail"]

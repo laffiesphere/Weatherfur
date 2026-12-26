@@ -482,7 +482,8 @@ def _check_feeds(request: Request, item: Dict[str, Any]) -> List[Dict[str, str]]
         else:
             out.append(_channel("api", "Apps", "failed", "It is not in the feed apps follow.", api_url))
     except ValueError as exc:
-        out.append(_channel("api", "Apps", "failed", f"The feed would not be valid: {exc}", api_url))
+        logger.error("Test notification: the feed would not be valid: %s", exc)
+        out.append(_channel("api", "Apps", "failed", "The feed would not be valid. The admin's log says why.", api_url))
     try:
         guids = [g.text or "" for g in ET.fromstring(warnfeed.rss(payload)).iter("guid")]
         if any(g.startswith(f"{item['id']}-") for g in guids):
@@ -491,7 +492,8 @@ def _check_feeds(request: Request, item: Dict[str, Any]) -> List[Dict[str, str]]
         else:
             out.append(_channel("rss", "RSS feed", "failed", "It is not in the RSS feed.", rss_url))
     except (ET.ParseError, KeyError, ValueError) as exc:
-        out.append(_channel("rss", "RSS feed", "failed", f"The feed could not be built: {exc}", rss_url))
+        logger.error("Test notification: the RSS feed could not be built: %s", exc)
+        out.append(_channel("rss", "RSS feed", "failed", "The feed could not be built. The admin's log says why.", rss_url))
     return out
 
 
@@ -506,7 +508,7 @@ def send_test(request: Request, body: NoticeTest) -> Dict[str, Any]:
         channels = _check_feeds(request, item)
     except content.ContentError as exc:
         logger.error("%s", exc)
-        why = f"The warnings cannot be read: {exc}"
+        why = "The warnings cannot be read. The admin's log says why."
         channels = [_channel("api", "Apps", "failed", why), _channel("rss", "RSS feed", "failed", why)]
     if discord.warning_targets(item["event"]):
         posted = discord.warning_test(item)

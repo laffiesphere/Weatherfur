@@ -102,7 +102,12 @@ STATUSES = ("pending", "approved", "rejected")
 
 
 class FetchError(Exception):
-    """Reading from an instance failed, or was refused: the message says why."""
+    """Reading from an instance failed, or was refused: the message says why.
+    ``public`` says it to somebody who is not the admin."""
+
+    def __init__(self, message: str, public: str = "") -> None:
+        super().__init__(message)
+        self.public = public or message
 
 
 class ManifestError(ValueError):
@@ -141,18 +146,18 @@ def vet_host(host: str, port: int) -> str:
     try:
         infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
     except (OSError, UnicodeError) as exc:
-        raise FetchError(f"{host} does not resolve: {exc}") from exc
+        raise FetchError(f"{host} does not resolve: {exc}", f"{host} could not be reached") from exc
     addresses: List[str] = []
     for info in infos:
         text = str(info[4][0]).split("%", 1)[0]
         if text not in addresses:
             addresses.append(text)
     if not addresses:
-        raise FetchError(f"{host} does not resolve")
+        raise FetchError(f"{host} does not resolve", f"{host} could not be reached")
     for text in addresses:
         why = _refused(ipaddress.ip_address(text))
         if why:
-            raise FetchError(f"{host} resolves to {text}, {why}: refused")
+            raise FetchError(f"{host} resolves to {text}, {why}: refused", f"{host} could not be reached")
     return addresses[0]
 
 
@@ -224,7 +229,7 @@ def fetch(url: str, max_bytes: int, accept: str, etag: str = "") -> Tuple[int, b
         )
     except urllib3.exceptions.HTTPError as exc:
         pool.close()
-        raise FetchError(f"Could not read {host}: {exc.__class__.__name__}: {exc}") from exc
+        raise FetchError(f"Could not read {host}: {exc.__class__.__name__}: {exc}", f"{host} could not be reached") from exc
     try:
         found = {key.lower(): value for key, value in response.headers.items()}
         if 300 <= response.status < 400 and response.status != 304:

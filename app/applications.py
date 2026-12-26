@@ -387,7 +387,10 @@ def check_proof(item: Dict[str, Any]) -> Dict[str, Any]:
             return {"ok": True, "method": "well-known", "detail": f"{file_url} lists {base} with {item['slug']}", "at": time.time()}
         tried.append(f"{file_url} does not list {base} with {item['slug']}")
     except verify._fetch_errors() + (verify.VerifyError,) as exc:  # noqa: SLF001
-        tried.append(f"{file_url}: {str(exc)[:200]}")
+        # The applicant reads this: the whole reason is for the log.
+        logger.info("Application %s: %s: %s", item.get("id", ""), file_url, exc)
+        why = getattr(exc, "public", "") or str(exc)
+        tried.append(f"{file_url}: {why[:200]}")
     name = f"{DNS_PREFIX}{item['domain']}"
     want = f"{DNS_WORD}{item['dns_token']}"
     try:
