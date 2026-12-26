@@ -28,6 +28,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Dict, Optional, Tuple
 
+from app.worldwarn import meteoalarm
+
 SWIC = "https://severeweather.wmo.int/v2/cap-alerts/{source}/rss.xml"
 
 #: Forecast modes (DECISIONS.md, "Built from this").
@@ -51,6 +53,7 @@ class Country:
     #: Who issues the warnings, as the page credits them.
     issuer: str
     #: "cap": an RSS/Atom list of CAP files; "nws": api.weather.gov by point;
+    #: "meteoalarm": Europe, ``feeds`` holds the country's name there;
     #: "jma": JMA's XML reports (app/worldwarn/jma.py); "none": not read.
     kind: str = "cap"
     feeds: Tuple[str, ...] = ()
@@ -65,6 +68,18 @@ class Country:
     #: its readers.
     forecast_home: str = ""
     extra: Dict[str, str] = field(default_factory=dict)
+    #: The feed is read again after ttl_s; a list older than stale_max_s is
+    #: not passed on, its warnings may be over or changed.
+    ttl_s: float = 300
+    stale_max_s: float = 30 * 60
+
+
+def _europe(code: str, slug: str, issuer: str, home: str, shapes: bool = False, **extra: str) -> Country:
+    """A country read through MeteoAlarm (app/worldwarn/meteoalarm.py).
+    ``slug``: its name in MeteoAlarm's feed addresses (feeds.meteoalarm.org).
+    ``shapes``: every warning is drawn, so no region codes are needed."""
+    return Country(code, issuer, kind="meteoalarm", feeds=(slug,), home=home, shapes=shapes, extra=extra,
+                   ttl_s=meteoalarm.TTL_S, stale_max_s=meteoalarm.STALE_S)
 
 
 COUNTRIES: Dict[str, Country] = {c.code: c for c in (
@@ -108,6 +123,46 @@ COUNTRIES: Dict[str, Country] = {c.code: c for c in (
             extra={"keep": r"/Capstorage/CWA/(?!.*Earthquake)", "pace_s": "3.5"},
             note="Taiwan's Meteorological Act needs a CWA permit for forecasts of one's own and lets only CWA warn. "
                  "So this page shows no forecast of its own: CWA's warnings unchanged, and the climate."),
+    # Europe, one row each. Germany stays with DWD by warning cell. Israel is
+    # in MeteoAlarm too, and is left for the day somebody holds a con there.
+    _europe("AD", "andorra", "Servei Meteorològic d'Andorra", "https://www.meteo.ad", shapes=True),
+    _europe("AT", "austria", "GeoSphere Austria", "https://warnungen.zamg.at"),
+    _europe("BA", "bosnia-herzegovina", "Federalni hidrometeorološki zavod", "https://www.fhmzbih.gov.ba"),
+    _europe("BE", "belgium", "Royal Meteorological Institute of Belgium", "https://www.meteo.be"),
+    _europe("BG", "bulgaria", "National Institute of Meteorology and Hydrology", "https://weather.bg"),
+    _europe("CH", "switzerland", "MeteoSwiss", "https://www.meteoswiss.admin.ch", shapes=True),
+    _europe("CY", "cyprus", "Department of Meteorology", "https://www.dom.org.cy"),
+    _europe("CZ", "czechia", "Czech Hydrometeorological Institute (ČHMÚ)", "https://www.chmi.cz"),
+    _europe("DK", "denmark", "Danish Meteorological Institute (DMI)", "https://www.dmi.dk/varsler/"),
+    _europe("EE", "estonia", "Estonian Environment Agency", "https://www.ilmateenistus.ee", shapes=True),
+    _europe("ES", "spain", "AEMET", "https://www.aemet.es/en/eltiempo/prediccion/avisos"),
+    _europe("FI", "finland", "Finnish Meteorological Institute", "https://en.ilmatieteenlaitos.fi/warnings"),
+    _europe("FR", "france", "Météo-France", "https://vigilance.meteofrance.fr"),
+    _europe("GB", "united-kingdom", "Met Office",
+            "https://weather.metoffice.gov.uk/warnings-and-advice/uk-warnings", shapes=True),
+    _europe("GR", "greece", "Hellenic National Meteorological Service", "https://www.emy.gr"),
+    _europe("HR", "croatia", "DHMZ", "https://meteo.hr"),
+    _europe("HU", "hungary", "HungaroMet", "https://www.met.hu"),
+    _europe("IE", "ireland", "Met Éireann", "https://www.met.ie/warnings"),
+    _europe("IS", "iceland", "Icelandic Meteorological Office", "https://en.vedur.is"),
+    _europe("IT", "italy", "Servizio Meteorologico dell'Aeronautica Militare", "https://www.meteoam.it"),
+    _europe("LT", "lithuania", "Lithuanian Hydrometeorological Service", "https://www.meteo.lt"),
+    _europe("LU", "luxembourg", "MeteoLux", "https://www.meteolux.lu", shapes=True),
+    _europe("LV", "latvia", "Latvian Environment, Geology and Meteorology Centre", "https://videscentrs.lvgmc.lv"),
+    _europe("MD", "moldova", "State Hydrometeorological Service", "https://www.meteo.md"),
+    _europe("ME", "montenegro", "Institute of Hydrometeorology and Seismology", "https://www.meteo.co.me"),
+    _europe("MK", "republic-of-north-macedonia", "Hydrometeorological Service", "https://uhmr.gov.mk"),
+    _europe("MT", "malta", "Malta Airport MetOffice", "https://www.maltairport.com/weather/"),
+    _europe("NL", "netherlands", "KNMI", "https://www.knmi.nl/nederland-nu/weer/waarschuwingen", atom="only"),
+    _europe("NO", "norway", "MET Norway", "https://www.yr.no/en", shapes=True),
+    _europe("PL", "poland", "IMGW-PIB", "https://meteo.imgw.pl"),
+    _europe("PT", "portugal", "Instituto Português do Mar e da Atmosfera (IPMA)", "https://www.ipma.pt"),
+    _europe("RO", "romania", "Administrația Națională de Meteorologie", "https://www.meteoromania.ro"),
+    _europe("RS", "serbia", "Republic Hydrometeorological Service of Serbia", "https://www.hidmet.gov.rs"),
+    _europe("SE", "sweden", "SMHI", "https://www.smhi.se", shapes=True),
+    _europe("SI", "slovenia", "Slovenian Environment Agency (ARSO)", "https://meteo.arso.gov.si"),
+    _europe("SK", "slovakia", "Slovak Hydrometeorological Institute (SHMÚ)", "https://www.shmu.sk"),
+    _europe("UA", "ukraine", "Ukrainian Hydrometeorological Center", "https://www.meteo.gov.ua", shapes=True),
 )}
 
 

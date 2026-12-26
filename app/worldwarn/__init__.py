@@ -14,6 +14,7 @@ service in docs/research/models/DECISIONS.md ask of anyone who passes one on.
 from __future__ import annotations
 
 import logging
+import time
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -21,7 +22,7 @@ from app.config import settings
 from app.dwd.client import TTLCache, get_session
 from app.i18n import t
 from app.models import Warning
-from app.worldwarn import areas, cap, feeds, jma, policy
+from app.worldwarn import areas, cap, feeds, jma, meteoalarm, policy
 
 logger = logging.getLogger(__name__)
 
@@ -66,44 +67,63 @@ def _warning(info: Dict[str, Any], alert: Dict[str, Any], area: str, country: po
     )
 
 
+def _meteoalarm_warning(info: Dict[str, Any], alert: Dict[str, Any], area: str, country: policy.Country,
+                        lang: str) -> Warning:
+    """As MeteoAlarm's Style Guide v1.0 asks: colour and hazard in the title,
+    everything else word for word, the service's name and the time of issue."""
+    warning = _warning(info, alert, area, country, lang, "meteoalarm")
+    level, hazard_type = meteoalarm.level(info), meteoalarm.awareness_type(info)
+    warning.severity = meteoalarm.LEVEL_SEVERITY[level]
+    warning.level = cap.SEVERITIES[warning.severity]
+    warning.color = meteoalarm.LEVEL_COLOURS[level]
+    if hazard_type in meteoalarm.TYPE_KINDS:
+        warning.kind = meteoalarm.TYPE_KINDS[hazard_type]
+        warning.event_en = t(lang, "awareness.title", level=t(lang, f"awareness.level.{level}"),
+                             type=t(lang, f"awareness.type.{hazard_type}"))
+    # Fog does not matter on foot, but only yellow fog is waved through as
+    # harmless: the page then says "no danger", which orange or red is not.
+    warning.hazard = not (warning.kind == "fog" and level <= 2)
+    return warning
+
+
 def _safe_web(url: str) -> str:
     url = (url or "").strip()
     return url if url.startswith(("https://", "http://")) and len(url) < 500 else ""
-
-
-#: How long the last good list of a feed that fails may still be shown.
-STALE_MAX_S = 30 * 60
 
 
 def _codes(place: Any, country: str) -> Tuple[str, ...]:
     """The event's own warning area codes, else the ones found for its
     place from its coordinates (app/worldwarn/areas.py)."""
     own = tuple(getattr(place, "warn_codes", ()) or ())
-    if own or country not in areas.NEEDS:
+    if own or country not in areas.FINDERS:
         return own
     return areas.known(place.latitude, place.longitude, country) or ()
 
 
 def _from_cap(place: Any, country: policy.Country, lang: str, now: datetime) -> Tuple[List[Warning], Optional[str]]:
     codes = _codes(place, country.code)
-    if not country.shapes and not codes:
+    if not country.shapes and not codes and country.kind != "meteoalarm":
         # Area codes only (BoM, CMA), and none set for this event: nothing
         # can be placed, and silence must not read as "no warnings".
         return [], None
     entry = feeds.alerts_for(country)
     if entry is None:
         return [], None
-    if entry.get("stale_since") and now.timestamp() - entry["stale_since"] > STALE_MAX_S:
+    read_at = entry.get("stale_since") or entry.get("at")
+    if read_at and time.time() - read_at > country.stale_max_s:
         # Warnings from a list that could not be read for this long may be
         # over or changed: never pass them on (China's rule says so in as
         # many words, CMA Order 16 Art. 10). The page links to the issuer.
         return [], None
     if not any(f.get("ok") for f in entry["feeds"]) and not entry["alerts"]:
         raise feeds.FeedError("the warnings feed is unreadable")
+    if country.kind == "meteoalarm":
+        return _from_meteoalarm(place, country, entry, codes, lang, now)
     found: List[Warning] = []
     seen = set()
-    for alert in entry["alerts"]:
-        info = cap.best_info(alert, lang)
+    for alert, info in ((a, i) for a in entry["alerts"] for i in cap.infos_for(a, lang)):
+        if cap.ended(info):
+            continue
         if info["expires"] is not None and info["expires"] <= now:
             continue
         if info["expires"] is None and (alert["sent"] or now) < now - timedelta(hours=24):
@@ -119,6 +139,36 @@ def _from_cap(place: Any, country: policy.Country, lang: str, now: datetime) -> 
         seen.add(key)
         found.append(_warning(info, alert, area["desc"], country, lang, "cap"))
     return found, place.name
+
+
+def _from_meteoalarm(place: Any, country: policy.Country, entry: Dict[str, Any], codes: Tuple[str, ...], lang: str,
+                     now: datetime) -> Tuple[List[Warning], Optional[str]]:
+    """The place's warnings from its country's list. "None" is only said when
+    it is certain: not while the country's list is wholly empty (a service
+    that stopped sending looks the same as a calm week), nor while a warning
+    is in force that this site cannot place."""
+    found: List[Warning] = []
+    seen = set()
+    certain = bool(entry.get("feeds") and any(f.get("items") for f in entry["feeds"]))
+    listed = meteoalarm.known_codes(country.code)
+    for alert, info in ((a, i) for a in entry["alerts"] for i in cap.infos_for(a, lang)):
+        if not meteoalarm.is_warning(info) or (info["expires"] is not None and info["expires"] <= now):
+            continue
+        placed = bool(info["areas"])
+        for area in (cap.usable_area(info, a) for a in info["areas"]):
+            if cap.area_holds(area, place.latitude, place.longitude, codes):
+                break
+            if not area["polygons"] and not area["circles"]:
+                named = {f"{name}:{value}".upper() for name, value in area["geocodes"]}
+                placed = placed and bool(codes) and bool(named) and (not listed or bool(named & listed))
+        else:
+            certain = certain and placed
+            continue
+        key = (info["event"], info["headline"], meteoalarm.level(info), info["onset"] or info["effective"], info["expires"])
+        if key not in seen:
+            seen.add(key)
+            found.append(_meteoalarm_warning(info, alert, area["desc"], country, lang))
+    return found, (place.name if found or certain else None)
 
 
 def _nws(place: Any, lang: str, now: datetime) -> Tuple[List[Warning], Optional[str]]:

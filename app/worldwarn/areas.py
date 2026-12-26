@@ -43,10 +43,13 @@ from typing import Any, Dict, List, Optional, Tuple
 from xml.etree import ElementTree as ET
 
 from app.dwd.client import get_session
+from app.worldwarn import meteoalarm, policy
 
 logger = logging.getLogger(__name__)
 
-#: Countries whose warnings are found by code only.
+#: Countries whose warnings are found by code only, and whose codes the admin
+#: writes into the event. MeteoAlarm's change now and then, so they are
+#: looked up again instead (``FINDERS`` holds them all).
 NEEDS = ("JP", "TW", "AU", "CN")
 
 GSI_URL = "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat={lat:.5f}&lon={lon:.5f}"
@@ -60,6 +63,7 @@ TIMEOUT = 15
 #: this long before it is checked again.
 RETRY_S = 6 * 3600
 KEEP_S = 90 * 86400
+KEEP_METEOALARM_S = 2 * 86400
 SPECIAL_MUNICIPALITIES = ("63000", "64000", "65000", "66000", "67000", "68000")
 
 _lock = threading.Lock()
@@ -228,6 +232,16 @@ def _china(lat: float, lon: float) -> Dict[str, Any]:
 
 
 FINDERS = {"JP": _japan, "TW": _taiwan, "AU": _australia, "CN": _china}
+SOURCES = {"JP": "GSI", "TW": "NLSC", "AU": "BoM", "CN": "OpenStreetMap"}
+
+
+def _meteoalarm(country: str):
+    return lambda lat, lon: meteoalarm.codes_at(lat, lon, country)
+
+
+for _code, _row in policy.COUNTRIES.items():
+    if _row.kind == "meteoalarm" and not _row.shapes:
+        FINDERS[_code], SOURCES[_code] = _meteoalarm(_code), "MeteoAlarm"
 
 
 # ------------------------------------------------------------ asking and keeping
@@ -245,7 +259,7 @@ def find(lat: float, lon: float, country: str) -> Optional[Dict[str, Any]]:
         logger.warning("Warning area codes for %s at %.3f,%.3f: %s", country, lat, lon, exc)
         return None
     found["codes"] = [c for c in found["codes"] if c][:20]
-    found["source"] = {"JP": "GSI", "TW": "NLSC", "AU": "BoM", "CN": "OpenStreetMap"}[country.upper()]
+    found["source"] = SOURCES[country.upper()]
     return found
 
 
@@ -288,7 +302,12 @@ def _lookup(key: str, lat: float, lon: float, country: str) -> None:
     try:
         found = find(lat, lon, country)
         entry = {"at": time.time(), "ok": found is not None}
-        if found is not None:
+        if found is None:
+            with _lock:
+                old = _stored().get(key) or {}
+            if old.get("ok"):  # still the place's codes: only asked again sooner
+                entry = {**old, "at": time.time() - _keep_s(country) + RETRY_S}
+        else:
             entry.update(codes=found["codes"], label=found["label"], source=found["source"])
         _store(key, entry)
     finally:
@@ -296,17 +315,21 @@ def _lookup(key: str, lat: float, lon: float, country: str) -> None:
             _running.discard(key)
 
 
+def _keep_s(country: str) -> float:
+    return KEEP_METEOALARM_S if SOURCES.get(country.upper()) == "MeteoAlarm" else KEEP_S
+
+
 def known(lat: float, lon: float, country: str) -> Optional[Tuple[str, ...]]:
     """The codes found before for this place, or None while none are known;
     a lookup starts in the background when there is none or it is old."""
     country = (country or "").upper()
-    if country not in NEEDS:
+    if country not in FINDERS:
         return None
     key = _key(lat, lon, country)
     with _lock:
         entry = _stored().get(key)
     age = time.time() - entry["at"] if entry else None
-    due = entry is None or age > (KEEP_S if entry.get("ok") else RETRY_S)
+    due = entry is None or age > (_keep_s(country) if entry.get("ok") else RETRY_S)
     if due:
         with _lock:
             start = key not in _running
