@@ -276,7 +276,7 @@
                     <label>Warning area codes outside Germany <input type="text" name="warn_codes" placeholder="VIC_ME001, VIC_PW007" spellcheck="false"><small id="warn-codes-help">Only where the country's warnings name areas by code instead of drawing them: Japan, Taiwan, Australia and China. Filled in from the map pin; left empty, the site finds them by itself. Several: comma separated.</small></label>
                   </div>
                 </details>
-                <p class="note ed-models-link">Its forecast models: <a href="#models" id="ed-models-go">Forecast models</a>, under "Chains per event".</p>
+                <p class="note ed-models-link">Its forecast models: <a href="#models" id="ed-models-go">Forecast models</a>, under "Your events".</p>
               </section>
 
              </div>
@@ -459,16 +459,88 @@
     <header class="adm-head">
       <div class="adm-title">
         <h1>Forecast models</h1>
-        <p>Where your events are, and which models their forecast comes from.</p>
+        <p>Which weather models your event pages show, and for which days.</p>
       </div>
     </header>
     <div class="inst-layout">
       <div class="inst-main">
       <div class="card setup-hello" id="setup-hello" hidden>
         <h2>Set up this instance</h2>
-        <p class="lead">Choose the region your events are in and the weather models you want. Every model here is free; each one shows what it costs in calls and downloads before you choose.</p>
+        <p class="lead">The recommended models for your events are filled in below. Save them as they are, or change them; every model here is free.</p>
       </div>
 
+      <!-- Four short pages instead of one long one (2026-12-26). -->
+      <div class="seg-radio sub-tabs" id="models-parts" role="tablist" aria-label="Forecast models">
+        <button type="button" role="tab" data-part-go="forecast" aria-selected="true">Forecast</button>
+        <button type="button" role="tab" data-part-go="region" aria-selected="false">Region</button>
+        <button type="button" role="tab" data-part-go="models" aria-selected="false">Models</button>
+        <button type="button" role="tab" data-part-go="more" aria-selected="false">Pollen and data</button>
+      </div>
+
+      <div class="sub-part" data-part="forecast">
+      <div class="card">
+        <h2>The site's forecast</h2>
+        <p class="lead">Which model your event pages show on which day. A model that does not reach an event is left out there.</p>
+        <div class="chain-bar" id="inst-chain-bar" aria-label="Which model covers which hours"></div>
+        <!-- One press for the usual case (2026-12-26, app/providers/recommend.py);
+             the lists are for choosing by hand. -->
+        <div class="rec-box" id="rec-box">
+          <div class="rec-text"><b id="rec-title"></b><span id="rec-why"></span></div>
+          <button type="button" class="press is-primary" id="inst-suggest">Use the recommendation</button>
+        </div>
+        <ul class="problems" id="chain-warnings"></ul>
+        <details class="fold" id="chain-hand">
+          <summary>Choose by hand</summary>
+          <p class="note">From the top: the first model that has the hour is shown. "Until 48 h" hands over to the next one after 48 hours. Models to add are the ones ticked under Models.</p>
+          <h3>Forecast, in order</h3>
+          <ol class="chain" id="inst-forecast"></ol>
+          <div class="pick" id="inst-pick-forecast"></div>
+          <h3>Rain probability <span class="info" tabindex="0" data-tip="Ensembles run a model many times with small changes: the share of runs with rain is the chance of rain. Used for hours whose model has no probability of its own.">i</span></h3>
+          <ol class="chain" id="inst-probability"></ol>
+          <div class="pick" id="inst-pick-probability"></div>
+          <h3>Fill in <span class="info" tabindex="0" data-tip="Only for values the chosen model does not have: AROME HD has no cloud cover, for example, so the cloud cover comes from here.">i</span></h3>
+          <ol class="chain" id="inst-fill"></ol>
+          <div class="pick" id="inst-pick-fill"></div>
+        </details>
+        <label class="check switch-line"><input type="checkbox" id="inst-furcasters"> <span>Furcasters may switch the chain between the allowed models from their desk</span></label>
+      </div>
+
+      <!-- Each event's own chain (2026-11-29): a form of its own for the
+           radios; saved with the save panel beside. The editor opens under
+           the event's row. -->
+      <form class="card" id="sec-models" autocomplete="off" novalidate>
+        <h2>Your events</h2>
+        <p class="note">What each event shows. Choose one to change only its models.</p>
+        <div class="rec-box" id="ev-rec-box" hidden>
+          <div class="rec-text"><b id="ev-rec-title"></b><span id="ev-rec-why"></span></div>
+          <button type="button" class="press" id="ev-rec-use">Use it there</button>
+        </div>
+        <div class="ev-chains" id="ev-chains"></div>
+        <div class="ev-chain-edit" id="ev-chain-edit" hidden>
+          <div class="seg-radio chain-mode" role="radiogroup" aria-label="Forecast models">
+            <label><input type="radio" name="chain_mode" value="default" checked><span>Like the site</span></label>
+            <label><input type="radio" name="chain_mode" value="recommended"><span>Recommended here</span></label>
+            <label><input type="radio" name="chain_mode" value="own"><span>By hand</span></label>
+          </div>
+          <p class="note" id="ev-chain-say"></p>
+          <div class="chain-bar" id="ev-chain-bar"></div>
+          <div id="chain-own" hidden>
+          <h3>Forecast, in order</h3>
+          <ol class="chain" id="chain-forecast"></ol>
+          <div class="pick" id="pick-forecast"></div>
+          <h3>Rain probability <span class="info" tabindex="0" data-tip="Ensembles run a model many times with small changes: the share of runs with rain is the chance of rain. Used for hours whose model has no probability of its own.">i</span></h3>
+          <ol class="chain" id="chain-probability"></ol>
+          <div class="pick" id="pick-probability"></div>
+          <h3>Fill in <span class="info" tabindex="0" data-tip="Only for values the chosen model does not have: AROME HD has no cloud cover, for example, so the cloud cover comes from here.">i</span></h3>
+          <ol class="chain" id="chain-fill"></ol>
+          <div class="pick" id="pick-fill"></div>
+            <div id="chain-check" class="note"></div>
+          </div>
+        </div>
+      </form>
+      </div>
+
+      <div class="sub-part" data-part="region" hidden>
       <div class="card">
         <h2>Your convention</h2>
         <p class="lead">The area starts around its place, each model says whether it reaches it, and the hub shows its name, place and picture.</p>
@@ -515,82 +587,40 @@
         <p class="note" id="area-size"></p>
         <div class="area-places" id="area-places"></div>
       </div>
+      </div>
 
+      <div class="sub-part" data-part="models" hidden>
       <div class="card">
-        <h2>Models</h2>
-        <p class="lead">Tick the models this instance may use. Point at one to see its domain on the map. Costs are per day, for the events in the area.</p>
+        <h2>Models this site may use</h2>
+        <p class="lead">Only for choosing by hand, for furcasters and for the maps: a recommended chain ticks its own models. Costs are per day, for the events in the area.</p>
         <div class="model-tools">
           <div class="model-legend"><span class="cov cov-full">reaches the area</span><span class="cov cov-partial">part of it</span><span class="cov cov-none">outside</span><span class="leg-native is-cheap" title="Native files cut to the area on the producer's server">Selected area</span><span class="leg-native is-heavy" title="Native files only come as the model's whole domain">Entire model size</span></div>
           <div class="model-sort" role="group" aria-label="Sort the models">
             <span>Sort</span>
-            <button type="button" class="press is-small is-on" data-sort="origin">Producer</button>
+            <button type="button" class="press is-small is-on" data-sort="use">In use first</button>
+            <button type="button" class="press is-small" data-sort="origin">Producer</button>
             <button type="button" class="press is-small" data-sort="update">Update interval</button>
             <button type="button" class="press is-small" data-sort="size">Size</button>
             <button type="button" class="press is-small" data-sort="range">Forecast range</button>
           </div>
         </div>
         <div class="model-grid" id="model-groups"></div>
+        <button type="button" class="press is-small" id="model-more" hidden></button>
         <p class="discord-note"><span data-discord-wrap hidden>Missing a model, a source or a feature? Suggest it on our <a data-discord href="#" target="_blank" rel="noopener noreferrer">Discord</a>.</span>
           Or fork Weatherfur and add it: every model is one entry in <code>app/providers/models.toml</code>.</p>
       </div>
 
-      <div class="card">
-        <h2>Forecast chain</h2>
-        <div class="chain-explain">
-          <p><b>Which model the page shows, hour by hour.</b> Read from the top: the first model that has the hour wins. "Until 48 h": this model for the first 48 hours, then the next. The bar shows who covers which days.</p>
-        </div>
-        <div class="chain-bar" id="inst-chain-bar" aria-label="Which model covers which hours"></div>
-        <!-- The suggestion up front (2026-11-28): a callout with a real button. -->
-        <div class="suggest-box">
-          <div class="suggest-text">
-            <b>Not sure where to start?</b>
-            <span>The finest regional model first, then a longer one, then ECMWF, with ensembles of at least 10 members.</span>
-          </div>
-          <button type="button" class="press is-primary" id="inst-suggest">Suggest a chain for this area</button>
-        </div>
-        <h3>Forecast, in order</h3>
-        <ol class="chain" id="inst-forecast"></ol>
-        <div class="pick" id="inst-pick-forecast"></div>
-        <h3>Rain probability <span class="info" tabindex="0" data-tip="Ensembles run a model many times with small changes: the share of runs with rain is the chance of rain. Used for hours whose model has no probability of its own.">i</span></h3>
-        <ol class="chain" id="inst-probability"></ol>
-        <div class="pick" id="inst-pick-probability"></div>
-        <h3>Fill in <span class="info" tabindex="0" data-tip="Only for values the chosen model does not have: AROME HD has no cloud cover, for example, so the cloud cover comes from here.">i</span></h3>
-        <ol class="chain" id="inst-fill"></ol>
-        <div class="pick" id="inst-pick-fill"></div>
-        <label class="check switch-line"><input type="checkbox" id="inst-furcasters"> <span>Furcasters may switch the chain between the allowed models from their desk</span></label>
-        <!-- Per event only when asked for (2026-11-29): one event, one chain. -->
-        <label class="check switch-line"><input type="checkbox" id="per-event"> <span>Different chains per event <small id="per-event-note">For events far apart, in different countries for example. Off: every event uses the chain above.</small></span></label>
+      <!-- A test, not the health table (2026-11-29): System keeps that. -->
+      <details class="card fold-card">
+        <summary><h2>Test the connection</h2></summary>
+        <p class="note">Asks every ticked model for a forecast at your venue now: whether it answers, which run it serves and how long it took. About one call per model.</p>
+        <div class="actions"><button type="button" class="press" id="inst-test">Test the models</button></div>
+        <div class="table-wrap"><table class="health-table" id="inst-test-table" hidden></table></div>
+        <p class="message is-warn" id="inst-test-help" hidden>Something does not answer? It is often the producer, and passes within hours. If it stays, ask on our <a data-discord href="#" target="_blank" rel="noopener noreferrer">Discord</a> with the model's name and the message.</p>
+      </details>
       </div>
 
-      <!-- Each event's own chain (2026-11-29): a form of its own for the
-           radios; saved with the save panel beside. -->
-      <form class="card" id="sec-models" autocomplete="off" novalidate hidden>
-        <h2>Chains per event</h2>
-        <p class="note">Which models each event uses, side by side. Choose one to change it.</p>
-        <div class="ev-chains" id="ev-chains"></div>
-        <div class="ev-chain-edit" id="ev-chain-edit" hidden>
-          <p class="ev-chain-for"><b id="ev-chain-name"></b></p>
-          <div class="seg-radio chain-mode" role="radiogroup" aria-label="Forecast models">
-            <label><input type="radio" name="chain_mode" value="default" checked><span>Default: <span id="default-chain"></span></span></label>
-            <label><input type="radio" name="chain_mode" value="own"><span>Own choice</span></label>
-          </div>
-          <p class="note chain-mosmix" id="chain-mosmix" hidden></p>
-          <div id="chain-own" hidden>
-            <div class="chain-bar" id="ev-chain-bar"></div>
-            <h3>Forecast, in order</h3>
-            <ol class="chain" id="chain-forecast"></ol>
-            <div class="pick" id="pick-forecast"></div>
-            <h3>Rain probability</h3>
-            <ol class="chain" id="chain-probability"></ol>
-            <div class="pick" id="pick-probability"></div>
-            <h3>Fill in</h3>
-            <ol class="chain" id="chain-fill"></ol>
-            <div class="pick" id="pick-fill"></div>
-            <div id="chain-check" class="note"></div>
-          </div>
-        </div>
-      </form>
-
+      <div class="sub-part" data-part="more" hidden>
       <!-- Pollen in the forecast (2026-11-29): which source the event pages use. -->
       <div class="card">
         <h2>Pollen <span class="info" tabindex="0" data-tip="DWD's ICON-ART pollen covers Germany only (hazel, alder, birch, grasses, ragweed). CAMS, the Copernicus air quality forecast, covers Europe (alder, birch, grass, mugwort, olive, ragweed) through Open-Meteo, one call per event. Outside Europe there is no open pollen forecast: the ones for the US are all paid.">i</span></h2>
@@ -620,22 +650,13 @@
         <h2>Data use</h2>
         <div class="use-grid" id="use-grid"></div>
         <p class="note" id="use-note"></p>
-        <ul class="problems" id="inst-problems"></ul>
       </div>
-
-      <!-- A test, not the health table (2026-11-29): System keeps that. -->
-      <details class="card fold-card">
-        <summary><h2>Test the connection</h2></summary>
-        <p class="note">Asks every ticked model for a forecast at your venue now: whether it answers, which run it serves and how long it took. About one call per model.</p>
-        <div class="actions"><button type="button" class="press" id="inst-test">Test the models</button></div>
-        <div class="table-wrap"><table class="health-table" id="inst-test-table" hidden></table></div>
-        <p class="message is-warn" id="inst-test-help" hidden>Something does not answer? It is often the producer, and passes within hours. If it stays, ask on our <a data-discord href="#" target="_blank" rel="noopener noreferrer">Discord</a> with the model's name and the message.</p>
-      </details>
 
       <details class="card fold-card changes-fold">
         <summary><h2>Changes <span class="count" id="inst-history-count"></span></h2></summary>
         <ol class="inst-history" id="inst-history"></ol>
       </details>
+      </div>
 
       </div>
       <aside class="inst-side" id="side-models">
@@ -649,6 +670,7 @@
           <div class="save-bar-state">
             <b id="bar-state">All saved</b>
             <small class="bar-what" id="bar-what"></small>
+            <ul class="problems" id="inst-problems"></ul>
             <div class="bar-use" id="bar-use"></div>
           </div>
           <div class="save-bar-act">
@@ -676,6 +698,10 @@
         <h2>Models <span class="info" tabindex="0" data-tip="The chips are each model's parameters, coloured by what the instance does with them now. Point at a chip for its full name.">i</span></h2>
         <p class="pchip-legend note"><span class="pchip is-public">Public</span> <span class="pchip is-desk">Furcaster desk</span> <span class="pchip is-off">Off</span></p>
         <div class="maps-models" id="maps-models"></div>
+        <details class="fold" id="maps-other" hidden>
+          <summary></summary>
+          <div class="maps-models" id="maps-models-other"></div>
+        </details>
       </div>
       <div class="card">
         <div class="maps-kinds-head">

@@ -166,6 +166,9 @@
     if (!data) return;
     const host = $('maps-models');
     host.innerHTML = '';
+    // Models this site may not use fold away below (2026-12-26).
+    const others = $('maps-models-other');
+    others.innerHTML = '';
     for (const row of data.models) {
       const on = mp.models.includes(row.id);
       const tile = el('label', `model-tile${on ? ' is-on' : ''}${row.allowed ? '' : ' is-off'}`);
@@ -190,7 +193,7 @@
       tile.append(el('span', '', [row.origin, row.grid_km ? `${row.grid_km} km` : '', row.run ? `run ${row.run.slice(5, 16).replace('T', ' ')}` : ''].filter(Boolean).join(', ')));
       if (row.error) tile.append(el('span', 'mt-warn', `No data now: ${row.error}`));
       else tile.append(kindChips(row, data));
-      if (!row.allowed) tile.append(el('span', 'mt-warn', 'Allow it under Area and models to offer its maps'));
+      if (!row.allowed) tile.append(el('span', 'mt-warn', 'Not among the models this site may use'));
       const cost = el('span', 'mt-cost');
       const day = mapsDayMb(row);
       cost.append(el('span', '', `${mb(day)}/day at most`));
@@ -207,8 +210,10 @@
         first.addEventListener('click', (event) => event.stopPropagation());
         tile.append(first);
       }
-      host.append(tile);
+      (row.allowed || on ? host : others).append(tile);
     }
+    $('maps-other').hidden = !others.children.length;
+    $('maps-other').querySelector('summary').textContent = `${others.children.length} more, once ticked under Forecast models, Models`;
 
     const kinds = $('maps-kinds');
     kinds.innerHTML = '';
