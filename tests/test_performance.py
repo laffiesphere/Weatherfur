@@ -188,3 +188,13 @@ def test_past_hours_are_kept_small_and_read_the_same():
     # Two warmings: a short column each, not an entry per hour.
     assert {k: [len(c) for c in t.values()] for k, t in stored._scores.items()} == {
         ("fullsuit", 1.0): [71], ("fullsuit", 9.0): [71]}
+
+
+def test_memory_settings_are_only_for_glibc_and_the_operators_come_first(monkeypatch):
+    from app import memory
+
+    monkeypatch.setenv("MALLOC_ARENA_MAX", "4")
+    assert memory.limit_pools() is False
+    monkeypatch.delenv("MALLOC_ARENA_MAX")
+    monkeypatch.setattr(memory, "_glibc", lambda: None)
+    assert memory.limit_pools() is memory.trim() is memory.start() is False

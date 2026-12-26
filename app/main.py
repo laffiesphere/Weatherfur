@@ -30,7 +30,7 @@ from fastapi.exception_handlers import http_exception_handler
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app import admin, api_v1, assets, auth, config, contacts, content, events, federation, feedback, howdemo, look, maps, fsi, forecasts, furcards, furcasters, measurements, observing, point, presence, profiles, ratelimit, schemas, service, switches
+from app import admin, api_v1, assets, auth, config, contacts, content, events, federation, feedback, howdemo, look, maps, fsi, forecasts, furcards, furcasters, measurements, memory, observing, point, presence, profiles, ratelimit, schemas, service, switches
 from app.worker import worker
 from app.longrange import state as longrange_state
 from app import allergy, climate, worldwarn
@@ -78,7 +78,9 @@ async def lifespan(_app: FastAPI):
     longrange_state.refresher.start()
     climate_data.refresher.start()
     federation.reader.start()
+    memory.start()
     yield
+    memory.stop()
     worker.stop()
     longrange_state.refresher.stop()
     climate_data.refresher.stop()

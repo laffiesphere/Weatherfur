@@ -11,10 +11,12 @@ import os
 
 import uvicorn
 
+from app import memory
 from app.config import settings
 
 
 def main() -> None:
+    memory.limit_pools()  # before the server's first thread
     uvicorn.run(
         "app.main:app",
         host=settings.network.bind_host,
