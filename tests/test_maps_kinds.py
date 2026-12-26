@@ -308,3 +308,21 @@ def test_a_model_that_misses_the_con_is_not_on_its_page(monkeypatch):
     box = maps.box_around(*warsaw)
     assert maps._covers_box(catalogue.get("icon_d2"), box) == "part"  # noqa: SLF001
     assert [m["id"] for m in maps.describe("public", box, warsaw)["models"]] == ["icon_eu", "gfs"]
+
+
+@pytest.mark.parametrize("place, opens", [
+    ((53.56, 9.99), "icon_d2"),   # Hamburg: the admin's choice
+    ((48.21, 16.37), "icon_d2"),  # Vienna: near the edge, with room to spare
+    ((54.44, 18.57), "icon_eu"),  # Sopot: ICON-D2 has it, and ends right beside it
+    ((41.98, -87.86), "gfs"),     # Chicago: neither reaches it
+])
+def test_maps_open_with_a_model_that_has_room_around_the_event(monkeypatch, place, opens):
+    models = ["icon_d2", "gfs", "icon_eu"]
+    view = {"models": models, "kinds": ["temperature"], "states": {}, "default_model": "icon_d2", "contours": True, "radar": True, "pollen": False}
+    monkeypatch.setattr(maps, "visible", lambda level: view)
+    monkeypatch.setattr(maps, "kinds_of", lambda model: {"temperature": ("temperature_2m",)})
+    monkeypatch.setattr(maps, "times_of", lambda model: {"run": WHEN, "times": [WHEN]})
+    info = maps.describe("public", maps.box_around(*place), place)
+    assert info["default_model"] == opens
+    if place == (54.44, 18.57):
+        assert "icon_d2" in [m["id"] for m in info["models"]]

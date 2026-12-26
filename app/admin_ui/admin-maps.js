@@ -201,6 +201,7 @@
       tile.append(cost);
       if (on && mp.models.length > 1) {
         const first = el('label', 'mt-first');
+        first.title = 'An event right at the edge of this model opens with the next finest one that shows the ground around it.';
         const radio = el('input');
         radio.type = 'radio';
         radio.name = 'maps-first';

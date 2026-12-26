@@ -1560,7 +1560,7 @@ def describe(level: str, bbox: Sequence[float], place: Optional[Tuple[float, flo
         "catalogue": _catalogue_view(view, lat, lon),
         "all_kinds": [k for k in sorted(KINDS, key=_order) if KINDS[k].group != "pollen" or k in view["kinds"]],
         "kind_groups": {k: KINDS[k].group for k in KINDS},
-        "default_model": view["default_model"],
+        "default_model": _opening_model(view["default_model"], models, lat, lon),
         "kinds": {
             k: {**_with_box(k, bbox), **({"desk_only": True} if level == "desk" and view["states"].get(k) == "desk" else {})}
             for k in view["kinds"]
@@ -1638,6 +1638,31 @@ def _with_box(key: str, bbox: Sequence[float]) -> Dict[str, Any]:
         s, w, n, e = widen(bbox, wide)
         out["bbox"] = {"min_lat": s, "min_lon": w, "max_lat": n, "max_lon": e}
     return out
+
+
+#: Ground a map needs on every side of the event, in degrees, to open well:
+#: static/mapfence.js holds the view inside the model's data, so an event near
+#: a model's edge sits at the side of its map.
+ROOM_LAT, ROOM_LON = 0.5, 1.0
+
+
+def _has_room(model: Model, lat: float, lon: float) -> bool:
+    return all(
+        model.covers(lat + north * ROOM_LAT, lon + east * ROOM_LON)[0]
+        for north in (-1, 0, 1) for east in (-1, 0, 1)
+    )
+
+
+def _opening_model(wanted: str, offered: Sequence[Dict[str, Any]], lat: float, lon: float) -> str:
+    """The model an event's maps open with: the admin's choice, unless it ends
+    right beside the event or misses it (ICON-D2 stops just east of Sopot,
+    2026-12-26). Then the finest one on offer that has room around it. The
+    picker still lists the admin's choice where it reaches the event."""
+    usable = {e["id"]: get_model(e["id"]) for e in offered if e["kinds"] and e["id"] not in EXTRA_MODELS}
+    if wanted in usable and _has_room(usable[wanted], lat, lon):
+        return wanted
+    roomy = [m for m in usable.values() if _has_room(m, lat, lon)]
+    return min(roomy, key=lambda m: m.grid_km or 99).id if roomy else wanted
 
 
 def _covers_box(model: Model, bbox: Sequence[float]) -> str:
