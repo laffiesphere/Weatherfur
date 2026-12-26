@@ -466,7 +466,7 @@
       <div class="inst-main">
       <div class="card setup-hello" id="setup-hello" hidden>
         <h2>Set up this instance</h2>
-        <p class="lead">The recommended models for your events are filled in below. Save them as they are, or change them; every model here is free.</p>
+        <p class="lead">Every event gets the best models for its region by itself. Save, or choose by hand; every model here is free.</p>
       </div>
 
       <!-- Four short pages instead of one long one (2026-12-26). -->
@@ -480,17 +480,22 @@
       <div class="sub-part" data-part="forecast">
       <div class="card">
         <h2>The site's forecast</h2>
-        <p class="lead">Which model your event pages show on which day. A model that does not reach an event is left out there.</p>
-        <div class="chain-bar" id="inst-chain-bar" aria-label="Which model covers which hours"></div>
-        <!-- One press for the usual case (2026-12-26, app/providers/recommend.py);
-             the lists are for choosing by hand. -->
-        <div class="rec-box" id="rec-box" hidden>
-          <div class="rec-text"><b id="rec-title"></b><span id="rec-why"></span></div>
-          <button type="button" class="press is-primary" id="inst-suggest">Use the recommendation</button>
+        <div class="seg-radio" role="radiogroup" aria-label="The site's forecast">
+          <label><input type="radio" name="site_mode" value="auto" checked><span>Automatic</span></label>
+          <label><input type="radio" name="site_mode" value="hand"><span>By hand</span></label>
         </div>
-        <ul class="problems" id="chain-warnings"></ul>
-        <details class="fold" id="chain-hand">
-          <summary>Choose by hand</summary>
+        <!-- By region (2026-12-26): app/providers/regions.toml. -->
+        <div id="site-auto">
+          <p class="note">Each event gets the best models for its region: the finest one for the first days, then one that reaches further.</p>
+          <details class="fold">
+            <summary>The regions and their models</summary>
+            <dl class="facts region-list" id="region-list"></dl>
+          </details>
+        </div>
+        <div id="site-hand" hidden>
+          <p class="note">One order for every event. A model that does not reach an event is left out there.</p>
+          <div class="chain-bar" id="inst-chain-bar" aria-label="Which model covers which hours"></div>
+          <ul class="problems" id="chain-warnings"></ul>
           <p class="note">From the top: the first model that has the hour is shown. "Until 48 h" hands over to the next one after 48 hours. Models to add are the ones ticked under Models.</p>
           <h3>Forecast, in order</h3>
           <ol class="chain" id="inst-forecast"></ol>
@@ -501,7 +506,7 @@
           <h3>Fill in <span class="info" tabindex="0" data-tip="Only for values the chosen model does not have: AROME HD has no cloud cover, for example, so the cloud cover comes from here.">i</span></h3>
           <ol class="chain" id="inst-fill"></ol>
           <div class="pick" id="inst-pick-fill"></div>
-        </details>
+        </div>
         <label class="check switch-line"><input type="checkbox" id="inst-furcasters"> <span>Furcasters may switch the chain between the allowed models from their desk</span></label>
       </div>
 
@@ -518,8 +523,8 @@
         <div class="ev-chains" id="ev-chains"></div>
         <div class="ev-chain-edit" id="ev-chain-edit" hidden>
           <div class="seg-radio chain-mode" role="radiogroup" aria-label="Forecast models">
-            <label><input type="radio" name="chain_mode" value="default" checked><span>Like the site</span></label>
-            <label><input type="radio" name="chain_mode" value="recommended"><span>Recommended here</span></label>
+            <label><input type="radio" name="chain_mode" value="default" checked><span id="chain-mode-site">Like the site</span></label>
+            <label id="chain-mode-rec"><input type="radio" name="chain_mode" value="recommended"><span>Best for its region</span></label>
             <label><input type="radio" name="chain_mode" value="own"><span>By hand</span></label>
           </div>
           <p class="note" id="ev-chain-say"></p>
@@ -688,7 +693,7 @@
   <section id="tab-maps" class="adm-sec" hidden>
     <header class="adm-head">
       <div class="adm-title">
-        <h1>Model maps <span class="info" tabindex="0" data-tip="Model maps for any model you allow, read from Open-Meteo's open data and cut to the box around each event: no API calls, only the data read. Never saved, the instance shows ICON-D2 clouds, temperature and wind, the radar and pollen.">i</span></h1>
+        <h1>Model maps <span class="info" tabindex="0" data-tip="Model maps for any model you allow, read from Open-Meteo's open data and cut to the box around each event: no API calls, only the data read. Never saved, the instance shows clouds, temperature and wind, the radar and pollen.">i</span></h1>
         <p>Choose the models, then who sees each map: everyone, only the furcaster desk, or nobody.</p>
       </div>
     </header>
@@ -697,6 +702,7 @@
       <div class="card maps-card">
         <h2>Models <span class="info" tabindex="0" data-tip="The chips are each model's parameters, coloured by what the instance does with them now. Point at a chip for its full name.">i</span></h2>
         <p class="pchip-legend note"><span class="pchip is-public">Public</span> <span class="pchip is-desk">Furcaster desk</span> <span class="pchip is-off">Off</span></p>
+        <label class="check maps-auto"><input type="radio" name="maps-first" id="maps-first-auto"> Open each event with the best model for its region</label>
         <div class="maps-models" id="maps-models"></div>
         <details class="fold" id="maps-other" hidden>
           <summary></summary>

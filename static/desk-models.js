@@ -62,15 +62,31 @@
     const byGrid = (a, b) => (a.grid_km || 99) - (b.grid_km || 99);
     switchPills($('switch-lead'), usable.filter((m) => !m.ensemble).sort(byGrid), pending.lead, nowLead, (id) => {
       pending.lead = id;
+      pending.automatic = false;
       renderSwitch();
     });
+    // Automatic first: the best chain for each event's region.
+    const auto = el('button', 'dk-pill', 'Automatic');
+    auto.type = 'button';
+    auto.title = 'Each event gets the best models for its region';
+    if (models.automatic) auto.append(el('small', 'dk-pill-now', 'now'));
+    auto.classList.toggle('on', pending.automatic);
+    auto.setAttribute('aria-pressed', String(pending.automatic));
+    auto.addEventListener('click', () => {
+      pending = { automatic: true, lead: '', prob: '' };
+      renderSwitch();
+    });
+    $('switch-lead').prepend(auto);
     const ens = usable.filter((m) => m.ensemble).sort(byGrid);
     $('switch-prob').closest('.dk-switch-row').hidden = !ens.length;
     switchPills($('switch-prob'), ens, pending.prob, nowProb, (id) => {
       pending.prob = id;
+      pending.automatic = false;
       renderSwitch();
     });
     const changes = [];
+    if (pending.automatic && !models.automatic) changes.push('Every event back to the best models for its region.');
+    if (!pending.automatic && models.automatic) changes.push('The same models for every event without its own, instead of the best for each region.');
     if (pending.lead && pending.lead !== nowLead) changes.push(`Lead: ${shortName(pending.lead)} instead of ${shortName(nowLead)}.`);
     if (pending.prob && pending.prob !== nowProb) changes.push(`Rain chance: ${shortName(pending.prob)} instead of ${shortName(nowProb)}.`);
     $('switch-confirm').hidden = !changes.length;
@@ -136,7 +152,9 @@
       $('models-switch').hidden = true;
       return;
     }
-    $('models-chain').textContent = chainWords(models.sources || {});
+    $('models-chain').textContent = models.automatic
+      ? `Automatic: each event has the best models for its region. ${chainWords(models.sources || {}).replace('Now:', 'Main event:')}`
+      : chainWords(models.sources || {});
     renderHealth();
     renderHistory();
     $('models-switch').hidden = !models.may_switch;
@@ -146,8 +164,16 @@
         : ' Your admin has not let furcasters switch models.';
       return;
     }
-    pending = { lead: firstOf((models.sources || {}).forecast), prob: firstOf((models.sources || {}).probability) };
+    pending = unchanged();
     renderSwitch();
+  }
+
+  /** What holds now, as a choice not yet changed. */
+  function unchanged() {
+    const now = models.sources || {};
+    return models.automatic
+      ? { automatic: true, lead: '', prob: '' }
+      : { automatic: false, lead: firstOf(now.forecast), prob: firstOf(now.probability) };
   }
 
   /** Put `id` first in a chain, keeping the rest in order. */
@@ -162,9 +188,9 @@
     if (!models) return;
     const current = JSON.parse(JSON.stringify(models.sources || {}));
     const leadId = pending.lead || firstOf(current.forecast);
-    const next = Object.assign({}, current, { forecast: moveFirst(current.forecast, leadId, true) });
+    const next = pending.automatic ? {} : Object.assign({}, current, { forecast: moveFirst(current.forecast, leadId, true) });
     // A lead model's own "until" would hand over too early once it leads.
-    next.forecast = next.forecast.map((l, i) => (i === 0 && typeof l !== 'string' ? { model: l.model } : l));
+    if (next.forecast) next.forecast = next.forecast.map((l, i) => (i === 0 && typeof l !== 'string' ? { model: l.model } : l));
     if (pending.prob) next.probability = moveFirst(current.probability, pending.prob, true);
     const name = D.authorName();
     if (!name) {
@@ -183,7 +209,7 @@
 
   $('switch-undo').addEventListener('click', () => {
     if (!models) return;
-    pending = { lead: firstOf((models.sources || {}).forecast), prob: firstOf((models.sources || {}).probability) };
+    pending = unchanged();
     $('switch-note').value = '';
     renderSwitch();
   });

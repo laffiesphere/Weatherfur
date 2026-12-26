@@ -19,8 +19,8 @@ In ``config.json`` (the default for every event) or on one event in
   ``replace_own_probability`` is true.
 * ``rain_threshold_mm`` -- a member counts as "rain" from this much in the hour.
 
-Leaving ``sources`` out means MOSMIX alone, which is what the site has always
-done.
+Leaving ``sources`` out means the best chain for the place's region
+(app/providers/recommend.py; MOSMIX alone before 2026-12-26).
 """
 
 from __future__ import annotations

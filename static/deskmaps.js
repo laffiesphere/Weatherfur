@@ -7,6 +7,8 @@
    Follows the event picked in the desk's bar (desk-core.js tells it). Since
    2026-12-13 the maps are a part of the desk of their own (desk-panes.js):
    beside the form on a wide screen, behind the Maps tab on a narrow one.
+   Since 2026-12-26 the choice of parameter and model opens from a button
+   over the map, which names both; the map has the room.
    Natural Earth under the field (europe.js), no tile server. English only,
    like the rest of the desk. ES2018. */
 (function () {
@@ -18,14 +20,15 @@
   const WAIT_MS = 250; // playing caught up with the hours loaded: look again
   // The technical names (2026-11-28, round 2: "a tool for meteorologists").
   const NAMES = {
-    overview: 'Overview: T, clouds, precipitation, MSLP + 500 hPa',
+    overview: 'Overview',
     temperature: '2 m temperature', dewpoint: '2 m dew point', feels: 'Apparent temperature',
     humidity: '2 m relative humidity', pressure: 'MSL pressure', wind: '10 m wind', gusts: '10 m gusts',
     sun: 'Global radiation', fog: 'Visibility', clouds: 'Total cloud amount', layers: 'Low, mid, high cloud',
     rain: 'Precipitation', snow: 'Snowfall', snowdepth: 'Snow depth', upper: '500 hPa geopotential + MSLP',
     t850: '850 hPa temperature + MSLP', jet: '300 hPa wind (jet)', freezing: 'Freezing level', cape: 'CAPE',
+    alder: 'Alder', birch: 'Birch', grasses: 'Grasses', mugwort: 'Mugwort', olive: 'Olive', ragweed: 'Ragweed',
   };
-  const GROUPS = { overview: 'Overview', surface: 'Surface', precip: 'Clouds and precipitation', upper: 'Upper air', convection: 'Convection' };
+  const GROUPS = { overview: 'Overview', surface: 'Surface', precip: 'Clouds and precipitation', upper: 'Upper air', convection: 'Convection', pollen: 'Pollen' };
   const when = new Intl.DateTimeFormat('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
   const runFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
@@ -138,7 +141,8 @@
         kinds: order.map((key) => {
           const meta = info.kinds[key] || {};
           const group = meta.group || (info.kind_groups || {})[key] || 'surface';
-          return { key, label: NAMES[key] || key, group, note: meta.note || '', desk: Boolean(meta.desk_only) };
+          // What the overview is made of stands in its legend, nowhere else.
+          return { key, label: NAMES[key] || key, group, note: key === 'overview' ? '' : meta.note || '', desk: Boolean(meta.desk_only) };
         }),
         kind,
         offered: info.models || [],
@@ -153,6 +157,7 @@
           realign(before);
           picker();
           draw();
+          openPicker(false);
         },
         model: (id) => {
           const before = times()[step];
@@ -165,6 +170,7 @@
           realign(before);
           picker();
           draw();
+          openPicker(false);
         },
       },
       {
@@ -179,6 +185,14 @@
         },
       }
     );
+  }
+
+  /** The choice of parameter and model, over the map. */
+  function openPicker(open) {
+    const had = $('dm-panel').contains(document.activeElement);
+    $('dm-panel').hidden = !open;
+    $('dm-open').setAttribute('aria-expanded', String(open));
+    if (!open && had) $('dm-open').focus();
   }
 
   function realign(before) {
@@ -360,10 +374,14 @@
     const ahead = at ? Math.round((at.getTime() - Date.now()) / 3600000) : 0;
     $('dm-when').textContent = at ? `${when.format(at)}${ahead > 0 ? `, +${ahead} h` : ', now'}` : '';
     const m = current();
-    // "ICON-EU 12Z 28 Nov run, T+5": the run in UTC, the lead from it.
+    // The button names the parameter and the model, the line beside it the
+    // run: "12Z 28 Nov run, T+5", in UTC, the lead from it.
+    $('dm-what').textContent = NAMES[kind] || kind;
+    $('dm-model').textContent = m ? [FW_MAPPICK.shortName(m), FW_MAPPICK.km(m)].filter(Boolean).join(', ') : '';
+    $('dm-open').title = m ? `${m.name}: choose another map or model` : '';
     const run = m && m.run ? new Date(m.run) : null;
     $('dm-status').textContent = run
-      ? `${FW_MAPPICK.shortName(m)} ${String(run.getUTCHours()).padStart(2, '0')}Z ${runFmt.format(run)} run${at ? `, T+${Math.round((at.getTime() - run.getTime()) / 3600000)}` : ''}`
+      ? `${String(run.getUTCHours()).padStart(2, '0')}Z ${runFmt.format(run)} run${at ? `, T+${Math.round((at.getTime() - run.getTime()) / 3600000)}` : ''}`
       : '';
     $('dm-lines').checked = lines;
     $('dm-lines').closest('label').hidden = !(info.kinds[kind] || {}).contours;
@@ -375,6 +393,10 @@
     const meta = info.kinds[kind] || {};
     host.innerHTML = '';
     const bands = meta.bands || [];
+    if (kind === 'overview') {
+      overviewLegend(host, meta);
+      return;
+    }
     if (bands.length) {
       const bar = document.createElement('div');
       bar.className = 'dm-bar';
@@ -401,6 +423,53 @@
     note.className = 'note';
     note.textContent = [meta.note, meta.desk_only ? 'Only the desk sees this map.' : ''].filter(Boolean).join(' ');
     host.append(note);
+  }
+
+  /** One scale: its name and unit, the colours, the numbers along them. */
+  function scale(name, colours, ticks) {
+    const row = document.createElement('div');
+    row.className = 'dm-scale';
+    const label = document.createElement('span');
+    label.textContent = name;
+    const bar = document.createElement('span');
+    bar.className = 'dm-scale-bar';
+    bar.style.background = colours;
+    for (const tick of ticks) {
+      const mark = document.createElement('i');
+      mark.style.left = `${tick.at * 100}%`;
+      mark.textContent = String(tick.value).replace('-', '\u2212');
+      bar.append(mark);
+    }
+    row.append(label, bar);
+    return row;
+  }
+
+  /** The overview is five fields in one: this is the one place that says
+      which colour and which line is what. */
+  function overviewLegend(host, meta) {
+    const bands = meta.bands || [];
+    const count = bands.length;
+    const steps = bands.map((b, i) => `${b.color} ${(i / count) * 100}% ${((i + 1) / count) * 100}%`);
+    const ticks = bands.map((b, i) => ({ value: b.from, at: i / count })).filter((t) => t.value % 10 === 0);
+    host.append(scale('Temperature, °C', `linear-gradient(to right, ${steps.join(', ')})`, ticks));
+    const wet = document.createElement('div');
+    wet.className = 'dm-wet';
+    for (const o of meta.overlays || []) {
+      const ramp = o.ramp.map(([at, colour]) => `${colour} ${at * 100}%`);
+      wet.append(scale(`${o.label}, ${o.unit}`, `linear-gradient(to right, ${ramp.join(', ')})`, o.ticks || []));
+    }
+    host.append(wet);
+    const keys = document.createElement('p');
+    keys.className = 'dm-keys';
+    for (const [look, words] of [['cloud', 'Cloud from 3/8'], ['white', 'Pressure, hPa'], ['black', '500 hPa height, gpdm']]) {
+      const key = document.createElement('span');
+      const sign = document.createElement('i');
+      sign.className = `is-${look}`;
+      key.append(sign, words);
+      keys.append(key);
+    }
+    if (meta.desk_only) keys.append('Only the desk sees this map.');
+    host.append(keys);
   }
 
   /** The next hour in, passing over any that failed, round to the start
@@ -489,6 +558,18 @@
       draw();
     });
     $('dm-play').addEventListener('click', () => play(!playing));
+    $('dm-open').addEventListener('click', () => openPicker($('dm-panel').hidden));
+    document.addEventListener('click', (event) => {
+      // Not when the click redrew the list it was in: that button is gone.
+      if (!event.target.isConnected || $('dm-panel').hidden) return;
+      if (!$('dm-panel').contains(event.target) && !$('dm-open').contains(event.target)) openPicker(false);
+    });
+    // Before the full screen's own Esc (fieldlayer.js): the choice closes first.
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || $('dm-panel').hidden) return;
+      event.stopImmediatePropagation();
+      openPicker(false);
+    }, true);
     $('dm-lines').addEventListener('change', () => {
       lines = $('dm-lines').checked;
       draw();

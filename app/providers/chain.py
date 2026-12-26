@@ -36,7 +36,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from app.config import settings
 from app.dwd import mosmix
-from app.providers import catalogue, dwd_icon, dwd_mosmix, health, openmeteo
+from app.providers import catalogue, dwd_icon, dwd_mosmix, health, openmeteo, recommend
 from app.providers.catalogue import VARIABLES, CatalogueError, Model
 from app.providers.sources import DEFAULT, Link, Sources, parse
 
@@ -69,20 +69,27 @@ def station_gaps(points: List[Any]) -> List[str]:
     return [v for v in STATION_GAPS if all(getattr(p, v, None) is None for p in points)]
 
 
-def default_sources() -> Sources:
-    """The instance's chain (chosen in the admin, app/instance.py), else
-    config.json's ``sources``, else MOSMIX alone. A broken block is logged and
-    ignored: a typo in the chain must not take the forecast down."""
+def default_sources(latitude: Optional[float] = None, longitude: Optional[float] = None, country: str = "") -> Sources:
+    """The chain of a place without one of its own: what the admin set by hand
+    (app/instance.py), else config.json's ``sources``, else the best one for
+    its region (app/providers/recommend.py, since 2026-12-26; MOSMIX alone
+    before). "Automatic", chosen in the admin, beats config.json. Without a
+    place, the site's own. A broken block is logged and ignored: a typo in the
+    chain must not take the forecast down."""
+    chosen, automatic = None, False
     try:
         from app import instance  # noqa: PLC0415 - instance imports the catalogue
 
-        chosen = instance.sources()
+        chosen, automatic = instance.sources(), instance.automatic()
     except Exception as exc:  # noqa: BLE001
         logger.warning("instance chain unreadable: %s", exc)
-        chosen = None
     if chosen is not None:
         return chosen
     raw = settings.sources or None
+    if automatic or raw is None:
+        if latitude is None or longitude is None:
+            latitude, longitude = settings.location.latitude, settings.location.longitude
+        return recommend.automatic(latitude, longitude, country)
     if _default["raw"] is not raw:
         try:
             _default["sources"] = parse(raw, "config.json sources")
@@ -340,7 +347,7 @@ def forecast(place: Any, hours: int, sources: Optional[Sources] = None) -> Dict[
     country = getattr(place, "country", "") or ""
     if not policy.allows(country, "forecast"):
         return restricted(place)
-    sources = sources or getattr(place, "sources", None) or default_sources()
+    sources = sources or getattr(place, "sources", None) or default_sources(place.latitude, place.longitude, country)
     if not policy.allows(country, "stitch"):
         return _relay(place, hours, sources)
     if sources.mosmix_only:

@@ -45,7 +45,7 @@ def _print(kind: str, message: str) -> None:
 
 def _check_events(path: Path, default_chain) -> Dict[str, int]:
     from app import events  # noqa: PLC0415 - importing it reads the catalogue's settings
-    from app.providers import catalogue, sources  # noqa: PLC0415
+    from app.providers import catalogue, recommend  # noqa: PLC0415
 
     counts = {"errors": 0, "warnings": 0}
     print(f"events: {path}")
@@ -84,7 +84,7 @@ def _check_events(path: Path, default_chain) -> Dict[str, int]:
         if event.sources_error:
             _print("ERROR", f"{label}: {event.sources_error} -- the default chain is used instead")
             counts["errors"] += 1
-        chain = event.sources or default_chain
+        chain = event.sources or default_chain or recommend.automatic(event.latitude, event.longitude, event.country)
         for warning in chain.warnings():
             _print("WARN", f"{label}: {warning}")
             counts["warnings"] += 1
@@ -152,8 +152,8 @@ def check(args: argparse.Namespace) -> int:
         return 1
 
     try:
-        default_chain = sources.parse(settings.sources or None, "config.json sources")
-        _print("ok", "default chain: " + " → ".join(l.model for l in default_chain.forecast))
+        default_chain = sources.parse(settings.sources, "config.json sources") if settings.sources else None
+        _print("ok", "default chain: " + (" → ".join(l.model for l in default_chain.forecast) if default_chain else "automatic, by region"))
     except CatalogueError as exc:
         _print("ERROR", f"{exc} -- MOSMIX alone is used instead")
         errors += 1

@@ -2,9 +2,9 @@
    desk, see desk-core.js).
 
    The parts are Write, Posted, Weather and Maps. desk.css lays them out:
-     wide (1600 px and more)   all four at once: weather and posted on the
+     wide (1280 px and more)   all four at once: weather and posted on the
                                left, writing in the middle, maps on the right
-     middle (960 to 1599 px)   weather and posted on the left; on the right
+     middle (960 to 1279 px)   weather and posted on the left; on the right
                                Write or Maps, switched by two tabs
      narrow (under 960 px)     one part at a time, a tab bar at the foot
                                (the A/B "desk-phone": tabs; "scroll" shows
@@ -18,8 +18,8 @@
   const D = window.FW_DESK;
   const $ = D.$;
   const panes = $('dk-panes');
-  const WIDE = window.matchMedia('(min-width: 1600px)');
-  const MIDDLE = window.matchMedia('(min-width: 960px) and (max-width: 1599.98px)');
+  const WIDE = window.matchMedia('(min-width: 1280px)');
+  const MIDDLE = window.matchMedia('(min-width: 960px) and (max-width: 1279.98px)');
 
   /** The tab that stands for what is on screen: in the middle layout the
       left column is always there, so the right side is Write or Maps. */
