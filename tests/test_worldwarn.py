@@ -435,3 +435,15 @@ def test_a_list_whose_files_are_gone_is_not_no_warnings(monkeypatch):
         return worldwarn.for_place(_place("ZA"), "en", now=NOW)
 
     assert look(10) == ([], None) and look(1) == ([], "Melbourne")
+
+
+def test_a_warning_file_is_fetched_once_even_across_a_restart(monkeypatch, tmp_path):
+    asked = []
+    monkeypatch.setattr(feeds, "_kept_directory", lambda: tmp_path / "warning_files")
+    monkeypatch.setattr(feeds, "_get", lambda url, m: asked.append(url) or (b"<html/>" if "broken" in url else _cap()))
+    for _ in range(2):
+        assert feeds._read_file("https://example.org/a.xml", feeds._get)["identifier"] == "A1"
+        assert feeds._read_file("https://example.org/broken.xml", feeds._get) is None
+    assert asked.count("https://example.org/a.xml") == 1 and asked.count("https://example.org/broken.xml") == 2
+    feeds._drop_old_files()
+    assert len(list((tmp_path / "warning_files").iterdir())) == 1

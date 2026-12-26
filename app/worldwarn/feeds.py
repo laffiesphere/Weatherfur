@@ -14,6 +14,7 @@ read in the background, so a slow feed never holds up a page.
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import re
 import threading
@@ -127,7 +128,56 @@ class _Files:
 _files = _Files()
 
 
+#: The files of the last days also stay in the data directory: Australia's
+#: list alone names 260, and every start fetched them all again (2026-12-26).
+KEPT_FILES_S = 5 * 86400
+
+
+def _kept_directory():
+    from app.config import data_dir  # noqa: PLC0415
+
+    directory = data_dir()
+    return directory / "warning_files" if directory else None
+
+
+def _get_kept(url: str, max_bytes: int) -> bytes:
+    """``_get`` for a file that never changes: from the data directory when it
+    was read before. Only what parses as a warning is kept."""
+    directory = _kept_directory()
+    if directory is None:
+        return _get(url, max_bytes)
+    path = directory / f"{hashlib.sha256(url.encode()).hexdigest()[:40]}.xml"
+    try:
+        return path.read_bytes()
+    except OSError:
+        pass
+    body = _get(url, max_bytes)
+    try:
+        cap.parse(body)
+        directory.mkdir(exist_ok=True)
+        temporary = path.with_suffix(f".{threading.get_ident()}.tmp")
+        temporary.write_bytes(body)
+        temporary.replace(path)
+    except (cap.CapError, OSError) as exc:
+        logger.debug("CAP file %s not kept: %s", url, exc)
+    return body
+
+
+def _drop_old_files() -> None:
+    directory = _kept_directory()
+    if directory is None or not directory.is_dir():
+        return
+    for path in directory.iterdir():
+        try:
+            if time.time() - path.stat().st_mtime > KEPT_FILES_S:
+                path.unlink()
+        except OSError:
+            continue
+
+
 def _read_file(url: str, fetch: Callable[[str, int], bytes]) -> Optional[Dict[str, Any]]:
+    if fetch is _get:
+        fetch = _get_kept
     tries = [url]
     if url.startswith("http://"):
         tries.insert(0, "https://" + url[len("http://"):])
@@ -236,6 +286,7 @@ def _refresh(country: Country, done: threading.Event) -> None:
         except Exception as exc:  # noqa: BLE001 - the next feed, the last good list
             logger.warning("Warnings feed %s unreadable: %s", feed, exc)
             entry["feeds"].append({"url": feed, "ok": False, "error": str(exc)[:200]})
+    _drop_old_files()
     entry["seconds"] = round(time.time() - started, 1)
     with _state.lock:
         old = _state.data.get(country.code)
