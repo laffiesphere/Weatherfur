@@ -38,7 +38,7 @@ from app.climate import data as climate_data
 from app.config import settings
 from app.dwd import icon, pollen, radar
 from app import logbuffer, opera
-from app import applications, broadcast, discord, imprint, verify
+from app import applications, broadcast, compress, discord, imprint, verify
 from app.dwd.client import cache
 
 logging.basicConfig(
@@ -211,6 +211,8 @@ app.add_middleware(
         "X-Value-Max",
     ],
 )
+# Last, so it is the outermost and packs whatever the others send.
+app.add_middleware(compress.Compress)
 
 
 def _suit(text: Optional[str]) -> profiles.SuitProfile:
@@ -257,7 +259,7 @@ def get_summary(
         found = events.get(event)
         if found is None:
             raise HTTPException(status_code=404, detail="No such event")
-        payload = events.page_summary(found, lang, profile, allergies)
+        payload = events.page_summary_shared(found, lang, profile, allergies)
         # The furcasters' warnings and forecasts are added fresh, never cached
         # with the rest.
         payload = {**payload, "furcaster_warnings": furcasters.public(found.slug),
@@ -884,6 +886,12 @@ def _age(key: str):
 REVALIDATE = "no-cache, must-revalidate"
 
 
+#: Folders of drawings. An event page shows some 150 weather icons, a dozen
+#: different ones, and with no-cache the browser asked for each of them again
+#: (2026-12-26). Four hours is what Cloudflare already tells browsers.
+PICTURES = {"icons", "brand", "partners", "mascot", "suit"}
+
+
 class RevalidatingStatic(StaticFiles):
     """StaticFiles that pins app assets to revalidate but lets vendor code cache.
 
@@ -904,6 +912,8 @@ class RevalidatingStatic(StaticFiles):
             response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         elif "vendor" in path.replace("\\", "/"):
             response.headers["Cache-Control"] = "public, max-age=604800"
+        elif Path(path).parent != STATIC_DIR and Path(path).relative_to(STATIC_DIR).parts[0] in PICTURES:
+            response.headers["Cache-Control"] = "public, max-age=14400"
         else:
             response.headers["Cache-Control"] = REVALIDATE
         return response
@@ -1130,10 +1140,14 @@ def embed_data(
         if start is None and end is None:
             start, end = api_v1.event_window(found)
     try:
-        payload = point.forecast(
-            latitude=lat, longitude=lon, start=start, end=end, margin=margin, lang=lang,
-            place=place,
-        )
+        # A copy: the widget's own parts are added to it below, fresh each time.
+        payload = dict(events.shared(
+            ("widget", event, lat, lon, start, end, margin, lang), place,
+            lambda: point.forecast(
+                latitude=lat, longitude=lon, start=start, end=end, margin=margin, lang=lang,
+                place=place,
+            ),
+        ))
     except point.PointError as exc:
         return JSONResponse({"detail": exc.detail}, status_code=exc.status)
 

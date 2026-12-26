@@ -23,7 +23,7 @@ import logging
 import math
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional, Tuple
 
 from app.dwd.client import cache, fetch_bytes
 
@@ -124,11 +124,29 @@ def distance_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 2 * EARTH_RADIUS_KM * math.asin(min(1.0, math.sqrt(a)))
 
 
+#: The catalogue the answers below were looked up in, and the answers: every
+#: page view of an event without a station of its own went through all 5,700.
+_nearest_in: Tuple[Optional[List[Station]], Dict[Tuple[float, float, float], Tuple]] = (None, {})
+
+
 def nearest(latitude: float, longitude: float, max_km: float = MAX_DISTANCE_KM):
     """The closest station and its distance, or ``(None, None)`` past ``max_km``."""
+    global _nearest_in
+    catalogue = _load()
+    known_in, known = _nearest_in
+    if known_in is not catalogue or len(known) > 2000:
+        known = {}
+        _nearest_in = (catalogue, known)
+    key = (latitude, longitude, max_km)
+    if key not in known:
+        known[key] = _nearest(catalogue, latitude, longitude, max_km)
+    return known[key]
+
+
+def _nearest(catalogue: List[Station], latitude: float, longitude: float, max_km: float):
     best: Optional[Station] = None
     best_km = float("inf")
-    for station in _load():
+    for station in catalogue:
         km = distance_km(latitude, longitude, station.latitude, station.longitude)
         if km < best_km:
             best, best_km = station, km
