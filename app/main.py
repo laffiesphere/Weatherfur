@@ -38,7 +38,7 @@ from app.climate import data as climate_data
 from app.config import settings
 from app.dwd import icon, pollen, radar
 from app import logbuffer, opera
-from app import applications, broadcast, discord, verify
+from app import applications, broadcast, discord, imprint, verify
 from app.dwd.client import cache
 
 logging.basicConfig(
@@ -494,7 +494,9 @@ def get_nav(request: Request) -> JSONResponse:
         {"events": items, "staff": auth.admin_reachable(request), "tip_url": settings.site.tip_url,
          "discord_url": settings.site.discord_url,
          # The admin's switches (app/switches.py): without the API its links go.
-         "api": switches.public_api(), "low_spec": switches.low_spec()},
+         "api": switches.public_api(), "low_spec": switches.low_spec(),
+         # Without an operator's details the links to /impressum go too.
+         "imprint": imprint.published(settings.imprint)},
         headers={"Cache-Control": "private, max-age=60"},
     )
 
@@ -1253,6 +1255,23 @@ def privacy() -> RedirectResponse:
     forever, and the destination is not ours to be that certain about.
     """
     return RedirectResponse(PRIVACY_URL, status_code=307)
+
+
+@app.get("/impressum", include_in_schema=False)
+def imprint_page() -> Response:
+    """Who runs this instance (app/imprint.py). Built here rather than by a
+    script, so it is readable whatever the browser does. Kept out of search
+    engines: it has to be found from the site, not by the operator's name."""
+    return Response(
+        imprint.page(settings.imprint),
+        media_type="text/html",
+        headers={"Cache-Control": REVALIDATE, "X-Robots-Tag": "noindex"},
+    )
+
+
+@app.get("/imprint", include_in_schema=False)
+def imprint_in_english() -> RedirectResponse:
+    return RedirectResponse("/impressum", status_code=307)
 
 
 @app.get("/fanart", include_in_schema=False)

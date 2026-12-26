@@ -936,6 +936,7 @@ button.suit { cursor: pointer; }
   color: var(--muted);
 }
 .foot-left { display: flex; flex-wrap: wrap; gap: 0 2.4vmin; }
+.foot-imprint { color: inherit; }
 /* Whose data: one row per licence, the badges in a column of their own. */
 .foot-right {
   display: grid;
