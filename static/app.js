@@ -2701,6 +2701,7 @@ function renderAllergyNote(info, chosen) {
     entry.classList.toggle('has-allergy', chosen.length > 0);
   }
   text($('allergy-sub'), chosen.length ? allergyNames(chosen) : '');
+  fitMenu();
   const note = $('allergy-note');
   if (!note) return;
   note.hidden = !info || !chosen.length;
@@ -2798,7 +2799,7 @@ function placeAllergyPanel() {
     return;
   }
   if (panel.parentElement !== document.body) document.body.append(panel);
-  const rect = allergyAnchor.getBoundingClientRect();
+  const rect = menuStandIn(allergyAnchor).getBoundingClientRect();
   const room = document.documentElement.clientWidth;
   const width = panel.offsetWidth;
   let left = allergyAnchor.id === 'allergy-note' ? rect.right - width : rect.left;
@@ -2828,7 +2829,7 @@ function closeAllergyPanel(refocus) {
   if (!panel || panel.hidden) return;
   panel.hidden = true;
   for (const el of [$('ev-menu-allergy'), $('allergy-note')]) if (el) el.setAttribute('aria-expanded', 'false');
-  if (refocus && allergyAnchor) allergyAnchor.focus();
+  if (refocus && allergyAnchor) menuStandIn(allergyAnchor).focus();
   allergyAnchor = null;
 }
 
@@ -3898,6 +3899,7 @@ function syncTabs(event, forecastAvail, crystalAvail) {
       link.classList.remove('is-opening');
     }
   }
+  fitMenu();
 }
 
 function renderEvent(data) {
@@ -4543,6 +4545,10 @@ function renderClock() {
   const place = clockPlace(latest);
   text($('ev-clock-place'), place ? T('ev.clockPlace', { place }) : '');
   $('ev-clock-now').title = T('ev.clockTitle');
+  // Same time here and there: a phone leaves it out, its own status bar says
+  // it (easy.css, .is-same-time). Compared as shown, so in minutes.
+  const wall = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
+  host.classList.toggle('is-same-time', now.toLocaleString('en-GB', { ...wall, weekday: 'short' }) === now.toLocaleString('en-GB', EFW_I18N.zoned({ ...wall, weekday: 'short' })));
   host.hidden = false;
 }
 
@@ -4716,13 +4722,93 @@ function showPage(name) {
     if (on) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
+  fitMenu();
   revealMenuEntry();
   queueFit();
   syncDocumentTitle();
   startPage();
 }
 
-/** On a phone the menu is a row wider than the screen: slide it so the
+/* ---------- The menu on a phone (2026-12-26, the owner: it took too much
+   room) ----------
+   One line under the name: the entries that work here and fit, then "More"
+   with the rest. The entry on show always stays in the line. */
+const PHONE_MENU = window.matchMedia('(max-width: 759px)');
+let menuEntries = null; // the entries in the order of index.html
+
+/** An entry inside the closed "More" list has no place on the screen:
+    what hangs from it hangs from the button instead. */
+function menuStandIn(entry) {
+  return entry.closest('#ev-more-list') ? $('ev-more') : entry;
+}
+
+function openMore(open) {
+  const button = $('ev-more');
+  const list = $('ev-more-list');
+  if (!button || !list) return;
+  list.hidden = !open;
+  button.setAttribute('aria-expanded', String(open));
+}
+
+/** Shares the entries out between the line and the "More" list. */
+function fitMenu() {
+  const menu = $('ev-menu');
+  const button = $('ev-more');
+  const list = $('ev-more-list');
+  if (!menu || !button || !list) return;
+  if (!menuEntries) menuEntries = Array.from(menu.querySelectorAll('a'));
+  if (!PHONE_MENU.matches) {
+    // Only when there is something to put back: on a wide screen the allergy
+    // ticks may stand open between two entries.
+    if (list.firstElementChild) for (const link of menuEntries) menu.insertBefore(link, button);
+    openMore(false);
+    button.hidden = true;
+    return;
+  }
+  const inLine = new Set(menuEntries.filter((link) => !link.classList.contains('is-off') || link.classList.contains('active')));
+  const place = () => {
+    for (const link of menuEntries) {
+      if (inLine.has(link)) menu.insertBefore(link, button);
+      else list.append(link);
+    }
+    button.hidden = !menuEntries.some((link) => !inLine.has(link) && !link.hidden);
+  };
+  // Measured with the list closed: open, it could widen the menu itself.
+  const wasOpen = !list.hidden;
+  list.hidden = true;
+  place();
+  for (const link of menuEntries.slice().reverse()) {
+    if (menu.scrollWidth <= menu.clientWidth) break;
+    if (!inLine.has(link) || link.hidden || link.classList.contains('active')) continue;
+    inLine.delete(link);
+    place();
+  }
+  openMore(wasOpen && !button.hidden);
+}
+
+function initMore() {
+  const button = $('ev-more');
+  const list = $('ev-more-list');
+  if (!button || !list) return;
+  button.addEventListener('click', () => openMore(list.hidden));
+  // A click on an entry or anywhere else closes it; a grey entry only says why.
+  document.addEventListener('click', (event) => {
+    if (list.hidden || button.contains(event.target)) return;
+    const link = event.target.closest && event.target.closest('a');
+    if (list.contains(event.target) && !(link && !link.classList.contains('is-off'))) return;
+    openMore(false);
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || list.hidden) return;
+    openMore(false);
+    button.focus();
+  });
+  window.addEventListener('resize', fitMenu);
+  // The words are wider or narrower once the site's own font is in.
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitMenu);
+}
+
+/** On a tablet the menu is a row wider than the screen: slide it so the
     entry on show is in view (the maps are past the edge). Only the row
     moves, never the page, so no scrollIntoView. */
 function revealMenuEntry() {
@@ -4754,6 +4840,7 @@ function startPage() {
 }
 
 function initPages() {
+  initMore();
   // The links name the event's own pages, so they work in a new tab too.
   for (const link of document.querySelectorAll('[data-page-link]')) {
     if (PAGE_PATHS[link.dataset.pageLink]) link.href = PAGE_PATHS[link.dataset.pageLink];
