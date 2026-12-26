@@ -742,6 +742,7 @@
     if (!window.L) return;
     if (!inst.map) {
       inst.map = L.map('area-map', { worldCopyJump: false, zoomControl: true });
+      FW_MAPFENCE.world(inst.map);
       baseLayers(inst.map);
       inst.placesLayer = L.layerGroup().addTo(inst.map);
     }

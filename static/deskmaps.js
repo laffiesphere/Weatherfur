@@ -42,6 +42,7 @@
   let playing = false;
   let timer = null;
   let field = null; // FW_FIELD: the page paints the numbers (2026-11-28)
+  let fence = null; // holds the map inside the field (mapfence.js)
   let steps = null; // the hours loading in the background (FW_FIELD.steps, 2026-12-13)
   let speed = 1; // playing at 1× or 2×
   let frameAt = 0; // when playing last moved on (performance.now)
@@ -213,12 +214,11 @@
       FW_FIELD.fullScreen(map, $('desk-maps'), {
         enter: () => 'Full screen',
         leave: () => 'Leave full screen',
-        fit: () => {
-          const b = box();
-          return [[b.min_lat, b.min_lon], [b.max_lat, b.max_lon]];
-        },
+        home: () => fence.home(),
       });
     }
+    const b = box();
+    fence = FW_MAPFENCE.keep(map, info.place || { latitude: (b.min_lat + b.max_lat) / 2, longitude: (b.min_lon + b.max_lon) / 2 });
   }
 
   function fieldUrl(at) {
@@ -312,10 +312,12 @@
     const bounds = [[b.min_lat, b.min_lon], [b.max_lat, b.max_lon]];
     if (map) {
       if (String(bounds) !== shownBox) {
-        map.fitBounds(bounds, { padding: [0, 0] });
         if (overlay) overlay.setBounds(bounds);
         shownBox = String(bounds);
       }
+      // A regional model ends inside the box: held to its own part below.
+      const partly = Boolean(field && drawsField() && current() && current().covers === 'part');
+      fence.box(bounds, partly);
       if (field) {
         field.lines(lines);
         field.ground(groundOn());
@@ -325,7 +327,11 @@
           map.removeLayer(overlay);
           overlay = null;
         }
-        field.show(fieldUrl(step), HEADERS).then(() => frameDone(true), () => frameDone(false));
+        const wanted = fieldUrl(step);
+        field.show(wanted, HEADERS).then((drawn) => {
+          if (partly && drawsField() && wanted === fieldUrl(step)) fence.field(drawn);
+          frameDone(true);
+        }, () => frameDone(false));
         loadSteps(); // then the other hours behind it
       } else if (overlay) {
         stopSteps();
@@ -437,8 +443,7 @@
       return;
     }
     map.invalidateSize();
-    const b = box();
-    map.fitBounds([[b.min_lat, b.min_lon], [b.max_lat, b.max_lon]], { padding: [0, 0] });
+    fence.home();
   }
 
   /** The slider in a box with the loaded strip under it, and 1× / 2×
