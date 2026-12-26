@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="/press.css">
   <link rel="stylesheet" href="/warncard.css">
   <link rel="stylesheet" href="/forecastcard.css">
+  <link rel="stylesheet" href="/askcard.css">
   <link rel="stylesheet" href="/vendor/leaflet.css">
   <link rel="stylesheet" href="/desk.css">
 </head>
@@ -138,11 +139,12 @@
 
     <!-- The main thing: write a warning. Templates first, then the fields. -->
     <section class="dk-pane dk-write" id="pane-write" data-pane="write" aria-labelledby="post-title">
-      <!-- Two things to write (desk-forecast.js): an advisory for the next
-           hours, or a forecast in your own words. -->
+      <!-- What to write (desk-people.js): an advisory for the next hours, a
+           forecast in your own words, or who is at the event when. -->
       <div class="dk-side" id="dk-side" role="group" aria-label="What to write" hidden>
         <button type="button" data-side="advisory">Advisory</button>
         <button type="button" data-side="forecast">Forecast</button>
+        <button type="button" data-side="duties">Who's there</button>
       </div>
       <div id="fc-part">
         <div class="dk-pane-head"><h2 id="fc-heading">New forecast</h2></div>
@@ -161,18 +163,52 @@
             <textarea class="dk-input" id="fc-text" name="text" maxlength="1500" rows="7" required placeholder="What you expect, how sure you are, and what it means in a suit."></textarea>
           </div>
           <div class="dk-field">
+            <p class="dk-field-label" id="fc-signed-label">Signed by</p>
+            <div class="dk-chiprow" id="fc-signed" role="group" aria-labelledby="fc-signed-label"></div>
+          </div>
+          <div class="dk-field">
             <p class="dk-field-label">How it looks</p>
             <div id="fc-preview"></div>
           </div>
           <div class="dk-postrow">
             <button type="submit" class="press is-primary dk-post" id="fc-post">Publish forecast</button>
+            <button type="button" class="press" id="fc-draft">Save as draft</button>
             <button type="button" class="press" id="fc-cancel" hidden>Cancel</button>
           </div>
-          <p class="dk-foot">Shown on the event page with your name, until its day is over.</p>
+          <p class="dk-foot">Published, it shows on the event page until its day is over. A draft shows here only, for the other furcasters to work on.</p>
         </form>
         <p class="dk-message" id="fc-message" hidden></p>
-        <h3 class="dk-sec-head" id="fc-list-head" hidden>Published for this event</h3>
+        <h3 class="dk-sec-head" id="fc-list-head" hidden>For this event</h3>
         <div class="fc-fields" id="fc-list"></div>
+      </div>
+      <!-- Which furcaster is at the event, and when (desk-duties.js). -->
+      <div id="du-part">
+        <div class="dk-pane-head"><h2 id="du-heading">Who's there</h2></div>
+        <form class="fc-fields" id="du-form" autocomplete="off" novalidate>
+          <div class="dk-field">
+            <p class="dk-field-label" id="du-who-label">Who</p>
+            <div class="dk-chiprow" id="du-who" role="group" aria-labelledby="du-who-label"></div>
+          </div>
+          <div class="dk-field">
+            <p class="dk-field-label">When <small id="du-zone"></small></p>
+            <div class="dk-exact">
+              <label>From <input class="dk-input" type="datetime-local" name="start" required></label>
+              <label>Until <input class="dk-input" type="datetime-local" name="end" required></label>
+            </div>
+          </div>
+          <div class="dk-field">
+            <label class="dk-field-label" for="du-place">Where to find them <small>optional</small></label>
+            <input class="dk-input" id="du-place" type="text" name="place" maxlength="60" placeholder="Info desk">
+          </div>
+          <div class="dk-postrow">
+            <button type="submit" class="press is-primary dk-post" id="du-post">Assign</button>
+            <button type="button" class="press" id="du-cancel" hidden>Cancel</button>
+          </div>
+          <p class="dk-foot">The event page shows who is there now, or who comes next.</p>
+        </form>
+        <p class="dk-message" id="du-message" hidden></p>
+        <h3 class="dk-sec-head" id="du-list-head" hidden>Assigned to this event</h3>
+        <div class="fc-fields" id="du-list"></div>
       </div>
       <div class="dk-pane-head">
         <h2 id="post-title">New advisory</h2>
@@ -313,12 +349,15 @@
 <script src="/fieldlayer.js"></script>
 <script src="/mapcredit.js"></script>
 <script src="/warncard.js"></script>
+<script src="/askcard.js"></script>
 <script src="/forecastcard.js"></script>
 <!-- The desk, part by part: desk-core.js first, the others plug into it. -->
 <script src="/desk-core.js"></script>
 <script src="/desk-weather.js"></script>
 <script src="/desk-write.js"></script>
+<script src="/desk-people.js"></script>
 <script src="/desk-forecast.js"></script>
+<script src="/desk-duties.js"></script>
 <script src="/desk-live.js"></script>
 <script src="/desk-notify.js"></script>
 <script src="/desk-models.js"></script>

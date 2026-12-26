@@ -1,10 +1,12 @@
 /* A forecast in a person's own words (app/forecasts.py, 2026-12-26): their
-   picture and name, which day it is about, the headline and the text. Used
+   pictures and names, which day it is about, the headline and the text. Used
    by the event page and, as a preview, by the furcaster desk.
 
    Long texts show their first lines and open with a tap, so the scores keep
    the first screen. The words are shown as written, in whatever language.
-   Needs no other script: with i18n.js it speaks its language. ES2018. */
+   The faces overlap when several signed it; on the event page they are one
+   button that shows their cards (askcard.js). With i18n.js it speaks its
+   language. ES2018. */
 const FW_FORECAST = (() => {
   'use strict';
 
@@ -41,20 +43,13 @@ const FW_FORECAST = (() => {
 
   /** Who says so, first and large: it is their forecast. */
   function who(item, opts) {
-    const line = el(item.author_page && !opts.plain ? 'a' : 'span', 'fcast-who');
-    if (line.tagName === 'A') line.href = item.author_page;
-    line.append(el('span', 'fcast-by', word(opts, 'by')));
-    if (item.author_icon) {
-      const face = el('img', 'fcast-face');
-      face.src = item.author_icon;
-      face.alt = '';
-      line.append(face);
-    }
-    line.append(el('b', null, item.author || ''));
+    const line = FW_ASK.people(item.authors || [], opts.plain ? null : { duties: opts.duties });
+    line.classList.add('fcast-who');
+    line.prepend(el('span', 'fcast-by', word(opts, 'by')));
     return line;
   }
 
-  /** opts: lang, plain (no link), open (the whole text, no fold), isOpen
+  /** opts: lang, plain (no button), duties (for the cards), open (the whole text, no fold), isOpen
       (unfolded already) and onToggle(open), to keep it so over a redraw. */
   function card(item, opts) {
     const o = opts || {};

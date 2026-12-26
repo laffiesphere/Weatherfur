@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from fastapi.testclient import TestClient
 
-from app import auth, events, forecasts, furcasters
+from app import auth, duties, events, forecasts, furcasters, permissions
 from app.config import settings
 from app.main import app
 
@@ -47,20 +47,20 @@ def client(tmp_path, monkeypatch):
 
 def _body(**changes) -> dict:
     return {"event": "test-con", "day": "", "title": "Dry, then showers", "text": "A front comes in.",
-            "author": "Laffie", **changes}
+            "authors": ["Laffie"], **changes}
 
 
 def test_it_shows_with_the_name_and_picture(client):
     assert client.post(API, json=_body(), headers=W).status_code == 201
     shown = forecasts.public("test-con")
-    assert [f["author"] for f in shown] == ["Laffie"] and shown[0]["text"] == "A front comes in."
-    assert shown[0]["author_icon"] and "by" not in shown[0]
+    assert [p["name"] for p in shown[0]["authors"]] == ["Laffie"] and shown[0]["text"] == "A front comes in."
+    assert shown[0]["authors"][0]["icon"] and "by" not in shown[0]
     assert forecasts.public("tokyo-con") == []
 
 
 def test_change_and_delete(client):
     made = client.post(API, json=_body(), headers=W).json()
-    assert client.put(f"{API}/{made['id']}", json=_body(title="Dry after all"), headers=W).status_code == 200
+    assert client.put(f"{API}/{made['id']}", json=_body(title="Dry after all", base=made["updated"]), headers=W).status_code == 200
     assert [f["title"] for f in forecasts.public("test-con")] == ["Dry after all"]
     assert client.delete(f"{API}/{made['id']}", headers=W).status_code == 200
     assert forecasts.public("test-con") == []
@@ -111,4 +111,58 @@ def test_the_event_page_gets_it(client, monkeypatch):
     client.post(API, json=_body(), headers=W)
     monkeypatch.setattr(events, "page_summary", lambda *a, **k: {"event": {"status": "locked"}})
     page = client.get("/api/summary", params={"event": "test-con"}).json()
-    assert page["furcaster_forecasts"][0]["author"] == "Laffie"
+    assert page["furcaster_forecasts"][0]["authors"][0]["name"] == "Laffie" and page["furcaster_duties"] == []
+
+
+def test_several_work_on_a_draft_and_sign_it(client):
+    made = client.post(API, json=_body(draft=True), headers=W).json()
+    assert forecasts.public("test-con") == [] and client.get(API).json()["forecasts"][0]["draft"] is True
+    both = _body(authors=["Laffie", " Night  paw ", "Laffie"], text="Two of us.", base=made["updated"])
+    done = client.put(f"{API}/{made['id']}", json=both, headers=W)
+    assert done.status_code == 200
+    shown = forecasts.public("test-con")[0]
+    assert [p["name"] for p in shown["authors"]] == ["Laffie", "Night paw"] and shown["authors"][1]["icon"] is None
+    # A save that began from the version before is refused, and changes nothing.
+    late = client.put(f"{API}/{made['id']}", json=_body(text="Old", base=made["updated"]), headers=W)
+    assert late.status_code == 409 and forecasts.public("test-con")[0]["text"] == "Two of us."
+    assert client.post(API, json=_body(authors=[]), headers=W).status_code == 422
+
+
+def test_one_from_before_there_were_several_authors(client):
+    old = {"id": "fc1", "event": "test-con", "day": "", "title": "Old", "text": "x", "author": "Laffie", "updated": _day(0)}
+    forecasts.content.put_forecast(old)
+    assert forecasts.public("test-con")[0]["authors"][0]["name"] == "Laffie"
+
+
+# ---------------------------------------------------------------- who is there (app/duties.py)
+
+DUTIES = "/furcaster/api/duties"
+
+
+def _duty(**changes) -> dict:
+    return {"event": "tokyo-con", "who": ["Laffie", "Nightpaw"], "start": f"{_day(3)}T12:00",
+            "end": f"{_day(3)}T18:00", "place": "Info desk", **changes}
+
+
+def test_who_is_there_and_who_comes_next(client):
+    made = client.post(DUTIES, json=_duty(), headers=W)
+    assert made.status_code == 201, made.text
+    shown = duties.public("tokyo-con")
+    # Its own clock: noon in Tokyo is 03:00 UTC.
+    assert shown[0]["start"] == f"{_day(3)}T12:00:00+09:00" and shown[0]["active"] is False
+    assert [p["name"] for p in shown[0]["who"]] == ["Laffie", "Nightpaw"] and shown[0]["who"][0]["icon"]
+    assert duties.public("tokyo-con", datetime.fromisoformat(f"{_day(3)}T04:00+00:00"))[0]["active"] is True
+    assert duties.public("tokyo-con", datetime.fromisoformat(f"{_day(3)}T09:00+00:00")) == []
+    path = f"{DUTIES}/{made.json()['id']}"
+    assert client.put(path, json=_duty(who=["Nightpaw"]), headers=W).status_code == 200
+    assert client.get(DUTIES).json()["duties"][0]["start_there"] == f"{_day(3)}T12:00"
+    assert client.delete(path, headers=W).status_code == 200 and duties.public("tokyo-con") == []
+
+
+def test_assignments_are_checked(client, monkeypatch):
+    for bad in (_duty(end=f"{_day(3)}T11:00"), _duty(start=f"{_day(-9)}T10:00"), _duty(who=[" "]),
+                _duty(event="nowhere"), _duty(start=f"{_day(3)}T12:00Z")):
+        assert client.post(DUTIES, json=bad, headers=W).status_code == 422, bad
+    assert TestClient(app).post(DUTIES, json=_duty(), headers=W).status_code == 401
+    monkeypatch.setattr(permissions, "PASSWORD_MAY", frozenset({"forecasts"}))
+    assert client.post(DUTIES, json=_duty(), headers=W).status_code == 403
