@@ -170,13 +170,13 @@ function renderFurcasterWarnings(list) {
 /** Forecasts a person signed (app/forecasts.py), unfolded ones kept open
     when the page draws itself again. */
 const openForecasts = new Set();
-function renderForecasts(list, duties) {
-  FW_ASK.duty($('furcaster-duty'), duties);
+function renderForecasts(list, contacts) {
+  FW_ASK.contacts($('furcaster-contacts'), contacts);
   const host = $('furcaster-forecasts');
   if (!host) return;
   host.hidden = !list.length;
   host.replaceChildren(...list.map((item) => FW_FORECAST.card(item, {
-    duties,
+    contacts,
     isOpen: openForecasts.has(item.id),
     onToggle: (open) => {
       openForecasts[open ? 'add' : 'delete'](item.id);
@@ -4345,7 +4345,7 @@ function render(data) {
   attachMascot(data);
   renderWarnings(phase.held ? [] : data.warnings, data);
   renderFurcasterWarnings(data.furcaster_warnings || []);
-  renderForecasts(data.furcaster_forecasts || [], data.furcaster_duties || []);
+  renderForecasts(data.furcaster_forecasts || [], data.furcaster_contacts || []);
   if (!phase.forecast) {
     if (window.FW_LOOK) FW_LOOK.clear();
     renderFooterMeta(data);

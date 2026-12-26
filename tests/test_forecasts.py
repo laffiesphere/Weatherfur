@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from fastapi.testclient import TestClient
 
-from app import auth, duties, events, forecasts, furcasters, permissions
+from app import auth, contacts, events, forecasts, furcards, furcasters, permissions
 from app.config import settings
 from app.main import app
 
@@ -111,7 +111,7 @@ def test_the_event_page_gets_it(client, monkeypatch):
     client.post(API, json=_body(), headers=W)
     monkeypatch.setattr(events, "page_summary", lambda *a, **k: {"event": {"status": "locked"}})
     page = client.get("/api/summary", params={"event": "test-con"}).json()
-    assert page["furcaster_forecasts"][0]["authors"][0]["name"] == "Laffie" and page["furcaster_duties"] == []
+    assert page["furcaster_forecasts"][0]["authors"][0]["name"] == "Laffie" and page["furcaster_contacts"] == []
 
 
 def test_several_work_on_a_draft_and_sign_it(client):
@@ -134,35 +134,54 @@ def test_one_from_before_there_were_several_authors(client):
     assert forecasts.public("test-con")[0]["authors"][0]["name"] == "Laffie"
 
 
-# ---------------------------------------------------------------- who is there (app/duties.py)
+# ---------------------------------------------------------------- whom to ask (app/contacts.py)
 
-DUTIES = "/furcaster/api/duties"
-
-
-def _duty(**changes) -> dict:
-    return {"event": "tokyo-con", "who": ["Laffie", "Nightpaw"], "start": f"{_day(3)}T12:00",
-            "end": f"{_day(3)}T18:00", "place": "Info desk", **changes}
+CONTACTS = "/furcaster/api/contacts"
 
 
-def test_who_is_there_and_who_comes_next(client):
-    made = client.post(DUTIES, json=_duty(), headers=W)
-    assert made.status_code == 201, made.text
-    shown = duties.public("tokyo-con")
-    # Its own clock: noon in Tokyo is 03:00 UTC.
-    assert shown[0]["start"] == f"{_day(3)}T12:00:00+09:00" and shown[0]["active"] is False
-    assert [p["name"] for p in shown[0]["who"]] == ["Laffie", "Nightpaw"] and shown[0]["who"][0]["icon"]
-    assert duties.public("tokyo-con", datetime.fromisoformat(f"{_day(3)}T04:00+00:00"))[0]["active"] is True
-    assert duties.public("tokyo-con", datetime.fromisoformat(f"{_day(3)}T09:00+00:00")) == []
-    path = f"{DUTIES}/{made.json()['id']}"
-    assert client.put(path, json=_duty(who=["Nightpaw"]), headers=W).status_code == 200
-    assert client.get(DUTIES).json()["duties"][0]["start_there"] == f"{_day(3)}T12:00"
-    assert client.delete(path, headers=W).status_code == 200 and duties.public("tokyo-con") == []
+def _contact(**changes) -> dict:
+    return {"event": "tokyo-con", "name": "Laffie", "onsite": True, **changes}
 
 
-def test_assignments_are_checked(client, monkeypatch):
-    for bad in (_duty(end=f"{_day(3)}T11:00"), _duty(start=f"{_day(-9)}T10:00"), _duty(who=[" "]),
-                _duty(event="nowhere"), _duty(start=f"{_day(3)}T12:00Z")):
-        assert client.post(DUTIES, json=bad, headers=W).status_code == 422, bad
-    assert TestClient(app).post(DUTIES, json=_duty(), headers=W).status_code == 401
+def test_a_furcaster_is_a_contact_until_the_event_is_over(client):
+    assert client.put(CONTACTS, json=_contact(name="Nightpaw", onsite=False), headers=W).status_code == 200
+    assert client.put(CONTACTS, json=_contact(), headers=W).status_code == 200
+    shown = contacts.public("tokyo-con")
+    assert [(c["name"], c["onsite"]) for c in shown] == [("Laffie", True), ("Nightpaw", False)]
+    assert shown[0]["icon"] and contacts.public("test-con") == []
+    assert contacts.public("tokyo-con", datetime.now(timezone.utc) + timedelta(days=9)) == []
+    # A second answer replaces the first.
+    client.put(CONTACTS, json=_contact(onsite=False), headers=W)
+    assert [c["onsite"] for c in contacts.public("tokyo-con")] == [False, False]
+    gone = client.delete(CONTACTS, params={"event": "tokyo-con", "name": "Laffie"}, headers=W)
+    assert [c["name"] for c in gone.json()["contacts"]] == ["Nightpaw"]
+
+
+def test_contacts_are_checked(client, monkeypatch):
+    assert client.put(CONTACTS, json=_contact(event="nowhere"), headers=W).status_code == 422
+    assert client.put(CONTACTS, json=_contact(name=" "), headers=W).status_code == 422
+    assert TestClient(app).put(CONTACTS, json=_contact(), headers=W).status_code == 401
     monkeypatch.setattr(permissions, "PASSWORD_MAY", frozenset({"forecasts"}))
-    assert client.post(DUTIES, json=_duty(), headers=W).status_code == 403
+    assert client.put(CONTACTS, json=_contact(), headers=W).status_code == 403
+
+
+def test_with_discord_everyone_answers_for_themselves(client, monkeypatch):
+    me = {"role": "furcaster", "via": "discord", "name": "night", "id": "9001", "roles": ["furcaster"], "events": None}
+    client.put(CONTACTS, json=_contact(), headers=W)
+    furcards._add("Nightpaw", "9001")
+    monkeypatch.setattr(permissions, "session", lambda request: me)
+    # The name sent does not matter: the login says who it is, as on their card.
+    done = client.put(CONTACTS, json=_contact(name="Laffie", onsite=False), headers=W).json()
+    assert done["me"] == "Nightpaw" and done["may_remove"] is False
+    assert {c["name"]: c["onsite"] for c in done["contacts"]} == {"Laffie": True, "Nightpaw": False}
+    other = {"event": "tokyo-con", "name": "Laffie"}
+    assert client.delete(CONTACTS, params=other, headers=W).status_code == 403
+    assert client.delete(CONTACTS, params={**other, "name": "Nightpaw"}, headers=W).status_code == 200
+
+
+def test_the_preferred_contact_is_on_the_card(client):
+    may = {"cards_all"}
+    furcards.change("laffie", furcards.CardIn(contact={"how": "Discord", "to": " laffie "}), may, "")
+    assert next(c for c in furcards.public() if c["slug"] == "laffie")["contact"] == {"how": "Discord", "to": "laffie"}
+    with pytest.raises(ValueError):
+        furcards.CardIn(contact={"how": "Discord", "to": ""})

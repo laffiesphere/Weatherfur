@@ -487,10 +487,11 @@ until that day is over. Never part of a score, never a notification. Where
 `policy.allows(country, "words")` says no (Japan, mainland China, Taiwan) none
 can be written and none is shown.
 
-**Who is there** (2026-12-26, `app/duties.py`): furcasters assigned to an event
-from when until when, on the event's own clock, with an optional place. The
-event page shows who is there now or comes next; pressing any of the faces opens
-their cards and links under "Ask us about it" (`static/askcard.js`).
+**Contacts** (2026-12-26, `app/contacts.py`): a furcaster puts themselves down as
+a contact for an event, on site or not, until it is over. The event page names
+them; pressing the names, or the faces on a forecast, opens their cards under
+"Ask us about it" with the contact each prefers (`contact` on the card,
+`static/askcard.js`), or all their links if they chose none.
 
 **Warning notifications** (2026-12-04, an experiment): a warning with `notify`
 (the desk's "Also send it to apps and feed readers") is also in

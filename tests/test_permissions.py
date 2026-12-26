@@ -115,7 +115,7 @@ def test_a_furcaster_without_advisories_changes_none(desk):
 
 def test_the_password_posts_as_before_and_edits_no_card(catalogue):  # noqa: F811
     client = furcaster_client()
-    assert client.get("/furcaster/api/session").json()["can"] == ["advisories", "duties", "forecasts", "models"]
+    assert client.get("/furcaster/api/session").json()["can"] == ["advisories", "contacts", "forecasts", "models"]
     assert client.post("/furcaster/api/warnings", json=_warning(), headers=H).status_code == 201
     assert client.get(CARDS).json()["cards"] == []
     assert client.put(f"{CARDS}/laffie", json={"region": "Mars"}, headers=H).status_code == 403

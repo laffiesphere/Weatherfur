@@ -1,7 +1,7 @@
 /* The furcaster desk: the write part's sides, and picking furcasters (part
-   of the desk, see desk-core.js; used by desk-forecast.js, desk-duties.js).
+   of the desk, see desk-core.js; used by desk-forecast.js, desk-contact.js).
 
-   The sides are Advisory, Forecast and Who's there; a login sees those its
+   The sides are Advisory, Forecast and Contact; a login sees those its
    role may use (`can`, app/permissions.py). ES2018. */
 (function () {
   'use strict';
@@ -10,11 +10,11 @@
   const $ = D.$;
   const el = D.el;
   const pane = $('pane-write');
-  const NEEDS = { advisory: 'advisories', forecast: 'forecasts', duties: 'duties' };
+  const NEEDS = { advisory: 'advisories', forecast: 'forecasts', contact: 'contacts' };
 
   function side(name) {
     pane.classList.toggle('is-forecast', name === 'forecast');
-    pane.classList.toggle('is-duties', name === 'duties');
+    pane.classList.toggle('is-contact', name === 'contact');
     for (const b of $('dk-side').querySelectorAll('button')) {
       const on = b.dataset.side === name;
       b.classList.toggle('on', on);

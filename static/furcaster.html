@@ -140,11 +140,11 @@
     <!-- The main thing: write a warning. Templates first, then the fields. -->
     <section class="dk-pane dk-write" id="pane-write" data-pane="write" aria-labelledby="post-title">
       <!-- What to write (desk-people.js): an advisory for the next hours, a
-           forecast in your own words, or who is at the event when. -->
+           forecast in your own words, or whom to ask at the event. -->
       <div class="dk-side" id="dk-side" role="group" aria-label="What to write" hidden>
         <button type="button" data-side="advisory">Advisory</button>
         <button type="button" data-side="forecast">Forecast</button>
-        <button type="button" data-side="duties">Who's there</button>
+        <button type="button" data-side="contact">Contact</button>
       </div>
       <div id="fc-part">
         <div class="dk-pane-head"><h2 id="fc-heading">New forecast</h2></div>
@@ -181,34 +181,25 @@
         <h3 class="dk-sec-head" id="fc-list-head" hidden>For this event</h3>
         <div class="fc-fields" id="fc-list"></div>
       </div>
-      <!-- Which furcaster is at the event, and when (desk-duties.js). -->
-      <div id="du-part">
-        <div class="dk-pane-head"><h2 id="du-heading">Who's there</h2></div>
-        <form class="fc-fields" id="du-form" autocomplete="off" novalidate>
+      <!-- Putting yourself down as a contact for the event (desk-contact.js). -->
+      <div id="co-part">
+        <div class="dk-pane-head"><h2 id="co-heading">Your event</h2></div>
+        <div class="fc-fields">
           <div class="dk-field">
-            <p class="dk-field-label" id="du-who-label">Who</p>
-            <div class="dk-chiprow" id="du-who" role="group" aria-labelledby="du-who-label"></div>
-          </div>
-          <div class="dk-field">
-            <p class="dk-field-label">When <small id="du-zone"></small></p>
-            <div class="dk-exact">
-              <label>From <input class="dk-input" type="datetime-local" name="start" required></label>
-              <label>Until <input class="dk-input" type="datetime-local" name="end" required></label>
+            <p class="dk-field-label" id="co-label"></p>
+            <div class="dk-chiprow" id="co-choice" role="group" aria-labelledby="co-label">
+              <button type="button" data-choice="onsite">Yes, on site</button>
+              <button type="button" data-choice="remote">Yes, but not there</button>
+              <button type="button" data-choice="none">No</button>
             </div>
+            <p class="dk-hint">The event page then says to ask you about the weather, until the event is over. How people reach you is on <a href="/furcaster/cards">your card</a>.</p>
           </div>
-          <div class="dk-field">
-            <label class="dk-field-label" for="du-place">Where to find them <small>optional</small></label>
-            <input class="dk-input" id="du-place" type="text" name="place" maxlength="60" placeholder="Info desk">
+          <p class="dk-message" id="co-message" hidden></p>
+          <div id="co-all" hidden>
+            <h3 class="dk-sec-head">Contacts for this event</h3>
+            <div class="fc-fields" id="co-list"></div>
           </div>
-          <div class="dk-postrow">
-            <button type="submit" class="press is-primary dk-post" id="du-post">Assign</button>
-            <button type="button" class="press" id="du-cancel" hidden>Cancel</button>
-          </div>
-          <p class="dk-foot">The event page shows who is there now, or who comes next.</p>
-        </form>
-        <p class="dk-message" id="du-message" hidden></p>
-        <h3 class="dk-sec-head" id="du-list-head" hidden>Assigned to this event</h3>
-        <div class="fc-fields" id="du-list"></div>
+        </div>
       </div>
       <div class="dk-pane-head">
         <h2 id="post-title">New advisory</h2>
@@ -357,7 +348,7 @@
 <script src="/desk-write.js"></script>
 <script src="/desk-people.js"></script>
 <script src="/desk-forecast.js"></script>
-<script src="/desk-duties.js"></script>
+<script src="/desk-contact.js"></script>
 <script src="/desk-live.js"></script>
 <script src="/desk-notify.js"></script>
 <script src="/desk-models.js"></script>

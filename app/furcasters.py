@@ -95,7 +95,7 @@ LEVELS: Dict[str, Dict[str, str]] = {
 #: The first version's three levels, read as the lights they became.
 LEGACY_LEVELS = {"info": "green", "caution": "yellow", "warning": "red"}
 
-#: A forecast or an assignment names at most this many people.
+#: A forecast names at most this many people.
 MOST_NAMES = 6
 #: Kept this long after it ended, then dropped.
 KEEP = timedelta(days=7)
@@ -629,7 +629,7 @@ def _event_of(warning_id: str) -> str:
 @router.get("/events")
 def list_events(request: Request, _role: str = Depends(_furcaster)) -> Response:
     allowed = allowed_events(request)
-    if any(allowed_events(request, key) is None for key in ("forecasts", "duties")):
+    if any(allowed_events(request, key) is None for key in ("forecasts", "contacts")):
         allowed = None  # one of them for every con: the desk lists them all
     found = postable_events()
     if allowed is not None:
