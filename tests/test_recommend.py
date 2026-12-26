@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
-from app import instance, maps
+from app import cli, content, instance, maps
 from app.config import settings
 from app.dwd import stations
 from app.providers import catalogue, recommend, sources
@@ -133,3 +135,31 @@ def test_a_map_model_no_longer_allowed_does_not_block_a_save():
     assert saved["models"] == ["icon_d2"] and saved["default_model"] == ""
     with pytest.raises(maps.MapsError):  # a new one still has to be allowed first
         maps.save({"models": ["icon_d2", "gfs"], "kinds": kinds})
+
+
+def test_the_check_command_names_the_chain_the_site_uses(capsys, tmp_path):
+    """It said "automatic" beside a chain set by hand (found on live, 2026-12-26)."""
+    config_file, events_file = tmp_path / "config.json", tmp_path / "events.json"
+    events_file.write_text(json.dumps({"events": [{
+        "slug": "hh", "name": "Hamburg Con", "start": "2027-08-18", "end": "2027-08-22", "timezone": "Europe/Berlin",
+        "location": {"name": "CCH", "city": "Hamburg", "country": "DE", "latitude": HAMBURG[0], "longitude": HAMBURG[1]},
+    }]}))
+
+    def printed(config_sources=None):
+        config_file.write_text(json.dumps({"sources": config_sources} if config_sources else {}))
+        cli.main(["check", "--config", str(config_file), "--events", str(events_file)])
+        return capsys.readouterr().out
+
+    assert "default chain: automatic, by region" in printed()
+    assert not content.path().exists()  # a check leaves no database behind
+    assert "default chain: gfs (config.json)" in printed({"forecast": ["gfs"]})
+
+    hand = {"forecast": ["ecmwf_ifs"], "probability": ["ecmwf_ens"]}
+    instance.save(AREA, ["ecmwf_ifs", "ecmwf_ens"], hand, furcasters_may_switch=False)
+    out = printed({"forecast": ["gfs"]})
+    assert "default chain: ecmwf_ifs (set in the admin)" in out
+    assert "hh: ecmwf_ifs; probability ecmwf_ens" in out
+
+    instance.save(AREA, [], {}, furcasters_may_switch=False)
+    out = printed({"forecast": ["gfs"]})
+    assert "default chain: automatic, by region" in out and "hh: icon_d2 → icon_eu" in out
