@@ -985,6 +985,7 @@
     if (!window.L) return;
     if (!map) {
       map = L.map('place-map', { worldCopyJump: true, zoomControl: true, attributionControl: true });
+      FW_MAPFENCE.world(map);
       baseLayers(map);
       stationLayer = L.layerGroup().addTo(map);
       pin = L.marker(here, { draggable: true, keyboard: true, icon: pinIcon(), zIndexOffset: 1000 }).addTo(map);
