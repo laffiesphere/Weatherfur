@@ -58,6 +58,7 @@
 .tcg-frame {
   --ground: #10151d;
   --side: calc(3.1 * var(--u));
+  isolation: isolate;
   position: absolute;
   inset: 0;
   display: grid;
@@ -96,8 +97,8 @@
   white-space: nowrap;
 }
 /* The picture keeps its own shape (480 x 610), so no ear is cut off. It ends
-   towards the name in one of three edges (--edge, below) and fades into the
-   ground at the foot, under the words. */
+   towards the name in a bank of clouds (tools/build_card_edge.py) and fades
+   into the ground at the foot, under the words. */
 .tcg-art {
   position: absolute;
   top: 0;
@@ -109,8 +110,8 @@
   overflow: hidden;
   /* Faded by a mask, not covered by a gradient: that left a hairline. The
      edge's own mask joins this one. */
-  --fade: linear-gradient(0deg, transparent 4%, rgb(0 0 0 / 18%) 22%, #000 46%);
-  --edge: linear-gradient(#000, #000);
+  --fade: linear-gradient(0deg, transparent 4%, rgb(0 0 0 / 14%) 18%, #000 42%);
+  --edge: url("/furcasters/edge-picture.svg");
   -webkit-mask-image: var(--edge), var(--fade);
   mask-image: var(--edge), var(--fade);
   -webkit-mask-size: 100% 100%;
@@ -122,26 +123,47 @@
 .tcg-art picture { position: absolute; inset: 0; display: block; }
 .tcg-card.is-known .tcg-art { background: #fff; }
 .tcg-img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; display: block; }
-/* What lies behind the picture's edge and shows as its rim. */
-.tcg-frame::before { content: ''; position: absolute; top: 0; right: 0; width: calc(12.8 * var(--u)); height: calc(16.3 * var(--u)); }
-
-/* The edge, three ways (?ab, ab.js, key "edge").
-   Slant: a clean diagonal cut with a rim in foil. */
-[data-ab-edge='slant'] .tcg-art { clip-path: polygon(27% 0, 100% 0, 100% 100%, 5% 100%); }
-[data-ab-edge='slant'] .tcg-frame::before {
-  clip-path: polygon(24.5% 0, 28% 0, 6% 100%, 2.5% 100%);
-  background: linear-gradient(180deg, hsl(176 100% 76%), hsl(228 100% 76%) 30%, hsl(283 100% 78%) 55%, transparent 88%);
-}
-/* Clouds: the picture comes out from behind a bank of them. */
-[data-ab-edge='clouds'] .tcg-art { --edge: url("/furcasters/edge-clouds.svg"); }
-[data-ab-edge='clouds'] .tcg-frame::before {
+/* Behind the picture, the same clouds a little further out, in foil: they show
+   as its rim, and between the dots where the picture comes apart. */
+.tcg-frame::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: calc(0.6 * var(--u));
+  z-index: -2;
+  width: calc(12.8 * var(--u));
+  height: calc(16.3 * var(--u));
   -webkit-mask: url("/furcasters/edge-clouds.svg") 0 0 / 100% 100% no-repeat;
   mask: url("/furcasters/edge-clouds.svg") 0 0 / 100% 100% no-repeat;
-  transform: translateX(calc(-0.75 * var(--u)));
-  background: linear-gradient(180deg, color-mix(in srgb, var(--tcg-accent) 62%, var(--ground)), var(--ground) 82%);
+  background: linear-gradient(180deg, hsl(176 100% 76%), hsl(228 100% 76%) 30%, hsl(283 100% 78%) 55%, hsl(283 80% 60% / 55%) 72%, transparent 88%);
 }
-/* Dots: it comes apart into the dots of a printed comic. */
-[data-ab-edge='dots'] .tcg-art { --edge: url("/furcasters/edge-dots.svg"); }
+/* The ground under the picture itself: where it fades, no foil shines through. */
+.tcg-frame::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: -1;
+  width: calc(12.8 * var(--u));
+  height: calc(16.3 * var(--u));
+  -webkit-mask: url("/furcasters/edge-picture.svg") 0 0 / 100% 100% no-repeat;
+  mask: url("/furcasters/edge-picture.svg") 0 0 / 100% 100% no-repeat;
+  background: var(--ground);
+}
+/* The site's name in the corner, readable on light and on dark art. */
+.tcg-brand {
+  position: absolute;
+  top: calc(0.28 * var(--u));
+  right: calc(0.75 * var(--u));
+  z-index: 1;
+  font-size: calc(0.8 * var(--u));
+  font-weight: var(--bold);
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  color: #10151d;
+  text-shadow: 0 0 calc(0.18 * var(--u)) #fff, 0 0 calc(0.18 * var(--u)) #fff, 0 0 calc(0.4 * var(--u)) #fff;
+}
+.tcg-card.is-mystery .tcg-brand { color: #c3cbd6; text-shadow: none; }
 
 /* A real specialty is longer than '???': smaller, and allowed to wrap. */
 .tcg-card.is-known .tcg-text dd { font-size: calc(0.64 * var(--u)); letter-spacing: 0.03em; line-height: 1.25; }
