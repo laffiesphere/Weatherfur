@@ -197,6 +197,7 @@
       models: 'Forecast: {models}',
       crystal: 'Crystal ball',
       typically: 'Typically {label}',
+      of10: 'of 10',
       typicalHigh: 'Usual high',
       typicalLow: 'Usual low',
       ecmwfTemp: 'Temperature',
@@ -258,6 +259,7 @@
       models: 'Vorhersage: {models}',
       crystal: 'Kristallkugel',
       typically: 'Meist {label}',
+      of10: 'von 10',
       typicalHigh: 'Üblich max',
       typicalLow: 'Üblich min',
       ecmwfTemp: 'Temperatur',
@@ -295,6 +297,7 @@
   }
 
   const $ = (id) => document.getElementById(id);
+  if ($('w-of10')) $('w-of10').textContent = T('of10');
   const isNum = (v) => typeof v === 'number' && isFinite(v);
 
   let data = null;

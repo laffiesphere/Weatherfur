@@ -155,50 +155,55 @@ html[data-theme='light'] .w-eyebrow { color: #4a5a70; }
 .w-mascot img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .w-mascot[hidden] + .w-score { padding-left: 0.1rem; }
 
-/* The dial (the number) left, what it says right. Settled in round 12
-   (2026-11-28): the number in a soft tint of its band with the band under
-   it, as the site's forecast card does it, and the biggest thing in the
-   card. */
+/* What it says is the headline; the number under it is a small stamp in its
+   band's colour with "of 10" and the band beside it, as on the event page
+   (2026-12-22, the owner: the big score tile went, AI-TELLS #6). The bar and
+   the mini layouts set their own below. */
 .w-score {
   min-width: 0;
   flex: 1;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 0.2rem 0.9rem;
-}
-.w-dial {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 0.15rem;
-  min-width: 6.6rem;
-  padding: 0.55rem 0.8rem 0.5rem;
-  border-radius: min(16px, var(--w-radius, 20px));
+  align-items: flex-start;
+  gap: 0.35rem;
+}
+html:not([data-layout='bar']) .w-says { display: contents; }
+html:not([data-layout='bar']) .w-advice { order: 1; font-size: 1.15rem; line-height: 1.3; }
+html:not([data-layout='bar']) .w-dial { order: 2; }
+html:not([data-layout='bar']) .w-source { order: 3; margin: 0; }
+.w-dial {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.45rem;
   white-space: nowrap;
-  /* The band's tint alone, no ring round it (clean round 2026-12-13). */
-  background: color-mix(in srgb, var(--fsi, var(--inset)) 22%, var(--surface-2));
 }
 .w-value {
+  display: inline-block;
+  min-width: 2.3em;
+  padding: 0.1em 0.3em;
+  border-radius: 2px;
   font-family: var(--font-display);
-  font-size: 3rem;
+  font-size: 1.5rem;
   font-weight: var(--bold);
-  line-height: 0.95;
-  letter-spacing: -0.03em;
+  line-height: 1.2;
+  text-align: center;
   font-variant-numeric: tabular-nums;
-  color: var(--text-strong);
+  background: var(--fsi, var(--surface-2));
+  color: var(--fsi-ink, var(--text-strong));
 }
-/* "/10" belongs to the plain number of the banner strip. */
+/* "/10" belongs to the plain number of the banner strip, "of 10" to the stamp. */
 .w-of { display: none; font-size: 0.95rem; font-weight: var(--plain); color: var(--muted); }
+.w-of10 { font-size: 0.9rem; color: var(--muted); }
 .w-dial-band {
   font-family: var(--font-display);
-  font-size: 0.82rem;
+  font-size: 0.9rem;
   font-weight: var(--bold);
-  letter-spacing: 0.02em;
-  color: color-mix(in srgb, var(--fsi, var(--muted)) 70%, var(--text-strong));
+  color: var(--text-strong);
 }
 .w-dial-band:empty { display: none; }
-.w-score.is-empty .w-value { color: var(--muted); }
+.w-score.is-empty .w-value { color: var(--muted); background: var(--surface-2); }
+.w-score.is-empty .w-of10 { display: none; }
 
 .w-says { min-width: 0; }
 /* The band as a chip in its own colour: only the banner strip, which has no
@@ -337,15 +342,11 @@ html[data-theme='light'] .w-eyebrow { color: #4a5a70; }
 
 /* ---------- narrow: a sidebar ---------- */
 @container (max-width: 330px) {
-  /* The mascot and the number side by side, what it says under both. The
-     score's colours are set on .w-score and still inherit through
-     display: contents. */
-  .w-main { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.5rem 0.8rem; }
+  /* The mascot beside the words and the stamp, smaller. */
+  .w-main { gap: 0.6rem; }
   .w-mascot[hidden] + .w-score { padding-left: 0; }
-  .w-score { display: contents; }
-  .w-says { grid-column: 1 / -1; }
   .w-mascot { width: 3.8rem; height: 3.8rem; }
-  .w-dial { justify-self: start; }
+  html:not([data-layout='bar']) .w-advice { font-size: 1.02rem; }
   /* Four values as two by two. */
   html:not([data-layout='bar']) .w-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.35rem 0.8rem; }
   html:not([data-layout='bar']) .w-stats li + li { padding-left: 0; border-left: 0; }
@@ -385,7 +386,8 @@ html[data-layout='bar'] .w-dial {
   flex-direction: row; align-items: baseline; min-width: 0; padding: 0;
   background: none; box-shadow: none; border-radius: 0;
 }
-html[data-layout='bar'] .w-value { color: var(--fsi, var(--text-strong)); }
+html[data-layout='bar'] .w-value { min-width: 0; padding: 0; background: none; text-align: left; color: var(--fsi, var(--text-strong)); }
+html[data-layout='bar'] .w-of10 { display: none; }
 /* On a light card the light index colours (amber above all) are faint as
    text: the number takes a darker shade of its band. */
 html[data-theme='light'][data-layout='bar'] .w-value { color: color-mix(in srgb, var(--fsi, var(--text-strong)) 68%, #000); }
@@ -460,18 +462,18 @@ html[data-layout='mini'] .w-msg.is-note,
 html[data-layout='mini'] .w-foot { display: none !important; }
 html[data-layout='mini'] .w-message:not(:has(.w-msg:not(.is-note))) { display: none; }
 html[data-layout='mini'] .w-main { min-height: 0; }
-html[data-layout='mini'] .w-score { display: block; }
-html[data-layout='mini'] .w-dial { width: 100%; min-width: 0; }
+html[data-layout='mini'] .w-value { font-size: 2rem; }
 html[data-layout='mini'] .w-name { font-size: 1rem; -webkit-line-clamp: 1; }
 html[data-layout='mini'] .w-brand-name { display: none; }
 html[data-layout='mini'] .w-brand { width: 1.75rem; padding: 0; }
 
 /* ---------- the crystal ball (2026-11-29) ----------
-   The site's violet: an edge on the tile, the eyebrow, the leans. */
+   The site's violet: an edge on the stamp, the eyebrow, the leans. */
 html[data-mode='crystal'] { --crystal: #8b5cf6; }
 html[data-mode='crystal'] .w-eyebrow { color: #a78bfa; }
 html[data-theme='light'][data-mode='crystal'] .w-eyebrow { color: #6d28d9; }
-html[data-mode='crystal'] .w-dial {
+html[data-mode='crystal'] .w-value {
+  color: var(--text-strong);
   background:
     repeating-linear-gradient(-45deg, transparent 0 6px, color-mix(in srgb, var(--crystal) 12%, transparent) 6px 9px),
     color-mix(in srgb, var(--fsi, var(--inset)) 14%, var(--surface-2));
