@@ -693,6 +693,12 @@ class ModelSwitch(BaseModel):
     note: str = Field(default="", max_length=200)
 
 
+def _main_chain(venue: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    from app.providers.chain import default_sources  # noqa: PLC0415
+
+    return default_sources(*((venue["latitude"], venue["longitude"]) if venue else ())).to_dict()
+
+
 def _models_view() -> Dict[str, Any]:
     from app import instance  # noqa: PLC0415
     from app.providers import catalogue  # noqa: PLC0415
@@ -734,7 +740,10 @@ def _models_view() -> Dict[str, Any]:
     return {
         "set_up": bool(area and allowed),
         "may_switch": bool(current.get("furcasters_may_switch")),
-        "sources": current.get("sources") or {},
+        # Automatic (2026-12-26): every event has its region's chain. What a
+        # furcaster changes from there starts with the main event's.
+        "automatic": instance.automatic(),
+        "sources": current.get("sources") or _main_chain(instance.venue()),
         "models": models,
         "status": health["status"],
         "history": [{k: v for k, v in h.items() if k != "before"} for h in instance.history()[:8]],
@@ -778,7 +787,7 @@ def desk_maps(event: Optional[str] = Query(None, max_length=80), _role: str = De
         place = maps.place_for(event)
     except LookupError:
         raise HTTPException(404, "No such event") from None
-    return JSONResponse(maps.describe("desk", maps.box_around(*place), place), headers={"Cache-Control": "no-store"})
+    return JSONResponse(maps.describe("desk", maps.box_around(*place), place, maps.country_of(event)), headers={"Cache-Control": "no-store"})
 
 
 @router.get("/map.png")

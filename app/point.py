@@ -289,7 +289,7 @@ def _point_place(latitude: float, longitude: float) -> Any:
             _point_cache.clear()
         _point_cache[key] = hit
     station = hit["station"]
-    sources = default_sources()
+    sources = default_sources(latitude, longitude, hit["country"])
     if station is None and sources.uses_mosmix:
         kept = tuple(link for link in sources.forecast if link.model != "mosmix")
         if kept:

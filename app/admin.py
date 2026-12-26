@@ -483,7 +483,7 @@ def list_models(
                 ok, why = False, f"retired{f', use {model.successor}' if model.successor else ''}"
             entry["covers"], entry["why"] = ok, why
         out.append(entry)
-    default = chain.default_sources()
+    default = chain.default_sources(lat, lon)
     return _no_store({"models": out, "default": default.to_dict(), "default_is_mosmix": default.mosmix_only})
 
 
@@ -543,6 +543,8 @@ def _instance_payload() -> Dict[str, Any]:
     out = instance.review(area, allowed, chain_raw or None, (current or {}).get("venue"))
     out.update(
         set_up=instance.is_set_up(),
+        # Never set up: automatic, unless config.json names a chain.
+        automatic=instance.automatic() or not chain_raw and not settings.sources,
         current=current,
         suggested_area=list(instance.suggested_area()),
         suggested_areas=[list(box) for box in instance.suggested_areas()],
@@ -560,17 +562,19 @@ def _instance_payload() -> Dict[str, Any]:
 
 
 def _recommended(venue: Optional[Dict[str, Any]]) -> Dict[str, Any]:
-    """The recommended chains (app/providers/recommend.py): one for the site,
-    from the venue's own event first and then the biggest, and one per event,
-    with the models that reach it."""
+    """The best chain per region (app/providers/recommend.py): the table, each
+    event's own with the models that reach it, and as ``default`` the main
+    event's (the venue's, else the biggest), where choosing by hand starts."""
     slug = (venue or {}).get("event")
     listed = sorted(events.local_catalogue(), key=lambda e: (e.slug != slug, e.sample, -(e.attendance or 0)))
-    spots = [(e.latitude, e.longitude, e.country) for e in listed if not e.sample] or [
-        (e.latitude, e.longitude, e.country) for e in listed]
+    main = (listed[0].latitude, listed[0].longitude, listed[0].country) if listed else (
+        settings.location.latitude, settings.location.longitude, "")
     return {
-        "default": recommend.for_places(spots),
+        "default": recommend.for_place(*main),
+        "regions": recommend.table(),
         "events": {
             e.slug: {"sources": recommend.for_place(e.latitude, e.longitude, e.country),
+                     "region": recommend.region_of(e.latitude, e.longitude, e.country).name,
                      "reaches": recommend.reaching(e.latitude, e.longitude)}
             for e in listed
         },

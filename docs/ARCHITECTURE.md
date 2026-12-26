@@ -111,8 +111,18 @@ For every hour, from local midnight to the horizon:
 
 Models are fetched lazily. A model the place is outside of is skipped with a
 reason ("outside the DWD ICON-D2 domain"), and a model that fails hands over to
-the next one. With no `sources` anywhere, the chain is MOSMIX alone and the
-output is exactly what the site produced before chains existed.
+the next one. With no `sources` anywhere, every place gets the best chain for
+its region (`app/providers/regions.toml`, since 2026-12-26; MOSMIX alone
+before). `"sources": {"forecast": ["mosmix"]}` is still MOSMIX alone.
+
+**The regions.** One table names, for each region, the models in order and
+says why: the finest model made for the place first, ICON-EU to 78 h in
+Europe (beyond that DWD publishes only every third hour), ECMWF IFS to day 15.
+The first region whose country and measured model domain fit a place is its
+region; the last one fits everywhere. `app/providers/recommend.py` leaves out
+what does not reach the place and adds a backup: MOSMIX near a DWD station,
+because it does not come through Open-Meteo, else GFS. Changing what a region
+uses is a change to that table only.
 
 ### What every payload says about itself
 
@@ -574,16 +584,17 @@ models are saved:
 2. **Models.** Each model shows how much of the area it covers (with its
    real domain outline on the map), its grid, horizon and cadence, what it
    lacks, and two costs a day: through Open-Meteo, and natively.
-3. **Chain.** `app/providers/recommend.py` proposes one for the site and one
-   per event (2026-12-26): the finest model made for the place, ICON-EU to day
-   five in Europe, ECMWF IFS to day fifteen, and MOSMIX as a backup that does
-   not come through Open-Meteo. The page shows which model each event gets on
-   which day, leaving out models that do not reach it, and marks an event the
-   proposal differs for. It is a proposal: verification at the venues decides
+3. **Chain.** Automatic (2026-12-26): every event has the best chain for its
+   region, see "The regions" above. Or by hand: one chain for the site, or one
+   for an event. The page shows which model each event gets on which day,
+   leaving out models that do not reach it, and marks an event whose own
+   choice differs from its region's. The table is a judgement from the
+   providers' documentation: verification at the venues may change it
    (decision 3).
 4. Saved to `admin.sqlite` (`meta`, key `instance.models`, with a history of
-   40 changes). Precedence: an event's own chain, then the instance's, then
-   `sources` in config.json, then MOSMIX alone. Once set up, an event's
+   40 changes; automatic is `sources: null`). Precedence: an event's own
+   chain, then the site's by hand or automatic, then `sources` in config.json,
+   then automatic. Once set up, an event's
    chain picker offers only the allowed models.
 
 **The venue and the hub (second pass, same night).** The tab starts with

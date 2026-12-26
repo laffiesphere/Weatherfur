@@ -94,9 +94,9 @@ def plan(now: Optional[datetime] = None) -> Dict[str, Need]:
         until = event.end + timedelta(days=event.travel_days)
         consider(event.chain(), event.latitude, event.longitude, event.slug, until)
 
-    default = forecast_chain.default_sources()
+    place = venue()
+    default = forecast_chain.default_sources(place.latitude, place.longitude, place.country)
     if not default.mosmix_only:
-        place = venue()
         consider(default, place.latitude, place.longitude, "venue", now + timedelta(hours=settings.forecast_hours))
     return needs
 
