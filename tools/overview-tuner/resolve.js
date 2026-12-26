@@ -152,7 +152,8 @@
     if (c.heights.show) h.isolines.push(lineSet('z500', c.heights, 468, 604, 552));
     h.centres = c.centres.show ? h.found : [];
     h.centre_colours = { H: c.centres.high, L: c.centres.low };
-    window.TUNE = { ground: ground(c.borders, now.borders), letter: c.centres.size };
+    h.centre_size = c.centres.size;
+    window.TUNE = { ground: ground(c.borders, now.borders) };
   }
 
   window.TUNE_RESOLVE = { apply, rgb };

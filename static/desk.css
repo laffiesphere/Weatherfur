@@ -682,8 +682,8 @@ details.dk-post-sec[open] > summary::after { transform: rotate(-135deg) translat
 /* A line on a bit of map, so black and white both read, by day and by night. */
 .dm-keys i { position: relative; width: 1.7rem; height: 0.8rem; border-radius: 0.2rem; background: #a9c9ae; }
 .dm-keys .is-white::before, .dm-keys .is-black::before { content: ''; position: absolute; inset: 0.3rem 0 auto; height: 2px; background: #fff; box-shadow: 0 0 0 0.5px rgb(20 26 36 / 72%); }
-.dm-keys .is-black::before { height: 3px; background: #101218; box-shadow: none; }
-.dm-keys .is-cloud { background: linear-gradient(to right, #eceef2, #c3c8d1); }
+.dm-keys .is-black::before { height: 2px; background: #3e322e; box-shadow: none; }
+.dm-keys .is-cloud { background: linear-gradient(to right, #fff, #e2e5ea, #d6dae1); }
 .dm-bar { display: flex; height: 0.85rem; border-radius: 0.3rem; overflow: hidden; }
 .dm-bar span { flex: 1; font-size: 0.62rem; line-height: 0.85rem; text-align: center; color: #1b1f27; font-weight: var(--bold); }
 .dm-ends { display: flex; justify-content: space-between; margin-top: 0.15rem; font-size: 0.74rem; color: var(--muted); }

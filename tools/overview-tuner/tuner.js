@@ -3,14 +3,17 @@
    A setting is one value in `config` (the shape of build.py's current()).
    resolve() turns it into what app/maps.py puts in a field's header, and
    fieldlayer.js paints from that header as it does on the site.
-   The result is only what differs from the site: {"overview": 1,
+   The result is only what differs from the site: {"overview": 2,
    "changes": {"temperature.alpha": 0.6}}. */
 (function () {
   'use strict';
 
   const $ = (id) => document.getElementById(id);
   const NOW = TUNER.current;
-  const KEEP = 'weatherfur.overview-tuner';
+  // One up whenever the site's own look changes: a result only makes sense on
+  // the look it was made from. 2: the owner's settings of 2026-12-26.
+  const ROUND = 2;
+  const KEEP = `weatherfur.overview-tuner.${ROUND}`;
   const copy = (v) => JSON.parse(JSON.stringify(v));
   const get = (from, path) => path.split('.').reduce((o, k) => (o === undefined || o === null ? undefined : o[k]), from);
   function put(into, path, value) {
@@ -230,12 +233,8 @@
   }
 
   const PRESETS = [
-    ['Now on the site', {}],
-    ['Softer temperature', { 'temperature.alpha': 0.62, 'clouds.alphas.0': 0.3, 'clouds.alphas.1': 0.45, 'clouds.alphas.2': 0.6 }],
-    ['Clearer clouds', {
-      'clouds.colours.0': '#f4f6f9', 'clouds.colours.1': '#dfe3ea', 'clouds.colours.2': '#bcc3ce',
-      'clouds.alphas.0': 0.5, 'clouds.alphas.1': 0.66, 'clouds.alphas.2': 0.8,
-    }],
+    ['Now in the code', {}],
+    ['Thinner clouds', { 'clouds.alphas.0': 0.4, 'clouds.alphas.1': 0.55, 'clouds.alphas.2': 0.65 }],
     ['Calmer lines', {
       'isobars.ink': '#2a3240', 'isobars.width': 1, 'isobars.halo': '#ffffff', 'isobars.halo_alpha': 0.4,
       'heights.dash': true, 'heights.width': 1.4, 'heights.step': 8, 'heights.label_every': 1,
@@ -253,7 +252,7 @@
     const list = changes();
     const count = Object.keys(list).length;
     $('count').textContent = count ? `${count} setting${count === 1 ? '' : 's'} changed` : 'Nothing changed yet';
-    $('result').value = JSON.stringify({ overview: 1, changes: list });
+    $('result').value = JSON.stringify({ overview: ROUND, changes: list });
     $('said').textContent = '';
     try { localStorage.setItem(KEEP, $('result').value); } catch (e) { /* no storage here */ }
     paint();
@@ -263,7 +262,7 @@
   function take(text) {
     let got = null;
     try { got = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)); } catch (e) { return false; }
-    if (!got || typeof got.changes !== 'object') return false;
+    if (!got || got.overview !== ROUND || typeof got.changes !== 'object') return false;
     const { next, unknown } = withChanges(got.changes);
     config = next;
     changed();
@@ -281,7 +280,7 @@
     }
     $('reset').addEventListener('click', () => { config = copy(NOW); changed(); });
     $('load').addEventListener('click', () => {
-      if (!take($('result').value)) $('said').textContent = 'That is not a result from this page.';
+      if (!take($('result').value)) $('said').textContent = 'That is not a result from this page, or from before the last change of the look.';
       else if (!$('said').textContent) $('said').textContent = 'Loaded.';
     });
     $('copy').addEventListener('click', async () => {

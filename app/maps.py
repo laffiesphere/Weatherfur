@@ -196,9 +196,9 @@ KINDS: Dict[str, Kind] = {
         (("temperature_2m", "cloud_cover", "precipitation", "pressure_msl", "geopotential_height_500hPa"),),
         extra=("snowfall_water_equivalent", "rain"),
         contours=_steps(920.0, 1064.0, 4.0), lines_from="pressure_msl", wide=2.0, default="public",
-        note="Colours: temperature at 2 m in 2 °C steps. Grey-white: cloud from 3/8. Blue to red: rain, white to "
+        note="Colours: temperature at 2 m in 2 °C steps. Grey-white: cloud from 1/8. Blue to red: rain, pink to "
              "purple: snow, from 0.1 mm an hour. White lines: pressure at sea level every 4 hPa, H high and L low "
-             "with the central pressure. Black lines: height of the 500 hPa level every 4 gpdm, about 5.5 km up.",
+             "with the central pressure. Dark lines: height of the 500 hPa level every 4 gpdm, about 5.5 km up.",
         group="overview",
     ),
     "clouds": Kind(
@@ -691,7 +691,7 @@ def _overview_legend() -> Dict[str, Any]:
         {"from": edges[k], "to": edges[k + 1], "color": on_paper(b)}
         for k, b in enumerate(overview_temperature_bands())
     ]
-    rain = stepped_scale("Rain", RAIN_EDGES, RAIN_BANDS)
+    rain = stepped_scale("Rain", RAIN_EDGES, OVERVIEW_RAIN_BANDS)
     return {
         "unit": "°C",
         "bands": bands,
@@ -1060,11 +1060,12 @@ RAIN_BANDS: Tuple[Band, ...] = (
     (160, 210, 255, 0.92), (90, 160, 250, 0.92), (35, 105, 235, 0.92), (40, 175, 80, 0.94),
     (250, 220, 40, 0.95), (250, 140, 30, 0.95), (225, 40, 40, 0.95), (200, 40, 200, 0.95),
 )
-#: Snow per hour as water (1 mm of water is about 1 cm of fresh snow): white
-#: to lilac to purple, never a colour the rain uses.
+#: Snow per hour as water (1 mm of water is about 1 cm of fresh snow): pale
+#: pink to purple (only the overview has it). Rain has a magenta too, but only
+#: from 32 mm an hour.
 SNOW_EDGES = (0.1, 0.5, 1.0, 2.0, 4.0, 1000.0)
 SNOW_BANDS: Tuple[Band, ...] = (
-    (236, 230, 255, 0.95), (212, 188, 252, 0.95), (178, 138, 240, 0.95), (142, 88, 218, 0.95), (108, 40, 178, 0.95),
+    (251, 229, 255, 0.95), (236, 182, 251, 0.95), (233, 138, 240, 0.95), (210, 88, 218, 0.95), (156, 41, 179, 0.95),
 )
 
 
@@ -1097,9 +1098,9 @@ def _to_image(layer: np.ndarray) -> Image.Image:
     return Image.fromarray(rgba.astype(np.uint8), mode="RGBA")
 
 
-def _precip_rgba(rate: np.ndarray, snow: Optional[np.ndarray]) -> Tuple[np.ndarray, np.ndarray]:
+def _precip_rgba(rate: np.ndarray, snow: Optional[np.ndarray], rain: Sequence[Band] = RAIN_BANDS) -> Tuple[np.ndarray, np.ndarray]:
     """Rain bands, or snow bands where at least half of it is snow."""
-    rgb, alpha = stepped(rate, precip_edges(RAIN_EDGES), RAIN_BANDS)
+    rgb, alpha = stepped(rate, precip_edges(RAIN_EDGES), rain)
     if snow is not None:
         snowy = (np.nan_to_num(snow) >= 0.5 * np.nan_to_num(rate)) & (np.nan_to_num(snow) > 0)
         s_rgb, s_alpha = stepped(rate, precip_edges(SNOW_EDGES), SNOW_BANDS)
@@ -1144,17 +1145,18 @@ def stepped_scale(label: str, edges: Sequence[float], bands: Sequence[Band]) -> 
 # paper: the 2 m temperature in saturated 2 °C steps, the clouds as a
 # grey-white veil over it, rain and snow on top, every layer a little
 # see-through and every edge crisp; then the isobars in white, the 500 hPa
-# height in black (both solid), the highs and lows named. The page paints it
+# height in dark brown (both solid), the highs and lows named. The page paints it
 # (fieldlayer.js, paint type "overview"); the PNG below is the same picture
 # for anything without the page.
 
 #: An overview needs no 2 km detail and carries six fields: at most this
 #: many points along its longer side (about 11 km apart over its 2,600 km).
 OVERVIEW_CELLS = 240
-#: Isobars and height lines follow their fields smoothed over this many km,
-#: as printed charts do: pressure "at sea level" under the mountains is a
-#: reduction, full of small wiggles that are not weather.
-OVERVIEW_SMOOTH_KM = 40.0
+#: Isobars and height lines follow their fields smoothed over this many km:
+#: pressure "at sea level" under the mountains is a reduction, with small
+#: wiggles that are not weather. Little of it since 2026-12-26 (it was 40):
+#: the owner wants the detail.
+OVERVIEW_PMSL_SMOOTH_KM, OVERVIEW_Z500_SMOOTH_KM = 10.0, 20.0
 #: The 2 m temperature (the owner's pick over 850 hPa, A/B "ov-temp",
 #: 2026-12-13) in 2 °C steps, saturated, without lines: the isobars and
 #: heights are this chart's lines.
@@ -1164,36 +1166,41 @@ OVERVIEW_TEMP_EDGES = _steps(OVERVIEW_TEMP[0], OVERVIEW_TEMP[1], 2.0)
 #: yellow and gives khaki between them; this one goes round the colour wheel
 #: (violet, blue, cyan, green, yellow, orange, red), so two neighbouring
 #: 2 °C steps always differ, and turns from blue to cyan-teal at 0 °C, the
-#: line a reader looks for first in winter.
+#: line a reader looks for first in winter. Deeper and thinner since
+#: 2026-12-26: the owner set the whole look by eye (tools/overview-tuner).
 OVERVIEW_TEMP_COLOURS: Tuple[Tuple[float, int, int, int], ...] = (
-    (-24.0, 92, 40, 140),
-    (-16.0, 122, 82, 204),
-    (-10.0, 62, 92, 212),
-    (-4.0, 58, 148, 230),
-    (0.0, 96, 200, 236),
-    (2.0, 76, 196, 186),
-    (6.0, 88, 192, 108),
-    (10.0, 166, 208, 78),
-    (14.0, 240, 218, 72),
-    (18.0, 250, 174, 56),
-    (24.0, 238, 108, 46),
-    (30.0, 206, 40, 40),
-    (36.0, 148, 20, 64),
+    (-24.0, 80, 30, 127),
+    (-16.0, 104, 66, 183),
+    (-10.0, 48, 77, 193),
+    (-4.0, 40, 127, 206),
+    (0.0, 71, 171, 206),
+    (2.0, 53, 169, 160),
+    (6.0, 66, 166, 85),
+    (10.0, 138, 178, 53),
+    (14.0, 206, 184, 43),
+    (18.0, 214, 145, 31),
+    (24.0, 212, 87, 27),
+    (30.0, 188, 27, 27),
+    (36.0, 135, 11, 54),
 )
-#: A touch of the white paper through it, a printed look; still saturated.
-OVERVIEW_TEMP_ALPHA = 0.86
+#: The white paper through it, a printed look; still saturated.
+OVERVIEW_TEMP_ALPHA = 0.7
 #: The chart is printed on white paper, by day and by night (the owner,
 #: 2026-12-13): the layers are see-through over it and over each other, the
 #: coasts and borders dark grey on top.
 OVERVIEW_PAPER = "#ffffff"
-#: The clouds over the temperature: a grey-white veil from 3/8 (SCT), its
-#: edge clear, thicker with more cloud, thin enough for the temperature to
-#: read through. Grey-white, not grey: a darker veil over yellow and green
-#: turns them to olive mud; a pale one only pales them, which reads as cloud.
-OVERVIEW_CLOUD_EDGES = (31.25, 56.25, 93.75, 101.0)
-OVERVIEW_CLOUD_BANDS: Tuple[Band, ...] = ((236, 238, 242, 0.34), (226, 229, 234, 0.46), (214, 218, 225, 0.58))
+#: The clouds over the temperature: white from 1/8, grey-white from 5/8 and
+#: at 8/8, each edge clear. Grey-white, not grey: a darker veil over yellow
+#: and green turns them to olive mud; a pale one only pales them, which reads
+#: as cloud. Overcast is thinner than broken cloud, as the owner set it
+#: (2026-12-26).
+OVERVIEW_CLOUD_EDGES = (6.25, 56.25, 93.75, 101.0)
+OVERVIEW_CLOUD_BANDS: Tuple[Band, ...] = ((255, 255, 255, 0.66), (226, 229, 234, 0.82), (214, 218, 225, 0.6))
 #: Rain and snow over the clouds, a little see-through too.
-OVERVIEW_PRECIP_ALPHA = 0.85
+OVERVIEW_RAIN_ALPHA, OVERVIEW_SNOW_ALPHA = 0.88, 0.85
+#: The lightest rain stronger than on the other maps: here it lies on cloud
+#: and has to stand out from the blues of the temperature.
+OVERVIEW_RAIN_BANDS: Tuple[Band, ...] = ((122, 193, 255, 0.92), *RAIN_BANDS[1:])
 #: Without the model's own snowfall, the phase from the 2 m temperature:
 #: all snow at or below the first, all rain at or above the second, mixed
 #: between. Over land rain and snow are about equally likely at 1 to 2 °C
@@ -1286,8 +1293,8 @@ def overview_layers(arrays: Dict[str, np.ndarray], step_h: float, bbox: Sequence
         "cloud": np.clip(on["cloud_cover"], 0.0, 100.0),
         "precip": precip,
         "snow": snow,
-        "pmsl": smooth_km(on["pressure_msl"], bbox, OVERVIEW_SMOOTH_KM),
-        "z500": smooth_km(on["geopotential_height_500hPa"] / 10.0, bbox, OVERVIEW_SMOOTH_KM),
+        "pmsl": smooth_km(on["pressure_msl"], bbox, OVERVIEW_PMSL_SMOOTH_KM),
+        "z500": smooth_km(on["geopotential_height_500hPa"] / 10.0, bbox, OVERVIEW_Z500_SMOOTH_KM),
     })
     return layers, rule
 
@@ -1384,8 +1391,8 @@ def overview_temperature_bands() -> Tuple[Band, ...]:
 def _overview_paint() -> Dict[str, Any]:
     """How the page paints the overview, bottom to top: temperature, clouds,
     rain and snow, each a band set (fieldlayer.js steppedPainter)."""
-    def see_through(bands: Sequence[Band]) -> Tuple[Band, ...]:
-        return tuple((*b[:3], min(b[3], OVERVIEW_PRECIP_ALPHA)) for b in bands)
+    def see_through(bands: Sequence[Band], most: float) -> Tuple[Band, ...]:
+        return tuple((*b[:3], min(b[3], most)) for b in bands)
 
     return {
         "type": "overview",
@@ -1394,8 +1401,8 @@ def _overview_paint() -> Dict[str, Any]:
         "clouds": {"layer": "cloud", **band_paint(OVERVIEW_CLOUD_EDGES, OVERVIEW_CLOUD_BANDS)},
         "precip": {
             "layer": "precip", "snow": "snow",
-            "rain": band_paint(precip_edges(RAIN_EDGES), see_through(RAIN_BANDS)),
-            "snow_bands": band_paint(precip_edges(SNOW_EDGES), see_through(SNOW_BANDS)),
+            "rain": band_paint(precip_edges(RAIN_EDGES), see_through(OVERVIEW_RAIN_BANDS, OVERVIEW_RAIN_ALPHA)),
+            "snow_bands": band_paint(precip_edges(SNOW_EDGES), see_through(SNOW_BANDS, OVERVIEW_SNOW_ALPHA)),
         },
     }
 
@@ -1403,19 +1410,21 @@ def _overview_paint() -> Dict[str, Any]:
 #: The overview's two sets of lines (fieldlayer.js drawIsolines), both
 #: solid: the isobars thin and white with a hairline dark rim (so they read
 #: on pale colours too), every one labelled along the line; the 500 hPa
-#: height lines black and thicker, so the two never mix.
+#: height lines dark brown and thicker, so the two never mix.
 OVERVIEW_LINES = (
     {"layer": "pmsl", "levels": list(_steps(920.0, 1064.0, 4.0)), "label_every": 1, "label_cell": 260,
-     "ink": "#ffffff", "halo": "rgba(20, 26, 36, 0.72)", "halo_width": 1.4, "width": 1.2, "dash": None,
+     "ink": "#ffffff", "halo": "rgba(20, 26, 36, 0.72)", "halo_width": 1.2, "width": 1.2, "dash": None,
      "text": "#ffffff", "text_halo": "rgba(16, 20, 28, 0.85)"},
     {"layer": "z500", "levels": list(_steps(468.0, 604.0, 4.0)), "label_every": 2, "label_cell": 360,
-     "ink": "#101218", "halo": None, "width": 2.1, "dash": None,
-     "text": "#101218", "text_halo": "rgba(255, 255, 255, 0.9)"},
+     "ink": "#3e322e", "halo": None, "width": 1.6, "dash": None,
+     "text": "#3e322e", "text_halo": "rgba(255, 255, 255, 0.9)"},
 )
 #: Highs dark blue, lows red: the convention of the US Weather Prediction
 #: Center's surface analyses and of most television charts. German charts
 #: write T (Tief) for a low: the page does for a reader in German.
 CENTRE_COLOURS = {"H": "#1d3f8f", "L": "#c62828"}
+#: The letters' size on the page, px.
+CENTRE_SIZE = 26
 
 
 def _overview_png(layers: Dict[str, np.ndarray], centres: List[Dict[str, Any]], bbox: Sequence[float],
@@ -1432,8 +1441,10 @@ def _overview_png(layers: Dict[str, np.ndarray], centres: List[Dict[str, Any]], 
     canvas = _over(canvas, *stepped(t, OVERVIEW_TEMP_EDGES, overview_temperature_bands()))
     canvas = _over(canvas, *stepped(sized("cloud"), OVERVIEW_CLOUD_EDGES, OVERVIEW_CLOUD_BANDS))
     rate = np.clip(np.nan_to_num(sized("precip"), nan=0.0), 0.0, None)
-    rgb, alpha = _precip_rgba(rate, sized("snow"))
-    canvas = _over(canvas, rgb, np.minimum(alpha, OVERVIEW_PRECIP_ALPHA))
+    snow = sized("snow")
+    rgb, alpha = _precip_rgba(rate, snow, OVERVIEW_RAIN_BANDS)
+    snowy = (np.nan_to_num(snow) >= 0.5 * rate) & (np.nan_to_num(snow) > 0)
+    canvas = _over(canvas, rgb, np.minimum(alpha, np.where(snowy, OVERVIEW_SNOW_ALPHA, OVERVIEW_RAIN_ALPHA)))
     image = _to_image(canvas)
     if contours:
         draw_contours(image, sized("pmsl"), KINDS["overview"].contours, 1, km_per_px=_km_per_px(bbox, width))
@@ -1443,8 +1454,8 @@ def _overview_png(layers: Dict[str, np.ndarray], centres: List[Dict[str, Any]], 
             x = (centre["lon"] - west) / (east - west) * width
             y = (north - centre["lat"]) / (north - south) * height
             ink = CENTRE_COLOURS[centre["type"]]
-            draw.text((x, y), centre["type"], font=_font(30), fill=ink, anchor="mm", stroke_width=3, stroke_fill="white")
-            draw.text((x, y + 22), str(centre["hpa"]), font=_font(12), fill=ink, anchor="mm", stroke_width=2, stroke_fill="white")
+            draw.text((x, y), centre["type"], font=_font(24), fill=ink, anchor="mm", stroke_width=3, stroke_fill="white")
+            draw.text((x, y + 19), str(centre["hpa"]), font=_font(12), fill=ink, anchor="mm", stroke_width=2, stroke_fill="white")
     return image
 
 
@@ -2059,6 +2070,7 @@ def field_data(model: Model, kind_key: str, valid: datetime, bbox: Sequence[floa
         header["isolines"] = [dict(line) for line in OVERVIEW_LINES]
         header["centres"] = centres
         header["centre_colours"] = CENTRE_COLOURS
+        header["centre_size"] = CENTRE_SIZE
         header["snow_rule"] = snow_rule
     if kind.contours and "lines" in layers:
         header["contours"] = {

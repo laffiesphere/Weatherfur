@@ -461,7 +461,7 @@
     host.append(wet);
     const keys = document.createElement('p');
     keys.className = 'dm-keys';
-    for (const [look, words] of [['cloud', 'Cloud from 3/8'], ['white', 'Pressure, hPa'], ['black', '500 hPa height, gpdm']]) {
+    for (const [look, words] of [['cloud', 'Cloud from 1/8'], ['white', 'Pressure, hPa'], ['black', '500 hPa height, gpdm']]) {
       const key = document.createElement('span');
       const sign = document.createElement('i');
       sign.className = `is-${look}`;
