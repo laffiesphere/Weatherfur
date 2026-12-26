@@ -1452,7 +1452,7 @@
       const state = el('span', 'ecr-tags');
       if (has(evc.pending, raw.slug)) state.append(el('span', 'ecr-dirty', 'not saved'));
       if (better.indexOf(raw) !== -1) state.append(tag('Can improve', 'is-sample'));
-      state.append(tag(src ? 'Its own' : 'Like the site', src ? 'is-open' : 'is-quiet'));
+      state.append(tag(src ? 'Its own' : inst.auto ? 'Automatic' : 'Like the site', src ? 'is-open' : 'is-quiet'));
       row.append(state);
       row.addEventListener('click', () => {
         if (open) {
@@ -1479,7 +1479,8 @@
     const rec = recFor(slug);
     evc.byHand = Boolean(src) && !(rec && chainKey(rec) === chainKey(src));
     evForm.chain_mode.value = !src ? 'default' : evc.byHand ? 'own' : 'recommended';
-    // The same as "Like the site" while the site is automatic.
+    // While the site is automatic, following it is the best for the region.
+    $('chain-mode-site').textContent = inst.auto ? 'Automatic' : 'Like the site';
     $('chain-mode-rec').hidden = inst.auto && evForm.chain_mode.value !== 'recommended';
     $('chain-own').hidden = !evc.byHand;
     renderEvChains();

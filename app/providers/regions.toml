@@ -16,10 +16,11 @@
 # Why these: the finest model made for the place while it lasts, 48 to 54
 # hours (Open-Meteo's pages of the DWD, Meteo-France, UK Met Office, NOAA and
 # GEM models, read 2026-12-26). Then ICON-EU (6.5 km) in Europe, until 78 h:
-# that far DWD publishes every hour, beyond it every third one. ECMWF IFS
-# (9 km, worldwide) is hourly to 90 h and goes on to day 15, so past 78 h it
-# has the denser hours, and one model tells the rest of the event. That
-# hand-over is a judgement from the documentation, not a verification.
+# that far DWD publishes every hour, beyond it every third one. By then ECMWF
+# IFS (9 km, worldwide, every third hour from 90 h) is nearly as fine and goes
+# on to day 15, so one model tells the rest of the event, without another
+# change on day 5. That hand-over is a judgement from the documentation, not
+# a verification: past 78 h both give about the same number of hours.
 
 [japan]
 name = "Japan"

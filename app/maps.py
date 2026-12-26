@@ -536,6 +536,10 @@ def save(value: Dict[str, Any], *, by: str = "admin") -> Dict[str, Any]:
     if unknown:
         raise MapsError(f"These models have no maps: {', '.join(unknown)}")
     if allowed is not None:
+        # One allowed when it was chosen and not any more is hidden already
+        # (visible): it goes quietly, or no change to the maps could be saved.
+        before = current().get("models") or []
+        models = [m for m in models if m in allowed or m in EXTRA_MODELS or m not in before]
         outside = [m for m in models if m not in allowed and m not in EXTRA_MODELS]
         if outside:
             raise MapsError(f"Allow these models first: {', '.join(outside)}")
