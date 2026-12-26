@@ -1140,10 +1140,14 @@ def embed_data(
         if start is None and end is None:
             start, end = api_v1.event_window(found)
     try:
-        payload = point.forecast(
-            latitude=lat, longitude=lon, start=start, end=end, margin=margin, lang=lang,
-            place=place,
-        )
+        # A copy: the widget's own parts are added to it below, fresh each time.
+        payload = dict(events.shared(
+            ("widget", event, lat, lon, start, end, margin, lang), place,
+            lambda: point.forecast(
+                latitude=lat, longitude=lon, start=start, end=end, margin=margin, lang=lang,
+                place=place,
+            ),
+        ))
     except point.PointError as exc:
         return JSONResponse({"detail": exc.detail}, status_code=exc.status)
 

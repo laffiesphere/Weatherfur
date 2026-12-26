@@ -30,7 +30,7 @@ import threading
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 from zoneinfo import ZoneInfo
 
 from app import allergy, content, fsi, geo, longrange, look, profiles, service, verdict
@@ -1519,45 +1519,40 @@ def _build_slide(slug: str, lang: str, profile: SuitProfile, now: Optional[datet
 #: told two minutes for the same answer (app/main.py, get_summary).
 SHARE_SECONDS = 15.0
 SHARE_ENTRIES = 40
-_shared: Dict[Tuple[Any, ...], Tuple[float, Event, Dict[str, Any]]] = {}
+_shared: Dict[Tuple[Any, ...], Tuple[float, Any, Dict[str, Any]]] = {}
 _shared_locks: Dict[Tuple[Any, ...], threading.Lock] = {}
 _shared_round = 0
 
 
-def page_summary_shared(
-    event: Event, lang: str, profile: SuitProfile, allergies: Tuple[str, ...] = ()
-) -> Dict[str, Any]:
-    """``page_summary``, worked out once for everyone who asks for the same
-    page within SHARE_SECONDS (2026-12-26). It takes some 60 ms of one core,
-    which was 15 readers a second for the whole site; at the start of a con
-    they all come at once. Do not change what it returns: it is shared."""
+def shared(key: Tuple[Any, ...], same: Any, build: Callable[[], Dict[str, Any]]) -> Dict[str, Any]:
+    """``build()``, worked out once for everyone who asks for ``key`` within
+    SHARE_SECONDS; the others wait for that answer. ``same`` is what the
+    answer was made from: another one is a new answer at once. Do not change
+    what it returns, it is shared."""
     import time as _time
-
-    key = (event.slug, lang, profile.token(), allergies)
 
     def held() -> Optional[Dict[str, Any]]:
         hit = _shared.get(key)
-        # The same event, too: an edited events.json is a new one at once.
-        return hit[2] if hit and _time.monotonic() - hit[0] < SHARE_SECONDS and hit[1] == event else None
+        return hit[2] if hit and _time.monotonic() - hit[0] < SHARE_SECONDS and hit[1] == same else None
 
     with _overview_lock:
         value = held()
         if value is not None:
             return value
         lock = _shared_locks.setdefault(key, threading.Lock())
-    with lock:  # one works it out, the others wait for that answer
+    with lock:
         with _overview_lock:
             value = held()
             round_ = _shared_round
         if value is not None:
             return value
         started = _time.monotonic()
-        value = page_summary(event, lang, profile, allergies)
+        value = build()
         with _overview_lock:
             # An admin's change while this was worked out: not for sharing.
             if round_ == _shared_round:
                 _shared.pop(key, None)
-                _shared[key] = (started, event, value)
+                _shared[key] = (started, same, value)
             for old in [k for k, kept in _shared.items() if started - kept[0] >= SHARE_SECONDS]:
                 del _shared[old]
             while len(_shared) > SHARE_ENTRIES:
@@ -1565,6 +1560,18 @@ def page_summary_shared(
             for old in [k for k, one in _shared_locks.items() if k not in _shared and k != key and not one.locked()]:
                 del _shared_locks[old]
         return value
+
+
+def page_summary_shared(
+    event: Event, lang: str, profile: SuitProfile, allergies: Tuple[str, ...] = ()
+) -> Dict[str, Any]:
+    """``page_summary`` for a crowd (2026-12-26). It takes some 60 ms of one
+    core, which was 15 readers a second for the whole site; at the start of a
+    con they all come at once."""
+    return shared(
+        ("page", event.slug, lang, profile.token(), allergies), event,
+        lambda: page_summary(event, lang, profile, allergies),
+    )
 
 
 def clear_cache() -> None:
