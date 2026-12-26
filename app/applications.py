@@ -66,11 +66,11 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import requests
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app import auth, config, content, discord, events, ratelimit, verify
+from app import assets, auth, config, content, discord, events, ratelimit, verify
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -444,10 +444,10 @@ PAGE = Path(__file__).resolve().parent.parent / "static" / "add-event.html"
 
 
 @router.get("/add-event")
-def page() -> FileResponse:
+def page() -> Response:
     if not settings.admin.enabled:
         raise HTTPException(status_code=404, detail="Not found")
-    return FileResponse(PAGE, headers={"Cache-Control": "no-cache"})
+    return assets.page(PAGE, headers={"Cache-Control": "no-cache"})
 
 
 @router.get("/api/applications/ticket")
