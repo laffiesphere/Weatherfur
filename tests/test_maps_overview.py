@@ -166,9 +166,9 @@ def test_the_overview_is_printed_on_white_paper():
     assert paint["type"] == "overview" and paint["paper"] == "#ffffff"
     # Layers see-through, bottom to top: temperature, cloud, then rain and snow.
     assert max(c[3] for c in paint["temperature"]["colors"]) < 255
-    assert max(c[3] for c in paint["clouds"]["colors"]) <= 0.6 * 255
-    for bands in (paint["precip"]["rain"], paint["precip"]["snow_bands"]):
-        assert max(c[3] for c in bands["colors"]) <= round(maps.OVERVIEW_PRECIP_ALPHA * 255)
+    assert max(c[3] for c in paint["clouds"]["colors"]) < 0.9 * 255
+    for bands, most in ((paint["precip"]["rain"], maps.OVERVIEW_RAIN_ALPHA), (paint["precip"]["snow_bands"], maps.OVERVIEW_SNOW_ALPHA)):
+        assert max(c[3] for c in bands["colors"]) <= round(most * 255)
     # The ground is everywhere: colder than the scale is its first colour.
     assert paint["temperature"]["clear_below"] is False
 

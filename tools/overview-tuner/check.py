@@ -67,7 +67,7 @@ def main(html: Path, samples: Path) -> None:
     bad = 0
     for key, got in out.items():
         server, mine = got["server"], got["mine"]
-        for part in ("paint", "centres", "centre_colours"):
+        for part in ("paint", "centres", "centre_colours", "centre_size"):
             for line in differences(server[part], mine[part], part):
                 bad += 1
                 print(key, line)
@@ -82,7 +82,7 @@ def main(html: Path, samples: Path) -> None:
         for name in ("pmsl", "z500"):
             shape = (server["ny"], server["nx"])
             raw = np.array(got["raw"][name], dtype=float).reshape(shape)
-            want = maps.smooth_km(raw, server["bbox"], maps.OVERVIEW_SMOOTH_KM)
+            want = maps.smooth_km(raw, server["bbox"], maps.OVERVIEW_PMSL_SMOOTH_KM if name == "pmsl" else maps.OVERVIEW_Z500_SMOOTH_KM)
             have = np.array(got["smooth"][name], dtype=float).reshape(shape)
             off = float(np.nanmax(np.abs(want - have)))
             if off > 0.01 or (np.isnan(want) != np.isnan(have)).any():

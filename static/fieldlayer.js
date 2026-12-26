@@ -464,12 +464,12 @@
     return steppedPainter(field, spec.layer, spec, screen, 'temperature');
   }
 
-  /** Clouds in steps from 3/8 (overview) or 1/8 (the clouds map). */
+  /** Clouds in steps from 1/8 (the overview has three, the clouds map four). */
   function paintClouds(field, name, spec, screen) {
     return steppedPainter(field, name, spec, screen, 'cloud');
   }
 
-  /** Rain in its steps, snow in its own (white to purple) where at least
+  /** Rain in its steps, snow in its own (pink to purple) where at least
       half of it is snow (app/maps.py snow_part). The line between the two
       is anti-aliased like any edge: across the snow's share passing 0.5. */
   function paintPrecip(field, spec, screen) {
@@ -828,6 +828,8 @@
     const centres = field.header.centres || [];
     if (!centres.length) return;
     const colours = field.header.centre_colours || {};
+    const size = field.header.centre_size || 34;
+    const under = 6 + size / 2; // from the letter's middle to the number's
     const german = window.EFW_I18N && EFW_I18N.getLang && EFW_I18N.getLang() === 'de';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -838,15 +840,15 @@
       const y = project.y(centre.lat);
       if (x < -30 || y < -30 || x > width + 30 || y > height + 30) continue;
       ctx.fillStyle = colours[centre.type] || '#000';
-      ctx.font = '800 34px system-ui, sans-serif';
+      ctx.font = `800 ${size}px system-ui, sans-serif`;
       ctx.lineWidth = 5;
       const letter = centre.type === 'L' && german ? 'T' : centre.type;
       ctx.strokeText(letter, x, y);
       ctx.fillText(letter, x, y);
       ctx.font = '700 12px system-ui, sans-serif';
       ctx.lineWidth = 3.5;
-      ctx.strokeText(String(centre.hpa), x, y + 23);
-      ctx.fillText(String(centre.hpa), x, y + 23);
+      ctx.strokeText(String(centre.hpa), x, y + under);
+      ctx.fillText(String(centre.hpa), x, y + under);
     }
   }
 

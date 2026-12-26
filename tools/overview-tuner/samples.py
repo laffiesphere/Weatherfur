@@ -35,14 +35,14 @@ def main(out: Path) -> None:
         times = maps.times_of(model)["times"]
         want = times[0] + timedelta(hours=ahead)
         when = min(times, key=lambda t: abs(t - want))
-        smooth = maps.OVERVIEW_SMOOTH_KM
+        smooth = maps.OVERVIEW_PMSL_SMOOTH_KM, maps.OVERVIEW_Z500_SMOOTH_KM
         # The centres as the site finds them, then the raw lines.
         plain = maps.field_data(model, "overview", when, box)["body"]
-        maps.OVERVIEW_SMOOTH_KM = 0.0
+        maps.OVERVIEW_PMSL_SMOOTH_KM = maps.OVERVIEW_Z500_SMOOTH_KM = 0.0
         try:
             raw = maps.field_data(model, "overview", when, box)["body"]
         finally:
-            maps.OVERVIEW_SMOOTH_KM = smooth
+            maps.OVERVIEW_PMSL_SMOOTH_KM, maps.OVERVIEW_Z500_SMOOTH_KM = smooth
 
         def split(body):
             size = int.from_bytes(body[4:8], "little")

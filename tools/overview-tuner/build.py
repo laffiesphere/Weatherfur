@@ -7,7 +7,7 @@ The page draws with the site's own static/fieldlayer.js, mapfence.js and
 europe.js, so what it shows is what the site would show. What the server
 decides (app/maps.py: colours, steps, lines, smoothing) the page rebuilds from
 its sliders (tuner.js, resolve). A few looks are fixed inside fieldlayer.js
-(coast lines, the letters H and L, the label size); PATCHES makes the copy in
+(coast lines, the label size); PATCHES makes the copy in
 the page read them from window.TUNE. If one of those lines changes, this
 stops instead of building a page that lies.
 """
@@ -31,9 +31,6 @@ PATCHES = (
     ("  function drawGround(ctx, sets, project, zoom) {",
      "  const field_tune = () => window.TUNE || {};\n  window.FW_GROUND_STYLE = GROUND_STYLE;\n"
      "  function drawGround(ctx, sets, project, zoom) {"),
-    ("ctx.font = '800 34px system-ui, sans-serif';", "ctx.font = `800 ${field_tune().letter || 34}px system-ui, sans-serif`;"),
-    ("ctx.strokeText(String(centre.hpa), x, y + 23);", "ctx.strokeText(String(centre.hpa), x, y + 6 + (field_tune().letter || 34) / 2);"),
-    ("ctx.fillText(String(centre.hpa), x, y + 23);", "ctx.fillText(String(centre.hpa), x, y + 6 + (field_tune().letter || 34) / 2);"),
     ("ctx.font = '700 11px system-ui, sans-serif';", "ctx.font = `700 ${set.text_size || 11}px system-ui, sans-serif`;"),
     # A set of lines without labels.
     ("for (const spot of labelSpots(traced, Math.max(1, set.label_every || 1),",
@@ -80,12 +77,12 @@ def current() -> dict:
             "alphas": [b[3] for b in maps.OVERVIEW_CLOUD_BANDS],
         },
         "precip": {
-            "show": True, "from_mm": maps.RAIN_EDGES[0], "rain_alpha": maps.OVERVIEW_PRECIP_ALPHA, "snow_alpha": maps.OVERVIEW_PRECIP_ALPHA,
-            "rain_colours": [colour(b) for b in maps.RAIN_BANDS], "snow_colours": [colour(b) for b in maps.SNOW_BANDS],
+            "show": True, "from_mm": maps.RAIN_EDGES[0], "rain_alpha": maps.OVERVIEW_RAIN_ALPHA, "snow_alpha": maps.OVERVIEW_SNOW_ALPHA,
+            "rain_colours": [colour(b) for b in maps.OVERVIEW_RAIN_BANDS], "snow_colours": [colour(b) for b in maps.SNOW_BANDS],
         },
-        "isobars": lines(0, maps.OVERVIEW_SMOOTH_KM),
-        "heights": lines(1, maps.OVERVIEW_SMOOTH_KM),
-        "centres": {"show": True, "high": maps.CENTRE_COLOURS["H"], "low": maps.CENTRE_COLOURS["L"], "size": 34},
+        "isobars": lines(0, maps.OVERVIEW_PMSL_SMOOTH_KM),
+        "heights": lines(1, maps.OVERVIEW_Z500_SMOOTH_KM),
+        "centres": {"show": True, "high": maps.CENTRE_COLOURS["H"], "low": maps.CENTRE_COLOURS["L"], "size": maps.CENTRE_SIZE},
         "borders": {"ink": "#181c26", "alpha": 0.8, "width": 1.0, "halo_alpha": 0.35},
     }
 
