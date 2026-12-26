@@ -116,6 +116,7 @@ def _check_events(path: Path, default_chain) -> Dict[str, int]:
 
 
 def check(args: argparse.Namespace) -> int:
+    from app import imprint  # noqa: PLC0415
     from app.providers import catalogue, sources  # noqa: PLC0415
     from app.providers.catalogue import CatalogueError  # noqa: PLC0415
 
@@ -134,6 +135,15 @@ def check(args: argparse.Namespace) -> int:
     for message in report.get("problems", []):
         _print("ERROR", message)
         errors += 1
+
+    lacking = imprint.missing(settings.imprint)
+    if imprint.started(settings.imprint) and lacking:
+        shown = "shown as a draft" if settings.imprint.draft else "not published"
+        _print("WARN", f"imprint: {', '.join(lacking)} missing or still a placeholder -- {shown}")
+        warnings += 1
+    elif settings.imprint.draft:
+        _print("WARN", "imprint: still marked as a draft")
+        warnings += 1
 
     try:
         catalogue.models()

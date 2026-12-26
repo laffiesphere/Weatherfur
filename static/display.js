@@ -1744,6 +1744,12 @@ function setFooter(parts, stale) {
   host.classList.toggle('stale', Boolean(stale));
 }
 
+/* The Impressum, if whoever runs this instance has entered one. */
+fetch('/api/nav')
+  .then((r) => (r.ok ? r.json() : null))
+  .then((data) => { $('foot-imprint').hidden = !(data && data.imprint === true); })
+  .catch(() => {});
+
 /** One suit's forecast. */
 async function fetchSuit(key, eventQuery) {
   const response = await fetch(`/api/summary?lang=${KIOSK_LANG}${eventQuery}&suit=${encodeURIComponent(key)}`, {

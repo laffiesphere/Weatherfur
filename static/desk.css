@@ -641,3 +641,8 @@ details.dk-post-sec[open] > summary::after { transform: rotate(-135deg) translat
 .dk-history { display: grid; gap: 0.3rem; margin: 0 0 var(--space-3); padding-left: 1.2rem; font-size: 0.86rem; }
 .dk-history small { color: var(--muted); }
 @media (max-width: 560px) { .dk-switch-row { grid-template-columns: minmax(0, 1fr); } .dk-switch-k { padding-top: 0; } }
+
+/* The way to the Impressum, under the desk and its login. */
+.dk-foot { padding: 1.5rem 1rem 2rem; text-align: center; font-size: 0.85rem; }
+.dk-foot a { color: var(--muted); }
+.dk-foot[hidden] { display: none; }

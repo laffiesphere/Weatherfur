@@ -208,6 +208,31 @@ class SiteSettings(_Section):
     home_event: str = ""
 
 
+class ImprintSettings(_Section):
+    """Who runs this instance, for its Impressum (``app/imprint.py``).
+
+    Yours to fill in, in the config.json in your data directory. Never in the
+    repository's: that one is public and baked into the image. Name, address
+    and e-mail are the least it takes; with less, nothing is published."""
+
+    #: First and last name, or the association's or company's full name.
+    name: str = ""
+    #: Line by line, e.g. ["c/o Example e.V.", "Street 1", "12345 Town"].
+    #: Legal mail must reach you there; a P.O. box is not enough.
+    address: List[str] = Field(default_factory=list)
+    email: str = ""
+    #: A second quick way to reach you beside the e-mail: a phone number, or
+    #: the https address of a contact form.
+    phone: str = ""
+    contact_url: str = ""
+    #: Who answers for journalistic content (§ 18 (2) MStV), if there is any.
+    #: Without an address of their own, the one above is shown.
+    responsible_name: str = ""
+    responsible_address: List[str] = Field(default_factory=list)
+    #: Show it although it is unfinished, under a notice that says so.
+    draft: bool = False
+
+
 class MascotSettings(_Section):
     """The character that flies around the index panel.
 
@@ -454,6 +479,7 @@ class Settings(_Section):
     capacity: CapacitySettings = Field(default_factory=CapacitySettings)
     pollen: PollenSettings = Field(default_factory=PollenSettings)
     site: SiteSettings = Field(default_factory=SiteSettings)
+    imprint: ImprintSettings = Field(default_factory=ImprintSettings)
     mascot: MascotSettings = Field(default_factory=MascotSettings)
     map: MapSettings = Field(default_factory=MapSettings)
     radar: RadarSettings = Field(default_factory=RadarSettings)
