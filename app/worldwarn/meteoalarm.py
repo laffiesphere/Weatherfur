@@ -192,6 +192,13 @@ MAX_SHAPES_BYTES = 80 * 1024 * 1024
 #: A venue this close outside every region (a pier, a harbour hall) takes the nearest.
 NEAR_KM = 3.0
 
+#: Regions numbered from 800 are stretches of sea and shore. Austria's are
+#: ordinary districts (AT801 is Bludenz).
+SEA = re.compile(r"^EMMA_ID:(?!AT)[A-Z]{2}8\d\d$")
+#: Coastal event, flood, rain flood: what a shore region says to a town on it.
+#: Its gale warnings are for ships.
+SHORE_TYPES = (7, 12, 13)
+
 _lock = threading.Lock()
 _held: Dict[str, Any] = {"name": "", "shapes": b"", "aliases": {}, "codes": {}}
 
@@ -293,34 +300,43 @@ def _inside(polygons: List[List[List[Tuple[float, float]]]], lat: float, lon: fl
 
 def codes_at(lat: float, lon: float, country: str,
              fetch: Optional[Callable[[str, int], bytes]] = None) -> Dict[str, Any]:
-    """The regions the point lies in: ``{"codes", "label"}``. No codes where
-    MeteoAlarm lists none for the country: its warnings carry shapes."""
+    """The regions the point lies in: ``{"codes", "label"}``, on land and, at
+    the coast, the stretch of shore. Each takes the nearest one within
+    ``NEAR_KM`` where the point is in none: the outlines are coarse, and
+    Helsinki lies in the sea by them. No codes where MeteoAlarm lists none for
+    the country: its warnings carry shapes."""
     from app.worldwarn import feeds  # noqa: PLC0415
 
     with _lock:
         _regions(fetch or feeds._get)  # noqa: SLF001
         packed, aliases = _held["shapes"], _held["aliases"]
-    inside, nearest, best = [], None, NEAR_KM
+    inside: Dict[bool, List[Dict[str, Any]]] = {True: [], False: []}
+    nearest: Dict[bool, Tuple[float, Optional[Dict[str, Any]]]] = {True: (NEAR_KM, None), False: (NEAR_KM, None)}
     for feature in _features(gzip.decompress(packed).decode("utf-8")):
         p = feature["properties"]
         if p["country"] != country:
             continue
+        sea = is_sea(f"{p['type']}:{p['code']}")
         polygons = _polygons(feature["geometry"])
         if _inside(polygons, lat, lon):
-            inside.append(p)
-        elif not inside:
+            inside[sea].append(p)
+        elif not inside[sea]:
             for rings in polygons:
                 # Only corners near the point: a distance is slow to work out.
                 for y, x in rings[0]:
                     if abs(y - lat) < 0.05 and abs(x - lon) < 0.15:
                         distance = cap._km(lat, lon, y, x)  # noqa: SLF001
-                        if distance < best:
-                            best, nearest = distance, p
-    chosen = inside or ([nearest] if nearest else [])
+                        if distance < nearest[sea][0]:
+                            nearest[sea] = (distance, p)
+    chosen = [p for sea in (False, True) for p in (inside[sea] or [nearest[sea][1]]) if p]
     codes: List[str] = []
     for p in chosen:
         codes += [c for c in _qualified(p, aliases) if c not in codes]
     return {"codes": codes, "label": " / ".join(str(p["name"]) for p in chosen)}
+
+
+def is_sea(code: str) -> bool:
+    return bool(SEA.match(code.upper()))
 
 
 def known_codes(country: str) -> Set[str]:

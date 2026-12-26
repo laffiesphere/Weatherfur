@@ -151,12 +151,14 @@ def _from_meteoalarm(place: Any, country: policy.Country, entry: Dict[str, Any],
     seen = set()
     certain = bool(entry.get("feeds") and any(f.get("items") for f in entry["feeds"]))
     listed = meteoalarm.known_codes(country.code)
+    on_land = tuple(c for c in codes if not meteoalarm.is_sea(c))
     for alert, info in ((a, i) for a in entry["alerts"] for i in cap.infos_for(a, lang)):
         if not meteoalarm.is_warning(info) or (info["expires"] is not None and info["expires"] <= now):
             continue
         placed = bool(info["areas"])
+        wanted = codes if meteoalarm.awareness_type(info) in meteoalarm.SHORE_TYPES else on_land
         for area in (cap.usable_area(info, a) for a in info["areas"]):
-            if cap.area_holds(area, place.latitude, place.longitude, codes):
+            if cap.area_holds(area, place.latitude, place.longitude, wanted):
                 break
             if not area["polygons"] and not area["circles"]:
                 named = {f"{name}:{value}".upper() for name, value in area["geocodes"]}
