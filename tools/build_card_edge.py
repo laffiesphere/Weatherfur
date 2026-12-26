@@ -20,7 +20,7 @@ W, H = 128, 163
 PUFFS = [(15, 36), (20, 41), (13, 32), (18, 37), (22, 32), (14, 33), (19, 28), (16, 29), (21, 25), (15, 26), (18, 23)]
 #: The dots: their spacing, where they start (on the left side) and over how
 #: many units they shrink to nothing.
-STEP, START, LENGTH = 5.6, 68.0, 56.0
+STEP, START, LENGTH = 4.0, 86.0, 26.0
 
 
 def clouds() -> str:
