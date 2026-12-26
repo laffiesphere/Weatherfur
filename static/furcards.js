@@ -24,6 +24,40 @@ const FW_FURCARD = (() => {
     cinzel: ['Cinzel', 0.78],
   };
 
+  /* Code 128: the widths of bar, gap, bar ... for each value; 105 starts a code
+     of digit pairs. */
+  const CODE128 = ('212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 ' +
+    '113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 ' +
+    '212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 ' +
+    '113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 ' +
+    '314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 ' +
+    '241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 ' +
+    '214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 ' +
+    '211232').split(' ');
+
+  /** The card's number as a real barcode (Code 128, four digits). */
+  function barcode(number) {
+    const digits = String(Math.max(0, Math.min(9999, Number(number) || 0))).padStart(4, '0');
+    const pairs = [Number(digits.slice(0, 2)), Number(digits.slice(2))];
+    const check = (105 + pairs[0] + 2 * pairs[1]) % 103;
+    let x = 0;
+    let bars = '';
+    for (const widths of [105, pairs[0], pairs[1], check].map((value) => CODE128[value]).concat('2331112')) {
+      widths.split('').forEach((width, index) => {
+        if (index % 2 === 0) bars += `M${x} 0h${width}v10h-${width}z`;
+        x += Number(width);
+      });
+    }
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', `0 0 ${x} 10`);
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('class', 'tcg-code');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', bars);
+    svg.append(path);
+    return svg;
+  }
+
   /** One card. The article is the card's place in the hand: it turns with
       the fan and takes the pointer, but never moves, so a card pulled out
       does not slip away from the pointer and drop back. Its inside
@@ -82,7 +116,8 @@ const FW_FURCARD = (() => {
     const rarity = el('span', 'tcg-rarity', '★'.repeat(stars) + '☆'.repeat(3 - stars));
     rarity.title = T(`home.degree${stars}`);
     foot.append(el('span', null, T('home.furcastCardNo', { n: String(number).padStart(3, '0') })), rarity);
-    const brand = el('span', 'tcg-brand', 'Weatherfur');
+    const brand = el('span', 'tcg-brand');
+    brand.append(el('b', null, 'Weatherfur'), barcode(number));
     brand.setAttribute('aria-hidden', 'true');
     frame.append(head, art, brand, type, text, foot);
     // The mosaic of the site's mark rides inside the foil layer, clipped to the card.
