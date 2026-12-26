@@ -95,7 +95,12 @@ window.FW_AB = (function () {
   // and charcoal went); boxes = cards, the parts of a page in flat boxes
   // (plain.css, evlook.css; open parts with a line went); corners = soft,
   // slightly rounded (theme.css; square and round went).
-  const EXPERIMENTS = [];
+  // Open since 2026-12-26: the furcasters' card (furcards.css), the name
+  // running up its left side in three looks, beside the card as it is.
+  const EXPERIMENTS = [
+    { key: 'card', label: 'Furcaster card', pages: ['/', '/furcasters', '/furcaster/cards'],
+      options: [['now', 'As it is now'], ['spine', 'Spine'], ['poster', 'Poster'], ['paper', 'Paper']] },
+  ];
   const PANEL_KEY = 'fw.ab';
   const root = document.documentElement;
   const listeners = [];
