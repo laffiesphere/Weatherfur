@@ -20,7 +20,7 @@ from datetime import datetime, timezone
 from html import escape
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
-from urllib.parse import urlencode
+from urllib.parse import parse_qs, urlencode
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi import Path as PathParam
@@ -30,7 +30,7 @@ from fastapi.exception_handlers import http_exception_handler
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app import admin, api_v1, auth, config, contacts, content, events, federation, feedback, howdemo, look, maps, fsi, forecasts, furcards, furcasters, measurements, observing, point, presence, profiles, ratelimit, schemas, service, switches
+from app import admin, api_v1, assets, auth, config, contacts, content, events, federation, feedback, howdemo, look, maps, fsi, forecasts, furcards, furcasters, measurements, observing, point, presence, profiles, ratelimit, schemas, service, switches
 from app.worker import worker
 from app.longrange import state as longrange_state
 from app import allergy, climate, worldwarn
@@ -143,7 +143,7 @@ async def _api_switch(request: Request, call_next):
     stay (switches.API_EXEMPT). The API pages get the site's 404 page."""
     path = request.url.path
     if path in switches.API_PAGE_FILES and switches.api_blocked(path):
-        return FileResponse(STATIC_DIR / "404.html", status_code=404, headers={"Cache-Control": "no-store"})
+        return assets.page(STATIC_DIR / "404.html", status_code=404, headers={"Cache-Control": "no-store"})
     if (path.startswith("/api/v1") or path == "/openapi.json") and switches.api_blocked(path):
         return JSONResponse(
             {"detail": "The WeatherFur API is switched off on this site.", "api": "off"},
@@ -396,22 +396,22 @@ def get_how_demo(lang: str = Query("en", pattern="^(en|de)$")) -> JSONResponse:
 
 
 @app.get("/climate", include_in_schema=False)
-def climate_page() -> FileResponse:
+def climate_page() -> Response:
     """The climate view: why it matters for a suit, and every event's place
     then, now and soon (static/climate.js)."""
-    return FileResponse(STATIC_DIR / "climate.html", headers={"Cache-Control": REVALIDATE})
+    return assets.page(STATIC_DIR / "climate.html", headers={"Cache-Control": REVALIDATE})
 
 
 @app.get("/guide", include_in_schema=False)
-def guide() -> FileResponse:
+def guide() -> Response:
     """The weather guide: every number on the site, in plain words."""
-    return FileResponse(STATIC_DIR / "guide.html", headers={"Cache-Control": REVALIDATE})
+    return assets.page(STATIC_DIR / "guide.html", headers={"Cache-Control": REVALIDATE})
 
 
 @app.get("/attributions", include_in_schema=False)
-def attributions_page() -> FileResponse:
+def attributions_page() -> Response:
     """Everyone whose data, maps or code the site shows (app/attributions.py)."""
-    return FileResponse(STATIC_DIR / "attributions.html", headers={"Cache-Control": REVALIDATE})
+    return assets.page(STATIC_DIR / "attributions.html", headers={"Cache-Control": REVALIDATE})
 
 
 @app.get("/api/attributions", include_in_schema=False)
@@ -540,7 +540,7 @@ async def not_found_page(request: Request, exc: StarletteHTTPException) -> Respo
     2026-11-24): a FSI of 4.04, "Poor", and the events still to come. The
     API, its scripts and missing assets keep FastAPI's JSON."""
     if exc.status_code == 404 and _wants_page(request):
-        return FileResponse(STATIC_DIR / "404.html", status_code=404, headers={"Cache-Control": "no-store"})
+        return assets.page(STATIC_DIR / "404.html", status_code=404, headers={"Cache-Control": "no-store"})
     if exc.status_code == 405 and request.method == "POST" and _is_page(request):
         return _page_again(request)
     return await http_exception_handler(request, exc)
@@ -889,12 +889,20 @@ class RevalidatingStatic(StaticFiles):
 
     ``vendor/`` holds version-pinned third-party files (Leaflet) that never
     change under a given name, so they are safe to cache for a long time.
+    So is any file asked for under its current version (app/assets.py): the
+    pages' next release asks under another address.
     """
 
     def file_response(self, *args, **kwargs):  # type: ignore[override]
-        response = super().file_response(*args, **kwargs)
         path = str(kwargs.get("full_path") or (args[0] if args else ""))
-        if "vendor" in path.replace("\\", "/"):
+        if path.endswith(".html"):
+            return assets.page(Path(path), kwargs.get("status_code", 200), {"Cache-Control": REVALIDATE})
+        response = super().file_response(*args, **kwargs)
+        scope = kwargs.get("scope") or (args[2] if len(args) > 2 else {})
+        asked = parse_qs(scope.get("query_string", b"").decode("latin-1")).get("v")
+        if asked and asked[0] == assets.file_version(Path(path)):
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        elif "vendor" in path.replace("\\", "/"):
             response.headers["Cache-Control"] = "public, max-age=604800"
         else:
             response.headers["Cache-Control"] = REVALIDATE
@@ -907,7 +915,7 @@ def overview(request: Request) -> Response:
     On the admin's own address (app/access.py), the admin."""
     if settings.admin.access_host and request.headers.get("host", "").split(":")[0].lower() == settings.admin.access_host.lower():
         return RedirectResponse("/admin", status_code=302)
-    return FileResponse(STATIC_DIR / "overview.html", headers={"Cache-Control": REVALIDATE})
+    return assets.page(STATIC_DIR / "overview.html", headers={"Cache-Control": REVALIDATE})
 
 
 #: The top bar's wordmark as static/index.html has it.
@@ -928,7 +936,7 @@ def _event_html(name: str, event: events.Event) -> Response:
         letters = max(3, len(event.wordmark))
         word = f'<span class="logo-word is-text" style="--n: {letters}">{escape(event.wordmark)}</span>'
         page = page.replace(LOGO_WORD, word, 1)
-    return Response(look.dress(page, event.look), media_type="text/html", headers={"Cache-Control": REVALIDATE})
+    return Response(assets.stamp(look.dress(page, event.look)), media_type="text/html", headers={"Cache-Control": REVALIDATE})
 
 
 # An event's pages, each its own address so a link or a QR code can open
@@ -985,9 +993,9 @@ def event_display(slug: str, request: Request) -> Response:
 
 
 @app.get("/display", include_in_schema=False)
-def display() -> FileResponse:
+def display() -> Response:
     """Full-screen board for the ConOps desk / info screens."""
-    return FileResponse(STATIC_DIR / "display.html", headers={"Cache-Control": REVALIDATE})
+    return assets.page(STATIC_DIR / "display.html", headers={"Cache-Control": REVALIDATE})
 
 
 ADMIN_UI = Path(__file__).resolve().parent / "admin_ui"
@@ -1016,7 +1024,7 @@ def admin_page(request: Request) -> Response:
     not in static/, so none of it is served through the public site."""
     if not auth.admin_reachable(request):
         raise HTTPException(status_code=404, detail="Not Found")
-    return FileResponse(ADMIN_UI / "admin.html", headers={"Cache-Control": "no-store", "X-Frame-Options": "DENY"})
+    return assets.page(ADMIN_UI / "admin.html", headers={"Cache-Control": "no-store", "X-Frame-Options": "DENY"})
 
 
 @app.get("/admin/{asset}", include_in_schema=False)
@@ -1049,10 +1057,10 @@ def upload(name: str) -> Response:
 
 
 @app.get("/furcasters", include_in_schema=False)
-def furcasters_page() -> FileResponse:
+def furcasters_page() -> Response:
     """Who the furcasters are: their cards, in their own words, their links
     (static/furcasters.js)."""
-    return FileResponse(STATIC_DIR / "furcasters.html", headers={"Cache-Control": REVALIDATE})
+    return assets.page(STATIC_DIR / "furcasters.html", headers={"Cache-Control": REVALIDATE})
 
 
 @app.get("/furcaster", include_in_schema=False)
@@ -1060,7 +1068,7 @@ def furcaster_page() -> Response:
     """Where furcasters post warnings, with the instance's furcaster password."""
     if not settings.admin.enabled:
         raise HTTPException(status_code=404, detail="Not Found")
-    return FileResponse(STATIC_DIR / "furcaster.html", headers={"Cache-Control": "no-store", "X-Frame-Options": "DENY"})
+    return assets.page(STATIC_DIR / "furcaster.html", headers={"Cache-Control": "no-store", "X-Frame-Options": "DENY"})
 
 
 @app.get("/furcaster/cards", include_in_schema=False)
@@ -1068,7 +1076,7 @@ def furcaster_cards_page() -> Response:
     """Where furcasters edit their cards (app/furcards.py)."""
     if not settings.admin.enabled:
         raise HTTPException(status_code=404, detail="Not Found")
-    return FileResponse(STATIC_DIR / "furcaster-cards.html", headers={"Cache-Control": "no-store", "X-Frame-Options": "DENY"})
+    return assets.page(STATIC_DIR / "furcaster-cards.html", headers={"Cache-Control": "no-store", "X-Frame-Options": "DENY"})
 
 
 @app.get("/furcasters/furcasters.json", include_in_schema=False)
@@ -1079,13 +1087,13 @@ def furcaster_cards_file() -> Response:
 
 
 @app.get("/embed", include_in_schema=False)
-def embed() -> FileResponse:
+def embed() -> Response:
     """The widget other sites put in an <iframe>. Documented on /widget.
 
     Framing is explicitly allowed from anywhere: that is the whole point of the
     page, and it holds nothing but public weather.
     """
-    return FileResponse(
+    return assets.page(
         STATIC_DIR / "embed.html",
         headers={"Cache-Control": REVALIDATE, "Content-Security-Policy": "frame-ancestors *"},
     )
@@ -1288,27 +1296,27 @@ def fanart_gone() -> RedirectResponse:
 
 
 @app.get("/api-docs", include_in_schema=False)
-def api_docs() -> FileResponse:
+def api_docs() -> Response:
     """The API pages, three tabs: this overview, /widget and /docs.
 
     None of them under /api/, so the rate limit never turns the explanation of
     the rate limit into a 429. With the WeatherFur API switched off in the
     admin it is a 404, like /docs (_api_switch, app/switches.py).
     """
-    return FileResponse(STATIC_DIR / "api-docs.html", headers={"Cache-Control": REVALIDATE})
+    return assets.page(STATIC_DIR / "api-docs.html", headers={"Cache-Control": REVALIDATE})
 
 
 @app.get("/widget", include_in_schema=False)
-def widget_builder() -> FileResponse:
+def widget_builder() -> Response:
     """The widget builder and its parameters (it was /api-docs#embed)."""
-    return FileResponse(STATIC_DIR / "widget.html", headers={"Cache-Control": REVALIDATE})
+    return assets.page(STATIC_DIR / "widget.html", headers={"Cache-Control": REVALIDATE})
 
 
 @app.get("/docs", include_in_schema=False)
-def api_reference() -> FileResponse:
+def api_reference() -> Response:
     """The generated reference, inside the site's own page: Swagger UI from
     static/vendor reading /openapi.json. Replaces FastAPI's stock /docs."""
-    return FileResponse(STATIC_DIR / "reference.html", headers={"Cache-Control": REVALIDATE})
+    return assets.page(STATIC_DIR / "reference.html", headers={"Cache-Control": REVALIDATE})
 
 
 # Media is content, not code: it can be cached hard and mounts before the
