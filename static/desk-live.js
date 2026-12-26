@@ -14,6 +14,8 @@
   const el = D.el;
   const REFRESH_MS = 60000;
 
+  const opened = new Set(); // the warnings shown with all their words
+
   /** 'live', 'coming' or 'ended'. */
   function stage(w, now) {
     if (new Date(w.end).getTime() <= now) return 'ended';
@@ -90,7 +92,25 @@
     const item = el('article', `dk-post is-${where}`);
     const chosen = D.currentEvent();
     if (!chosen || chosen.slug !== w.event) item.append(el('p', 'dk-post-event', D.eventName(w.event)));
-    item.append(D.card(Object.assign({}, w, { active: where === 'live' })), actions(w, where === 'ended'));
+    const card = D.card(Object.assign({}, w, { active: where === 'live' }));
+    // Small on the desk: a click or Enter shows all of its words. The list is
+    // drawn again every minute, so what is open is kept by id.
+    const open = (on) => {
+      item.classList.toggle('is-open', on);
+      card.setAttribute('aria-expanded', String(on));
+      if (on) opened.add(w.id);
+      else opened.delete(w.id);
+    };
+    card.tabIndex = 0;
+    card.setAttribute('role', 'button');
+    card.addEventListener('click', () => open(!opened.has(w.id)));
+    card.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      open(!opened.has(w.id));
+    });
+    open(opened.has(w.id));
+    item.append(card, actions(w, where === 'ended'));
     return item;
   }
 

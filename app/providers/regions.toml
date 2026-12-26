@@ -1,0 +1,83 @@
+# Which forecast models lead where (the owner, 2026-12-26): one table that
+# picks the best chain for a place, instead of ICON-D2 for the whole world.
+# app/providers/recommend.py reads it; an event's or the site's own chain,
+# set by hand in the admin, always wins over it.
+#
+# The first region that fits a place is its region:
+#   countries  two-letter codes; left out, every country
+#   reach      at least one of these models must have data there
+#              (measured domains in models.toml); left out, always
+#   forecast   in order. "until_h" hands over to the next model
+#   probability  ensembles for the chance of rain, in order
+#
+# A model that is retired or does not reach the place is left out, and a
+# backup that gets no hour while the others answer comes last (recommend.py).
+#
+# Why these: the finest model made for the place while it lasts, 48 to 54
+# hours (Open-Meteo's pages of the DWD, Meteo-France, UK Met Office, NOAA and
+# GEM models, read 2026-12-26). Then ICON-EU (6.5 km) in Europe, until 78 h:
+# that far DWD publishes every hour, beyond it every third one. By then ECMWF
+# IFS (9 km, worldwide, every third hour from 90 h) is nearly as fine and goes
+# on to day 15, so one model tells the rest of the event, without another
+# change on day 5. That hand-over is a judgement from the documentation, not
+# a verification: past 78 h both give about the same number of hours.
+
+[japan]
+name = "Japan"
+# One model passed on unchanged, by law (app/worldwarn/policy.py).
+countries = ["JP"]
+forecast = ["ecmwf_ifs"]
+probability = []
+
+[britain]
+name = "Britain and Ireland"
+countries = ["GB", "UK", "IE", "IM", "JE", "GG"]
+reach = ["ukmo_ukv"]
+forecast = ["ukmo_ukv", { model = "icon_eu", until_h = 78 }, "ecmwf_ifs"]
+probability = ["icon_d2_eps", "icon_eu_eps", "ecmwf_ens"]
+
+[france_iberia]
+name = "France, Spain and Portugal"
+# Not Lisbon or the islands far out: AROME ends before them, "Europe" has them.
+countries = ["FR", "MC", "AD", "ES", "PT"]
+reach = ["arome_france"]
+forecast = ["arome_france", { model = "icon_eu", until_h = 78 }, "ecmwf_ifs"]
+probability = ["icon_d2_eps", "icon_eu_eps", "ecmwf_ens"]
+
+[canada]
+name = "Canada"
+countries = ["CA"]
+reach = ["gem_hrdps", "gem_rdps"]
+forecast = ["gem_hrdps", "gem_rdps", "ecmwf_ifs"]
+probability = ["ecmwf_ens"]
+
+[central_europe]
+name = "Central Europe"
+reach = ["icon_d2"]
+forecast = ["icon_d2", { model = "icon_eu", until_h = 78 }, "ecmwf_ifs"]
+probability = ["icon_d2_eps", "icon_eu_eps", "ecmwf_ens"]
+
+[western_mediterranean]
+name = "Western Mediterranean"
+# South of ICON-D2, still in AROME: Sardinia, for one.
+reach = ["arome_france"]
+forecast = ["arome_france", { model = "icon_eu", until_h = 78 }, "ecmwf_ifs"]
+probability = ["icon_eu_eps", "ecmwf_ens"]
+
+[united_states]
+name = "United States"
+# HRRR is to be replaced by RRFS, which then leads by itself.
+reach = ["hrrr", "rrfs"]
+forecast = ["hrrr", "rrfs", "ecmwf_ifs"]
+probability = ["ecmwf_ens"]
+
+[europe]
+name = "The rest of Europe"
+reach = ["icon_eu"]
+forecast = [{ model = "icon_eu", until_h = 78 }, "ecmwf_ifs"]
+probability = ["icon_eu_eps", "ecmwf_ens"]
+
+[world]
+name = "Everywhere else"
+forecast = ["ecmwf_ifs"]
+probability = ["ecmwf_ens"]

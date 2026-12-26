@@ -281,7 +281,7 @@ class Event:
 
     def chain(self):
         """The forecast chain this event uses: its own, or the default."""
-        return self.sources or default_sources()
+        return self.sources or default_sources(self.latitude, self.longitude, self.country)
 
     def place(self) -> Place:
         station_id, station_name = self.station_id, self.station_name
