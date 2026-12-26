@@ -526,7 +526,9 @@ time, the index included.
 
 ## Poland and the rest of Europe
 
-- Warnings: IMGW (`danepubliczne.imgw.pl/api/data/warningsmeteo`) or MeteoAlarm.
+- Warnings: done 2026-12-26 for 37 countries through MeteoAlarm
+  (docs/research/models/europe-warnings.md). Open: KNMI's own feed for the
+  Netherlands beyond tomorrow night.
 - "Now": IMGW synop for stations without a DWD POI report.
 - Radar outside Germany.
 - `sample-meet-warsaw` in events.json shows a Polish event on model output.

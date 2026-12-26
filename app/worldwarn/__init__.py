@@ -138,6 +138,11 @@ def _from_cap(place: Any, country: policy.Country, lang: str, now: datetime) -> 
             continue  # SAWS lists many warnings twice
         seen.add(key)
         found.append(_warning(info, alert, area["desc"], country, lang, "cap"))
+    unread = sum(f.get("unreadable", 0) + f.get("left", 0) for f in entry["feeds"])
+    if not found and unread * 2 > sum(f.get("recent", 0) for f in entry["feeds"]):
+        # The list answers, but most of the warnings it names do not (SAWS and
+        # Mexico's SMN, seen 2026-12-26): that is not "no warnings".
+        return [], None
     return found, place.name
 
 
