@@ -82,7 +82,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
-from app import auth, config, content, logbuffer, permissions, ratelimit
+from app import assets, auth, config, content, logbuffer, permissions, ratelimit
 
 logger = logging.getLogger(__name__)
 
@@ -288,7 +288,7 @@ def _page(title: str, text: str, link: str, link_text: str, move_on: bool = Fals
 </main>
 </body>
 </html>"""
-    return HTMLResponse(body, status_code=status, headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
+    return HTMLResponse(assets.stamp(body), status_code=status, headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
 
 
 def _refuse(role: str, text: str, status: int = 403) -> HTMLResponse:

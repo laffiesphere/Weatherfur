@@ -19,6 +19,7 @@ from html import escape
 from pathlib import Path
 from typing import List
 
+from app import assets
 from app.config import ImprintSettings
 
 TEMPLATE = Path(__file__).resolve().parent / "imprint.html"
@@ -99,4 +100,4 @@ def _body(entry: ImprintSettings) -> str:
 
 
 def page(entry: ImprintSettings) -> str:
-    return TEMPLATE.read_text(encoding="utf-8").replace("<!--IMPRINT-->", _body(entry))
+    return assets.stamp(TEMPLATE.read_text(encoding="utf-8")).replace("<!--IMPRINT-->", _body(entry))
