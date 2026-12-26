@@ -58,10 +58,10 @@ from urllib.parse import urljoin, urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi import Path as PathParam
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
-from app import auth, content, events, hublink
+from app import assets, auth, content, events, hublink
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -832,7 +832,7 @@ def verify_page(slug: str = SlugPath) -> Response:
         return RedirectResponse(f"{_hub_base()}/verify/{slug}", status_code=302)
     from app.main import STATIC_DIR  # noqa: PLC0415
 
-    return FileResponse(STATIC_DIR / STATIC_PAGE, headers={"Cache-Control": "public, max-age=300"})
+    return assets.page(STATIC_DIR / STATIC_PAGE, headers={"Cache-Control": "public, max-age=300"})
 
 
 # The admin's side: never through the tunnel, whatever admin.lan_only says.
