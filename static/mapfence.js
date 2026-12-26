@@ -71,6 +71,14 @@ window.FW_MAPFENCE = (function () {
       return move.call(this, box ? this._limitCenter(center, at, box) : center, zoom, data, quiet);
     };
 
+    // A map with whole zoom steps would round away from the furthest one,
+    // which falls between two of them.
+    const limit = map._limitZoom;
+    map._limitZoom = function (zoom) {
+      const min = this.options.minZoom || 0;
+      return Math.abs(zoom - min) < 1e-6 ? min : limit.call(this, zoom);
+    };
+
     function quietly(work) {
       own = true;
       try { work(); } finally { own = false; }
