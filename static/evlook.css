@@ -238,7 +238,11 @@
   .lk-cell { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.2rem 0.4rem; }
   .lk-cell .lk-stamp { justify-self: start; }
   .lk-cell .lk-say { grid-column: 1 / -1; }
-  .lk-cell .lk-sky { grid-row: 1 / 3; font-size: 1.7rem; }
+  .lk-cell .lk-sky { grid-row: 1 / 3; font-size: 1.5rem; }
+  /* A full 10.0 ran into the next part's sky, "nachmittags" into "abends". */
+  .lk-cell .lk-stamp { min-width: 0; padding-inline: 0.3rem; font-size: 0.85rem; }
+  .lk-table thead th { font-size: 0.85rem; }
+  .lk-now-more, .lk-now-more .lk-chance { min-width: 0; white-space: normal; }
   .lk-cell .lk-temp { font-size: 1.2rem; line-height: 1.1; }
   .lk-say-head { display: none; }
 }

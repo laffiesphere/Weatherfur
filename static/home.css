@@ -881,7 +881,6 @@ html:has(body.home) {
   .hand { --card-w: clamp(9rem, 38vw, 14rem); }
   /* A small card keeps its art: the text box goes. */
   .hand .tcg-text { display: none; }
-  .hand .tcg-frame { grid-template-rows: auto minmax(0, 1fr) auto auto; }
 }
 
 /* ---------- Trusted by: the partners, moving ---------- */
