@@ -43,10 +43,6 @@ def bbox_around(
     )
 
 
-#: Roughly where DWD's composite has radars behind it: Germany and a rim of
-#: its neighbours. Outside, the WMS answers with empty pictures.
-DWD_AREA = (46.5, 3.5, 55.8, 17.0)  # south, west, north, east
-
 #: NOAA's MRMS mosaics, one WMS layer per region (opengeo.ncep.noaa.gov).
 #: Base reflectivity, quality-controlled, 1 km, a new frame every ~2 minutes.
 MRMS_WMS = "https://opengeo.ncep.noaa.gov/geoserver/{region}/{region}_bref_qcd/ows"
@@ -87,12 +83,18 @@ def sources_for(lat: float, lon: float) -> List[Dict]:
     """The radars that cover a place, best first: DWD's own where it reaches
     (1 km, every 5 minutes, warnings alongside), then OPERA for the rest of
     Europe, NOAA's MRMS in the US. Each says how the map gets its pictures:
-    `wms` the browser asks the service itself, `tiles` from app/opera.py."""
+    `wms` the browser asks the service itself, `tiles` from app/opera.py; and
+    `view`, the box the map is held inside (app/dwd/reach.py).
+
+    Near the edge of DWD's radars (Malmö, Prague) OPERA comes first: DWD's
+    picture would stop beside the event."""
     from app import opera  # noqa: PLC0415 -- keeps this module light to import
+    from app.dwd import reach  # noqa: PLC0415
 
     radar = settings.radar
     found: List[Dict] = []
-    if radar.dwd and _inside(lat, lon, DWD_AREA):
+    dwd_box = reach.dwd_box(lat, lon) if radar.dwd else None
+    if dwd_box:
         found.append({
             "id": "dwd",
             "kind": "wms",
@@ -103,6 +105,7 @@ def sources_for(lat: float, lon: float) -> List[Dict]:
             "attribution": "Radar © DWD",
             "refresh_seconds": RADAR_TTL,
             "warnings": True,
+            "view": list(dwd_box),
         })
     if radar.opera and not _low_spec() and opera.covers(lat, lon):
         found.append({
@@ -116,7 +119,10 @@ def sources_for(lat: float, lon: float) -> List[Dict]:
             "bounds": list(opera.BOUNDS),
             "min_zoom": opera.MIN_ZOOM,
             "max_zoom": opera.MAX_ZOOM,
+            "view": list(reach.opera_box(lat, lon) or opera.BOUNDS),
         })
+        if dwd_box and not reach.roomy(dwd_box, lat, lon):
+            found.reverse()
     if radar.mrms:
         for region, box in MRMS_REGIONS:
             if _inside(lat, lon, box):
@@ -130,6 +136,7 @@ def sources_for(lat: float, lon: float) -> List[Dict]:
                     "attribution": "Radar © NOAA/NWS MRMS",
                     "refresh_seconds": 120,
                     "basemap": US_BASEMAP,
+                    "view": list(box),
                 })
                 break
     return found
