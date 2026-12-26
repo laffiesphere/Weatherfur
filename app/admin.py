@@ -133,11 +133,24 @@ def login(body: Password, request: Request) -> Response:
     return response
 
 
+@router.post("/desk")
+def desk(request: Request, _role: str = Depends(_admin)) -> Response:
+    """The furcaster desk without a second login (2026-12-26). The desk asks
+    here when it has no login of its own; the admin's cookie comes along
+    because this is under /admin."""
+    response = _no_store({"role": "furcaster"})
+    if not auth.set_desk_from_admin(response, request):
+        raise HTTPException(status_code=401, detail="Log in first")
+    return response
+
+
 @router.post("/logout")
 def logout(request: Request) -> Response:
+    """Out of the admin, and of the desk it opens."""
     _reachable(request)
     response = _no_store({"role": None})
     auth.end_session(response, "admin")
+    auth.end_session(response, "furcaster")
     return response
 
 

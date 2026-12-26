@@ -287,6 +287,7 @@ window.FW_DESK = (function () {
       try {
         await api('/login', { method: 'POST', body: { password: loginForm.password.value } });
         loginForm.reset();
+        history.replaceState(null, '', '/furcaster');
         state.session = await api('/session');
         start();
       } catch (problem) {
@@ -297,6 +298,7 @@ window.FW_DESK = (function () {
       try {
         await api('/logout', { method: 'POST' });
       } finally {
+        history.replaceState(null, '', '/furcaster?out');
         showLogin(state.session);
       }
     });
@@ -309,10 +311,26 @@ window.FW_DESK = (function () {
     $('dk-author').addEventListener('input', () => emit('author'));
   }
 
+  /** Logged in to the admin in this browser: the desk opens without a second
+   *  login (app/admin.py desk). Not right after "Log out" (?out), and not over
+   *  a login that says who it is. */
+  async function fromAdmin() {
+    const now = state.session;
+    if (!now.admin_near || (now.role === 'furcaster' && now.via !== 'password')) return;
+    if (new URLSearchParams(location.search).has('out')) return;
+    try {
+      const response = await fetch('/admin/api/desk', { method: 'POST', credentials: 'same-origin', headers: { 'X-FW-Request': '1' } });
+      if (response.ok) state.session = await api('/session');
+    } catch (error) {
+      /* the login below still works */
+    }
+  }
+
   async function boot() {
     wire();
     try {
       state.session = await api('/session');
+      await fromAdmin();
     } catch (problem) {
       showLogin({ password_set: true });
       say($('login-error'), problem.message, 'error');

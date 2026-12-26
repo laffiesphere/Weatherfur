@@ -118,3 +118,15 @@ def test_the_first_password_is_still_set_from_home_only(catalogue, behind_access
 
 def test_a_short_key_is_refused():
     assert access.rsa_sha256_ok(b"x", b"\x01" * 128, (1 << 1023) + 1, 65537) is False
+
+
+def test_the_desk_opens_from_the_admin_on_its_own_address(catalogue, behind_access):
+    auth.set_password("admin", "correct horse battery")
+    client = TestClient(app)
+    good = {**through(token()), **W}
+    assert client.post("/admin/api/login", json={"password": "correct horse battery"}, headers=good).status_code == 200
+    assert client.post("/admin/api/desk", headers={**through(), **W}).status_code == 404  # no Access token
+    assert client.post("/admin/api/desk", headers=good).status_code == 200
+    assert client.get("/furcaster/api/session", headers=through(token())).json()["role"] == "furcaster"
+    # Access alone, without the admin login, opens nothing.
+    assert TestClient(app).post("/admin/api/desk", headers=good).status_code == 401
