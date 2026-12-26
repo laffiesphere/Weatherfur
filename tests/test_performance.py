@@ -160,3 +160,31 @@ def test_the_widgets_additions_stay_out_of_the_shared_answer(monkeypatch):
     client.get("/api/embed?lat=51&lon=8")
     assert len(made) == 2
     events.clear_cache()
+
+
+def test_past_hours_are_kept_small_and_read_the_same():
+    from datetime import datetime, timedelta
+
+    from app.longrange import climate
+
+    first = datetime(2001, 3, 24)
+    # The clocks change on 25 March: the source leaves out 02:00.
+    times = [t for t in (first + timedelta(hours=n) for n in range(72)) if t != datetime(2001, 3, 25, 2)]
+    column = {name: [float(n) for n in range(71)] for name in ("t", "td", "rh", "rain", "wind", "gust", "sw", "cloud", "code")}
+    column["t"][5] = None
+    column["rain"] = [0.05, None] + [1.0] * 69
+    stored = climate.Climate({"timezone": "Europe/Berlin", "years": {"2001": {"time": [t.isoformat() for t in times], **column}}})
+    start = first.replace(tzinfo=stored.tz)
+    rows = stored.window_hours(2001, start - timedelta(hours=3), start + timedelta(hours=80))
+    assert [r["at"].replace(tzinfo=None) for r in rows] == times
+    assert rows[5]["t"] is None and rows[6]["t"] == 6.0 and rows[6]["code"] == 6
+    assert rows[0]["rain"] == rows[1]["rain"] == 0.0 and rows[40]["rain24"] == 24.0
+    assert stored.temperatures(2001, start, start + timedelta(hours=8)) == [0, 1, 2, 3, 4, 6, 7]
+    assert stored.window_hours(1999, start, start + timedelta(hours=8)) == []
+    full = profiles.default()
+    once = [stored.score(r, 1.0, full, "fullsuit") for r in rows]
+    assert once == [stored.score(r, 1.0, full, "fullsuit") for r in rows]
+    [stored.score(r, 9.0, full, "fullsuit") for r in rows]
+    # Two warmings: a short column each, not an entry per hour.
+    assert {k: [len(c) for c in t.values()] for k, t in stored._scores.items()} == {
+        ("fullsuit", 1.0): [71], ("fullsuit", 9.0): [71]}
