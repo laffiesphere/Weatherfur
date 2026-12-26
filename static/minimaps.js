@@ -49,10 +49,15 @@ window.FW_MINIMAPS = (function () {
     return { name, node, view, time: foot.lastChild, credit: '' };
   }
 
-  function base(part, zoom) {
+  function base(part, zoom, view) {
     const where = state.given.data.location;
     const map = L.map(part.view, STILL).setView([where.latitude, where.longitude], zoom);
     part.map = map;
+    // Nothing past the data's edge here either (mapfence.js).
+    if (view) {
+      part.fence = FW_MAPFENCE.keep(map, { latitude: where.latitude, longitude: where.longitude, zoom });
+      part.fence.set(view);
+    }
     part.ground = FW_FIELD.create(map, { readout: false, lines: false });
     L.circleMarker([where.latitude, where.longitude], {
       radius: 5, color: '#f13ca3', weight: 2, fillColor: '#fff', fillOpacity: 1, interactive: false,
@@ -66,7 +71,8 @@ window.FW_MINIMAPS = (function () {
     const info = state.given.data.radar || {};
     const source = (info.sources || []).find((s) => s.id === info.default) || (info.sources || [])[0];
     if (!part.map) {
-      base(part, 7);
+      const v = source.view || source.bounds;
+      base(part, 7, v && [[v[0], v[1]], [v[2], v[3]]]);
       if (info.lightning && window.FW_LIGHTNING) {
         part.lightning = FW_LIGHTNING.layer(part.map, info.lightning, () => {});
         part.lightning.show();
@@ -110,12 +116,14 @@ window.FW_MINIMAPS = (function () {
   function maps(part) {
     const model = modelOf(state.given.offer);
     const kind = model.kinds.indexOf('clouds') >= 0 ? 'clouds' : model.kinds[0];
-    if (!part.map) base(part, 5.5);
+    const b = ((state.given.offer.kinds || {})[kind] || {}).bbox || state.given.offer.bbox;
+    if (!part.map) base(part, 5.5, b && [[b.min_lat, b.min_lon], [b.max_lat, b.max_lon]]);
     const now = Date.now();
     const time = model.times.reduce((a, b) => (Math.abs(hourOf(b) - now) < Math.abs(hourOf(a) - now) ? b : a));
     part.credit = model.attribution || model.name;
     const q = new URLSearchParams({ model: model.id, kind, time, event: state.slug });
-    return part.ground.show(`/api/map.field?${q}`).then(() => {
+    return part.ground.show(`/api/map.field?${q}`).then((field) => {
+      if (model.covers === 'part' && part.fence) part.fence.field(field);
       part.time.textContent = EFW_I18N.time(hourOf(time));
     });
   }

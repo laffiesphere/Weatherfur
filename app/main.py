@@ -687,7 +687,7 @@ def get_maps(event: Optional[str] = SlugParam) -> JSONResponse:
         # Japan: maps only as raw model output, said so on the map.
         payload["raw_output"] = True
     pollen_box = _model_bbox(1.6, event)
-    if payload["pollen_on"] and pollen.covers(pollen_box):
+    if payload["pollen_on"] and pollen.covers_place(*maps.place_for(event)):
         try:
             payload["pollen"] = pollen.describe(pollen_box)
         except Exception as exc:  # noqa: BLE001 - one absent layer, not a dead card
