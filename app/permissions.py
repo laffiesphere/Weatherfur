@@ -9,7 +9,8 @@ with checkboxes (Discord section), kept in the admin database's ``meta`` as
                 more than ``CON_MAY``, whatever is stored
     roles       more roles of the instance's server, by id, each with a name
 
-The Admin role may do everything, always. The shared password may do what it
+The Admin role may do everything, always, and so may whoever comes to the desk
+from the admin (``auth.desk_from_admin``). The shared password may do what it
 always could (``PASSWORD_MAY``): it does not say who is there, so nobody can
 have a card of their own with it.
 
@@ -139,7 +140,7 @@ def of(request: Request) -> Set[str]:
     info = session(request)
     if not info:
         return set()
-    if info["via"] != "discord":
+    if info["via"] == "password":
         return set(PASSWORD_MAY)
     return granted(info["roles"])
 

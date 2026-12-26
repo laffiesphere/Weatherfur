@@ -571,6 +571,9 @@ def session(request: Request) -> Response:
             # What this login may change (app/permissions.py).
             "can": sorted(permissions.of(request)),
             "discord": discord.login_available("furcaster"),
+            # Whether an admin login in this browser could open the desk
+            # (POST /admin/api/desk): elsewhere the page need not ask.
+            "admin_near": auth.admin_reachable(request),
             "password_set": auth.has_password("furcaster"),
             "names": names(),
             "profiles": profiles(),
