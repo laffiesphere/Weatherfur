@@ -304,9 +304,29 @@
     }
   }
 
+  /** Logged in to the admin in this browser: no second login (app/admin.py
+   *  desk). Asked once, and not over a login that says who it is. */
+  let asked = false;
+  async function fromAdmin() {
+    if (asked) return false;
+    asked = true;
+    try {
+      const response = await fetch('/admin/api/desk', { method: 'POST', credentials: 'same-origin', headers: { 'X-FW-Request': '1' } });
+      return response.ok;
+    } catch (error) {
+      return false;
+    }
+  }
+
   async function load(slug) {
     try {
-      data = await api('/cards');
+      try {
+        data = await api('/cards');
+      } catch (problem) {
+        if (problem.status !== 401 || !(await fromAdmin())) throw problem;
+        data = await api('/cards');
+      }
+      if (!data.discord && !data.may_add && (await fromAdmin())) data = await api('/cards');
     } catch (problem) {
       $('ce-login').hidden = problem.status !== 401;
       say($('ce-note'), problem.status === 401 ? 'Log in first.' : problem.message, problem.status === 401 ? '' : 'error');
@@ -390,7 +410,7 @@
     try {
       await api('/logout', 'POST');
     } finally {
-      location.href = '/furcaster';
+      location.href = '/furcaster?out';
     }
   });
 
