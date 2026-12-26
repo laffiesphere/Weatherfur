@@ -42,19 +42,20 @@ META = "permissions"
 LABELS: Dict[str, str] = {
     "advisories": "Post advisories",
     "forecasts": "Write forecasts",
+    "contacts": "Be a contact for an event",
     "models": "Switch the forecast models",
     "card_own": "Edit their own card",
     "cards_all": "Edit everyone's card",
     "card_facts": "Name, degree, number, lead, add and remove cards",
 }
-PASSWORD_MAY = frozenset({"advisories", "forecasts", "models"})
-CON_MAY = frozenset({"advisories", "forecasts", "card_own"})
+PASSWORD_MAY = frozenset({"advisories", "forecasts", "contacts", "models"})
+CON_MAY = frozenset({"advisories", "forecasts", "contacts", "card_own"})
 #: What is written for one con: a con's own role covers only its con.
-PER_EVENT = ("advisories", "forecasts")
+PER_EVENT = ("advisories", "forecasts", "contacts")
 #: Until the admin saves a choice.
 DEFAULTS: Dict[str, List[str]] = {
-    "furcaster": ["advisories", "forecasts", "models", "card_own"],
-    "con": ["advisories", "forecasts"],
+    "furcaster": ["advisories", "forecasts", "contacts", "models", "card_own"],
+    "con": ["advisories", "forecasts", "contacts"],
 }
 MOST_ROLES = 20
 _SNOWFLAKE = re.compile(r"^\d{15,22}$")

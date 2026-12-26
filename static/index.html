@@ -23,6 +23,8 @@
   <link rel="stylesheet" href="/climdiagram.css">
   <link rel="stylesheet" href="/warncard.css">
   <link rel="stylesheet" href="/forecastcard.css">
+  <link rel="stylesheet" href="/furcards.css">
+  <link rel="stylesheet" href="/askcard.css">
   <link rel="stylesheet" href="/easy.css">
   <link rel="stylesheet" href="/feedback.css">
   <link rel="stylesheet" href="/evlook.css">
@@ -238,6 +240,9 @@
     <!-- A meteorologist's forecast in their own words, with their name
          (app/forecasts.py, app.js renderForecasts). Over the columns, so it
          reads first and the one-screen layout still measures right. -->
+    <!-- The furcasters to ask about this event's weather (app/contacts.py,
+         askcard.js): one line; a press shows their cards. -->
+    <p class="ask-line" id="furcaster-contacts" hidden></p>
     <section class="fcasts" id="furcaster-forecasts" aria-label="Forecasts by our furcasters" hidden></section>
     <!-- Two columns on a wide screen while the event is on, like the info
          display lying on its side: the index and the conditions right now on
@@ -549,6 +554,8 @@
 <script src="/minimaps.js"></script>
 <script src="/feedback.js"></script>
 <script src="/warncard.js"></script>
+<script src="/furcards.js"></script>
+<script src="/askcard.js"></script>
 <script src="/forecastcard.js"></script>
 <script src="/evlook.js"></script>
 <script src="/app.js"></script>

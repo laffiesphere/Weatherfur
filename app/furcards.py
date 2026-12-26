@@ -34,17 +34,17 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from PIL import Image
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app import auth, config, content, images, permissions, ratelimit
 
 logger = logging.getLogger(__name__)
 
-WORDS = ("about", "specialty", "region", "species", "links", "image", "icon", "font")
+WORDS = ("about", "specialty", "region", "species", "links", "image", "icon", "font", "contact")
 FACTS = ("name", "number", "degree", "lead", "shown", "owner")
 #: What the public file has; never the owner's Discord id.
 PUBLIC = ("name", "slug", "lead", "image", "fallback", "icon", "specialty", "region", "species", "number", "degree",
-          "about", "links", "font")
+          "about", "links", "font", "contact")
 #: What a name can be set in; "" is the site's own font. The files and their
 #: looks are in static/furcards.css and static/furcards.js.
 FONTS = ("", "fredoka", "bangers", "bebas", "marker", "pacifico", "orbitron", "pixel", "cinzel")
@@ -123,6 +123,26 @@ class About(BaseModel):
     de: str = Field(default="", max_length=600)
 
 
+class Contact(BaseModel):
+    """How they like to be asked: a link, an email address, or a name to
+    look for ("Discord", "nightpaw"). Both empty: no preference."""
+
+    model_config = ConfigDict(extra="forbid")
+    how: str = Field(default="", max_length=30)
+    to: str = Field(default="", max_length=200)
+
+    @field_validator("how", "to")
+    @classmethod
+    def _one_line(cls, value: str) -> str:
+        return " ".join(value.split())
+
+    @model_validator(mode="after")
+    def _both(self) -> "Contact":
+        if bool(self.how) != bool(self.to):
+            raise ValueError("say how (Telegram, Discord, email) and where")
+        return self
+
+
 class CardIn(BaseModel):
     """Only the fields that changed; the others stay as they are."""
 
@@ -132,6 +152,7 @@ class CardIn(BaseModel):
     region: Optional[str] = Field(default=None, max_length=60)
     species: Optional[str] = Field(default=None, max_length=40)
     links: Optional[List[Link]] = Field(default=None, max_length=8)
+    contact: Optional[Contact] = None
     image: Optional[str] = Field(default=None, max_length=100)
     icon: Optional[str] = Field(default=None, max_length=100)
     name: Optional[str] = Field(default=None, min_length=1, max_length=40)

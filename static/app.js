@@ -170,17 +170,21 @@ function renderFurcasterWarnings(list) {
 /** Forecasts a person signed (app/forecasts.py), unfolded ones kept open
     when the page draws itself again. */
 const openForecasts = new Set();
-function renderForecasts(list) {
+function renderForecasts(list, contacts) {
+  // Who signed a forecast is asked there: nobody is named twice.
+  const named = new Set([].concat(...list.map((item) => (item.authors || []).map((a) => a.name))));
+  FW_ASK.contacts($('furcaster-contacts'), contacts.filter((c) => !named.has(c.name)));
   const host = $('furcaster-forecasts');
   if (!host) return;
   host.hidden = !list.length;
-  host.replaceChildren(...list.map((item) => FW_FORECAST.card(item, {
-    isOpen: openForecasts.has(item.id),
-    onToggle: (open) => {
+  host.replaceChildren(...FW_FORECAST.cards(list, {
+    contacts,
+    isOpen: (item) => openForecasts.has(item.id),
+    onToggle: (item, open) => {
       openForecasts[open ? 'add' : 'delete'](item.id);
       queueFit();
     },
-  })));
+  }));
   queueFit(); // it moves where the one-screen layout starts
 }
 
@@ -4343,7 +4347,7 @@ function render(data) {
   attachMascot(data);
   renderWarnings(phase.held ? [] : data.warnings, data);
   renderFurcasterWarnings(data.furcaster_warnings || []);
-  renderForecasts(data.furcaster_forecasts || []);
+  renderForecasts(data.furcaster_forecasts || [], data.furcaster_contacts || []);
   if (!phase.forecast) {
     if (window.FW_LOOK) FW_LOOK.clear();
     renderFooterMeta(data);

@@ -186,6 +186,46 @@
     return wrap('Links', host, true, 'div');
   }
 
+  /** How they like to be asked ("Ask us about it"): one of their links with
+      a tap, or anything typed. */
+  function contact() {
+    const host = el('div');
+    const row = el('div', 'ce-link');
+    const fields = {};
+    const put = (how, to) => {
+      draft.contact = { how, to };
+      fields.how.value = how;
+      fields.to.value = to;
+      preview();
+    };
+    for (const [key, label, hint, most] of [['how', 'How', 'Discord', 30], ['to', 'Where', 'Your name there, a link or an email address', 200]]) {
+      const input = fields[key] = el('input', 'dk-input');
+      input.type = 'text';
+      input.maxLength = most;
+      input.value = draft.contact[key];
+      input.placeholder = hint;
+      input.setAttribute('aria-label', label);
+      input.addEventListener('input', () => {
+        draft.contact = { how: fields.how.value.trim(), to: fields.to.value.trim() };
+        preview();
+      });
+      row.append(input);
+    }
+    const quick = el('div', 'dk-chiprow');
+    for (const l of draft.links.filter((x) => x.label && x.url)) {
+      const b = el('button', null, l.label);
+      b.type = 'button';
+      b.addEventListener('click', () => put(l.label, l.url));
+      quick.append(b);
+    }
+    const none = el('button', null, 'No preference');
+    none.type = 'button';
+    none.addEventListener('click', () => put('', ''));
+    quick.append(none);
+    host.append(quick, row, el('p', 'dk-note', 'Shown to everyone under "Ask us about it". With no preference, all your links are.'));
+    return wrap('Preferred contact', host, true, 'div');
+  }
+
   function pictures() {
     const host = el('div', 'ce-pictures');
     const face = el('img', 'ce-face');
@@ -283,7 +323,7 @@
       host.append(
         fonts(),
         line('Knows best', 'specialty', 80, 'Thunderstorms, clouds'), line('Region', 'region', 60, 'Northern Germany'),
-        line('Species', 'species', 40), pictures(), words('About, English', 'en'), words('About, German', 'de'), links(),
+        line('Species', 'species', 40), pictures(), words('About, English', 'en'), words('About, German', 'de'), links(), contact(),
       );
     }
     if (may('name')) {
@@ -305,6 +345,8 @@
     if (!card) return;
     draft.links = draft.links || [];
     saved.links = saved.links || [];
+    draft.contact = draft.contact || { how: '', to: '' };
+    saved.contact = saved.contact || { how: '', to: '' };
     draft.font = draft.font || '';
     saved.font = saved.font || '';
     drawFields();
