@@ -97,11 +97,9 @@ window.FW_AB = (function () {
   // slightly rounded (theme.css; square and round went).
   // Settled 2026-12-26 (furcaster card, furcards.css): card = poster, a large
   // picture with the name running up the left side (the framed card, the
-  // spine and the paper one went). Open: how the picture ends towards the name.
-  const EXPERIMENTS = [
-    { key: 'edge', label: 'Card: edge of the picture', pages: ['/', '/furcasters', '/furcaster/cards'],
-      options: [['slant', 'Slant, with a foil rim'], ['clouds', 'Clouds'], ['dots', 'Comic dots']] },
-  ];
+  // spine and the paper one went); edge = clouds, with the slant's foil as
+  // their rim and the comic dots at the bottom left.
+  const EXPERIMENTS = [];
   const PANEL_KEY = 'fw.ab';
   const root = document.documentElement;
   const listeners = [];

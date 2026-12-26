@@ -918,3 +918,8 @@ body[data-page='radar'] .suit-body, body[data-page='maps'] .suit-body { display:
   #bring-card { order: 20; }
   #forecast-card, #days-card, #bring-card { scroll-margin-top: calc(var(--bar-h, 3.4rem) + 0.8rem); }
 }
+
+/* The Impressum (app/imprint.html). */
+.imprint h2 { margin: 1.4rem 0 0.4rem; font-size: 1.05rem; }
+.imprint address { font-style: normal; line-height: 1.6; }
+.imprint-draft { margin: 0 0 1.2rem; padding: 0.6rem 0.8rem; border: 2px dashed currentColor; font-weight: var(--bold); }
