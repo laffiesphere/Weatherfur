@@ -702,6 +702,9 @@ METAR_CREDIT = {
 }
 
 
+METEOALARM_CREDIT = {"text": meteoalarm.CREDIT, "url": meteoalarm.HOME, "licence": "CC BY 4.0"}
+
+
 def credits(
     sources: Optional[Dict[str, Any]], observed: Optional[Dict[str, Any]] = None
 ) -> List[Dict[str, str]]:
@@ -1079,7 +1082,8 @@ def build_summary(
         # Which models the forecast is stitched from, hour by hour, and whom
         # to credit for them (app/providers/chain.py).
         "sources": sources,
-        "credits": credits(sources, observed_station),
+        "credits": credits(sources, observed_station) + (
+            [METEOALARM_CREDIT] if warning_list and warning_list[0].source == "meteoalarm" else []),
         "attribution": attribution(sources),
     }
     if loads is not None:

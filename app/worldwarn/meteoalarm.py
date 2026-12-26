@@ -26,12 +26,14 @@ from __future__ import annotations
 
 import csv
 import gzip
+import html
 import io
 import json
 import logging
 import math
 import re
 import threading
+import time
 from typing import Any, Callable, Dict, Iterator, List, Optional, Set, Tuple
 
 from app.worldwarn import cap
@@ -77,11 +79,12 @@ def _list(value: Any) -> List[Any]:
 
 
 def _line(value: Any, limit: int = 300) -> str:
-    return " ".join(str(value or "").split())[:limit]
+    # Some services escape twice ("Στερεά &amp; Εύβοια"): shown as text, never as HTML.
+    return " ".join(html.unescape(str(value or "")).split())[:limit]
 
 
 def _block(value: Any) -> str:
-    lines = [" ".join(line.split()) for line in str(value or "").strip().splitlines()]
+    lines = [" ".join(line.split()) for line in html.unescape(str(value or "")).strip().splitlines()]
     return "\n".join(line for line in lines if line)[:4000]
 
 
@@ -204,7 +207,9 @@ SEA = re.compile(r"^EMMA_ID:(?!AT)[A-Z]{2}8\d\d$")
 SHORE_TYPES = (7, 12, 13)
 
 _lock = threading.Lock()
-_held: Dict[str, Any] = {"name": "", "shapes": b"", "aliases": {}, "codes": {}}
+#: GitLab refuses callers who ask for the list of files too often.
+LIST_KEEP_S = 86400
+_held: Dict[str, Any] = {"asked": 0.0, "name": "", "shapes": b"", "aliases": {}, "codes": {}}
 
 
 def _features(text: str) -> Iterator[Dict[str, Any]]:
@@ -249,6 +254,9 @@ def _qualified(properties: Dict[str, Any], aliases: Dict[str, List[str]]) -> Lis
 def _regions(fetch: Callable[[str, int], bytes]) -> None:
     """Hold the newest list of regions, from the data directory when it is
     already there. Called with the lock held."""
+    if _held["name"] and time.time() - _held["asked"] < LIST_KEEP_S:
+        return
+    _held["asked"] = time.time()
     directory = _directory()
     stored = sorted(directory.glob("MeteoAlarm_Geocodes_*.json.gz")) if directory else []
     try:
@@ -370,4 +378,4 @@ def known_codes(country: str) -> Set[str]:
 def reset() -> None:
     """For the tests."""
     with _lock:
-        _held.update(name="", shapes=b"", aliases={}, codes={})
+        _held.update(asked=0.0, name="", shapes=b"", aliases={}, codes={})

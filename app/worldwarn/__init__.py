@@ -76,6 +76,8 @@ def _meteoalarm_warning(info: Dict[str, Any], alert: Dict[str, Any], area: str, 
     warning.severity = meteoalarm.LEVEL_SEVERITY[level]
     warning.level = cap.SEVERITIES[warning.severity]
     warning.color = meteoalarm.LEVEL_COLOURS[level]
+    if country.extra.get("issuer_from") == "row":
+        warning.issuer = country.issuer
     if hazard_type in meteoalarm.TYPE_KINDS:
         warning.kind = meteoalarm.TYPE_KINDS[hazard_type]
         warning.event_en = t(lang, "awareness.title", level=t(lang, f"awareness.level.{level}"),

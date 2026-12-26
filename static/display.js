@@ -1676,7 +1676,12 @@ function boardCredits(data) {
     if (observed.source === 'noaa') add('Public domain (US government)', 'NOAA METAR');
   }
   const live = (data.warnings || []).some((w) => !(w.end && new Date(w.end).getTime() <= Date.now()));
-  if (live) add(DWD_LICENCE, 'DWD warnings');
+  if (live) {
+    const issuer = data.warnings_issuer || { short: 'DWD' };
+    if (issuer.via) add('CC BY 4.0', `${issuer.name}, ${issuer.via.name}`);
+    else if (issuer.short === 'DWD') add(DWD_LICENCE, 'DWD warnings');
+    else add('', issuer.credit || issuer.name);
+  }
   if ((data.pollen || []).some((r) => r.warn)) add(DWD_LICENCE, 'DWD pollen');
 
   const rank = (licence) => {

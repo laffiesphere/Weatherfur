@@ -224,3 +224,9 @@ def test_an_overview_with_foreign_warnings_is_not_served_ten_minutes_old(monkeyp
 
     assert held("PL", [{"label": "x"}]) == "new"
     assert held("DE", [{"label": "x"}]) != "new" and held("PL", []) != "new"
+
+
+def test_a_service_that_signs_with_a_job_title_gets_its_name(monkeypatch):
+    drawn = _info(area=[{"areaDesc": "x &amp; y", "polygon": [SQUARE]}], senderName="Hnms Forecaster")
+    warning = _look(monkeypatch, _document(drawn), country="GR")[0][0]
+    assert warning.issuer == "Hellenic National Meteorological Service" and warning.region == "x & y"
