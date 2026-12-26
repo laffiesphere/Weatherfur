@@ -23,6 +23,7 @@ import gzip
 import json
 import logging
 import time as clock
+from array import array
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -182,19 +183,68 @@ def load(path: Path) -> "Climate":
     return climate
 
 
+NAN = float("nan")
+#: Suits and warmings whose scores a place keeps: some 150 kB each.
+SCORE_TABLES = 60
+#: The hourly values a year keeps, a column each.
+COLUMNS = ("t", "td", "rh", "rain", "rain24", "wind", "gust", "sw", "cloud", "code")
+_HOUR = timedelta(hours=1)
+
+
+class _Year:
+    """One year's stored hours: a column of plain numbers per value, and a
+    row made only when it is asked for (2026-12-26). As a dict per hour the
+    stored places took 17 MB each, and an instance keeps all of its places."""
+
+    __slots__ = ("start", "count", "places", "columns")
+
+    def __init__(self, columns: Dict[str, List[Any]]) -> None:
+        # Local wall clock, as stored.
+        times = [datetime.fromisoformat(stamp) for stamp in columns["time"]]
+        self.start = times[0] if times else None
+        self.count = len(times)
+        #: Where each hour is, only for a year that does not run hour by hour
+        #: (the clocks changed): otherwise it is counted from ``start``.
+        self.places: Optional[Dict[datetime, int]] = None
+        if any(at != self.start + n * _HOUR for n, at in enumerate(times)):
+            self.places = {at: n for n, at in enumerate(times)}
+        rain: List[float] = []
+        rain24: List[float] = []
+        for n, value in enumerate(columns["rain"][: self.count]):
+            rain.append(0.0 if value is None or value < DRY_BELOW_MM else float(value))
+            rain24.append(round(sum(rain[max(0, n - 23) :]), 2))
+        code = [None if v is None else int(v) for v in columns["code"]]
+        given = {**columns, "rain": rain, "rain24": rain24, "code": code}
+        # A gap is NaN here and None again in the row.
+        self.columns = [array("d", (NAN if v is None else v for v in given[name])) for name in COLUMNS]
+
+    def find(self, at: datetime) -> Optional[int]:
+        """The place of a wall-clock hour (naive), or None."""
+        if self.places is not None:
+            return self.places.get(at)
+        if self.start is None:
+            return None
+        n, rest = divmod(at - self.start, _HOUR)
+        return n if not rest and 0 <= n < self.count else None
+
+    def row(self, year: int, n: int, at: datetime) -> Dict[str, Any]:
+        out: Dict[str, Any] = {"at": at, "place": (year, n)}
+        for name, column in zip(COLUMNS, self.columns):
+            value = column[n]
+            out[name] = value if value == value else None
+        if out["code"] is not None:
+            out["code"] = int(out["code"])
+        return out
+
+
 class Climate:
     """A place's stored hours, by year, ready to be scored."""
 
     def __init__(self, body: Dict[str, Any]) -> None:
-        self.body = body
         self.tz = ZoneInfo(body["timezone"])
-        self.hours: Dict[int, List[Dict[str, Any]]] = {}
-        for year, columns in body["years"].items():
-            self.hours[int(year)] = _rows(columns, self.tz)
-        self._index: Dict[int, Dict[datetime, int]] = {
-            year: {row["at"]: n for n, row in enumerate(rows)} for year, rows in self.hours.items()
-        }
-        self._scores: Dict[tuple, Dict[str, Any]] = {}
+        self.hours: Dict[int, _Year] = {int(year): _Year(columns) for year, columns in body["years"].items()}
+        #: Suit and warming -> year -> a score per stored hour, NaN: not yet.
+        self._scores: Dict[Tuple[str, float], Dict[int, array]] = {}
 
     @property
     def years(self) -> List[int]:
@@ -202,21 +252,44 @@ class Climate:
 
     def window_hours(self, year: int, start: datetime, end: datetime) -> List[Dict[str, Any]]:
         """The stored hours of ``year`` from ``start`` up to ``end`` (local)."""
-        index = self._index.get(year) or {}
-        rows = self.hours.get(year) or []
+        stored = self.hours.get(year)
+        if stored is None:
+            return []
         out, at = [], start
         while at < end:
-            n = index.get(at)
+            n = stored.find(at.replace(tzinfo=None))
             if n is not None:
-                out.append(rows[n])
-            at += timedelta(hours=1)
+                out.append(stored.row(year, n, at))
+            at += _HOUR
+        return out
+
+    def temperatures(self, year: int, start: datetime, end: datetime) -> List[float]:
+        """The temperatures of ``window_hours``, without making the rows."""
+        stored = self.hours.get(year)
+        if stored is None:
+            return []
+        column, out = stored.columns[0], []
+        at, end = start.replace(tzinfo=None), end.replace(tzinfo=None)
+        while at < end:
+            n = stored.find(at)
+            if n is not None and column[n] == column[n]:
+                out.append(column[n])
+            at += _HOUR
         return out
 
     def score(self, row: Dict[str, Any], shift: float, profile: SuitProfile, key: str) -> float:
         """One past hour's index, ``shift`` K warmer (dew point with it)."""
-        cache_key = (key, round(shift, 1), row["at"])
-        found = self._scores.get(cache_key)
-        if found is not None:
+        year, n = row["place"]
+        table = self._scores.get((key, round(shift, 1)))
+        if table is None:
+            if len(self._scores) >= SCORE_TABLES:
+                self._scores = {}
+            table = self._scores.setdefault((key, round(shift, 1)), {})
+        scores = table.get(year)
+        if scores is None:
+            scores = table.setdefault(year, array("d", [NAN]) * self.hours[year].count)
+        found = scores[n]
+        if found == found:
             return found
         point = WeatherPoint(
             time=row["at"],
@@ -235,39 +308,8 @@ class Climate:
         if shift:
             point.humidity = None  # recomputed from the shifted pair
         value = fsi.compute(point, "en", profile).score
-        if len(self._scores) > 400_000:
-            self._scores.clear()
-        self._scores[cache_key] = value
+        scores[n] = value
         return value
-
-
-def _rows(columns: Dict[str, List[Any]], tz: ZoneInfo) -> List[Dict[str, Any]]:
-    """Column arrays as hour rows, local time, with the 24-hour rain sum."""
-    rows: List[Dict[str, Any]] = []
-    rain_window: List[float] = []
-    for n, stamp in enumerate(columns["time"]):
-        at = datetime.fromisoformat(stamp).replace(tzinfo=tz)
-        rain = columns["rain"][n]
-        rain = 0.0 if rain is None or rain < DRY_BELOW_MM else float(rain)
-        rain_window.append(rain)
-        if len(rain_window) > 24:
-            rain_window.pop(0)
-        rows.append(
-            {
-                "at": at,
-                "t": columns["t"][n],
-                "td": columns["td"][n],
-                "rh": columns["rh"][n],
-                "rain": rain,
-                "rain24": round(sum(rain_window), 2),
-                "wind": columns["wind"][n],
-                "gust": columns["gust"][n],
-                "sw": columns["sw"][n],
-                "cloud": columns["cloud"][n],
-                "code": None if columns["code"][n] is None else int(columns["code"][n]),
-            }
-        )
-    return rows
 
 
 @dataclass
@@ -315,11 +357,7 @@ def past_days(
                 continue
             scores = [climate.score(h, shift, profile, profile_key) for h in hours]
             temps = [h["t"] + shift for h in hours if h["t"] is not None]
-            whole = [
-                h["t"] + shift
-                for h in climate.window_hours(year, midnight, midnight + timedelta(hours=24))
-                if h["t"] is not None
-            ]
+            whole = [t + shift for t in climate.temperatures(year, midnight, midnight + timedelta(hours=24))]
             whole = whole if len(whole) >= 20 else []
             out.append(
                 PastDay(
@@ -357,6 +395,5 @@ def mean_temperature(climate: Climate, years: Iterable[int], anchor: date, targe
     for year in years:
         middle = in_year(target, anchor, year)
         start = datetime(middle.year, middle.month, middle.day, tzinfo=climate.tz) - timedelta(days=reach)
-        hours = climate.window_hours(year, start, start + timedelta(days=2 * reach + 1))
-        values.extend(h["t"] for h in hours if h["t"] is not None)
+        values.extend(climate.temperatures(year, start, start + timedelta(days=2 * reach + 1)))
     return sum(values) / len(values) if values else None

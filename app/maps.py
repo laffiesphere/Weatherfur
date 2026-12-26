@@ -35,6 +35,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
@@ -591,8 +592,16 @@ def visible(level: str) -> Dict[str, Any]:
 # ---------------------------------------------------------------- legends
 
 
+@lru_cache(maxsize=None)
+def _ramp(name: str) -> np.ndarray:
+    """A ramp of RAMPS expanded, once: the keys ask for it 250 times a page."""
+    table = icon.ramp_lookup(RAMPS[name])
+    table.setflags(write=False)
+    return table
+
+
 def _rgba(ramp: str, position: float, alpha: float) -> str:
-    r, g, b = icon.ramp_lookup(RAMPS[ramp])[int(np.clip(position, 0.0, 1.0) * 255)]
+    r, g, b = _ramp(ramp)[int(np.clip(position, 0.0, 1.0) * 255)]
     return f"rgba({r}, {g}, {b}, {alpha:.3f})"
 
 
