@@ -101,7 +101,9 @@ const NETWORK_TIMEOUT_MS = 3500;
 self.addEventListener('install', (event) => {
   // addAll is all-or-nothing, so a half-downloaded shell never becomes the
   // fallback: either this generation cached cleanly or the previous one stands.
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)));
+  // 'reload' goes past the browser's own cache, which may still hold the
+  // files of the release before.
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL.map((path) => new Request(path, { cache: 'reload' })))));
   self.skipWaiting();
 });
 
@@ -143,6 +145,12 @@ async function keep(cache, request, response) {
     request,
     new Response(body, { status: response.status, statusText: response.statusText, headers })
   );
+  // A script or style has one address per version (?v=, app/assets.py): the
+  // copies of the versions before it go, the shell's plain one included.
+  if (!new URL(request.url).searchParams.has('v')) return;
+  for (const old of await cache.keys(request, { ignoreSearch: true })) {
+    if (old.url !== request.url) await cache.delete(old);
+  }
 }
 
 /** Give the network first refusal, then fall back to the last good copy. */
@@ -163,9 +171,19 @@ async function networkFirst(request) {
     return await withTimeout(network, NETWORK_TIMEOUT_MS);
   } catch (error) {
     const cached = await cache.match(request);
+    if (cached) return cached;
     // Nothing kept: hand back the real network failure rather than one of ours,
-    // because the browser's own message says more than "timeout" would.
-    return cached || network;
+    // because the browser's own message says more than "timeout" would. Another
+    // version of a script or style is only for when the network is gone, never
+    // for when it is slow: the page asked for the new one.
+    if (!new URL(request.url).searchParams.has('v')) return network;
+    try {
+      return await network;
+    } catch (failure) {
+      const other = await cache.match(request, { ignoreSearch: true });
+      if (other) return other;
+      throw failure;
+    }
   }
 }
 
