@@ -416,7 +416,7 @@ approving one with a Discord server and role sets up the con's own login.
 a cache of model output and may be deleted. Tables: `events` (each entry as
 events.json has it, unknown keys kept) with `event_history` (every earlier
 version, and deleted ones), `images` (WebP, served at `/uploads/<hash>.webp`,
-cached for good), `warnings` (the furcasters'), `cards` (who they are), `stations` (the instance's own,
+cached for good), `warnings` and `forecasts` (the furcasters'), `cards` (who they are), `stations` (the instance's own,
 with a hashed key each) and `readings` (what their sensors sent), and `meta`.
 The first start with a data directory, or the first save in the admin, reads
 events.json in (`events.adopt`); from then on the catalogue reads the database
@@ -460,12 +460,19 @@ only fills the table on the first start; the address of the same name is answere
 from the table.
 
 **What a role may change** (`app/permissions.py`, 2026-12-26) is a table in the
-admin's Discord section: advisories, the models, one's own card, everyone's card,
+admin's Discord section: advisories, forecasts, the models, one's own card, everyone's card,
 and a card's facts (name, degree, number, lead, adding and removing). The Admin
 role may do everything; the instance's Furcaster role, a con's own and any further
-role of the server have their boxes; the shared password keeps advisories and
-models. The session holds the roles from the login, the table is read on every
+role of the server have their boxes; the shared password keeps advisories,
+forecasts and models. The session holds the roles from the login, the table is read on every
 request, and each write asks `permissions.require(request, key)`.
+
+**Forecasts in a person's own words** (2026-12-26, `app/forecasts.py`): a
+furcaster writes a headline and a text for one day of an event or all of it;
+the event page shows it with their name and picture (`static/forecastcard.js`)
+until that day is over. Never part of a score, never a notification. Where
+`policy.allows(country, "words")` says no (Japan, mainland China, Taiwan) none
+can be written and none is shown.
 
 **Warning notifications** (2026-12-04, an experiment): a warning with `notify`
 (the desk's "Also send it to apps and feed readers") is also in

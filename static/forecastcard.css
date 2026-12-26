@@ -1,0 +1,26 @@
+/* A forecast in a person's own words (static/forecastcard.js). */
+.fcasts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); align-items: start; gap: 0.6rem; margin-bottom: 1rem; }
+.fcasts[hidden] { display: none; }
+.fcast {
+  min-width: 0;
+  padding: 0.8em 1em;
+  border-radius: var(--radius, 14px);
+  background: color-mix(in srgb, var(--accent) 9%, var(--card-solid, var(--card, #fff)));
+  color: var(--text);
+  text-align: left;
+}
+.fcast-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1em 0.8em; font-size: 0.88em; color: var(--muted); }
+.fcast-who { display: inline-flex; align-items: center; gap: 0.5em; color: var(--text-strong); font-size: 1.1em; text-decoration: none; }
+a.fcast-who:hover { text-decoration: underline; }
+.fcast-face { width: 2em; height: 2em; border-radius: 50%; object-fit: cover; background: #fff; }
+.fcast-by { font-size: 0.9em; color: var(--muted); }
+.fcast-day { color: var(--text-strong); }
+.fcast-when { margin-left: auto; }
+.fcast .fcast-title { margin: 0.35em 0 0.1em; font-size: 1.1em; font-weight: var(--bold); line-height: 1.25; color: var(--text-strong); overflow-wrap: anywhere; }
+.fcast .fcast-text { margin: 0; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+.fcast.is-folded .fcast-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.fcast-more { min-height: 2rem; padding: 0; border: 0; background: none; color: var(--link); font: inherit; font-size: 0.9em; font-weight: var(--bold); cursor: pointer; }
+.fcast-more:hover { text-decoration: underline; }
+.fcast-more[hidden] { display: none; }
+/* A phone: when it was written gets its own line, at the left like the rest. */
+@media (max-width: 480px) { .fcast-when { flex-basis: 100%; margin-left: 0; } }

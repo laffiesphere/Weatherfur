@@ -83,3 +83,13 @@ def test_a_new_place_is_prepared_in_the_background(monkeypatch):
     for thread in list(lr_span._running.values()):
         thread.join(timeout=2)
     assert started == [["ec46", "seas5", "climate"]]
+
+
+def test_the_widget_sizes_the_hours_sky_itself():
+    """The widget does not load style.css, so the icon chart.js draws needs its
+    size in embed.css; without it the picture filled the card (2026-12-26)."""
+    from pathlib import Path
+
+    css = (Path(__file__).resolve().parent.parent / "static" / "embed.css").read_text(encoding="utf-8")
+    rule = css.split(".sky-img {", 1)[1].split("}", 1)[0]
+    assert "width: 1.2em" in rule and "height: 1.2em" in rule

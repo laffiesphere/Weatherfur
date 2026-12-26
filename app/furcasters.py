@@ -567,7 +567,7 @@ def session(request: Request) -> Response:
             "name": info.get("name", "") if role == "furcaster" else "",
             "via": info.get("via", "") if role == "furcaster" else "",
             # A con's own Discord role: only that con's warnings, no model switch.
-            "events": info.get("events") if role == "furcaster" else None,
+            "events": allowed_events(request) if role == "furcaster" else None,
             # What this login may change (app/permissions.py).
             "can": sorted(permissions.of(request)),
             "discord": discord.login_available("furcaster"),
@@ -584,12 +584,11 @@ def session(request: Request) -> Response:
     )
 
 
-def allowed_events(request: Request) -> Optional[List[str]]:
+def allowed_events(request: Request, key: str = "advisories") -> Optional[List[str]]:
     """The events this furcaster session may post for: None for every one (the
-    password, or the instance's own Discord role), else the slugs of the cons
-    whose Discord role logged it in (app/discord.py)."""
-    info = auth.session_info(request.cookies.get(auth.COOKIES["furcaster"])) or {}
-    return info.get("events")
+    password, or a role of the instance's own Discord), else the slugs of the
+    cons whose Discord role logged it in (app/discord.py)."""
+    return permissions.events_for(request, key)
 
 
 def _may(request: Request, *slugs: str) -> None:
@@ -606,6 +605,8 @@ def _event_of(warning_id: str) -> str:
 @router.get("/events")
 def list_events(request: Request, _role: str = Depends(_furcaster)) -> Response:
     allowed = allowed_events(request)
+    if allowed is not None and allowed_events(request, "forecasts") is None:
+        allowed = None  # forecasts for every con: the desk lists them all
     found = postable_events()
     if allowed is not None:
         found = [e for e in found if e["slug"] in allowed]

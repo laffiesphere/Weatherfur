@@ -414,7 +414,7 @@ def callback(request: Request, code: str = "", state: str = "", error: str = "")
 def grants(token: str, role: str) -> Dict[str, Any]:
     """What a member may do: ``events`` None (every event: the instance's
     own server and role), a list of event slugs (their cons' servers and
-    roles), or an empty list (no advisories); ``roles`` its rows of the
+    roles), or an empty list (none by a con's role); ``roles`` its rows of the
     permission table (app/permissions.py), none: no login; ``member`` whether they are in any
     server asked; ``name`` and ``id``. The admin only from the instance's
     own server. Each server is asked once."""
@@ -444,8 +444,8 @@ def grants(token: str, role: str) -> Dict[str, Any]:
                     out.update(events=None, roles=["admin"])
                 return out
             out["roles"] = held
-            if "advisories" in permissions.granted(held):
-                out["events"] = None
+            if set(permissions.PER_EVENT) <= permissions.granted(held):
+                out["events"] = None  # nothing a con's own role could add
                 return out
     if role != "furcaster":
         return out
