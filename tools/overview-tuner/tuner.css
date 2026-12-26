@@ -19,7 +19,7 @@ aside { overflow-y: auto; background: #fff; border-left: 1px solid #c3c9d2; padd
 .presets button { margin: 0 4px 4px 0; padding: 0.2rem 0.5rem; }
 details { border-top: 1px solid #d5dae1; padding: 6px 0; }
 summary { cursor: pointer; font-weight: 700; }
-summary label { float: right; font-weight: 400; }
+summary label { float: right; font-weight: 400; margin-bottom: -8px; }
 .ctl { display: grid; grid-template-columns: 8.2rem 1fr 3.6rem; gap: 8px; align-items: center; min-height: 28px; }
 .ctl input[type=range] { width: 100%; margin: 0; }
 .ctl output { text-align: right; font-variant-numeric: tabular-nums; }
@@ -34,6 +34,7 @@ summary label { float: right; font-weight: 400; }
 .result p { margin: 4px 0 0; min-height: 1.3em; }
 .row { display: flex; flex-wrap: wrap; gap: 6px; }
 .leaflet-container { font: inherit; }
+.leaflet-container .leaflet-control-attribution { font-size: 10px; }
 .fw-field-canvas { pointer-events: none; }
 .fw-tip { position: absolute; left: 0; top: 0; z-index: 1000; pointer-events: none; display: grid; background: rgba(255, 255, 255, 0.94); border-radius: 3px; padding: 4px 8px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); white-space: nowrap; }
 .fw-tip small { color: #4a5060; }
