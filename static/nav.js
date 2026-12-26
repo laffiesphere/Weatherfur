@@ -360,6 +360,10 @@
     if (tip && /^https?:\/\//.test(tip)) {
       list.push({ key: 'support', label: lang() === 'de' ? 'Unterstütze das Projekt!' : 'Support the project!', href: tip, support: true });
     }
+    // Last in the side panel: on a phone the foot of a page is a long way down.
+    if (data && data.imprint === true) {
+      list.push({ key: 'imprint', label: 'Impressum', href: '/impressum', current: path === '/impressum' });
+    }
     // The menu button at the start of the bar, left of the name, on the side
     // its panel opens from (2026-11-30, the user).
     bar.prepend(drawer(list, extras));
@@ -421,6 +425,14 @@
       else if (a.closest('p, dd, td')) a.replaceWith(document.createTextNode(a.textContent));
       else a.hidden = true;
     }
+  }
+
+  /* No operator's details entered (/api/nav, app/imprint.py): the links to
+     the Impressum go. Without an answer they stay: better a page that says
+     it is empty than an Impressum nobody finds. */
+  function hideImprint(data) {
+    if (!data) return;
+    for (const node of document.querySelectorAll('[data-imprint-wrap]')) node.hidden = data.imprint !== true;
   }
 
   /* ---------- the language (2026-11-30) ----------
@@ -544,6 +556,7 @@
         }
         fillDiscord(lastData);
         hideApi(lastData);
+        hideImprint(data);
       });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
