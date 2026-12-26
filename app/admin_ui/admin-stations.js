@@ -110,6 +110,7 @@
     const here = s.latitude !== '' ? [Number(s.latitude), Number(s.longitude)] : [51.2, 10.4];
     if (!stationMap) {
       stationMap = L.map('station-map', { worldCopyJump: true });
+      FW_MAPFENCE.world(stationMap);
       baseLayers(stationMap);
       stationPin = L.marker(here, { draggable: true, icon: pinIcon() }).addTo(stationMap);
       const place = (latlng) => {

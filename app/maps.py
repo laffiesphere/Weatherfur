@@ -1578,7 +1578,7 @@ def describe(level: str, bbox: Sequence[float], place: Optional[Tuple[float, flo
         "contours": view["contours"],
         "radar": view["radar"],
         # DWD's pollen covers Germany only: elsewhere there is no layer to offer.
-        "pollen_on": bool(view["pollen"]) and dwd_pollen.covers(bbox),
+        "pollen_on": bool(view["pollen"]) and dwd_pollen.covers_place(lat, lon),
     }
 
 
