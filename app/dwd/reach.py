@@ -35,7 +35,7 @@ DWD_RADARS = (
     (48.042, 10.219),  # Memmingen
     (47.874, 8.004),   # Feldberg
 )
-#: Measured on the composite of 2026-12-26 (tests/test_reach.py), a little
+#: Measured on the composite of 2026-12-26 (points in tests/test_reach.py), just
 #: inside the line DWD draws round it.
 DWD_RADAR_KM = 176.0
 
@@ -43,7 +43,7 @@ DWD_RADAR_KM = 176.0
 OPERA_GROUND: Box = (33.0, -25.0, 68.0, 45.0)
 
 #: Room wanted around the event, in degrees. The same as static/mapfence.js.
-ROOM_LAT, ROOM_LON = 0.75, 1.2
+ROOM_LAT, ROOM_LON = 1.0, 2.0
 #: Less than this on a side, and another radar shows the event better.
 ENOUGH_LAT, ENOUGH_LON = 0.3, 0.5
 
@@ -96,8 +96,8 @@ def largest_box(sees: Callable, lat: float, lon: float, within: Box, step: float
     down = np.arange(len(downs))[None, :] * step
     score = (
         (up + down) * (left + right)
-        * np.minimum(1, np.minimum(up, down) / ROOM_LAT)
-        * np.minimum(1, np.minimum(left, right) / ROOM_LON)
+        * np.minimum(1, np.minimum(up, down) / ROOM_LAT) ** 2
+        * np.minimum(1, np.minimum(left, right) / ROOM_LON) ** 2
     )
     score = np.where((left < 0) | (right < 0), 0, score)
     i, j = np.unravel_index(int(np.argmax(score)), score.shape)
