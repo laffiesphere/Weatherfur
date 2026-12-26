@@ -1331,7 +1331,7 @@
    * full screen where it has one for any element (not iPhone Safari), the
    * window otherwise. Esc or the button again leaves it. The wheel zooms
    * while it is full; on the page it scrolls the page.
-   * words: { enter(), leave(), fit() -> bounds to show on the way in and out }
+   * words: { enter(), leave(), home() -> the view on the way in and out }
    */
   function fullScreen(map, card, words) {
     if (!card) return null;
@@ -1357,12 +1357,7 @@
     }
     function settle() {
       map.invalidateSize();
-      const bounds = words.fit && words.fit();
-      // Filling the screen, not fitted inside it: no bare edges of the box.
-      if (bounds) {
-        const box = L.latLngBounds(bounds);
-        map.setView(box.getCenter(), map.getBoundsZoom(box, true));
-      }
+      if (words.home) words.home();
     }
     function toggle(on) {
       if (on === full) return;

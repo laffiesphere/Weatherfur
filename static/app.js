@@ -2262,6 +2262,7 @@ function initMap(data) {
     radarMeter.follow(warningLayer);
   }
   buildRadarSources();
+  radarFence = FW_MAPFENCE.keep(map, { latitude, longitude, zoom: 8 });
   showRadarSource(pickedRadarSource(data.radar));
 
   L.circleMarker([latitude, longitude], {
@@ -2323,6 +2324,7 @@ function initLightning(source) {
 
 let radarSources = [];
 let radarSourceId = null;
+let radarFence = null; // holds the map inside what the radar sees (mapfence.js)
 let operaInfo = null;
 
 function radarSourceOf(id) {
@@ -2379,6 +2381,8 @@ function showRadarSource(id) {
   if (warns && $('toggle-warnings').checked && warningLayer) warningLayer.addTo(map);
   $('radar-legend').hidden = !(source && source.kind === 'tiles');
   if (!source) return;
+  const view = source.view || source.bounds;
+  if (view) radarFence.set([[view[0], view[1]], [view[2], view[3]]]);
   if (source.kind === 'wms') {
     radarLayer = L.tileLayer
       .wms(source.url, {
@@ -2490,6 +2494,7 @@ let mapLines = true; // the contour lines on the colour maps
 let modelParam = 'clouds';
 let modelStep = 0;
 let modelMap = null;
+let modelFence = null; // holds the map inside the field's box (mapfence.js)
 let modelOverlay = null;
 let modelMeter = null;
 let modelPlaying = false;
@@ -2962,25 +2967,15 @@ function ensureModelMap() {
     FW_FIELD.fullScreen(modelMap, container.closest('.map-card'), {
       enter: () => T('maps.fullscreen'),
       leave: () => T('maps.exitFullscreen'),
-      fit: () => {
-        const b = modelViewBox() || modelInfo.bbox;
-        return [[b.min_lat, b.min_lon], [b.max_lat, b.max_lon]];
-      },
+      home: () => modelFence.home(),
     });
   }
-  coverBounds(modelMap, [
+  const middle = { latitude: (b.min_lat + b.max_lat) / 2, longitude: (b.min_lon + b.max_lon) / 2 };
+  modelFence = FW_MAPFENCE.keep(modelMap, con || middle);
+  modelFence.box([
     [b.min_lat, b.min_lon],
     [b.max_lat, b.max_lon],
-  ]);
-}
-
-/* Open on the box the field is cut to, zoomed so that it FILLS the map
-   rather than fits inside it (2026-11-28). Zoom comes in whole steps, so a
-   fitted box left bare strips on two sides, where the field stopped and the
-   edge of the box showed; covering crops a little of the box instead. */
-function coverBounds(target, bounds) {
-  const box = L.latLngBounds(bounds);
-  target.setView(box.getCenter(), target.getBoundsZoom(box, true));
+  ], true);
 }
 
 /** /api/maps, once: early for the tabs, and again for the card if the
@@ -3534,10 +3529,16 @@ function updateModel() {
       modelMap.removeLayer(modelOverlay);
       modelOverlay = null;
     }
-    if (bounds && String(bounds) !== String(modelBounds) && modelBounds) coverBounds(modelMap, bounds);
+    // A regional model ends inside the box (ICON-D2 west of Paris).
+    const partly = dig(mapModelInfo(), 'covers') === 'part';
+    if (bounds) modelFence.box(bounds, partly);
     modelBounds = bounds;
     if (modelMeter) modelMeter.expect();
-    modelField.show(modelFieldUrl(step)).then(onModelFrame, onModelFrameFailed);
+    const wanted = modelFieldUrl(step);
+    modelField.show(wanted).then((field) => {
+      if (partly && drawsField() && wanted === modelFieldUrl(modelStep)) modelFence.field(field);
+      onModelFrame();
+    }, onModelFrameFailed);
     // Then the other hours behind it, nearest first (loadModelSteps).
     loadModelSteps(step);
   } else if (modelField) {
@@ -3554,12 +3555,12 @@ function updateModel() {
     // stretch one model's field across the other's ground.
     if (bounds && String(bounds) !== String(modelBounds)) {
       modelOverlay.setBounds(bounds);
-      // A weather chart covers far more than the event's box: show all of it.
-      if (modelMap) modelMap.fitBounds(bounds, { padding: [0, 0] });
+      modelFence.box(bounds);
     }
     modelOverlay.setUrl(url);
   } else if (modelMap && bounds) {
     if (modelMeter) modelMeter.expect();
+    modelFence.box(bounds);
     modelOverlay = L.imageOverlay(url, bounds, {
       opacity: 0.75,
       interactive: false,

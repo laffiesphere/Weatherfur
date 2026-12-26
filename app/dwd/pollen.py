@@ -199,6 +199,11 @@ def covers(bbox: Sequence[float]) -> bool:
             and max(bbox[1], DOMAIN[1]) <= min(bbox[3], DOMAIN[3]))
 
 
+def covers_place(lat: float, lon: float) -> bool:
+    """Whether the grid holds the event itself, not only a corner of its map."""
+    return DOMAIN[0] <= lat <= DOMAIN[2] and DOMAIN[1] <= lon <= DOMAIN[3]
+
+
 def map_bounds(
     bbox: Tuple[float, float, float, float]
 ) -> Tuple[float, float, float, float]:
