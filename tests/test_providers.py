@@ -65,8 +65,8 @@ def test_icon_d2_covers_poznan_but_not_warsaw():
 
 def test_the_domain_edge_is_not_covered():
     d2 = catalogue.get("icon_d2")
-    # Inside the domain (east edge 20.34 °E) but within its 0.5° boundary zone.
-    ok, reason = d2.covers(52.0, 20.1)
+    # Inside the domain (rotated 5.5° E, here 18.8 °E) but within its 0.5° boundary zone.
+    ok, reason = d2.covers(52.0, 18.6)
     assert not ok and "edge" in reason
 
 
@@ -465,32 +465,26 @@ def test_hours_beyond_a_models_hourly_output_are_marked_interpolated():
     assert len(openmeteo.interpolated(catalogue.get("ecmwf_ens"), times, run)) == len(times) - 1
 
 
-def test_a_later_model_with_real_output_beats_an_interpolated_hour(models, monkeypatch):
+def test_the_chains_order_decides_even_for_an_interpolated_hour(models, monkeypatch):
+    """ICON-EU is 3-hourly after 78 h, ECMWF after 90 h, GFS hourly to 120 h:
+    until 2026-12-26 that gave ICON-EU, ECMWF, GFS and ECMWF again."""
     now = _now()
-    eu = _points("icon_eu", 120, start=now - 6 * HOUR)
-    models["forecast"]["icon_eu"] = eu
-    models["forecast"]["ecmwf_ifs"] = _points("ecmwf_ifs", 200, start=now - 6 * HOUR)
+    reach = {"icon_eu": (120, 72), "ecmwf_ifs": (360, 84), "gfs": (384, 114)}
+    for model_id, (hours, _) in reach.items():
+        models["forecast"][model_id] = _points(model_id, hours, start=now - 6 * HOUR)
     original = openmeteo.fetch
 
     def fetch(model, lat, lon, hours):
         result = original(model, lat, lon, hours)
-        # ICON-EU's hours after +78 h of a run 6 h old are Open-Meteo's.
-        cut = now - 6 * HOUR + 78 * HOUR
-        if model.id == "icon_eu":
-            result["interpolated"] = frozenset(p.time for p in eu if p.time > cut)
-        if model.id == "ecmwf_ifs":
-            result["interpolated"] = frozenset(p.time for p in result["points"] if p.time > now + 150 * HOUR)
+        cut = now + reach[model.id][1] * HOUR
+        result["interpolated"] = frozenset(p.time for p in result["points"] if p.time > cut)
         return result
 
     monkeypatch.setattr(openmeteo, "fetch", fetch)
-    chosen = sources.parse({"forecast": ["icon_eu", "ecmwf_ifs"]})
-    out = chain.forecast(_place(WARSAW, chosen), 190)
-    by_hour = {p.time: p.source for p in out["points"]}
-    assert by_hour[now + 72 * HOUR] == "icon_eu"
-    assert by_hour[now + 73 * HOUR] == "ecmwf_ifs"   # ICON-EU interpolated there, ECMWF real
+    out = chain.forecast(_place(WARSAW, sources.parse({"forecast": ["icon_eu", "ecmwf_ifs", "gfs"]})), 190)
     segments = out["sources"]["segments"]
     assert [(s["model"], s["interpolated"]) for s in segments] == [
-        ("icon_eu", False), ("ecmwf_ifs", False), ("ecmwf_ifs", True),
+        ("icon_eu", False), ("icon_eu", True), ("ecmwf_ifs", True),
     ]
 
 
@@ -707,3 +701,14 @@ def test_a_refusal_is_not_papered_over_with_the_run_before(two_runs):
     two_runs.update(init=two_runs["now"] - timedelta(hours=3), status=400, reason="no such model")
     with pytest.raises(openmeteo.ProviderError):
         openmeteo.fetch(model, 53.561, 9.986, 24)
+
+
+@pytest.mark.parametrize("model_id, inside, outside", [
+    # Asked of Open-Meteo on 2026-12-26; the outside ones are in the old boxes.
+    ("icon_d2", [(53.56, 9.99), (46.05, 14.5), (48.86, 2.35), (52.4, 16.9)], [(50.29, 19.0), (57.5, -3.4), (44.0, -2.5)]),
+    ("arome_france", [(48.86, 2.35), (40.4, -3.7), (52.47, 13.27)], [(38.72, -9.14), (48.19, 14.9), (46.05, 14.5)]),
+])
+def test_the_real_domains_of_icon_d2_and_arome(model_id, inside, outside):
+    model = catalogue.get(model_id)
+    assert all(model.covers(*p)[0] for p in inside)
+    assert not any(model.covers(*p)[0] for p in outside)

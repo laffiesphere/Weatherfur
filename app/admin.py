@@ -41,7 +41,7 @@ from app import auth, config, content, discord, events, furcasters, hublink, ima
 from app.config import settings
 from app.dwd import stations
 from app.worker import worker as native_worker
-from app.providers import catalogue, chain, openmeteo
+from app.providers import catalogue, chain, openmeteo, recommend
 from app.providers import sources as provider_sources
 from app.providers.catalogue import CatalogueError as ModelError
 
@@ -554,8 +554,27 @@ def _instance_payload() -> Dict[str, Any]:
         discord_url=settings.site.discord_url,
         native_enabled=_native_enabled(),
         switches=switches.describe(),
+        recommended=_recommended((current or {}).get("venue")),
     )
     return out
+
+
+def _recommended(venue: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """The recommended chains (app/providers/recommend.py): one for the site,
+    from the venue's own event first and then the biggest, and one per event,
+    with the models that reach it."""
+    slug = (venue or {}).get("event")
+    listed = sorted(events.local_catalogue(), key=lambda e: (e.slug != slug, e.sample, -(e.attendance or 0)))
+    spots = [(e.latitude, e.longitude, e.country) for e in listed if not e.sample] or [
+        (e.latitude, e.longitude, e.country) for e in listed]
+    return {
+        "default": recommend.for_places(spots),
+        "events": {
+            e.slug: {"sources": recommend.for_place(e.latitude, e.longitude, e.country),
+                     "reaches": recommend.reaching(e.latitude, e.longitude)}
+            for e in listed
+        },
+    }
 
 
 def _native_enabled() -> bool:

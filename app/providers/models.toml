@@ -96,6 +96,12 @@ grid_km = 2.2
 # Measured from the GRIB header (regular-lat-lon product). Warsaw, Lublin and
 # Białystok lie east of 20.34 °E and are outside.
 bbox = [43.18, -3.94, 58.08, 20.34]
+# ICON-D2's own rectangle on its rotated grid (north pole 40 N, 170 W; rotated
+# 7.5 W to 5.5 E, 6.3 S to 8.0 N), measured 2026-12-26 by asking Open-Meteo
+# either side of each edge. Since DWD's native grid is served (2026-11-30)
+# there is nothing outside it: the box alone also held Katowice and
+# Madrid's north, where every answer was "No data is available for this location".
+rotated = [40.0, -170.0, 43.186, -0.249, 57.624, 20.210]
 edge_deg = 0.5
 horizon_h = 48
 update_h = 3
@@ -215,6 +221,7 @@ kind = "ensemble"
 origin = "DWD"
 grid_km = 2.2
 bbox = [43.18, -3.94, 58.08, 20.34]
+rotated = [40.0, -170.0, 43.186, -0.249, 57.624, 20.210]
 edge_deg = 0.5
 horizon_h = 48
 update_h = 3
@@ -391,6 +398,10 @@ origin = "Météo-France"
 grid_km = 2.5
 # EURW1S40: 37.5-55.4 N, 12 W-16 E. Reaches the Rhineland, Hamburg and Berlin.
 bbox = [37.5, -12.0, 55.4, 16.0]
+# AROME's own rectangle (Lambert conformal, 46.5 N 2 E; 902 km to either side,
+# 945 km south, 987 km north), measured 2026-12-26 the same way as ICON-D2's:
+# Lisbon and Berlin's east are in the box, but not in the model.
+lcc = [46.5, 46.5, 2.0, 37.52, -8.139, 54.627, 15.94]
 edge_deg = 0.5
 horizon_h = 51
 update_h = 3
@@ -409,6 +420,7 @@ kind = "nwp"
 origin = "Météo-France"
 grid_km = 1.3
 bbox = [37.5, -12.0, 55.4, 16.0]
+# Unlike AROME 2.5 km it does fill this box: Lisbon and Ljubljana answer (2026-12-26).
 edge_deg = 0.5
 horizon_h = 51
 update_h = 3

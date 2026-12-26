@@ -179,10 +179,12 @@ It serves raw NWP, not MOS. From their documentation and our own checks:
   `temporal_resolution=native` only changes that where Open-Meteo stores the
   native steps (the ECMWF ensemble), not for ICON-EU. So the chain works out
   the interpolated hours itself, from the catalogue's `steps` and the run's
-  start. **An interpolated hour is used only where no model in the chain has
-  real output for it**, and the page says from when that happens. For
-  ICON-EU in a Warsaw chain, for example, ICON-EU is used to +78 h, ECMWF IFS
-  for its real hours after that, and interpolated hours only beyond both.
+  start. **The chain's order decides, interpolated or not** (2026-12-26): the
+  first model that has the hour is used, and the page says from when its hours
+  are interpolated. ICON-EU therefore leads to +120 h, 3-hourly after +78 h.
+  Before, a later model with a real hour went first, so ICON-D2, ICON-EU,
+  ECMWF, GFS gave days 4 to 6 as ECMWF, then GFS, then ECMWF again. To hand
+  over where the hourly output stops, give the model an "until".
 - **Weather codes.** Thunderstorm codes are explicit for ICON and derived from
   instability for ECMWF (`thunder` in the catalogue).
 - **Their own `precipitation_probability`** comes from 0.25° ensembles. We do
@@ -572,10 +574,13 @@ models are saved:
 2. **Models.** Each model shows how much of the area it covers (with its
    real domain outline on the map), its grid, horizon and cadence, what it
    lacks, and two costs a day: through Open-Meteo, and natively.
-3. **Chain.** As for an event; "Suggest a start" picks the finest regional
-   model the area lies deepest inside, a longer regional one, ECMWF IFS, and
-   ensembles of at least 10 members. It is a suggestion: verification at the
-   venues decides (decision 3).
+3. **Chain.** `app/providers/recommend.py` proposes one for the site and one
+   per event (2026-12-26): the finest model made for the place, ICON-EU to day
+   five in Europe, ECMWF IFS to day fifteen, and MOSMIX as a backup that does
+   not come through Open-Meteo. The page shows which model each event gets on
+   which day, leaving out models that do not reach it, and marks an event the
+   proposal differs for. It is a proposal: verification at the venues decides
+   (decision 3).
 4. Saved to `admin.sqlite` (`meta`, key `instance.models`, with a history of
    40 changes). Precedence: an event's own chain, then the instance's, then
    `sources` in config.json, then MOSMIX alone. Once set up, an event's
