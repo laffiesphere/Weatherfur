@@ -37,7 +37,8 @@ def test_dwd_box_holds_the_event_and_nothing_unseen(place):
 
 
 def test_beside_dwds_edge_opera_comes_first():
-    assert [s["id"] for s in radar.sources_for(55.6073, 12.9944)] == ["opera", "dwd"]  # Malmö
+    assert [s["id"] for s in radar.sources_for(54.9, 8.3)] == ["opera", "dwd"]  # Sylt
+    assert [s["id"] for s in radar.sources_for(55.6073, 12.9944)] == ["opera"]  # Malmö, on the very edge
     assert [s["id"] for s in radar.sources_for(48.2082, 16.3738)] == ["opera"]  # Vienna: DWD is all grey there
 
 
