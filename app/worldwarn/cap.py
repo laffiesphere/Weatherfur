@@ -131,6 +131,7 @@ def parse(body: bytes) -> Dict[str, Any]:
             "language": (_text(info, "cap:language") or "en-US").lower(),
             "category": _text(info, "cap:category").lower(),
             "event": _text(info, "cap:event")[:200],
+            "response": [(e.text or "").strip().lower() for e in info.findall("cap:responseType", NS)[:10]],
             "urgency": _text(info, "cap:urgency").lower(),
             "severity": _text(info, "cap:severity").lower(),
             "certainty": _text(info, "cap:certainty").lower(),
@@ -213,12 +214,40 @@ def area_holds(area: Dict[str, Any], lat: float, lon: float, codes: Iterable[str
     if any(_km(lat, lon, c[0], c[1]) <= c[2] for c in area["circles"]):
         return True
     wanted = {str(c).strip().upper() for c in codes if str(c).strip()}
-    return bool(wanted) and any(value.upper() in wanted for _name, value in area["geocodes"])
+    # A code may be wanted with its type ("NUTS3:FR101"), where two lists use
+    # the same letters for different places (app/worldwarn/meteoalarm.py).
+    return bool(wanted) and any(
+        value.upper() in wanted or f"{name}:{value}".upper() in wanted for name, value in area["geocodes"])
 
 
 def placeable(info: Dict[str, Any]) -> bool:
     """Whether the info has any shape to test a point against."""
     return any(a["polygons"] or a["circles"] for a in info["areas"])
+
+
+def usable_area(info: Dict[str, Any], area: Dict[str, Any]) -> Dict[str, Any]:
+    """The area without the half its issuer says not to use, where it gives
+    both a shape and codes (MeteoAlarm CAP Profile v2.0, 2.2.22)."""
+    choice = info["parameters"].get("use_polygon_over_geocode", "").strip().lower()
+    if choice == "true" and area["polygons"]:
+        return {**area, "geocodes": []}
+    if choice == "false" and area["geocodes"]:
+        return {**area, "polygons": [], "circles": []}
+    return area
+
+
+def ended(info: Dict[str, Any]) -> bool:
+    """Whether the block says its danger is over: an "all clear"."""
+    return "allclear" in info["response"] or info["urgency"] == "past"
+
+
+def infos_for(alert: Dict[str, Any], lang: str) -> List[Dict[str, Any]]:
+    """Every info block in the language of ``best_info``: one alert may warn
+    of several levels, times or areas, each in a block of its own."""
+    if not alert["infos"]:
+        return []
+    language = best_info(alert, lang)["language"]
+    return [info for info in alert["infos"] if info["language"] == language]
 
 
 def best_info(alert: Dict[str, Any], lang: str) -> Dict[str, Any]:

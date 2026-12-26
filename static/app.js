@@ -149,6 +149,22 @@ function renderWarnings(warnings, data) {
   const detail = document.createElement('div');
   detail.className = 'detail';
   for (const warning of warnings) detail.append(warningCard(warning));
+  // Who passed them on to us, with the words that asks for (MeteoAlarm).
+  const via = issuer && issuer.via;
+  if (via && /^https:\/\//.test(via.url || '')) {
+    const credit = document.createElement('p');
+    credit.className = 'warnings-via';
+    const link = document.createElement('a');
+    link.href = via.url;
+    link.rel = 'noopener';
+    link.target = '_blank';
+    link.textContent = via.name;
+    const note = document.createElement('span');
+    note.lang = 'en';
+    note.textContent = ` ${via.note || ''}`;
+    credit.append(link, note);
+    detail.append(credit);
+  }
   details.append(detail);
 
   host.append(details);

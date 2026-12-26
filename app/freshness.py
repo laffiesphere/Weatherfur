@@ -36,7 +36,7 @@ from app import config
 from app.dwd.client import get_session
 from app.providers import catalogue
 from app.worldwarn import feeds as warn_feeds
-from app.worldwarn import policy
+from app.worldwarn import meteoalarm, policy
 
 logger = logging.getLogger(__name__)
 
@@ -136,6 +136,10 @@ def check_warnings(get_bytes: Callable[[str, int], bytes] = warn_feeds._get,  # 
         if country.kind == "jma":
             out.append(_check_jma(get_bytes, now))
             continue
+        if country.kind == "meteoalarm":
+            out.append(_check_meteoalarm(country, get_bytes))
+            time.sleep(PAUSE_S)
+            continue
         if country.kind == "nws":
             row = {"country": code, "feed": "https://api.weather.gov/alerts/active?area=KS", "problems": []}
             try:
@@ -181,6 +185,31 @@ def check_warnings(get_bytes: Callable[[str, int], bytes] = warn_feeds._get,  # 
             out.append(row)
             time.sleep(PAUSE_S)
     return out
+
+
+def _check_meteoalarm(country: policy.Country, get_bytes: Callable[[str, int], bytes]) -> Dict[str, Any]:
+    """One European country: readable, by which of the two ways, and whether
+    its warnings name regions this site knows."""
+    row: Dict[str, Any] = {"country": country.code, "problems": []}
+    try:
+        atom_only = bool(country.extra.get("atom"))
+        result = meteoalarm.alerts(country.feeds[0], get_bytes, atom_only=atom_only)
+        row["feed"], row["items"] = result["url"], result["items"]
+        if not atom_only and "atom" in result["url"]:
+            row["problems"].append("MeteoAlarm's JSON is unreadable, the Atom feed still serves: moved or changed?")
+        if not result["items"]:
+            row["note"] = "empty: the page points to the service instead of saying \"no warnings\""
+        known = meteoalarm.known_codes(country.code)
+        unknown = {
+            f"{name}:{value}" for alert in result["alerts"] for info in alert["infos"] for area in info["areas"]
+            if known and not area["polygons"] for name, value in area["geocodes"][:1]
+            if not {f"{n}:{v}".upper() for n, v in area["geocodes"]} & known
+        }
+        if unknown:
+            row["problems"].append(f"regions not in MeteoAlarm's list: {', '.join(sorted(unknown))[:200]}")
+    except Exception as exc:  # noqa: BLE001
+        row["problems"].append(f"unreadable: {str(exc)[:120]}")
+    return row
 
 
 def _check_jma(get_bytes: Callable[[str, int], bytes], now: datetime) -> Dict[str, Any]:

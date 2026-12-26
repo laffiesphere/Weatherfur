@@ -155,7 +155,7 @@ What they forbid is issuing warnings of one's own.
   change or cut its content** (不得更改和删减), never pass on an outdated one.
   A bare count would cut the content, so China gets the warnings themselves,
   never only a number. Outdated is covered too: a feed that has failed for
-  more than 30 minutes passes nothing on any more (`STALE_MAX_S`), and the
+  more than 30 minutes (5 for MeteoAlarm) passes nothing on any more (`stale_max_s`), and the
   page shows the link instead.
 
 Where nothing can be read (no area codes, a feed down), every country gets

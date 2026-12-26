@@ -426,3 +426,24 @@ def test_codes_found_before_serve_an_event_without_its_own(monkeypatch):
     own = Place("Melbourne", -37.81, 144.96, "Australia/Melbourne", "", country="AU", warn_codes=("VIC_PW007",))
     assert worldwarn._codes(own, "AU") == ("VIC_PW007",)
     areas.reset()
+
+
+def test_a_list_whose_files_are_gone_is_not_no_warnings(monkeypatch):
+    def look(unreadable):
+        monkeypatch.setattr(feeds, "alerts_for", lambda c, wait=0: {
+            "alerts": [], "feeds": [{"ok": True, "recent": 10, "unreadable": unreadable, "left": 0}]})
+        return worldwarn.for_place(_place("ZA"), "en", now=NOW)
+
+    assert look(10) == ([], None) and look(1) == ([], "Melbourne")
+
+
+def test_a_warning_file_is_fetched_once_even_across_a_restart(monkeypatch, tmp_path):
+    asked = []
+    monkeypatch.setattr(feeds, "_kept_directory", lambda: tmp_path / "warning_files")
+    monkeypatch.setattr(feeds, "_get", lambda url, m: asked.append(url) or (b"<html/>" if "broken" in url else _cap()))
+    for _ in range(2):
+        assert feeds._read_file("https://example.org/a.xml", feeds._get)["identifier"] == "A1"
+        assert feeds._read_file("https://example.org/broken.xml", feeds._get) is None
+    assert asked.count("https://example.org/a.xml") == 1 and asked.count("https://example.org/broken.xml") == 2
+    feeds._drop_old_files()
+    assert len(list((tmp_path / "warning_files").iterdir())) == 1
