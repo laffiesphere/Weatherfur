@@ -484,7 +484,7 @@
         <div class="chain-bar" id="inst-chain-bar" aria-label="Which model covers which hours"></div>
         <!-- One press for the usual case (2026-12-26, app/providers/recommend.py);
              the lists are for choosing by hand. -->
-        <div class="rec-box" id="rec-box">
+        <div class="rec-box" id="rec-box" hidden>
           <div class="rec-text"><b id="rec-title"></b><span id="rec-why"></span></div>
           <button type="button" class="press is-primary" id="inst-suggest">Use the recommendation</button>
         </div>
@@ -675,7 +675,7 @@
           </div>
           <div class="save-bar-act">
             <label class="inst-note-label">Note <input type="text" id="inst-note" maxlength="200" placeholder="What changed, for the history"></label>
-            <button type="button" class="press is-primary" id="inst-save">Save</button>
+            <button type="button" class="press is-primary" id="inst-save" disabled>Save</button>
           </div>
           <p class="message" id="inst-message" hidden></p>
         </div>

@@ -427,11 +427,11 @@ details.dk-post-sec[open] > summary::after { transform: rotate(-135deg) translat
 .dk-write > .dk-message { margin-bottom: var(--space-4); }
 
 /* The templates, a section per kind group, Recent last. */
-/* The sections side by side, each as wide as its templates (--n, desk-write.js):
-   one under the other left half the desk empty (2026-12-26). */
-.dk-tpls { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-5); margin-bottom: var(--space-5); }
-.dk-tpl-sec { flex: 0 1 calc(var(--n, 1) * 15.5rem); min-width: min(100%, 14.5rem); }
-.dk-tpl-sec.is-recent { flex-basis: 100%; margin-top: var(--space-2); }
+/* One grid for all: a section spans a column for each of its templates (--n,
+   desk-write.js). One under the other left half the desk empty (2026-12-26). */
+.dk-tpls { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14.5rem), 1fr)); gap: var(--space-4) var(--space-2); margin-bottom: var(--space-5); }
+.dk-tpl-sec { grid-column: span var(--n, 1); min-width: 0; }
+.dk-tpl-sec.is-recent { grid-column: 1 / -1; margin-top: var(--space-2); }
 .dk-tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14.5rem), 1fr)); gap: var(--space-2); }
 .dk-tpl {
   display: grid;
@@ -661,5 +661,5 @@ details.dk-post-sec[open] > summary::after { transform: rotate(-135deg) translat
 
 /* A phone: one column, every template as wide as the hand reaches. */
 @media (max-width: 599px) {
-  .dk-tpl-sec { flex-basis: 100%; }
+  .dk-tpl-sec { grid-column: 1 / -1; }
 }

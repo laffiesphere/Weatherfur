@@ -380,9 +380,18 @@
     const raw = inst.events.find((item) => item.slug === slug);
     return (raw && evSources(raw)) || evDefault();
   }
-  /** Events whose recommendation shows something else than they do now. */
+  /** Events that need models of their own to show what is recommended there.
+      One that follows the site and is right as soon as the site takes its
+      recommendation is not counted: one button above does that. */
   function evBetter() {
-    return inst.events.filter((raw) => recFor(raw.slug) && shownAt(raw.slug, recFor(raw.slug)) !== shownAt(raw.slug, evShown(raw.slug)));
+    const site = recommended().default;
+    return inst.events.filter((raw) => {
+      const rec = recFor(raw.slug);
+      if (!rec) return false;
+      const want = shownAt(raw.slug, rec);
+      if (want === shownAt(raw.slug, evShown(raw.slug))) return false;
+      return Boolean(evSources(raw)) || !site || want !== shownAt(raw.slug, site);
+    });
   }
 
   /** The models of a chain a person took over count as allowed. */
@@ -1431,7 +1440,7 @@
       row.append(bar);
       const state = el('span', 'ecr-tags');
       if (has(evc.pending, raw.slug)) state.append(el('span', 'ecr-dirty', 'not saved'));
-      if (better.indexOf(raw) !== -1) state.append(tag('Better one', 'is-sample'));
+      if (better.indexOf(raw) !== -1) state.append(tag('Can improve', 'is-sample'));
       state.append(tag(src ? 'Its own' : 'Like the site', src ? 'is-open' : 'is-quiet'));
       row.append(state);
       row.addEventListener('click', () => {

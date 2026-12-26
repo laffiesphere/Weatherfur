@@ -199,7 +199,8 @@
       cost.append(el('span', '', `${mb(day)}/day at most`));
       cost.title = `If every map switched on is looked at for all ${data.hours_ahead + 1} hours of every run (${row.cost.runs_per_day} runs a day). All ${data.kinds.length} maps would be ${mb(row.cost_all.per_day_mb)}/day.`;
       tile.append(cost);
-      if (on && mp.models.length > 1) {
+      // Pollen models have no weather map to open with.
+      if (on && row.allowed && mp.models.length > 1 && (row.kinds || []).includes('temperature')) {
         const first = el('label', 'mt-first');
         first.title = 'An event right at the edge of this model opens with the next finest one that shows the ground around it.';
         const radio = el('input');
@@ -227,9 +228,10 @@
       if (kind.note) head.append(info(kind.note));
       tile.append(head);
       const have = chosen.filter((row) => (row.kinds || []).includes(kind.key)).map((row) => row.name);
+      const weather = chosen.filter((row) => (row.kinds || []).includes('temperature')).length;
       if (!chosen.length) tile.append(el('span', 'kt-none', 'Choose a model above'));
       else if (!have.length) tile.append(el('span', 'kt-none', 'None of the chosen models has it'));
-      else tile.append(el('span', 'kt-who', `From ${have.join(', ')}`));
+      else tile.append(el('span', 'kt-who', have.length > 1 && have.length === weather ? 'From every weather model above' : `From ${have.join(', ')}`));
       const seg = el('div', 'seg');
       seg.setAttribute('role', 'group');
       for (const each of ['off', 'desk', 'public']) {
