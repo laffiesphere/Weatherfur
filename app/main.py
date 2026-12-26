@@ -30,7 +30,7 @@ from fastapi.exception_handlers import http_exception_handler
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app import admin, api_v1, auth, config, content, duties, events, federation, feedback, howdemo, look, maps, fsi, forecasts, furcards, furcasters, measurements, observing, point, presence, profiles, ratelimit, schemas, service, switches
+from app import admin, api_v1, auth, config, contacts, content, events, federation, feedback, howdemo, look, maps, fsi, forecasts, furcards, furcasters, measurements, observing, point, presence, profiles, ratelimit, schemas, service, switches
 from app.worker import worker
 from app.longrange import state as longrange_state
 from app import allergy, climate, worldwarn
@@ -182,7 +182,7 @@ if settings.admin.enabled:
     app.include_router(furcasters.router)
     app.include_router(furcards.router)
     app.include_router(forecasts.router)
-    app.include_router(duties.router)
+    app.include_router(contacts.router)
     # Log in with Discord (app/discord.py): the same two roles.
     app.include_router(discord.router)
     app.include_router(discord.admin_router)
@@ -262,7 +262,7 @@ def get_summary(
         # with the rest.
         payload = {**payload, "furcaster_warnings": furcasters.public(found.slug),
                    "furcaster_forecasts": forecasts.public(found.slug),
-                   "furcaster_duties": duties.public(found.slug)}
+                   "furcaster_contacts": contacts.public(found.slug)}
         # A page with nothing to forecast yet is an answer, not an outage.
         if payload["event"]["status"] in ("locked", "past", "unavailable"):
             return JSONResponse(payload, headers={"Cache-Control": "public, max-age=300"})

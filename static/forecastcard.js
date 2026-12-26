@@ -43,13 +43,13 @@ const FW_FORECAST = (() => {
 
   /** Who says so, first and large: it is their forecast. */
   function who(item, opts) {
-    const line = FW_ASK.people(item.authors || [], opts.plain ? null : { duties: opts.duties });
+    const line = FW_ASK.people(item.authors || [], opts.plain ? null : { contacts: opts.contacts });
     line.classList.add('fcast-who');
     line.prepend(el('span', 'fcast-by', word(opts, 'by')));
     return line;
   }
 
-  /** opts: lang, plain (no button), duties (for the cards), open (the whole text, no fold), isOpen
+  /** opts: lang, plain (no button), contacts (for the cards), open (the whole text, no fold), isOpen
       (unfolded already) and onToggle(open), to keep it so over a redraw. */
   function card(item, opts) {
     const o = opts || {};

@@ -1,19 +1,18 @@
 /* The furcasters behind something, and how to ask them (2026-12-26).
 
-     people  their faces, overlapping, and their names; with options it is a
-             button that opens the cards
-     open    the cards themselves (furcards.js) under "Ask us about it", with
-             each one's links and when they are at this event
-     duty    the line on the event page: who is there now, or comes next
-             (app/duties.py)
+     people    their faces, overlapping, and their names; with options it is a
+               button that opens the cards
+     open      the cards themselves (furcards.js) under "Ask us about it", each
+               with the contact they prefer, else all their links
+     contacts  the line on the event page: whom to ask (app/contacts.py)
 
    Needs i18n.js only for the cards; the desk uses people alone. ES2018. */
 const FW_ASK = (() => {
   'use strict';
 
   const WORDS = {
-    en: { ask: 'Ask us about it', close: 'Close', now: 'Here now', next: 'Here from {t}', until: 'until {t}', and: 'and', there: 'At this event' },
-    de: { ask: 'Frag uns dazu', close: 'Schließen', now: 'Gerade hier', next: 'Hier ab {t}', until: 'bis {t}', and: 'und', there: 'Bei diesem Event' },
+    en: { ask: 'Ask us about it', close: 'Close', and: 'and', line: 'Weather questions? Ask', onsite: 'On site at this event', remote: 'Not on site, but happy to help', via: 'Ask via {t}', copy: 'Copy', copied: 'Copied' },
+    de: { ask: 'Frag uns dazu', close: 'Schließen', and: 'und', line: 'Fragen zum Wetter? Frag', onsite: 'Bei diesem Event vor Ort', remote: 'Nicht vor Ort, hilft aber gern', via: 'Über {t} fragen', copy: 'Kopieren', copied: 'Kopiert' },
   };
   const i18n = () => (typeof EFW_I18N === 'undefined' ? null : EFW_I18N);
   const word = (key, t) => (WORDS[i18n() ? i18n().getLang() : 'en'] || WORDS.en)[key].replace('{t}', t || '');
@@ -56,26 +55,40 @@ const FW_ASK = (() => {
     return line;
   }
 
-  /* ---------- times, on the event's clock (i18n.js knows its zone) ---------- */
-
-  const dayOf = (at) => i18n().dateOnly(at, { year: 'numeric' });
-  /** With the day, unless it is the same as `near`'s; with the date when a
-      weekday alone could be another week's. */
-  const long = (at) => i18n().dateTime(at, new Date(at) - Date.now() < 5 * 86400000
-    ? { weekday: 'short' } : { weekday: 'short', day: 'numeric', month: 'short' });
-  const clock = (at, near) => (dayOf(at) === dayOf(near) ? i18n().time(at) : long(at));
-
-  /** "Sat 10:00 until 18:00, Info desk". */
-  function span(d) {
-    return `${long(d.start)} ${word('until', clock(d.end, d.start))}${d.place ? `, ${d.place}` : ''}`;
-  }
-
   /* ---------- the cards ---------- */
 
   let known = null; // the furcasters with a card, fetched once when first asked for
   let dialog = null;
 
-  function one(person, who, duties) {
+  function link(label, href, className) {
+    const a = el('a', className, label);
+    a.href = href;
+    if (/^https/.test(href)) a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    return a;
+  }
+
+  /** How they like to be asked: a link or an address is a button, a name to
+      look for (Discord) can be copied. */
+  function preferred(contact) {
+    const row = el('p', 'ask-links');
+    const to = contact.to;
+    if (/^https?:\/\/\S+$/.test(to)) row.append(link(word('via', contact.how), to, 'press is-primary'));
+    else if (/^[^\s@/:?&]+@[^\s@/:?&]+\.[^\s@/:?&]+$/.test(to)) row.append(link(word('via', contact.how), `mailto:${to}`, 'press is-primary'));
+    else {
+      row.append(el('span', 'ask-to', `${contact.how}: `));
+      row.lastChild.append(el('b', null, to));
+      if (navigator.clipboard) {
+        const copy = el('button', 'press is-small', word('copy'));
+        copy.type = 'button';
+        copy.addEventListener('click', () => navigator.clipboard.writeText(to).then(() => { copy.textContent = word('copied'); }, () => {}));
+        row.append(copy);
+      }
+    }
+    return row;
+  }
+
+  function one(person, who, contacts) {
     const box = el('section', 'ask-one');
     if (who) {
       const place = el('div', 'ask-card');
@@ -86,23 +99,14 @@ const FW_ASK = (() => {
       plain.append(face(person), el('b', null, person.name));
       box.append(plain);
     }
-    const mine = (duties || []).filter((d) => d.who.some((p) => p.name === person.name));
-    if (mine.length) {
-      const list = el('ul', 'ask-times');
-      for (const d of mine) list.append(el('li', d.active ? 'is-now' : '', d.active
-        ? `${word('now')}, ${word('until', clock(d.end, new Date()))}${d.place ? `, ${d.place}` : ''}` : span(d)));
-      box.append(el('h3', null, word('there')), list);
-    }
-    const links = ((who && who.links) || []).filter((link) => /^https?:\/\//.test(link.url || ''));
-    if (links.length) {
+    const here = (contacts || []).find((c) => c.name === person.name);
+    if (here) box.append(el('p', `ask-here${here.onsite ? ' is-onsite' : ''}`, word(here.onsite ? 'onsite' : 'remote')));
+    const contact = (who && who.contact) || {};
+    const links = ((who && who.links) || []).filter((l) => /^https?:\/\//.test(l.url || ''));
+    if (contact.to) box.append(preferred(contact));
+    else if (links.length) {
       const row = el('p', 'ask-links');
-      for (const link of links) {
-        const a = el('a', 'press is-small', link.label);
-        a.href = link.url;
-        a.target = '_blank';
-        a.rel = 'noopener noreferrer';
-        row.append(a);
-      }
+      row.append(...links.map((l) => link(l.label, l.url, 'press is-small')));
       box.append(row);
     }
     return box;
@@ -127,7 +131,7 @@ const FW_ASK = (() => {
     close.addEventListener('click', () => dialog.close());
     head.append(title, close);
     const row = el('div', 'ask-row');
-    for (const person of list) row.append(one(person, (known || []).find((w) => w.name === person.name), opts && opts.duties));
+    for (const person of list) row.append(one(person, (known || []).find((w) => w.name === person.name), opts && opts.contacts));
     dialog.setAttribute('aria-labelledby', title.id);
     dialog.replaceChildren(head, row);
     FW_FURCARD.foil(row);
@@ -135,21 +139,12 @@ const FW_ASK = (() => {
     dialog.scrollTop = 0;
   }
 
-  /** Everyone there now, else whoever comes next; nothing hides the line. */
-  function duty(host, duties) {
-    const now = duties.filter((d) => d.active);
-    const shown = now.length ? now : duties.slice(0, 1);
-    host.hidden = !shown.length;
+  /** "Weather questions? Ask Laffie and Nightpaw"; nobody hides the line. */
+  function contacts(host, list) {
+    host.hidden = !list.length;
     host.replaceChildren();
-    if (!shown.length) return;
-    const list = [];
-    for (const d of shown) for (const p of d.who) if (!list.some((q) => q.name === p.name)) list.push(p);
-    const said = now.length ? word('now') : word('next', clock(shown[0].start, new Date()));
-    // One place and end to tell only when it is one assignment.
-    const rest = shown.length > 1 ? '' : [now.length ? word('until', clock(shown[0].end, new Date())) : '', shown[0].place].filter(Boolean).join(', ');
-    host.append(el('span', `ask-when${now.length ? ' is-now' : ''}`, said), people(list, { duties }));
-    if (rest) host.append(el('span', 'ask-rest', rest));
+    if (list.length) host.append(el('span', null, word('line')), people(list, { contacts: list }));
   }
 
-  return { people, open, duty };
+  return { people, open, contacts };
 })();
