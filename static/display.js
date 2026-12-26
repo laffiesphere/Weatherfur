@@ -344,7 +344,8 @@ function renderAlerts(data) {
       card: FW_WARN.card({
         kind: warning.kind,
         color: warning.advance ? '#e53935' : EFW.isHazard(warning) ? warning.color : '#8f76f4',
-        title: KIOSK_LANG === 'de' ? warning.event || warning.event_en : warning.event_en || warning.event,
+        // DWD names its warnings in German; everyone else's label is translated.
+        title: KIOSK_LANG === 'de' && (warning.source || 'dwd') === 'dwd' ? warning.event || warning.event_en : warning.event_en || warning.event,
         start: warning.start,
         end: warning.end,
         author: warning.issuer || 'DWD',
@@ -1675,7 +1676,12 @@ function boardCredits(data) {
     if (observed.source === 'noaa') add('Public domain (US government)', 'NOAA METAR');
   }
   const live = (data.warnings || []).some((w) => !(w.end && new Date(w.end).getTime() <= Date.now()));
-  if (live) add(DWD_LICENCE, 'DWD warnings');
+  if (live) {
+    const issuer = data.warnings_issuer || { short: 'DWD' };
+    if (issuer.via) add('CC BY 4.0', `${issuer.name}, ${issuer.via.name}`);
+    else if (issuer.short === 'DWD') add(DWD_LICENCE, 'DWD warnings');
+    else add('', issuer.credit || issuer.name);
+  }
   if ((data.pollen || []).some((r) => r.warn)) add(DWD_LICENCE, 'DWD pollen');
 
   const rank = (licence) => {

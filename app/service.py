@@ -22,6 +22,7 @@ from app.dwd import mosmix, observations, pollen, radar
 from app import observing
 from app.dwd import warnings as dwd_warnings
 from app import worldwarn
+from app.worldwarn import meteoalarm
 from app.meteo import beaufort, is_daylight, wind_direction_name
 from app.models import OBSERVED_SOURCES, WeatherPoint, Warning
 from app.places import Place, venue
@@ -548,7 +549,10 @@ def _warnings_issuer(place: Place) -> Optional[Dict[str, str]]:
     if found is None or found.kind == "none":
         return None
     return {"name": found.issuer, "short": found.issuer, "url": found.home,
-            **({"credit": found.extra["credit"]} if "credit" in found.extra else {})}
+            **({"credit": found.extra["credit"]} if "credit" in found.extra else {}),
+            # The link and the words MeteoAlarm's terms ask for.
+            **({"via": {"name": meteoalarm.CREDIT, "url": meteoalarm.HOME, "note": meteoalarm.DISCLAIMER}}
+               if found.kind == "meteoalarm" else {})}
 
 
 def respect_law(payload: Any, country: str) -> Any:
@@ -696,6 +700,9 @@ METAR_CREDIT = {
     "url": "https://aviationweather.gov",
     "licence": "Public domain (US government)",
 }
+
+
+METEOALARM_CREDIT = {"text": meteoalarm.CREDIT, "url": meteoalarm.HOME, "licence": "CC BY 4.0"}
 
 
 def credits(
@@ -1075,7 +1082,8 @@ def build_summary(
         # Which models the forecast is stitched from, hour by hour, and whom
         # to credit for them (app/providers/chain.py).
         "sources": sources,
-        "credits": credits(sources, observed_station),
+        "credits": credits(sources, observed_station) + (
+            [METEOALARM_CREDIT] if warning_list and warning_list[0].source == "meteoalarm" else []),
         "attribution": attribution(sources),
     }
     if loads is not None:

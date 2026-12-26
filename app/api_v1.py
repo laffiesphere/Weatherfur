@@ -308,10 +308,19 @@ def _warnings(payload: Dict[str, Any]) -> schemas.Warnings:
             headline=warning["headline"],
             description=warning["description"],
             instruction=warning["instruction"],
+            issuer=warning.get("issuer") or "Deutscher Wetterdienst",
+            sent=warning.get("sent"),
+            web=warning.get("web") or None,
+            language=warning.get("language") or "de",
         )
         for warning in payload["warnings"]
     ]
-    return schemas.Warnings(warnings=items, count=len(items), meta=_meta(payload))
+    issuer = payload.get("warnings_issuer") or {}
+    return schemas.Warnings(
+        warnings=items, count=len(items), meta=_meta(payload),
+        checked=payload.get("warnings_scope") is not None,
+        source=issuer.get("name"), source_url=issuer.get("url"), via=issuer.get("via"),
+    )
 
 
 def _scale(payload: Dict[str, Any]) -> schemas.Scale:
@@ -435,9 +444,11 @@ def get_daily(
     "/warnings",
     response_model=schemas.Warnings,
     responses=RESPONSES,
-    summary="Active official DWD warnings",
-    description="DWD publishes the wording in German only, and it is passed through "
-    "as is; only `label` is translated. Warnings sit beside the score and do not "
+    summary="Active official warnings",
+    description="From DWD in Germany and the national service elsewhere, worded as they "
+    "issued them; only `label` is ours. An empty list means \"no warnings\" only when "
+    "`checked` is true. Pass on `issuer`, `sent` and, where there is one, `via` with its "
+    "note: the services ask for it. Warnings sit beside the score and do not "
     "change it. Combine them yourself if you need to.",
 )
 def get_warnings(
