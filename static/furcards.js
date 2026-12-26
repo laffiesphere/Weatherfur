@@ -82,7 +82,9 @@ const FW_FURCARD = (() => {
     const rarity = el('span', 'tcg-rarity', '★'.repeat(stars) + '☆'.repeat(3 - stars));
     rarity.title = T(`home.degree${stars}`);
     foot.append(el('span', null, T('home.furcastCardNo', { n: String(number).padStart(3, '0') })), rarity);
-    frame.append(head, art, type, text, foot);
+    const brand = el('span', 'tcg-brand', 'Weatherfur');
+    brand.setAttribute('aria-hidden', 'true');
+    frame.append(head, art, brand, type, text, foot);
     // The mosaic of the site's mark rides inside the foil layer, clipped to the card.
     const shine = el('i', 'tcg-shine');
     shine.append(el('i', 'tcg-mosaic'), el('i', 'tcg-grain'), el('i', 'tcg-glare'));
