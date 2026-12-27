@@ -7,7 +7,8 @@
                no "Why this score?" any more
      Details   six readings under the score, and the day's hourly chart
      the box   the furcaster's forecast ("Furcast") first, the summary second
-     the days  a card per day; a part of a day tapped shows in "now"
+     the days  a row per day: its name, the index and the chance of rain hour
+               by hour. It unfolds; a part of a day tapped shows in "now"
      the bar   once "now" has scrolled away on a phone, a slim line of it
 
    Colour means the index and nothing else, but for the blue of rain. The
@@ -693,16 +694,15 @@ window.FW_LOOK = (function () {
     return capital(item.day.date === today ? dict().today.day : item.day.date === tomorrow ? dict().tomorrow.day : item.names.long);
   }
 
-  /** "Today" with "20 Dec, Day 1", and the high and low at the end. */
+  /** Of a day unfolded: which day of the event it is, and its high and low. */
   function dayHead(item, roles) {
     const head = el('div', 'lk-day');
-    const date = EFW_I18N.dayStart(item.day.date).toLocaleDateString(EFW_I18N.locale(), { day: 'numeric', month: 'short' });
     const high = EFW_I18N.tempShort(item.day.temp_max);
     const low = EFW_I18N.tempShort(item.day.temp_min);
     const hilo = el('span', 'lk-hilo');
     hilo.title = W('highLow', { high, low });
     hilo.append(el('b', null, high), ` / ${low}`);
-    head.append(el('h3', null, dayTitle(item)), el('small', null, [date, kit.roleLabel(roles.get(item.day.date))].filter(Boolean).join(', ')), hilo);
+    head.append(el('small', null, kit.roleLabel(roles.get(item.day.date)) || ''), hilo);
     const range = spreadOf(item.day, SPREAD_SHOWN);
     if (range) {
       const said = el('small', 'lk-spread', W('spread', range));
@@ -745,25 +745,83 @@ window.FW_LOOK = (function () {
     return cell;
   }
 
+  const DAY_HOURS = 24;
+
+  /** How many hours the bars are long: a day, or more where one of them runs
+      on past midnight, so that an hour sits at the same place in every row. */
+  const barHours = (list) => Math.max(DAY_HOURS, ...list.map((item) => {
+    const end = item.hours.length ? EFW.hourStart(item.hours[item.hours.length - 1].time) + HOUR : 0;
+    return Math.ceil((end - EFW_I18N.dayBegins(item.day.date)) / HOUR);
+  }));
+
+  /** A day in two bars, an hour a step: the index in its colours, and under it
+      the chance of rain, the bluer the likelier. */
+  function dayBars(item, length) {
+    const pic = svg('svg', { class: 'lk-bars', viewBox: `0 0 ${length} 30`, preserveAspectRatio: 'none', 'aria-hidden': 'true' });
+    const begins = EFW_I18N.dayBegins(item.day.date);
+    const now = EFW.hourStart(Date.now());
+    pic.append(svg('rect', { class: 'lk-bar-none', x: 0, y: 0, width: length, height: 18 }), svg('rect', { class: 'lk-bar-none', x: 0, y: 21, width: length, height: 9 }));
+    for (const entry of item.hours) {
+      const at = EFW.hourStart(entry.time);
+      const place = { x: Math.round((at - begins) / HOUR), width: 1 };
+      const over = at < now ? ' is-over' : '';
+      if (isNum(entry.score)) pic.append(svg('rect', Object.assign({ class: `lk-bar${over}`, y: 0, height: 18, fill: entry.color || EFW.band(entry.score).color }, place)));
+      const p = entry.precipitation_prob;
+      if (isNum(p) && p >= MARGIN_DRY) pic.append(svg('rect', Object.assign({ class: `lk-bar is-rain${over}`, y: 21, height: 9, 'fill-opacity': (0.2 + 0.8 * p / 100).toFixed(2) }, place)));
+    }
+    return pic;
+  }
+
+  const opened = new Set(); // the days unfolded, by date
+
+  /** A day: its name and its two bars. A tap unfolds the rest: high and low,
+      and the parts of the day (2026-12-27, the owner). */
+  function dayRow(item, length, roles) {
+    const date = item.day.date;
+    const on = opened.has(date);
+    const card = el('article', 'lk-card');
+    const row = button('lk-row', `day-${date}`, () => {
+      if (on) opened.delete(date);
+      else opened.add(date);
+      draw();
+    });
+    const rain = highest(item.hours.map((entry) => entry.precipitation_prob));
+    row.setAttribute('aria-expanded', String(on));
+    row.setAttribute('aria-label', [
+      dayTitle(item), W('highLow', { high: EFW_I18N.tempShort(item.day.temp_max), low: EFW_I18N.tempShort(item.day.temp_min) }),
+      isNum(item.day.fsi_avg) ? W('scoreAria', { score: item.day.fsi_avg.toFixed(1) }) : '', isNum(rain) ? W('rainChance', { p: Math.round(rain) }) : '',
+    ].filter(Boolean).join(', '));
+    const name = el('span', 'lk-row-day');
+    name.append(el('b', null, dayTitle(item)), el('small', null, EFW_I18N.dayStart(date).toLocaleDateString(EFW_I18N.locale(), { day: 'numeric', month: 'short' })));
+    row.append(name, dayBars(item, length), chevron());
+    card.append(row);
+    if (on) {
+      const parts = el('div', 'lk-parts');
+      for (const part of item.parts) parts.append(partCell(item, part));
+      card.append(dayHead(item, roles), parts);
+    }
+    return card;
+  }
+
   function daysBlock(data) {
     const roles = kit.eventDays(data);
     const block = el('section', 'lk-days');
     block.setAttribute('aria-label', W('days'));
-    const names = el('div', 'lk-part-names');
-    names.setAttribute('aria-hidden', 'true');
-    for (const [key] of PARTS()) names.append(el('span', null, partName(key)));
-    block.append(names);
     // A day that is over is no forecast any more; at the very end they stay.
     const ahead = days.filter((item) => item.parts.some((part) => !part.over));
     const shown = ahead.length ? ahead : days;
-    block.style.setProperty('--days', shown.length);
-    for (const item of shown) {
-      const card = el('article', 'lk-card');
-      const parts = el('div', 'lk-parts');
-      for (const part of item.parts) parts.append(partCell(item, part));
-      card.append(dayHead(item, roles), parts);
-      block.append(card);
+    const length = barHours(shown);
+    const scale = el('div', 'lk-scale');
+    scale.setAttribute('aria-hidden', 'true');
+    const hours = el('span', 'lk-scale-hours');
+    for (let hour = 0; hour < length; hour += 6) {
+      const tick = el('span', null, hourText(hour % DAY_HOURS));
+      tick.style.left = `${(hour / length) * 100}%`;
+      hours.append(tick);
     }
+    scale.append(hours);
+    block.append(scale);
+    for (const item of shown) block.append(dayRow(item, length, roles));
     return block;
   }
 
@@ -780,8 +838,8 @@ window.FW_LOOK = (function () {
   }
 
   /** "15", or "3pm" on a twelve-hour clock. */
-  function hourName(time) {
-    const hour = EFW_I18N.hourOf(new Date(time));
+  const hourName = (time) => hourText(EFW_I18N.hourOf(new Date(time)));
+  function hourText(hour) {
     if (EFW_I18N.getClock() !== '12') return String(hour).padStart(2, '0');
     return `${hour % 12 || 12}${hour < 12 ? 'am' : 'pm'}`;
   }

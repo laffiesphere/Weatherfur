@@ -4,9 +4,9 @@
    for the temperature, 32 px for the headline, 17 px to read, 14 px beside a
    figure. */
 
-:root { --rain-text: #9fb6cc; --disc: #2a313b; --disc-ink: #eef1f4; --slim: #212833; --sample: #ffd633; --night: rgb(110 140 200 / 17%); --sun: #ffc94d; }
+:root { --rain-text: #9fb6cc; --disc: #2a313b; --disc-ink: #eef1f4; --slim: #212833; --sample: #ffd633; --night: rgb(110 140 200 / 17%); --sun: #ffc94d; --rain-bar: #6fb4f5; }
 /* Deeper by day so it reads on the white cards. */
-:root[data-theme='light'] { --rain-text: #38536f; --disc: #33414f; --disc-ink: #fff; --slim: #fff; --night: rgb(20 40 90 / 15%); --sun: #a35c00; }
+:root[data-theme='light'] { --rain-text: #38536f; --disc: #33414f; --disc-ink: #fff; --slim: #fff; --night: rgb(20 40 90 / 15%); --sun: #a35c00; --rain-bar: #1f5fa8; }
 
 /* ---------- the header ---------- */
 
@@ -192,22 +192,33 @@ body:is([data-page='maps'], [data-page='radar'], .no-scores) .ev-acts .is-suit {
 
 /* ---------- the days ---------- */
 
-.lk-part-names, .lk-parts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.lk-part-names { padding: 0 0.5rem 0.35rem; color: var(--muted); font-size: 0.875rem; text-align: center; }
-.lk-card { padding: 0.75rem 0.5rem 0.5rem; border-radius: var(--radius); background: var(--surface-1); }
-.lk-card + .lk-card { margin-top: 0.6rem; }
-.lk-day { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.6rem; padding: 0 0.5rem; }
-.lk-day h3 { font-family: var(--font-display); font-size: 1.3rem; font-weight: var(--bold); line-height: 1.2; color: var(--text-strong); }
+/* A day is a row: its name, and its hours as two bars. The hours stand once,
+   over the rows, on the same three columns. */
+.lk-scale, .lk-row { --day: 5.6rem; display: grid; grid-template-columns: var(--day) minmax(0, 1fr) 0.9rem; column-gap: 0.75rem; align-items: center; padding: 0 0.75rem; }
+.lk-scale-hours { grid-column: 2; position: relative; height: 1.4rem; color: var(--muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.lk-scale-hours span { position: absolute; }
+.lk-card { border-radius: var(--radius); background: var(--surface-1); }
+.lk-card + .lk-card { margin-top: 0.4rem; }
+.lk-row { box-sizing: border-box; width: 100%; min-height: 3.6rem; border: 0; border-radius: var(--radius); background: none; color: var(--link); text-align: left; cursor: pointer; }
+@media (hover: hover) { .lk-row:hover { background: var(--surface-2); } }
+.lk-row-day { display: grid; line-height: 1.25; }
+.lk-row-day b { font-size: 1.06rem; }
+.lk-bars { display: block; width: 100%; height: 1.9rem; }
+.lk-bars rect { shape-rendering: crispEdges; }
+.lk-bar-none { fill: var(--text); opacity: 0.08; }
+.lk-bar.is-rain { fill: var(--rain-bar); }
+.lk-bar.is-over { opacity: 0.35; }
+.lk-day { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.6rem; padding: 0.1rem 0.75rem 0; }
 .lk-hilo { margin-left: auto; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .lk-hilo b { font-size: 1.3rem; }
 .lk-spread { flex-basis: 100%; text-align: right; }
-.lk-parts { margin-top: 0.35rem; }
+.lk-parts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 0 0.25rem 0.5rem; }
 .lk-part { display: flex; flex-direction: column; align-items: center; gap: 0.1rem; min-width: 0; padding: 0.35rem 0; border: 0; border-radius: 3px; background: none; color: inherit; cursor: pointer; }
 .lk-part.is-empty { cursor: default; }
 @media (hover: hover) { button.lk-part:hover { background: var(--surface-2); } }
 .lk-part[aria-pressed='true'] { background: color-mix(in srgb, var(--text) 24%, var(--surface-1)); opacity: 1; }
 .lk-part.is-over > * { opacity: 0.55; }
-.lk-part-name { display: none; }
+.lk-part-name { color: var(--muted); font-size: 0.875rem; }
 .lk-part .lk-temp { font-size: 1.2rem; line-height: 1.2; }
 .lk-part-rain { display: grid; justify-items: center; font-size: 0.95rem; }
 .lk-part-rain .lk-mark { display: none; }
@@ -280,7 +291,7 @@ body:is([data-page='maps'], [data-page='radar'], .no-scores) .ev-acts .is-suit {
 }
 /* "ausgeschlossen" stays in one piece. */
 @media (max-width: 379px) { .lk-now h2 { font-size: 1.65rem; } }
-@media (max-width: 350px) { .lk-part-names { font-size: 0.75rem; } }
+@media (max-width: 350px) { .lk-part-name { font-size: 0.75rem; } }
 @media (prefers-reduced-motion: reduce) { .ev-slim, .ev-tip { transition: none; } }
 
 /* ---------- a tablet and wider ---------- */
@@ -348,31 +359,4 @@ body:is([data-page='maps'], [data-page='radar'], .no-scores) .ev-acts .is-suit {
   .lk-now-temp { font-size: 5rem; }
   .lk-figures { grid-template-columns: repeat(2, 8.5rem); }
   .lk-figures > .lk-sky { font-size: 6rem; }
-}
-
-/* The days as columns, where five fit beside the menu. */
-@media (min-width: 1280px) {
-  .lk-part-names { display: none; }
-  .lk-days { display: grid; grid-template-columns: repeat(var(--days), minmax(8.4rem, 17rem)); gap: 0.75rem; overflow-x: auto; }
-  .lk-card + .lk-card { margin-top: 0; }
-  .lk-card { padding: 0.9rem 0.6rem 0.6rem; }
-  .lk-day { padding: 0 0.25rem; }
-  .lk-day h3 { flex-basis: 100%; }
-  .lk-parts { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
-  .lk-part { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'name name name' 'sky temp score' 'sky temp rain'; align-items: center; gap: 0 0.6rem; padding: 0.4rem 0.25rem; text-align: left; }
-  .lk-part-name { display: block; grid-area: name; color: var(--muted); font-size: 0.875rem; }
-  .lk-part > .lk-sky { grid-area: sky; }
-  :root[data-theme='light'] .lk-part > .lk-sky { font-size: 1.9rem; }
-  .lk-part > .lk-temp { grid-area: temp; font-size: 1.3rem; }
-  .lk-part > .lk-stamp { grid-area: score; }
-  .lk-part > .lk-part-rain { grid-area: rain; justify-items: end; }
-  .lk-part.is-empty { min-height: 5rem; align-content: start; }
-}
-/* Five columns beside the menu on a small laptop: everything a little closer. */
-@media (min-width: 1280px) and (max-width: 1599px) {
-  .lk-card { padding-inline: 0.45rem; }
-  .lk-part { gap: 0 0.3rem; }
-  .lk-part > .lk-sky, :root[data-theme='light'] .lk-part > .lk-sky { font-size: 1.8rem; }
-  .lk-part > .lk-temp { font-size: 1.15rem; }
-  .lk-part > .lk-stamp { font-size: 0.9rem; }
 }

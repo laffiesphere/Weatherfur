@@ -15,6 +15,11 @@
 .fcast-by { font-size: 0.9em; color: var(--muted); }
 .fcast-ask { color: var(--link); font-size: 0.9em; font-weight: var(--bold); }
 /* Several by the same people: their names once, then one after the other. */
+.fcast-credit { display: block; margin-top: 0.7em; }
+.fcast-credit .ask-face { width: 2.6em; height: 2.6em; }
+.fcast-credit .fcast-about { display: flex; flex-wrap: wrap; gap: 0 0.6em; margin: 0.2em 0 0; }
+.fcast-credit .fcast-day { color: inherit; }
+.fcast-credit .fcast-when { margin-left: 0; }
 .fcast-part { margin-top: 0.6em; }
 .fcast-part + .fcast-part { margin-top: 0.8em; }
 .fcast-part > .fcast-head { margin: 0; }
