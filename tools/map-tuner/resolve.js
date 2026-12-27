@@ -1,6 +1,6 @@
-/* Settings to a field's header: what app/maps.py does for the overview
-   (_overview_paint, OVERVIEW_LINES, smooth_km), in the page. With the site's
-   own settings the header comes out as the server's (check.py). */
+/* Settings to a field's header: what app/maps.py does (_paint, _overview_paint,
+   OVERVIEW_LINES, _line_field, smooth_km), in the page. With the site's own
+   settings the header comes out as the server's (check.py). */
 (function () {
   'use strict';
 
@@ -12,6 +12,7 @@
 
   /** More or less colour (1 = as it is) and lighter or darker (-0.5 to 0.5). */
   function tint([r, g, b], saturation, lightness) {
+    if (saturation === 1 && lightness === 0) return [r, g, b];
     const grey = 0.299 * r + 0.587 * g + 0.114 * b;
     return [r, g, b].map((c) => {
       const v = Math.max(0, Math.min(255, grey + (c - grey) * saturation));
@@ -103,10 +104,12 @@
     return out;
   }
 
-  function smooth(values, ny, nx, bbox, km) {
+  function smooth(values, ny, nx, bbox, km, square) {
     const [south, west, north, east] = bbox;
-    const down = ((north - south) / (ny - 1)) * 111.2;
     const across = ((east - west) / (nx - 1)) * 111.2 * Math.cos(((south + north) / 2) * (Math.PI / 180));
+    // The overview smooths over km both ways, the other maps over as many
+    // cells down as across (_line_field).
+    const down = square ? across : ((north - south) / (ny - 1)) * 111.2;
     const radius = (s) => (s >= 0.8 ? Math.max(1, Math.round(s * 0.87)) : 0);
     const ry = radius(km / down);
     const rx = radius(km / across);
@@ -124,25 +127,89 @@
     return Float32Array.from(values, (v, i) => (v === v && weight[i] / full > 0.985 ? data[i] / weight[i] : NaN));
   }
 
-  function smoothed(field, name, km) {
-    if (!field.raw) field.raw = { pmsl: field.layers.pmsl, z500: field.layers.z500, done: {} };
+  function smoothed(field, name, km, square) {
+    if (!field.raw) field.raw = Object.assign({ done: {} }, field.layers);
     const key = `${name} ${km}`;
-    if (!field.raw.done[key]) field.raw.done[key] = smooth(field.raw[name], field.ny, field.nx, field.bbox, km);
+    if (!field.raw.done[key]) field.raw.done[key] = smooth(field.raw[name], field.ny, field.nx, field.bbox, km, square);
     return field.raw.done[key];
   }
 
-  /** The field's header as app/maps.py would write it for these settings. */
-  function apply(field, c, now, edges) {
+  /* ------------------------------------------------ the maps in one ramp */
+
+  const round6 = (v) => Math.round(v * 1e6) / 1e6;
+
+  /** The edges a map's settings ask for, or null if they make no sense:
+      from, to and step, or a list as typed. */
+  function edgesOf(c) {
+    let out = [];
+    if (typeof c.edges === 'string') out = c.edges.split(/[\s,;]+/).filter(Boolean).map(Number);
+    else if (c.step > 0 && (c.to - c.from) / c.step <= 120) {
+      const count = Math.round((c.to - c.from) / c.step);
+      for (let i = 0; i <= count; i++) out.push(round6(c.from + i * c.step));
+    }
+    const fine = out.length > 1 && out.every((v, i) => Number.isFinite(v) && (!i || v > out[i - 1]));
+    return fine ? out : null;
+  }
+
+  /** app/maps.py between_stored: midway between two stored values. */
+  const between = (edge, step) => (step ? round6((Math.ceil(edge / step - 1e-9) - 0.5) * step) : edge);
+
+  /** icon.ramp_lookup at the middle of step i of n. */
+  function rampColour(stops, i, n) {
+    const x = Math.floor(((i + 0.5) / n) * 255) / 255;
+    let k = 1;
+    while (k < stops.length - 1 && stops[k][0] < x) k++;
+    const [a, from] = stops[k - 1];
+    const [b, to] = stops[k];
+    const share = Math.max(0, Math.min(1, (x - a) / (b - a)));
+    return from.map((c, j) => Math.floor(c + (to[j] - c) * share + 1e-9));
+  }
+
+  function rampPaint(c, now, fixed) {
+    const edges = edgesOf(c.scale) || edgesOf(now.scale);
+    const n = edges.length - 1;
+    const stops = [];
+    for (const s of c.colours.stops) {
+      for (const at of s.at) stops.push([at, tint(rgb(s.colour), c.colours.saturation, c.colours.lightness)]);
+    }
+    stops.sort((a, b) => a[0] - b[0]);
+    const colors = [];
+    for (let i = 0; i < n; i++) colors.push([...rampColour(stops, i, n), c.colours.show ? byte(c.colours.opacity) : 0]);
+    return {
+      type: 'bands', edges: edges.map((e) => between(e, fixed.stored_step)), shown: edges, colors,
+      clear_below: fixed.clear_below, clear_above: fixed.clear_above,
+    };
+  }
+
+  /** The single set of dark lines most maps have. */
+  function contours(l, now, was) {
+    let levels = typeof l.levels === 'string' ? edgesOf({ edges: l.levels }) || edgesOf({ edges: now.levels }) : [];
+    if (typeof l.levels !== 'string') {
+      for (let v = Math.ceil(l.from / l.step - 1e-9) * l.step; v <= l.to + 1e-9; v += l.step) levels.push(round6(v));
+      // Another step than the site's: numbers on the round multiples.
+      const round = l.step * Math.max(1, l.label_every);
+      if (l.step !== now.step) while (levels.length > 1 && Math.abs(levels[0] / round - Math.round(levels[0] / round)) > 1e-6) levels.shift();
+    }
+    levels = levels.slice(0, 400);
+    return {
+      levels, label_every: l.label_every, emphasise: was.emphasise, temperature: was.temperature,
+      ink: rgba(l.ink, l.alpha), text: l.ink, minor: l.thin, major: l.thick, size: l.label_size, cell: l.label_cell,
+    };
+  }
+
+  /* ------------------------------------------------------- every map */
+
+  function overviewHeader(field, c) {
     const h = field.header;
     if (!h.found) h.found = h.centres;
     h.paint = {
-      type: 'overview', paper: c.paper,
+      type: 'overview', paper: c.paper.colour,
       temperature: temperaturePaint(c.temperature),
       clouds: cloudPaint(c.clouds),
       precip: {
         layer: 'precip', snow: 'snow',
-        rain: wetBands(edges.rain, c.precip.rain_colours, c.precip.from_mm, c.precip.show ? c.precip.rain_alpha : 0),
-        snow_bands: wetBands(edges.snow, c.precip.snow_colours, c.precip.from_mm, c.precip.show ? c.precip.snow_alpha : 0),
+        rain: wetBands(TUNER.rain_edges, c.precip.rain_colours, c.precip.from_mm, c.precip.show ? c.precip.rain_alpha : 0),
+        snow_bands: wetBands(TUNER.snow_edges, c.precip.snow_colours, c.precip.from_mm, c.precip.show ? c.precip.snow_alpha : 0),
       },
     };
     field.layers.pmsl = smoothed(field, 'pmsl', c.isobars.smooth_km);
@@ -153,8 +220,50 @@
     h.centres = c.centres.show ? h.found : [];
     h.centre_colours = { H: c.centres.high, L: c.centres.low };
     h.centre_size = c.centres.size;
-    window.TUNE = { ground: ground(c.borders, now.borders) };
   }
 
-  window.TUNE_RESOLVE = { apply, rgb };
+  function cloudsHeader(field, c) {
+    const cloud = (look) => ({ ...cloudPaint({ show: c.clouds.show, from_eighths: c.clouds.from_eighths, ...look }), layer: undefined });
+    const rain = wetBands(TUNER.rain_edges, c.precip.colours, c.precip.from_mm, 1);
+    const skipped = c.precip.colours.length - rain.colors.length;
+    rain.colors = rain.colors.map((col, i) => [col[0], col[1], col[2],
+      c.precip.show ? byte(Math.min(1, TUNER.rain_alphas[i + skipped] * c.precip.strength)) : 0]);
+    field.header.paint = {
+      type: 'clouds', okta_step: 12.5, rain,
+      cloud: JSON.parse(JSON.stringify({ day: cloud(c.day), night: cloud(c.night) })),
+    };
+  }
+
+  function layersHeader(field, c) {
+    const { some, much, thin } = c.steps;
+    field.header.paint = {
+      type: 'layers',
+      layers: ['high', 'mid', 'low'].map((name) => ({
+        layer: name, edges: [some, Math.max(some + 1, much), 101],
+        colors: [thin, 1].map((share) => [...rgb(c[name].colour), byte(c[name].show ? share * c[name].alpha : 0)]),
+        clear_below: true, clear_above: false,
+      })),
+    };
+  }
+
+  /** The field's header as app/maps.py would write it for these settings.
+      key: the map; all, now: every map's settings, and the site's own. */
+  function apply(field, key, all, now) {
+    const c = all[key];
+    if (key === 'overview') overviewHeader(field, c);
+    else if (key === 'clouds') cloudsHeader(field, c);
+    else if (key === 'layers') layersHeader(field, c);
+    else {
+      const h = field.header;
+      h.paint = rampPaint(c, now[key], TUNER.fixed[key]);
+      if (c.lines) {
+        if (!field.lines) field.lines = h.contours;
+        h.contours = c.lines.show ? contours(c.lines, now[key].lines, field.lines) : null;
+        field.layers.lines = smoothed(field, 'lines', c.lines.smooth_km, true);
+      }
+    }
+    window.TUNE = { ground: ground(all.all.borders, now.all.borders), arrows: c.arrows };
+  }
+
+  window.TUNE_RESOLVE = { apply, rgb, edgesOf };
 })();

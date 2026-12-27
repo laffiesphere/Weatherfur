@@ -3,15 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Overview map tuner</title>
-<meta name="claude:search" content="A tuner for the overview weather map: temperature colours, clouds, rain and snow, isobars and 500 hPa lines drawn on a zoomable map, with sliders for opacity, colours, steps and line styles beside it. A person adjusts the sliders, compares with the current look, and copies the result as text.">
+<title>Map tuner</title>
+<meta name="claude:search" content="A tuner for weather model maps: overview, temperature, wind, rain, clouds, pressure and more, drawn on a zoomable map with sliders beside it for opacity, colours, steps, lines and arrows. A person picks a map, adjusts it, compares it with the current look, and copies the result as text.">
 <style>{{STYLE}}</style>
 </head>
 <body>
 <main>
   <section class="stage">
     <div class="bar">
-      <select id="sample" aria-label="Weather"></select>
+      <select id="kind" aria-label="Which map"></select>
+      <select id="place" aria-label="Place and model"></select>
+      <select id="theme" aria-label="Day or night">
+        <option value="light">Day</option>
+        <option value="dark">Night</option>
+      </select>
       <select id="size" aria-label="Map size">
         <option value="">Map: full width</option>
         <option value="620">Map: about desk size</option>
@@ -30,7 +35,8 @@
       <div class="row">
         <button type="button" id="copy" class="main">Copy result</button>
         <button type="button" id="load">Load pasted result</button>
-        <button type="button" id="reset">Reset all</button>
+        <button type="button" id="resetmap">Reset this map</button>
+        <button type="button" id="reset">Reset all maps</button>
       </div>
       <p id="said" role="status"></p>
     </div>
