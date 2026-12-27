@@ -213,7 +213,7 @@
       <div class="card-head radar-head">
         <h2 id="radar-heading" data-i18n="radar.heading">Rain radar</h2>
         <p class="card-note" id="radar-status"></p>
-        <label id="lightning-switch" hidden><input type="checkbox" id="toggle-lightning"> <svg class="lightning-mark" viewBox="-6 -9 12 18" aria-hidden="true"><path d="M1.5-7-4 1h3.5l-1 6L4-1.5H.5z"/></svg> <span data-i18n="radar.lightning">Lightning</span></label>
+        <label id="lightning-switch" hidden><input type="checkbox" id="toggle-lightning"> <svg class="lightning-mark" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8.5" fill="#a78bff" opacity="0.45"/><circle cx="9" cy="9" r="4" fill="#fff" stroke="#5b12d6" stroke-width="2"/></svg> <span data-i18n="radar.lightning">Lightning</span></label>
       </div>
       <div id="map" class="map"></div>
       <p class="radar-controls">
@@ -236,6 +236,8 @@
     <section class="card map-card" aria-labelledby="model-heading">
       <div class="card-head">
         <h2 id="model-heading" data-i18n="model.heading">Model maps</h2>
+        <!-- From which model (mappick.js, easy). -->
+        <p class="mp-menu" id="map-model" hidden></p>
       </div>
       <div class="model-tabs" id="model-tabs" role="tablist"></div>
       <!-- Which model, and the contour lines on or off (app.js, buildMapSwitches). -->

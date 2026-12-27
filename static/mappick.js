@@ -14,6 +14,10 @@
    2026-12-07 the models and each group of parameters fold away, closed at
    first, each opened from its whole row.
 
+   Since 2026-12-27 the event page has a simpler one of its own (easy): the
+   parameters in sections with short names, the models in one menu, and only
+   what there is a map for. The full column (render) is the furcaster desk's.
+
    Used by the event page (app.js) and the furcaster desk (deskmaps.js); both
    hand over plain lists, so this file knows nothing about the API. ES2018. */
 (function () {
@@ -195,6 +199,112 @@
     }
   }
 
+  /* ------------------------------------------------- everybody's picker
+
+     (2026-12-27, the owner: "the parameter selection must be in sections and
+     condensed".) On a wide screen every section stands open beside the map.
+     On a narrow one the sections are a row of icons over the map, and a tap on
+     one shows its first map at once, with its others as chips below. */
+
+  const SECTIONS = [
+    ['weather', ['overview', 'clouds', 'layers', 'pressure', 'fog', 'sun'], '<circle cx="8.5" cy="8.5" r="3.2"/><path d="M8.5 2.5v1M2.5 8.5h1M4.3 4.3l.7.7M12.7 4.3l-.7.7M8 20h9.2a3.4 3.4 0 0 0 .5-6.8 5 5 0 0 0-9.5-.9A3.9 3.9 0 0 0 8 20Z"/>'],
+    ['temperature', ['temperature', 'feels', 'dewpoint', 'humidity'], '<path d="M10 13.5V5a2 2 0 0 1 4 0v8.5a4 4 0 1 1-4 0Z"/><path d="M12 9.5v7"/>'],
+    ['rain', ['rain', 'snow', 'snowdepth', 'cape'], '<path d="M12 3.5c3 3.8 5.5 6.8 5.5 10.2a5.5 5.5 0 0 1-11 0C6.5 10.3 9 7.3 12 3.5Z"/>'],
+    ['wind', ['wind', 'gusts'], '<path d="M3 9h10.5a2.7 2.7 0 1 0-2.6-3.4M3 13h15a2.7 2.7 0 1 1-2.6 3.4M3 17h7.5a2 2 0 1 1-1.9 2.6"/>'],
+    ['upper', ['upper', 't850', 'jet', 'freezing'], '<path d="M12 20V5M6.5 10.5 12 5l5.5 5.5M4 20h16"/>'],
+    ['pollen', ['alder', 'hazel', 'birch', 'grasses', 'mugwort', 'olive', 'ragweed', 'pollen'], '<path d="M12 21v-9"/><circle cx="12" cy="7.5" r="2.2"/><path d="M12 3.2V2M16.3 7.5h1.2M7.7 7.5H6.5M15 4.5l.9-.9M9 4.5l-.9-.9M15 10.5l.9.9M9 10.5l-.9.9M12 17.5c-2.4 0-3.9-1.3-4.4-3.3 2.2 0 3.7 1.1 4.4 3.3Z"/>'],
+  ].map(([key, kinds, icon]) => ({ key, kinds, icon: `<svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>` }));
+  /* So few maps need no sections. */
+  const FEW = 5;
+  /* What was last on show in each section: coming back brings it back. */
+  const lastIn = {};
+
+  /**
+   * state: as for render. on: { kind(key), model(id) }.
+   * words: { model, sections: {key: name}, short: {kind: name} }
+   * place: { menu: where the model menu goes, extra: the lines switch }
+   */
+  function easy(host, state, on, words, place) {
+    const focused = document.activeElement && host.contains(document.activeElement) ? document.activeElement.dataset : null;
+    host.innerHTML = '';
+    host.classList.add('mp', 'mp-side', 'mp-easy');
+    host.removeAttribute('role');
+    host.parentElement.classList.add('mp-has-side', 'mp-is-easy');
+    const offered = (state.offered || []).filter(usable);
+    const there = state.kinds.filter((k) => k.free || offered.some((m) => hasKind(m, k.key)));
+    const sections = SECTIONS.map((s) => Object.assign({}, s, {
+      items: s.kinds.map((key) => there.find((k) => k.key === key)).filter(Boolean),
+    }));
+    // A map this list does not know yet still has a place.
+    const known = [].concat(...SECTIONS.map((s) => s.kinds));
+    sections[0].items.push(...there.filter((k) => known.indexOf(k.key) < 0));
+    const shown = sections.filter((s) => s.items.length);
+    const here = shown.find((s) => s.items.some((k) => k.key === state.kind)) || shown[0];
+    if (here) lastIn[here.key] = state.kind;
+    host.classList.toggle('is-few', there.length <= FEW);
+
+    const tabs = el('div', 'mp-tabs');
+    const groups = el('div', 'mp-groups');
+    for (const s of shown) {
+      const name = words.sections[s.key];
+      const back = s.items.find((k) => k.key === lastIn[s.key]) || s.items[0];
+      const tab = el('button', 'mp-tab');
+      tab.type = 'button';
+      tab.innerHTML = s.icon;
+      tab.append(el('span', null, name));
+      tab.dataset.section = s.key;
+      tab.setAttribute('aria-pressed', String(s === here));
+      tab.addEventListener('click', () => { if (s !== here) on.kind(back.key); });
+      tabs.append(tab);
+
+      const group = el('div', s === here ? 'mp-sec is-here' : 'mp-sec');
+      group.setAttribute('role', 'group');
+      group.setAttribute('aria-label', name);
+      // The row of icons has room for "Temp" only.
+      group.append(el('p', 'mp-sec-name', s.key === 'temperature' ? words.short.temperature : name));
+      const chips = el('div', 'mp-chips');
+      for (const k of s.items) {
+        const chip = button('mp-chip', words.short[k.key] || k.label, k.label, () => on.kind(k.key));
+        chip.dataset.param = k.key;
+        chip.setAttribute('aria-pressed', String(k.key === state.kind));
+        chips.append(chip);
+      }
+      group.append(chips);
+      groups.append(group);
+    }
+    host.append(tabs, groups);
+    if (place.extra) {
+      place.extra.classList.add('mp-extra');
+      host.parentElement.append(place.extra);
+    }
+
+    // The models that have this map, each with its grid. A daily layer that
+    // needs no model has no menu.
+    const kind = there.find((k) => k.key === state.kind);
+    const models = kind && kind.free ? [] : offered.filter((m) => hasKind(m, state.kind));
+    place.menu.innerHTML = '';
+    place.menu.hidden = !models.length;
+    if (models.length) {
+      const select = el('select');
+      select.setAttribute('aria-label', words.model);
+      for (const m of models) {
+        const option = el('option', null, [shortName(m), km(m)].filter(Boolean).join(', '));
+        option.value = m.id;
+        option.selected = m.id === state.model;
+        select.append(option);
+      }
+      select.disabled = models.length < 2;
+      select.addEventListener('change', () => on.model(select.value));
+      place.menu.append(select);
+    }
+
+    if (focused) {
+      const again = focused.section ? `[data-section="${focused.section}"]` : focused.param ? `[data-param="${focused.param}"]` : '';
+      const node = again && host.querySelector(again);
+      if (node) node.focus({ preventScroll: true });
+    }
+  }
+
   /** Models that have a kind, sharpest first. */
   function modelsFor(models, kind) {
     return (models || [])
@@ -215,5 +325,5 @@
     return (order || []).find((k) => hasKind(model, k)) || (model.kinds || [])[0] || kind;
   }
 
-  window.FW_MAPPICK = { render, modelsFor, kindsOf, shortName, km, kindFor, usable };
+  window.FW_MAPPICK = { render, easy, modelsFor, kindsOf, shortName, km, kindFor, usable };
 })();

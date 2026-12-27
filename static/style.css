@@ -966,7 +966,17 @@ a { color: var(--link); }
 .radar-legend { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.85rem; }
 .radar-ramp { display: inline-block; width: 7rem; height: 0.55rem; border-radius: var(--corner); background: linear-gradient(90deg, rgb(90 170 255), rgb(60 225 255) 35%, rgb(255 214 51) 70%, rgb(241 60 163)); }
 .radar-none, .lightning-note { margin-top: 0.5rem; }
-.lightning-mark { width: 0.75rem; height: 1.05rem; flex: 0 0 auto; fill: #fff; stroke: #5b12d6; stroke-width: 3; stroke-linejoin: round; paint-order: stroke; }
+.lightning-mark { width: 1.1rem; height: 1.1rem; flex: 0 0 auto; }
+/* The flashes over the radar (lightning.js): the points stay, their glow
+   lights up in five waves, each once in five seconds. */
+.lightning-tile canvas { position: absolute; top: -15px; left: -15px; width: calc(100% + 30px); height: calc(100% + 30px); }
+.lightning-tile .glow { opacity: 0; animation: lightning 5s linear infinite; }
+.lightning-tile .wave-1 { animation-delay: 1s; }
+.lightning-tile .wave-2 { animation-delay: 2s; }
+.lightning-tile .wave-3 { animation-delay: 3s; }
+.lightning-tile .wave-4 { animation-delay: 4s; }
+@keyframes lightning { 0% { opacity: 0; } 1.5%, 6% { opacity: 1; } 24%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .lightning-tile .glow { animation: none; opacity: 0.6; } }
 
 /* ---------- Footer / errors ---------- */
 
@@ -1234,6 +1244,55 @@ a { color: var(--link); }
   .mp .mp-item { width: auto; border: 1px solid var(--glass-edge); border-radius: var(--corner); padding: 0.14rem 0.55rem; font-size: 0.75rem; }
   .mp .mp-item.is-off { border-style: dashed; }
   .mp .mp-item.active { border-color: var(--accent); }
+}
+/* Everybody's picker (2026-12-27, mappick.js easy): the model a menu beside
+   the heading, the parameters as short chips in sections. Beside the map every
+   section stands open; above it the sections are a row of icons, and only the
+   chosen one's chips show. */
+.mp-menu { margin: 0; font-size: 0.85rem; }
+.mp-menu select {
+  appearance: none; -webkit-appearance: none; max-width: 100%; min-height: 2.5rem; padding: 0 2.1rem 0 0.8rem;
+  border: 0; border-radius: var(--corner); color: var(--text); font: inherit; font-size: 1rem; font-weight: var(--bold); cursor: pointer;
+  background: var(--surface-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5' fill='none' stroke='%238a94a1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 0.75rem center / 0.7rem no-repeat;
+}
+.mp-menu select:disabled { padding-right: 0.8rem; background-image: none; opacity: 1; cursor: default; }
+.mp-menu select option { background: var(--card-solid); color: var(--text); }
+.mp-menu select:focus-visible, .mp-tab:focus-visible, .mp .mp-chip:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: 2px; }
+.mp-is-easy > .card-head { align-items: center; }
+.mp-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.mp .mp-chip {
+  min-height: 2rem; padding: 0.2rem 0.65rem; border: 0; border-radius: var(--corner); background: var(--surface-2); color: var(--text);
+  font: inherit; font-size: 0.9rem; line-height: 1.2; cursor: pointer;
+}
+.mp .mp-chip[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); font-weight: var(--bold); }
+.mp-tabs { display: none; }
+.mp-easy .mp-sec + .mp-sec { margin-top: 0.8rem; }
+.mp-easy.mp .mp-sec-name { margin: 0 0 0.3rem; font-size: 0.85rem; }
+.mp-easy.is-few .mp-sec-name { display: none; }
+.mp-easy.is-few .mp-sec + .mp-sec { margin-top: 0.3rem; }
+.mp-is-easy > .map-switches.mp-extra { margin: 0.45rem 0 0; order: 2; }
+.map-switches label[hidden] { display: none; }
+@media (hover: hover) {
+  .mp .mp-chip:not([aria-pressed='true']):hover, .mp-menu select:not(:disabled):hover { box-shadow: inset 0 0 0 1px var(--accent); }
+}
+@media (max-width: 899.98px) {
+  .mp-easy:not(.is-few) .mp-tabs { display: flex; gap: 0.15rem; }
+  .mp .mp-tab {
+    flex: 1 1 0; min-width: 0; display: grid; justify-items: center; gap: 0.1rem; padding: 0.35rem 0; border: 0; border-radius: var(--corner);
+    background: none; color: var(--muted); font: inherit; font-size: 0.8rem; line-height: 1.2; white-space: nowrap; cursor: pointer;
+  }
+  .mp-tab svg { width: 1.6rem; height: 1.6rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .mp .mp-tab[aria-pressed='true'] { background: var(--surface-2); color: var(--text); font-weight: var(--bold); }
+  /* All sections in one place, one seen: the map below keeps its place. */
+  .mp-easy:not(.is-few) .mp-groups { display: grid; }
+  .mp-easy:not(.is-few) .mp-sec { grid-area: 1 / 1; margin: 0; visibility: hidden; }
+  .mp-easy:not(.is-few) .mp-sec.is-here { visibility: visible; }
+  .mp-easy .mp-sec-name { display: none; }
+  .mp-easy.is-few .mp-groups { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+  .mp-easy.is-few .mp-sec + .mp-sec { margin: 0; }
+  .mp .mp-chip { min-height: 2.25rem; }
+  .mp-is-easy > .card-head { flex-wrap: nowrap; }
+  .mp-is-easy .mp-menu select { max-width: 11rem; }
 }
 .model-figure .model-status { margin-top: 0.3rem; font-size: 0.85rem; }
 .map-card .model-step { margin-top: 0.4rem; }

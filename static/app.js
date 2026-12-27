@@ -983,6 +983,7 @@ const MODEL_WAIT_MS = 250;
 let modelInfo = null; // /api/maps
 let mapsOffer = null; // the same, fetched early for the tabs
 let mapModel = ''; // which model the maps are from
+let mapWanted = ''; // the one to go back to where it has the map
 let mapLines = true; // the contour lines on the colour maps
 let modelParam = 'clouds';
 let modelStep = 0;
@@ -1338,6 +1339,7 @@ function ensureModelMap() {
   // city names on top would only say each one twice.
   const ground = groundFor(latest);
   if (window.FW_EUROPE) FW_EUROPE.addTo(modelMap, { cities: ground.own, land: !window.FW_FIELD });
+  followSize(modelMap);
   if (window.FW_FIELD) FW_FIELD.watermark(modelMap);
   const con = modelInfo.place;
   if (con && window.FW_FIELD && FW_FIELD.place) FW_FIELD.place(modelMap, con.latitude, con.longitude);
@@ -1453,6 +1455,7 @@ async function initModel() {
   const asked = new URLSearchParams(location.search).get('mapmodel');
   const pick = [asked, remembered, modelInfo.default_model].find((id) => id && models.some((m) => m.id === id));
   mapModel = pick || (models[0] ? models[0].id : '');
+  mapWanted = mapModel;
   // The first hour is the one nearest now.
   modelStep = 0;
   if (!mapKinds().includes(modelParam)) modelParam = mapKinds()[0] || 'clouds';
@@ -1479,26 +1482,16 @@ function realignStep(before) {
   modelStep = same >= 0 ? same : Math.min(modelStep, Math.max(0, times.length - 1));
 }
 
-function rememberedMapModel() {
-  try {
-    return localStorage.getItem('efw.mapModel') || '';
-  } catch (e) {
-    return '';
-  }
-}
-
-/** Kind first: a model without it gives way to the reader's own choice if
-    that has it, else to the sharpest that does. */
+/** Kind first: from the reader's own model (or the one the page opened with)
+    if that has it, else from the one on show, else from the sharpest. */
 function pickMapKind(key) {
   stopModelPlay();
   const before = isPollen() ? null : mapTimes()[modelStep];
   modelParam = key;
   if (key !== 'pollen' && window.FW_MAPPICK) {
     const fits = FW_MAPPICK.modelsFor(offeredMapModels(), key);
-    if (fits.length && !fits.some((m) => m.id === mapModel)) {
-      const own = fits.find((m) => m.id === rememberedMapModel());
-      mapModel = (own || fits[0]).id;
-    }
+    const best = [mapWanted, mapModel].find((id) => fits.some((m) => m.id === id));
+    if (fits.length) mapModel = best || fits[0].id;
   }
   realignStep(before);
   buildModelTabs();
@@ -1510,6 +1503,7 @@ function pickMapModel(id) {
   stopModelPlay();
   const before = isPollen() ? null : mapTimes()[modelStep];
   mapModel = id;
+  mapWanted = id;
   // A model without the parameter on show (greyed in the column, 2026-12-04)
   // brings its own first one; pollen gives way to the weather.
   const chosen = offeredMapModels().find((m) => m.id === id);
@@ -1522,10 +1516,13 @@ function pickMapModel(id) {
   updateModel();
 }
 
-function mapGroupWords() {
-  const out = {};
-  for (const g of ['overview', 'surface', 'precip', 'upper', 'convection', 'pollen']) out[g] = T(`maps.group.${g}`);
-  return out;
+/** The names of the picker's sections, and the maps' short names in them. */
+function mapPickWords(kinds) {
+  const sections = {};
+  for (const s of ['weather', 'temperature', 'rain', 'wind', 'upper', 'pollen']) sections[s] = T(`maps.sec.${s}`);
+  const short = {};
+  for (const k of kinds) if (T(`maps.short.${k.key}`).indexOf('maps.') !== 0) short[k.key] = T(`maps.short.${k.key}`);
+  return { model: T('maps.model'), sections, short };
 }
 
 /** "12Z 28 Nov": a run is named in UTC, as everyone who reads charts does. */
@@ -1539,43 +1536,17 @@ function buildModelTabs() {
   if (!tabs) return;
   const label = (key) => (key === 'pollen' ? T(`pollen.${pollenSpecies()}`) : T(`model.${key}`));
   if (window.FW_MAPPICK) {
-    // Every parameter there is (2026-12-04, the side column): the ones no
-    // model here has come greyed out.
-    const keys = (modelInfo && modelInfo.all_kinds) || modelParams().filter((k) => k !== 'pollen');
-    const kinds = keys.map((key) => ({
-      key,
-      label: label(key),
-      group: dig(modelInfo, 'kinds', key, 'group') || dig(modelInfo, 'kind_groups', key) || 'surface',
-      note: T(`maps.note.${key}`).indexOf('maps.') === 0 ? dig(modelInfo, 'kinds', key, 'note') : T(`maps.note.${key}`),
-    }));
-    // Pollen has a group of its own, after the weather, and needs no model.
-    // Named like the hourly pollen maps above it ("Birch pollen"), with what
-    // sets it apart, not the bare species of the allergy menu.
-    if (pollenSpecies()) kinds.push({ key: 'pollen', label: `${T(`model.${pollenSpecies()}`)}, ${T('maps.pollenDaily')}`, group: 'pollen', note: '', free: true });
-    // The lines switch sits at the foot of the column.
+    // Only what there is a map for (2026-12-27): nothing greyed out.
+    const kinds = modelParams().map((key) => ({ key, label: label(key), free: key === 'pollen' }));
+    const daily = kinds.find((k) => k.free);
+    if (daily) daily.label = `${T(`model.${pollenSpecies()}`)}, ${T('maps.pollenDaily')}`;
     const extra = $('map-switches');
-    FW_MAPPICK.render(
+    FW_MAPPICK.easy(
       tabs,
-      {
-        kinds,
-        kind: modelParam,
-        offered: offeredMapModels(),
-        catalogue: (modelInfo && modelInfo.catalogue) || [],
-        model: mapModel,
-      },
+      { kinds, kind: modelParam, offered: offeredMapModels(), model: mapModel },
       { kind: pickMapKind, model: pickMapModel },
-      {
-        model: T('maps.model'),
-        what: T('maps.what'),
-        groups: mapGroupWords(),
-        why: {
-          not_offered: T('maps.why.not_offered'),
-          unavailable: T('maps.why.unavailable'),
-          lacks: T('maps.why.lacks'),
-          needs: T('maps.why.needs'),
-        },
-      },
-      extra && !extra.hidden ? extra : null
+      mapPickWords(kinds),
+      { menu: $('map-model'), extra: extra && !extra.hidden ? extra : null }
     );
     return;
   }
@@ -3128,6 +3099,14 @@ function initList() {
   });
 }
 
+/** A map draws for the size it was made at. Its card settles only once the
+    picker and the key are in it, and changes with the menu beside it. */
+function followSize(leaflet) {
+  if (!leaflet || leaflet.followed || !window.ResizeObserver) return;
+  leaflet.followed = new ResizeObserver(() => leaflet.invalidateSize());
+  leaflet.followed.observe(leaflet.getContainer());
+}
+
 /** Bring up whatever the page on show needs, once the data is in. */
 function startPage() {
   if (page !== 'maps') stopModelPlay(); // nobody is watching it
@@ -3137,6 +3116,7 @@ function startPage() {
     initMap(latest);
     // A map set up while hidden, or resized while away, has the wrong size.
     if (map) map.invalidateSize();
+    followSize(map);
     refreshRadar();
   }
   if (page === 'maps') {
