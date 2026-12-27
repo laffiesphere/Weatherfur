@@ -564,7 +564,7 @@ window.FW_LOOK = (function () {
       [T('now.dewpoint'), isNum(facts.dewpoint) ? EFW_I18N.temp(facts.dewpoint) : null, 'stickiness'],
       [T('now.wind'), isNum(facts.wind) ? EFW_I18N.wind(facts.wind) : null, 'wind', facts.from],
       [T('now.gusts'), isNum(facts.gusts) ? EFW_I18N.wind(facts.gusts) : null, 'wind'],
-      [T('now.rain'), isNum(facts.rain) ? EFW_I18N.rain(facts.rain) : null, 'precipitation'],
+      [T('now.rain'), isNum(facts.rain) ? EFW_I18N.rain(facts.rain) : null, facts.rain >= 0.05 ? 'precipitation' : null], // "0.0 mm" costs nothing, its chance does
     ]) {
       const item = el('div');
       const figure = el('span', 'lk-reading');

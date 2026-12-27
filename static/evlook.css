@@ -128,9 +128,9 @@ body:is([data-page='maps'], [data-page='radar'], .no-scores) .ev-acts .is-suit {
 :root[data-theme='light'] .is-cost { padding-inline: 0.18em; border-radius: 3px; background: var(--c); color: var(--c-ink) !important; }
 
 .lk-now { position: relative; text-align: center; }
-.lk-now-words { min-height: 7.75rem; padding: 0.5rem 4.25rem 0; }
+.lk-now-words { min-height: 7.75rem; padding: 0.5rem 3.1rem 0; }
 .lk-when { color: var(--muted); font-size: 0.95rem; }
-.lk-now h2 { margin-top: 0.2rem; font-family: var(--font-display); font-size: 2rem; font-weight: var(--bold); line-height: 1.1; color: var(--text-strong); text-wrap: balance; hyphens: auto; overflow-wrap: break-word; }
+.lk-now h2 { margin-top: 0.2rem; font-family: var(--font-display); font-size: 2rem; font-weight: var(--bold); line-height: 1.1; color: var(--text-strong); text-wrap: balance; hyphens: manual; overflow-wrap: break-word; }
 .lk-line { margin-top: 0.35rem !important; font-size: 1.06rem; text-wrap: balance; }
 .lk-line.is-safety { color: var(--text-strong); font-weight: var(--bold); }
 .lk-back { min-height: 2.75rem; margin: -0.8rem 0; padding: 0; border: 0; background: none; color: var(--link); text-decoration: underline; text-underline-offset: 0.2em; white-space: nowrap; cursor: pointer; }
@@ -249,6 +249,8 @@ body:is([data-page='maps'], [data-page='radar'], .no-scores) .ev-acts .is-suit {
   .ev-slim .lk-stamp { font-size: 1.25rem; font-weight: var(--bold); }
   .ev-slim .lk-chance { font-size: 1.1rem; font-weight: var(--bold); }
 }
+/* "ausgeschlossen" stays in one piece. */
+@media (max-width: 379px) { .lk-now h2 { font-size: 1.65rem; } }
 @media (max-width: 350px) { .lk-part-names { font-size: 0.75rem; } }
 @media (prefers-reduced-motion: reduce) { .ev-slim, .ev-tip { transition: none; } }
 
