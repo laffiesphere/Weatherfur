@@ -54,10 +54,10 @@
 .is-hut[aria-disabled='true'] .is-strike { display: block; }
 body:not([data-page='home']) .is-hut, .no-forecast .is-hut,
 body:is([data-page='maps'], [data-page='radar'], .no-scores) .ev-acts .is-suit { display: none; }
-/* The radar map lies on the page itself, not in a box in a box (2026-12-27, the
-   owner). */
-.page[data-page='radar'] > .map-card { padding: 0; border: 0; background: none; box-shadow: none; }
-.page[data-page='radar'] #map { border: 0; }
+/* Radar and maps lie on the page itself, not in a box in a box (2026-12-27, the
+   owner). Full screen keeps its own ground. */
+.page:is([data-page='radar'], [data-page='maps']) > .map-card:not(.is-full) { padding: 0; border: 0; background: none; box-shadow: none; }
+.page:is([data-page='radar'], [data-page='maps']) .map { border: 0; }
 
 /* What a round button just did, beside it for a moment. */
 .ev-tip { position: absolute; z-index: 3; visibility: hidden; max-width: 14rem; padding: 0.3rem 0.75rem; border-radius: 3px; background: var(--text-strong); color: var(--backdrop-base); font-weight: var(--bold); line-height: 1.25; opacity: 0; transform: translateY(-50%); transition: opacity 120ms; pointer-events: none; }

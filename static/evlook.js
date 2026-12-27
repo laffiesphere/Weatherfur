@@ -118,9 +118,10 @@ window.FW_LOOK = (function () {
     return pic;
   }
 
-  /** From grey to blue, the likelier the bluer: the scale of the days' rain bars
-      (dayBars), here as the share of blue in the figure's colour. */
-  const blueness = (p) => (isNum(p) && p >= MARGIN_DRY ? 0.2 + 0.8 * p / 100 : 0);
+  /** From grey to blue, the likelier the bluer: the share of blue in a figure's
+      colour. It starts higher than the days' bars (dayBars), since a pale blue
+      that shows in an area cannot be told from grey in thin digits. */
+  const blueness = (p) => (isNum(p) && p >= MARGIN_DRY ? 0.5 + 0.5 * p / 100 : 0);
   function rainTint(node, share) {
     node.style.setProperty('--blue', `${Math.round(share * 100)}%`);
     return node;
@@ -779,7 +780,7 @@ window.FW_LOOK = (function () {
       const over = at < now ? ' is-over' : '';
       if (isNum(entry.score)) pic.append(svg('rect', Object.assign({ class: `lk-bar${over}`, y: 0, height: 18, fill: entry.color || EFW.band(entry.score).color }, place)));
       const p = entry.precipitation_prob;
-      if (isNum(p) && p >= MARGIN_DRY) pic.append(svg('rect', Object.assign({ class: `lk-bar is-rain${over}`, y: 21, height: 9, 'fill-opacity': blueness(p).toFixed(2) }, place)));
+      if (isNum(p) && p >= MARGIN_DRY) pic.append(svg('rect', Object.assign({ class: `lk-bar is-rain${over}`, y: 21, height: 9, 'fill-opacity': (0.2 + 0.8 * p / 100).toFixed(2) }, place)));
     }
     return pic;
   }
@@ -886,7 +887,9 @@ window.FW_LOOK = (function () {
   function fallOf(entry) {
     if (!isNum(entry.precipitation)) return '';
     const inches = EFW_I18N.rainUnit() === 'in';
-    const said = inches ? (entry.precipitation / 25.4).toFixed(2) : entry.precipitation.toFixed(1);
+    const amount = inches ? entry.precipitation / 25.4 : entry.precipitation;
+    // Three characters at most, so that a downpour stays in its own column.
+    const said = inches ? amount.toFixed(amount < 0.995 ? 2 : 1) : amount.toFixed(amount < 9.95 ? 1 : 0);
     return inches ? said.replace(/^0/, '') : said;
   }
 
@@ -1033,6 +1036,8 @@ window.FW_LOOK = (function () {
     // Every hour's own figures. The pictures have a margin of their own, so
     // they may stand a little closer than their size.
     const size = Math.min(44, step + 4);
+    // "100" is wider than an hour where the whole day fits the page.
+    const narrow = (said) => (step < 30 && String(said).length > 2 ? { style: 'font-size: 0.75rem' } : {});
     hours.forEach((entry, i) => {
       row('lk-c-hour', i, R.clock, hourName(entry.time));
       const sky = skyOf(entry);
@@ -1041,10 +1046,10 @@ window.FW_LOOK = (function () {
       if (img) pic.append(svg('rect', { class: `lk-c-sky${drawn.classList.contains('is-night-sky') ? ' is-night-sky' : ''}`, x: x(i), y: R.sky + 1, width: step + 0.4, height: 36 }));
       if (img) pic.append(svg('image', { href: img.getAttribute('src'), x: mid(i) - size / 2, y: R.icon + 15 - size / 2, width: size, height: size }));
       if (isNum(entry.temperature)) row('lk-c-t', i, y(entry.temperature) - 10, EFW_I18N.tempShort(entry.temperature));
-      if (isNum(entry.precipitation_prob)) row(`lk-c-p${entry.precipitation_prob < MARGIN_DRY ? ' is-dry' : ''}`, i, R.rain, Math.round(entry.precipitation_prob));
+      if (isNum(entry.precipitation_prob)) row(`lk-c-p${entry.precipitation_prob < MARGIN_DRY ? ' is-dry' : ''}`, i, R.rain, Math.round(entry.precipitation_prob), narrow(Math.round(entry.precipitation_prob)));
       const fall = fallOf(entry);
       if (fall) row(`lk-c-mm${Number(fall) ? '' : ' is-dry'}`, i, R.amount, fall);
-      if (isNum(entry.wind_speed_kmh)) row('lk-c-w', i, R.wind, EFW_I18N.wind(entry.wind_speed_kmh, { unit: false }));
+      if (isNum(entry.wind_speed_kmh)) row('lk-c-w', i, R.wind, EFW_I18N.wind(entry.wind_speed_kmh, { unit: false }), narrow(EFW_I18N.wind(entry.wind_speed_kmh, { unit: false })));
       if (!isNum(entry.score)) return;
       const fill = entry.color || EFW.band(entry.score).color;
       pic.append(svg('rect', { x: x(i), y: R.strip, width: step + 0.4, height: R.bar, fill }));
