@@ -69,10 +69,13 @@ def forecast(monkeypatch):
 
     monkeypatch.setattr(observations, "fetch_current", no_poi)
     monkeypatch.setattr(observations, "fetch_recent", lambda *a, **k: [])
-    state = {"hours": 5 * 24}
+    #: ``whole_day``: from the day's first hour, as the real forecast is.
+    state = {"hours": 5 * 24, "whole_day": False}
 
     def run(*a, **k):
         now = service.hour_now()
+        if state["whole_day"]:
+            now = mosmix.day_floor(now, "Europe/Berlin").astimezone(timezone.utc)
         points = [
             WeatherPoint(
                 time=now + HOUR * n,
@@ -491,13 +494,30 @@ def test_a_longer_event_keeps_its_day_rows():
     assert len(events._event_hours([dict(day, date="2030-03-17")], [])) == 16
 
 
-def test_the_front_page_has_the_hours_of_a_one_day_sample(catalogue, forecast):
-    catalogue(_entry("one-day", "2030-03-17", "2030-03-17", sample=True, attendance=900))
+@pytest.mark.parametrize("hour", [0, 12, 22, 23])
+def test_the_front_page_has_the_hours_of_a_one_day_sample(catalogue, forecast, monkeypatch, hour):
+    """At any time of day: after 23:00 the event's hours have all gone by and
+    show what they were. The clock is set, since a forecast that began with
+    the current hour failed here every evening (2026-12-27)."""
+    from zoneinfo import ZoneInfo
+
+    clock = datetime(2029, 11, 14, hour, 20, tzinfo=ZoneInfo("Europe/Berlin")).astimezone(timezone.utc)
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return clock.astimezone(tz)
+
+    monkeypatch.setattr(events, "datetime", Clock)
+    monkeypatch.setattr(service, "hour_now", lambda: clock.replace(minute=0))
+    forecast["whole_day"] = True
+    catalogue(_entry("one-day", "2030-03-17", "2030-03-17", sample=True, attendance=900, timezone="Europe/Berlin"))
     body = TestClient(app).get("/api/events").json()
     featured = body["featured"]
     assert featured["slug"] == "one-day"
     assert featured["event_hours"]
-    assert any(h["score"] is not None for h in featured["event_hours"])
+    assert len(featured["event_hours"]) == 16
+    assert all(h["score"] is not None for h in featured["event_hours"])
 
 
 # ------------------------------------------ when the hourly forecast opens
