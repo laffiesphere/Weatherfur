@@ -28,7 +28,7 @@ import logging
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
-from app import fsi, profiles, service
+from app import fsi, profiles, service, verdict
 from app.config import settings
 from app.dwd import mosmix, stations
 from app.places import venue as venue_place
@@ -189,7 +189,14 @@ def _runs(hours: List[Dict[str, Any]], keep) -> List[Dict[str, Any]]:
     return out
 
 
-def _summary(hours: List[Dict[str, Any]], lang: str, profile=None) -> Optional[Dict[str, Any]]:
+def _said(entries: List[Dict[str, Any]], lang: str, profile, place) -> Optional[str]:
+    """The advice that fits these hours' weather (app/verdict.py), or None
+    where the place's law keeps our own words out."""
+    seed = verdict.seed_of(place.latitude, place.longitude)
+    return verdict.advice_of(verdict.for_hours(entries, lang, profile, place.tz, seed), None, place.country)
+
+
+def _summary(hours: List[Dict[str, Any]], lang: str, profile=None, advice: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """The event's hours in a few numbers. The margins are context, not the event."""
     core = [h for h in hours if h["in_range"] and h["score"] is not None]
     if not core:
@@ -208,7 +215,7 @@ def _summary(hours: List[Dict[str, Any]], lang: str, profile=None) -> Optional[D
         "band": band["label"],
         "band_key": band["key"],
         "color": band["color"],
-        "advice": band.get("advice", ""),
+        "advice": advice or band.get("advice", ""),
         "score_min": lowest["score"],
         "score_min_at": lowest["time"],
         "score_max": highest["score"],
@@ -520,6 +527,7 @@ def _forecast(
         hours.append(_hour_entry(by_hour.get(at), at, core_from <= at < core_to))
         at += HOUR
 
+    spot = place or (point_place[0] if point_place is not None else venue_place())
     # "Now" outside the venue is the forecast for the hour we are in -- said so.
     if observed_now is None:
         current_hour = by_hour.get(now)
@@ -532,7 +540,7 @@ def _forecast(
                 "band": entry["band"],
                 "band_key": entry["band_key"],
                 "color": entry["color"],
-                "advice": _band(entry["score"], lang, profile).get("advice", ""),
+                "advice": _said([current_hour], lang, profile, spot) or _band(entry["score"], lang, profile).get("advice", ""),
                 "temperature_c": entry["temperature_c"],
                 "weather": entry["weather"],
             }
@@ -603,7 +611,10 @@ def _forecast(
         "status": status,
         "available_from": available_from,
         "now": observed_now,
-        "summary": _summary(hours, lang, profile),
+        "summary": _summary(
+            hours, lang, profile,
+            _said([e for at, e in by_hour.items() if core_from <= at < core_to], lang, profile, spot),
+        ),
         "profile": profile.to_dict(),
         "hours": hours,
         "warnings": warnings,

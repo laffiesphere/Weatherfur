@@ -136,6 +136,8 @@ def _series_detail(
         "precipitation_prob": point.precipitation_prob,
         "thunder_prob": point.thunder_prob,
         "cloud_cover": point.cloud_cover,
+        # Only where it is: most hours are not worth the extra key.
+        **({"wet_ground": True} if fsi.wet_ground(point) else {}),
     }
 
 
@@ -997,12 +999,16 @@ def build_summary(
         if scored_now
         else None
     )
-    # The score in words that fit this hour's weather (app/verdict.py), next to
-    # the band's fixed advice, which stays as it was.
+    # The score in words that fit this hour's weather (app/verdict.py). Its line
+    # is the advice, too: the band's own knows the score, not the weather.
     seed = verdict.seed_of(place.latitude, place.longitude)
     fsi_now = current_fsi.to_dict() if current_fsi else None
     if fsi_now is not None:
         fsi_now["verdict"] = verdict.for_hour(verdict.entry_of(scored_now, current_fsi), lang, profile, tz, seed)
+        nice = f" {t(lang, 'easter.nice')}" if fsi_now.get("easter_egg") == "nice" else ""
+        line = verdict.advice_of(fsi_now["verdict"], None, place.country)
+        if line:
+            fsi_now["advice"] = line + nice
 
     # A station without observations in the POI feed is not a fault worth a
     # notice: most MOSMIX stations have none, and "now" is then the forecast.

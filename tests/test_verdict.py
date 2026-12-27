@@ -484,3 +484,78 @@ def test_day_outlook_can_leave_the_words_out(catalogue, forecast):
     days, overall = events.day_outlook(event, series, "en", profiles.default(), verdicts=False)
     assert "verdict" not in overall
     assert all("verdict" not in d["summary"] for d in days if d["summary"])
+
+
+# ------------------------------------------- advice needs its own reason
+
+DRINK = re.compile(r"\b(water|drink|hydrat\w*|shade|cool down|trink\w*|Wasser|Schatten)\b", re.I)
+JACKET = re.compile(r"\b(jacket|coat|gloves|wrap up|warm layer\w*|Jacke\w*|Handschuhe|warm an)\b", re.I)
+RAIN_GEAR = re.compile(r"\brain|umbrella|\bRegen|Schirm", re.I)
+
+
+def _wide_grid():
+    """Every variable moved on its own and together, wet ground included."""
+    for temperature in (-18, -5, 0, 3, 6, 9, 13, 16, 19, 23, 27, 32):
+        for humidity in (30, 60, 95):
+            for cloud, code in ((5, 0), (95, 3)):
+                for rain in ((0.0, 0, None), (0.0, 15, 6.0), (0.0, 45, None), (1.5, 90, 4.0)):
+                    for wind in ((0.3, 1.0), (2.5, 5.0), (7.0, 12.0), (9.0, 17.0)):
+                        for hour in (3, 14, 20):
+                            yield hour, dict(
+                                temperature=temperature, humidity=humidity, cloud_cover=cloud,
+                                weather_code=61 if rain[0] else code, precipitation=rain[0],
+                                precipitation_prob=rain[1], precipitation_24h=rain[2],
+                                wind_speed=wind[0], wind_gust=wind[1],
+                            )
+
+
+def test_a_dry_six_degrees_is_never_told_to_drink():
+    """The maintainer, 2026-12-27: "stay hydrated" at 6 deg C and dry, because the advice
+    hung on the score. Wet ground alone had pulled that hour down to "okay"."""
+    weather = dict(temperature=6, humidity=50, precipitation_prob=10, precipitation_24h=4.0)
+    assert fsi.compute(at(**weather)).score < 7
+    for lang in ("en", "de"):
+        said = say(at(**weather), lang=lang)
+        assert said["situation"] == "wet_ground"
+        assert not DRINK.search(said["line"])
+
+
+def test_every_piece_of_advice_has_its_reason_in_the_forecast():
+    for suit in ("fullsuit", "partial", "none"):
+        for hour, weather in _wide_grid():
+            point = at(hour, **weather)
+            facts = facts_of(point, suit)
+            for lang in ("en", "de"):
+                for day in ("a", "b", "c", "d"):  # other seeds, other phrasings
+                    said = say(point, suit, lang, seed=day)
+                    where = (suit, hour, weather, said)
+                    if DRINK.search(said["line"]):
+                        assert facts.cooling and facts.temp_high >= 15, where
+                    if JACKET.search(said["line"]) and not RAIN_GEAR.search(said["line"]):
+                        assert facts.temp_low <= verdict.JACKET_MAX, where
+                    if RAIN_GEAR.search(said["line"]):
+                        assert facts.wet_share > 0 or facts.chance >= 20 or facts.freezing_rain or facts.wet_ground, where
+
+
+def test_every_list_has_a_way_that_needs_no_reason():
+    for situation, table in verdict.PHRASES.items():
+        for key, options in table.items():
+            assert any(phrase.needs is None for phrase in options), (situation, key)
+            for phrase in options:
+                assert phrase.needs in (None, "cooling", "jacket"), (situation, key)
+
+
+def test_the_scale_says_how_good_not_what_to_do_about_the_weather():
+    """A band knows only the score, so its sentence may not name the weather."""
+    for suit in ("fullsuit", "none"):
+        for lang in ("en", "de"):
+            for band in fsi.band_scale(lang, profiles.preset(suit)):
+                for pattern in (DRINK, JACKET, RAIN_GEAR):
+                    assert not pattern.search(band["advice"]), band
+
+
+def test_the_advice_is_the_verdicts_line_except_where_the_law_forbids_it():
+    said = {"line": "Bring an umbrella."}
+    assert verdict.advice_of(said, "Okay.", "DE") == "Bring an umbrella."
+    assert verdict.advice_of(said, "Okay.", "jp") == "Okay."
+    assert verdict.advice_of(None, "Okay.", "DE") == "Okay."

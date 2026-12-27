@@ -754,6 +754,7 @@ def day_outlook(
         stats = _stats(ahead, lang, profile)
         if stats and verdicts:
             stats["verdict"] = verdict.for_hours(ahead, lang, profile, event.tz, seed, "day")
+            stats["advice"] = verdict.advice_of(stats["verdict"], stats["advice"], event.country)
         expected = int((hi - lo) / HOUR)
         entry = {
             "date": day["date"].isoformat(),
@@ -776,6 +777,7 @@ def day_outlook(
     overall = _stats(event_hours, lang, profile)
     if overall and verdicts:
         overall["verdict"] = verdict.for_hours(event_hours, lang, profile, event.tz, seed, "event")
+        overall["advice"] = verdict.advice_of(overall["verdict"], overall["advice"], event.country)
     return days, overall
 
 
@@ -1152,10 +1154,12 @@ def _measured_long_ago(stamp: Optional[str], now: Optional[datetime] = None) -> 
     return (now or datetime.now(timezone.utc)) - datetime.fromisoformat(stamp) > MEASURED_FOR
 
 
-def _now_from_forecast(entry: Dict[str, Any], lang: str, profile: SuitProfile) -> Dict[str, Any]:
+def _now_from_forecast(
+    entry: Dict[str, Any], lang: str, profile: SuitProfile, said: Optional[Dict[str, Any]] = None, country: str = ""
+) -> Dict[str, Any]:
     """The hour we are in as its forecast has it, in the shape of ``now``."""
     keys = ("temperature", "weather", "wind_speed_kmh", "wind_gust_kmh", "wind_direction_name", "humidity",
-            "precipitation_prob", "score", "label", "color", "verdict")
+            "precipitation_prob", "score", "label", "color")
     return {
         **{key: entry.get(key) for key in keys},
         "time": entry.get("time_local") or entry.get("time"),
@@ -1163,7 +1167,9 @@ def _now_from_forecast(entry: Dict[str, Any], lang: str, profile: SuitProfile) -
         "precipitation": None,
         "pressure_hpa": None,
         "pressure_tendency_24h": None,
-        "advice": _band(entry["score"], lang, profile)["advice"] if entry.get("score") is not None else None,
+        "verdict": said,
+        "advice": verdict.advice_of(said, _band(entry["score"], lang, profile)["advice"], country)
+        if entry.get("score") is not None else None,
     }
 
 
@@ -1219,7 +1225,9 @@ def featured(
     out["next_hours"] = [_hour_card(entry) for entry in upcoming]
     if out["now"] and upcoming:
         if out["now"]["observed"] and _measured_long_ago(out["now"]["time"]):
-            out["now"] = _now_from_forecast(upcoming[0], lang, profile)
+            seed = verdict.seed_of(place.latitude, place.longitude)
+            said = verdict.for_hour(upcoming[0], lang, profile, place.tz, seed)
+            out["now"] = _now_from_forecast(upcoming[0], lang, profile, said, place.country)
         # A chance belongs to a forecast: a measurement says what fell.
         if not out["now"]["observed"]:
             out["now"]["precipitation_prob"] = upcoming[0].get("precipitation_prob")
