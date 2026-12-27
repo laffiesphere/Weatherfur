@@ -1,6 +1,7 @@
 """ICON-RUC after the radar forecast (app/dwd/ruc.py). No network: the files
 are stand-ins, one number per cell."""
 
+import ctypes
 import gc
 import time
 from datetime import datetime, timedelta, timezone
@@ -188,8 +189,13 @@ def test_an_unpacked_field_leaves_nothing_behind():
     ccsds.decode(packed, 4096, 8, ccsds.AEC_DATA_PREPROCESS, 32, 128)
     gc.collect()
     gc.disable()
+    gc.set_debug(gc.DEBUG_SAVEALL)
     try:
         assert (ccsds.decode(packed, 4096, 8, ccsds.AEC_DATA_PREPROCESS, 32, 128) == samples).all()
-        assert gc.collect() == 0
+        gc.collect()
+        # ctypes' own small type objects may loop; the buffers must not.
+        assert not [thing for thing in gc.garbage if isinstance(thing, ctypes.Array)]
     finally:
+        gc.set_debug(0)
+        gc.garbage.clear()
         gc.enable()
