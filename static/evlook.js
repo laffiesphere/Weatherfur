@@ -881,10 +881,14 @@ window.FW_LOOK = (function () {
     return `${hour % 12 || 12}${hour < 12 ? 'am' : 'pm'}`;
   }
 
-  /** Whether the models are sure of a dry hour: not a trace of rain, and no
-      chance of any. Only then do its rain figures stay empty, since "0.0" reads
-      as slight rain (2026-12-27, the owner). */
-  const surelyDry = (entry) => !(entry.precipitation > 0) && !(Math.round(entry.precipitation_prob) > 0);
+  /** Whether the models are sure of a dry hour: no rain, no chance of any, and
+      no weather code that says otherwise (51 and up: drizzle, rain, snow,
+      thunder), which gives away a trace too small for the amount. Only then do
+      its rain figures stay empty, since "0.0" reads as slight rain (2026-12-27,
+      the owner). An unknown chance is not a sure one. */
+  const surelyDry = (entry) => !(entry.precipitation > 0)
+    && isNum(entry.precipitation_prob) && Math.round(entry.precipitation_prob) === 0
+    && !(entry.weather && entry.weather.code >= 51);
 
   /** The rain of an hour as the chart writes it, without the unit. A trace is
       "0.0", and an amount shows at any chance: the two do not always agree, and
