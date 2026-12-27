@@ -880,13 +880,14 @@ window.FW_LOOK = (function () {
     return `${hour % 12 || 12}${hour < 12 ? 'am' : 'pm'}`;
   }
 
-  /** The rain of an hour as the chart writes it: no unit, no zeros, and not
-      where the chance is so small that the hour counts as dry (skyOf). */
+  /** The rain of an hour as the chart writes it, without the unit. Zeros too,
+      and at any chance: the models' amount and their chance do not always agree,
+      and a gap would hide that (2026-12-27, the owner). */
   function fallOf(entry) {
-    if (!isNum(entry.precipitation) || (isNum(entry.precipitation_prob) && entry.precipitation_prob < MARGIN_DRY)) return '';
+    if (!isNum(entry.precipitation)) return '';
     const inches = EFW_I18N.rainUnit() === 'in';
     const said = inches ? (entry.precipitation / 25.4).toFixed(2) : entry.precipitation.toFixed(1);
-    return Number(said) ? (inches ? said.replace(/^0/, '') : said) : '';
+    return inches ? said.replace(/^0/, '') : said;
   }
 
   // Where each row of the chart sits, from the top in px.
@@ -1040,9 +1041,9 @@ window.FW_LOOK = (function () {
       if (img) pic.append(svg('rect', { class: `lk-c-sky${drawn.classList.contains('is-night-sky') ? ' is-night-sky' : ''}`, x: x(i), y: R.sky + 1, width: step + 0.4, height: 36 }));
       if (img) pic.append(svg('image', { href: img.getAttribute('src'), x: mid(i) - size / 2, y: R.icon + 15 - size / 2, width: size, height: size }));
       if (isNum(entry.temperature)) row('lk-c-t', i, y(entry.temperature) - 10, EFW_I18N.tempShort(entry.temperature));
-      if (isNum(entry.precipitation_prob) && entry.precipitation_prob >= MARGIN_DRY) row('lk-c-p', i, R.rain, Math.round(entry.precipitation_prob));
+      if (isNum(entry.precipitation_prob)) row(`lk-c-p${entry.precipitation_prob < MARGIN_DRY ? ' is-dry' : ''}`, i, R.rain, Math.round(entry.precipitation_prob));
       const fall = fallOf(entry);
-      if (fall) row('lk-c-mm', i, R.amount, fall);
+      if (fall) row(`lk-c-mm${Number(fall) ? '' : ' is-dry'}`, i, R.amount, fall);
       if (isNum(entry.wind_speed_kmh)) row('lk-c-w', i, R.wind, EFW_I18N.wind(entry.wind_speed_kmh, { unit: false }));
       if (!isNum(entry.score)) return;
       const fill = entry.color || EFW.band(entry.score).color;

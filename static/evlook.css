@@ -256,6 +256,7 @@ body:is([data-page='maps'], [data-page='radar'], .no-scores) .ev-acts .is-suit {
 .lk-c-hour, .lk-c-w { fill: var(--muted); font-size: 0.875rem; }
 .lk-c-p { fill: var(--rain-text); font-size: 0.875rem; font-weight: var(--bold); }
 .lk-c-mm { fill: var(--rain-text); font-size: 0.875rem; }
+:is(.lk-c-p, .lk-c-mm).is-dry { fill: var(--muted); font-weight: var(--plain); }
 .lk-c-score { font-size: 0.95rem; font-weight: var(--bold); }
 .lk-c-past { fill: var(--surface-0); opacity: 0.55; pointer-events: none; }
 .lk-c-now { stroke: var(--now); stroke-width: 2; }
