@@ -11,7 +11,7 @@ made up. No server needed.
     python tools/map-tuner/check.py SAMPLES            # same as the site until a slider moves
 
 Its result is what differs from the site, for example
-`{"maps":3,"changes":{"wind.colours.opacity":0.6}}`. The number goes up
+`{"maps":4,"changes":{"wind.colours.opacity":0.6}}`. The number goes up
 (`ROUND` in tuner.js) whenever the look in the code changes. The paths are
 those of `current()` in build.py, by map; `all` counts for every map, and
 `grasses` stands for all pollen. `resolve.js` says what each does.

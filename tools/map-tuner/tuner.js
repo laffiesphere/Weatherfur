@@ -4,7 +4,7 @@
    current()); "all" is what all maps share. resolve.js turns them into what
    app/maps.py puts in a field's header, and fieldlayer.js paints from that
    header as it does on the site.
-   The result is only what differs from the site: {"maps": 3,
+   The result is only what differs from the site: {"maps": 4,
    "changes": {"wind.colours.opacity": 0.6}}. */
 (function () {
   'use strict';
@@ -14,7 +14,8 @@
   // One up whenever the site's own look changes: a result only makes sense on
   // the look it was made from. 2: the owner's overview of 2026-12-26, with the
   // overview alone. 3: the same look, all maps.
-  const ROUND = 3;
+  // 4: the owner's cloud layers of 2026-12-27.
+  const ROUND = 4;
   const KEEP = `weatherfur.map-tuner.${ROUND}`;
   const copy = (v) => JSON.parse(JSON.stringify(v));
   const get = (from, path) => path.split('.').reduce((o, k) => (o === undefined || o === null ? undefined : o[k]), from);
@@ -422,7 +423,7 @@
       for (const [path, value] of Object.entries(got.changes)) {
         list[path === 'paper' ? 'overview.paper.colour' : path.startsWith('borders.') ? `all.${path}` : `overview.${path}`] = value;
       }
-    } else if (got.maps !== ROUND) return false;
+    } else if (got.maps !== ROUND && got.maps !== 3) return false; // 3 names the same paths
     const { next, unknown } = withChanges(list);
     config = next;
     changed();
@@ -536,7 +537,7 @@
   buttons();
   let kept = '';
   try {
-    kept = localStorage.getItem(KEEP) || localStorage.getItem('weatherfur.overview-tuner.2') || '';
+    kept = localStorage.getItem(KEEP) || localStorage.getItem('weatherfur.map-tuner.3') || localStorage.getItem('weatherfur.overview-tuner.2') || '';
   } catch (e) { /* no storage here */ }
   if (!kept || !take(kept)) changed();
   show().catch((e) => { $('said').textContent = `The map did not load: ${e.message}`; });

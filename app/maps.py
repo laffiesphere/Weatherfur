@@ -295,7 +295,7 @@ KINDS: Dict[str, Kind] = {
     ),
     "layers": Kind(
         "layers", "Low, mid, high cloud", "%", (("cloud_cover_low", "cloud_cover_mid", "cloud_cover_high"),),
-        note="Low clouds white, middle grey-violet, high cirrus blue: where they overlap the lower one is on top.",
+        note="Low clouds green, middle violet, high red: where they overlap the lower one is on top.",
         group="precip",
     ),
     "freezing": Kind(
@@ -967,10 +967,11 @@ def apparent(t: np.ndarray, rh: np.ndarray, wind_ms: np.ndarray) -> np.ndarray:
 
 #: The cloud layers' colours and how opaque each is at its densest, drawn
 #: high first so the lowest is on top; their two steps (per cent).
+#: 2026-12-27: the owner's own colours (tools/map-tuner).
 LAYER_INKS = (
-    ("cloud_cover_high", (120, 175, 255), 0.74),
-    ("cloud_cover_mid", (175, 160, 205), 0.82),
-    ("cloud_cover_low", (246, 246, 246), 0.9),
+    ("cloud_cover_high", (211, 65, 29), 0.74),
+    ("cloud_cover_mid", (126, 76, 225), 0.88),
+    ("cloud_cover_low", (91, 236, 93), 0.6),
 )
 LAYER_EDGES = (20.0, 60.0, 101.0)
 
