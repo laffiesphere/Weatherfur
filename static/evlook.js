@@ -118,6 +118,14 @@ window.FW_LOOK = (function () {
     return pic;
   }
 
+  /** From grey to blue, the likelier the bluer: the scale of the days' rain bars
+      (dayBars), here as the share of blue in the figure's colour. */
+  const blueness = (p) => (isNum(p) && p >= MARGIN_DRY ? 0.2 + 0.8 * p / 100 : 0);
+  function rainTint(node, share) {
+    node.style.setProperty('--blue', `${Math.round(share * 100)}%`);
+    return node;
+  }
+
   /** "[drop] 80%": the chance of rain, or nothing when there is none to tell. */
   function chance(kind, p, always) {
     if (!isNum(p)) return null;
@@ -126,7 +134,7 @@ window.FW_LOOK = (function () {
     const node = el('span', `lk-chance is-${kind}`);
     node.title = W(kind === 'rain' ? 'rainChance' : 'thunderChance', { p: Math.round(p) });
     node.append(mark(kind), el('span', null, `${Math.round(p)}%`));
-    return node;
+    return kind === 'rain' ? rainTint(node, blueness(p)) : node;
   }
 
   const highest = (list) => {
@@ -544,6 +552,13 @@ window.FW_LOOK = (function () {
   /** What stands beside the drop: the chance, or what a station saw fall. */
   const rainWords = (facts) => (facts.measured ? (isNum(facts.rain) ? EFW_I18N.rain(facts.rain) : '–') : pct(facts.chance));
 
+  /** The same with its drop. What a station saw fall is blue, a dry hour grey. */
+  function rainFigure(facts) {
+    const node = rainTint(el('span', 'lk-chance is-rain'), facts.measured ? Number(facts.rain > 0) : blueness(facts.chance));
+    node.append(mark('rain'), el('span', null, rainWords(facts)));
+    return node;
+  }
+
   function figures(facts) {
     const box = el('div', 'lk-figures');
     const temp = el('b', 'lk-now-temp');
@@ -557,11 +572,9 @@ window.FW_LOOK = (function () {
 
     const rain = el('div', 'lk-now-rain');
     const chanceNode = el('p');
-    const inner = el('span', 'lk-chance is-rain');
-    inner.append(mark('rain'), el('span', null, rainWords(facts)));
-    // Always blue-grey, also when rain costs points (2026-12-27, the owner);
-    // the amount in the details wears the index's colour then.
-    chanceNode.append(inner);
+    // Its own grey to blue, also when rain costs points (2026-12-27, the
+    // owner); the amount in the details wears the index's colour then.
+    chanceNode.append(rainFigure(facts));
     rain.append(chanceNode, el('small', null, W(facts.measured ? 'lastHour' : 'chanceOf')));
     const storm = chance('thunder', facts.thunder);
     if (storm) rain.append(storm);
@@ -766,7 +779,7 @@ window.FW_LOOK = (function () {
       const over = at < now ? ' is-over' : '';
       if (isNum(entry.score)) pic.append(svg('rect', Object.assign({ class: `lk-bar${over}`, y: 0, height: 18, fill: entry.color || EFW.band(entry.score).color }, place)));
       const p = entry.precipitation_prob;
-      if (isNum(p) && p >= MARGIN_DRY) pic.append(svg('rect', Object.assign({ class: `lk-bar is-rain${over}`, y: 21, height: 9, 'fill-opacity': (0.2 + 0.8 * p / 100).toFixed(2) }, place)));
+      if (isNum(p) && p >= MARGIN_DRY) pic.append(svg('rect', Object.assign({ class: `lk-bar is-rain${over}`, y: 21, height: 9, 'fill-opacity': blueness(p).toFixed(2) }, place)));
     }
     return pic;
   }
@@ -926,10 +939,10 @@ window.FW_LOOK = (function () {
     head.append(el('h3', null, dayTitle(item)), el('small', null, [date, kit.roleLabel(kit.eventDays(data).get(item.day.date))].filter(Boolean).join(', ')));
 
     // What the two rows of figures are: a drop, and the wind with its unit.
-    const names = svg('svg', { class: 'lk-chart-names', width: 40, height: R.high, viewBox: `0 0 40 ${R.high}`, role: 'img', 'aria-label': `${W('rainRow')}, ${EFW_I18N.T('now.rain')} (${EFW_I18N.rainUnit()}), ${EFW_I18N.T('now.wind')} (${EFW_I18N.windUnit()})` });
+    const names = svg('svg', { class: 'lk-chart-names', width: 34, height: R.high, viewBox: `0 0 34 ${R.high}`, role: 'img', 'aria-label': `${W('rainRow')}, ${EFW_I18N.T('now.rain')} (${EFW_I18N.rainUnit()}), ${EFW_I18N.T('now.wind')} (${EFW_I18N.windUnit()})` });
     const drop = svg('svg', { class: 'lk-mark', x: 0, y: R.rain - 13, width: 12, height: 16, viewBox: MARKS.rain[0] });
     drop.append(svg('path', { d: MARKS.rain[1] }));
-    names.append(drop, svg('text', { class: 'lk-c-unit', x: 14, y: R.rain }, '%'), svg('text', { class: 'lk-c-unit', x: 14, y: R.amount }, EFW_I18N.rainUnit()), svg('text', { class: 'lk-c-unit', x: 0, y: R.wind }, EFW_I18N.windUnit()));
+    names.append(drop, svg('text', { class: 'lk-c-unit', x: 14, y: R.rain }, '%'), svg('text', { class: 'lk-c-unit', x: 0, y: R.amount }, EFW_I18N.rainUnit()), svg('text', { class: 'lk-c-unit', x: 0, y: R.wind }, EFW_I18N.windUnit()));
 
     const scroller = el('div', 'lk-chart');
     scroller.tabIndex = 0;
@@ -1093,8 +1106,7 @@ window.FW_LOOK = (function () {
       tint(el('b', 'lk-slim-temp', isNum(facts.temp) ? EFW_I18N.tempShort(facts.temp) : '–'), facts, 'thermal_humidity'),
       stamp(facts.score, facts.color)
     );
-    const rain = el('span', 'lk-chance is-rain');
-    rain.append(mark('rain'), el('span', null, rainWords(facts)));
+    const rain = rainFigure(facts);
     go.append(rain);
   }
 

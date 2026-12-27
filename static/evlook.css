@@ -160,6 +160,7 @@ body:is([data-page='maps'], [data-page='radar'], .no-scores) .ev-acts .is-suit {
 .lk-now-score small, .lk-now-rain small { display: block; margin-top: 0.15rem; }
 .lk-now-rain > p .lk-chance { font-size: 1.7rem; font-weight: var(--bold); line-height: 1.25; }
 .lk-chance { display: inline-flex; align-items: center; gap: 0.22em; color: var(--rain-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lk-chance.is-rain { color: color-mix(in srgb, var(--rain-bar) var(--blue, 0%), var(--muted)); }
 .lk-mark { flex: none; width: 0.62em; height: 0.83em; fill: currentColor; }
 .lk-pollen { margin-top: 0.6rem !important; font-weight: var(--bold); }
 .lk-details { display: flex; align-items: center; gap: 0.4rem; min-height: 2.75rem; margin: 0.25rem auto 0; padding: 0 1rem; border: 0; background: none; color: var(--link); font: inherit; font-weight: var(--bold); cursor: pointer; }
