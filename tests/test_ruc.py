@@ -1,6 +1,7 @@
 """ICON-RUC after the radar forecast (app/dwd/ruc.py). No network: the files
 are stand-ins, one number per cell."""
 
+import gc
 import time
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
@@ -10,7 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import maps, switches
-from app.dwd import icon_native, radar, raincast, ruc
+from app.dwd import ccsds, icon_native, radar, raincast, ruc
 from app.main import app
 
 HAMBURG = (53.56, 9.99)
@@ -29,7 +30,7 @@ def files(monkeypatch):
         asked.append(minutes)
         return SimpleNamespace(values=np.array([minutes / 10, 0.0]), statistic=(1, minutes), grid_uuid="g")
 
-    monkeypatch.setattr(icon_native, "_get", lambda url, timeout=None: url)
+    monkeypatch.setattr(icon_native, "_get", lambda url, timeout=None, within=None: url)
     monkeypatch.setattr(ruc, "decode_message", decode)
     monkeypatch.setattr(icon_native, "grid", lambda *_: SimpleNamespace(uuid="g"))
     monkeypatch.setattr(icon_native, "cells", lambda p, e, places: {
@@ -42,7 +43,7 @@ def files(monkeypatch):
 
 def test_one_number_per_place_and_step(files):
     series = ruc.read_run(RUN, {"a": HAMBURG, "b": (52.5, 13.4), "far": (55.8, 18.9)}, NOW)
-    assert files[0] == 130 and files[-1] == 400 and len(files) == 28
+    assert min(files) == 130 and max(files) == 400 and len(files) == 28
     assert set(series) == {"a", "b"}
     assert all(mm == 1.0 for _, mm in series["a"]) and all(mm == 0 for _, mm in series["b"])
     # The first file is only there to be subtracted.
@@ -67,7 +68,7 @@ def test_an_unfinished_run_gives_way_to_the_one_before(files, monkeypatch):
     now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
     monkeypatch.setattr(icon_native, "runs", lambda *_: [now, now - timedelta(hours=1)])
 
-    def get(url, timeout=None):
+    def get(url, timeout=None, within=None):
         if icon_native._run_text(now) in url:
             raise FileNotFoundError(url)
         return url
@@ -111,3 +112,84 @@ def test_its_own_switch(monkeypatch):
     assert client.get("/api/radar/nowcast").json()["later"]["values"] == [[1, 0.5]]
     switches.save(low_spec=True)
     assert "later" not in dwd() and dwd()["forecast_minutes"] == 120
+
+
+class _Trickle:
+    """A connection that is never silent and never done."""
+
+    status_code = 200
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.closed = True
+
+    def raise_for_status(self):
+        pass
+
+    def iter_content(self, _):
+        while True:
+            time.sleep(0.01)
+            yield b"x"
+
+
+def test_a_trickling_download_ends_and_drops_its_connection(monkeypatch):
+    answer = _Trickle()
+    monkeypatch.setattr(icon_native, "get_session", lambda: SimpleNamespace(get=lambda *a, **k: answer))
+    with pytest.raises(TimeoutError):
+        icon_native._get("http://dwd", timeout=10, within=0.05)
+    assert answer.closed
+
+
+def test_a_slow_file_is_asked_for_again(files, monkeypatch):
+    slow = {"left": 2}
+
+    def get(url, timeout=None, within=None):
+        if "H20M" in url and slow["left"]:
+            slow["left"] -= 1
+            raise TimeoutError(url)
+        return url
+
+    monkeypatch.setattr(icon_native, "_get", get)
+    assert len(ruc.read_run(RUN, {"a": HAMBURG}, NOW)["a"]) == 27
+
+
+def test_the_next_try_goes_on_where_the_last_one_stopped(files, monkeypatch):
+    away = {"now": True}
+
+    def get(url, timeout=None, within=None):
+        if away["now"] and url.endswith("PT005H00M.grib2"):
+            raise TimeoutError(url)
+        return url
+
+    monkeypatch.setattr(icon_native, "_get", get)
+    with pytest.raises(TimeoutError):
+        ruc.read_run(RUN, {"a": HAMBURG}, NOW)
+    read = len(files)
+    away["now"] = False
+    assert len(ruc.read_run(RUN, {"a": HAMBURG}, NOW)["a"]) == 27
+    assert len(files) == 28 and read == 17
+
+
+def test_the_whole_run_has_a_limit(files, monkeypatch):
+    monkeypatch.setattr(ruc, "RUN_LIMIT", -1.0)
+    with pytest.raises(TimeoutError):
+        ruc.read_run(RUN, {"a": HAMBURG}, NOW)
+    assert files == []
+
+
+@pytest.mark.skipif(not ccsds.available(), reason="libaec is not installed")
+def test_an_unpacked_field_leaves_nothing_behind():
+    """No reference loops: each held a field's megabytes until Python's next
+    full collection, some 40 MB for every run read."""
+    samples = np.arange(4096) % 200
+    packed = ccsds.encode(samples, 8, ccsds.AEC_DATA_PREPROCESS)
+    ccsds.decode(packed, 4096, 8, ccsds.AEC_DATA_PREPROCESS, 32, 128)
+    gc.collect()
+    gc.disable()
+    try:
+        assert (ccsds.decode(packed, 4096, 8, ccsds.AEC_DATA_PREPROCESS, 32, 128) == samples).all()
+        assert gc.collect() == 0
+    finally:
+        gc.enable()

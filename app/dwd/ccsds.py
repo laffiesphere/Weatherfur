@@ -104,10 +104,12 @@ def decode(payload: bytes, count: int, bits: int, flags: int, block_size: int, r
     output = ctypes.create_string_buffer(count * width)
     source = (ctypes.c_ubyte * len(payload)).from_buffer_copy(payload)
 
+    # from_buffer, not ctypes.cast: a cast ties the buffer to itself, and the
+    # megabytes of every field then stayed until Python's next full collection.
     stream = _Stream()
-    stream.next_in = ctypes.cast(source, ctypes.POINTER(ctypes.c_ubyte))
+    stream.next_in = ctypes.pointer(ctypes.c_ubyte.from_buffer(source))
     stream.avail_in = len(payload)
-    stream.next_out = ctypes.cast(output, ctypes.POINTER(ctypes.c_ubyte))
+    stream.next_out = ctypes.pointer(ctypes.c_ubyte.from_buffer(output))
     stream.avail_out = count * width
     stream.bits_per_sample = bits
     stream.block_size = block_size

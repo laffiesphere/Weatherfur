@@ -22,6 +22,7 @@ from __future__ import annotations
 import logging
 import math
 import re
+import time
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -61,12 +62,27 @@ class NativeError(RuntimeError):
 # ---------------------------------------------------------------- listings
 
 
-def _get(url: str, timeout: Optional[int] = None) -> bytes:
-    response = get_session().get(url, timeout=timeout or settings.request_timeout)
-    if response.status_code == 404:
-        raise FileNotFoundError(url)
-    response.raise_for_status()
-    return response.content
+#: Seconds one file may take from first to last byte, unless the caller says.
+FILE_LIMIT = 180.0
+
+
+def _get(url: str, timeout: Optional[float] = None, within: float = FILE_LIMIT) -> bytes:
+    """``timeout`` only limits the silence between two pieces; a connection
+    that trickles never reaches it (ICON-RUC took over six minutes one evening,
+    2026-12-27). ``within`` limits the whole download."""
+    until = time.monotonic() + within
+    with get_session().get(url, timeout=timeout or settings.request_timeout, stream=True) as response:
+        if response.status_code == 404:
+            raise FileNotFoundError(url)
+        response.raise_for_status()
+        data = bytearray()
+        # Small pieces: the clock is only looked at between two of them.
+        for part in response.iter_content(8192):
+            data += part
+            if time.monotonic() > until:
+                # Leaving the block drops the connection, so the next try gets a new one.
+                raise TimeoutError(f"{url} was not here after {within:.0f} s")
+        return bytes(data)
 
 
 def _run_text(run: datetime) -> str:
