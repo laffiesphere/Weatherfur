@@ -79,6 +79,19 @@ def _low_spec() -> bool:
         return False
 
 
+def _forecast() -> Dict[str, int]:
+    """How far ahead the map may go: DWD's layer is its RV product, which has
+    its own forecast behind it. The admin's choice, off by default (app/maps.py)."""
+    from app import maps  # noqa: PLC0415 -- heavy, and it imports this package
+    from app.dwd import raincast  # noqa: PLC0415
+
+    try:
+        on = bool(maps.current()["radar_forecast"])
+    except Exception:  # noqa: BLE001 -- a switch must never take the radar down
+        return {}
+    return {"forecast_minutes": raincast.MINUTES} if on else {}
+
+
 def sources_for(lat: float, lon: float) -> List[Dict]:
     """The radars that cover a place, best first: DWD's own where it reaches
     (1 km, every 5 minutes, warnings alongside), then OPERA for the rest of
@@ -105,6 +118,7 @@ def sources_for(lat: float, lon: float) -> List[Dict]:
             "attribution": "Radar © DWD",
             "refresh_seconds": RADAR_TTL,
             "warnings": True,
+            **_forecast(),
             "view": list(dwd_box),
         })
     if radar.opera and not _low_spec() and opera.covers(lat, lon):

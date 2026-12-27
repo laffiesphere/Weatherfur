@@ -961,6 +961,21 @@ a { color: var(--link); }
 .radar-head { justify-content: flex-start; column-gap: 0.55rem; }
 .radar-head label { margin-left: auto; font-size: 0.85rem; color: var(--muted); }
 .radar-controls label[hidden], .radar-head label[hidden], .radar-legend[hidden] { display: none; }
+/* The next two hours under the map (raincast.js): a button per ten minutes,
+   its bar the rain at the event. */
+#radar-status.is-ahead { padding: 0 0.45rem; border-radius: var(--corner); background: var(--accent); color: var(--accent-ink); font-weight: var(--bold); }
+.raincast { margin-top: 0.65rem; }
+.raincast[hidden] { display: none; }
+.rc-says { min-height: 1.4em; margin: 0 0 0.3rem; font-weight: var(--bold); }
+.rc-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; }
+.rc-row button { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; padding: 0.25rem 0 0.2rem; border: 1px solid transparent; border-radius: var(--corner); background: none; color: var(--muted); font: inherit; font-size: 0.75rem; cursor: pointer; }
+.rc-row button:hover { color: var(--text); border-color: var(--glass-edge); }
+.rc-row button[aria-pressed='true'] { background: color-mix(in srgb, var(--accent) 18%, transparent); border-color: var(--accent); color: var(--text); }
+.rc-bar { display: flex; align-items: flex-end; height: 2.4rem; margin: 0 15%; border-bottom: 1px solid var(--glass-edge); }
+.rc-bar i { display: block; width: 100%; background: var(--rain-bar, #6fb4f5); border-radius: 2px 2px 0 0; }
+.rc-time { overflow: hidden; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* On a phone every other time is written; the button itself stays. */
+@media (max-width: 560px) { .rc-row button:nth-child(even) .rc-time { visibility: hidden; } .rc-time { overflow: visible; margin: 0 -0.5rem; } }
 /* OPERA's colours are ours (the rain ramp of the model maps, square-rooted
    from 0.08 to 10 mm/h); DWD's and NOAA's pictures carry their own. */
 .radar-legend { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.85rem; }

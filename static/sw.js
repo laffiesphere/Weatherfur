@@ -67,6 +67,7 @@ const SHELL = [
   '/mapfence.js',
   '/mapcredit.js',
   '/lightning.js',
+  '/raincast.js',
   '/feedback.js',
   '/feedback.css',
   '/regimes.js',

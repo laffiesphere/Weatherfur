@@ -873,6 +873,7 @@ function showRadarSource(id) {
   if (!warns && warningLayer && map.hasLayer(warningLayer)) map.removeLayer(warningLayer);
   if (warns && $('toggle-warnings').checked && warningLayer) warningLayer.addTo(map);
   $('radar-legend').hidden = !(source && source.kind === 'tiles');
+  showRaincast(source);
   if (!source) return;
   const view = source.view || source.bounds;
   if (view) radarFence.set([[view[0], view[1]], [view[2], view[3]]]);
@@ -889,7 +890,7 @@ function showRadarSource(id) {
       })
       .addTo(map);
     if (radarMeter) radarMeter.follow(radarLayer);
-    text($('radar-status'), T('radar.updated', { time: EFW_I18N.time(new Date()) }));
+    radarStatus();
   } else {
     loadOpera(source);
   }
@@ -959,8 +960,53 @@ function refreshRadar() {
     return;
   }
   if (!radarLayer) return;
+  if (source.forecast_minutes && raincast) raincast.refresh();
   radarLayer.setParams({ _t: radarStamp(source) });
-  text($('radar-status'), T('radar.updated', { time: EFW_I18N.time(new Date()) }));
+  radarStatus();
+}
+
+/* DWD's own radar forecast (raincast.js), where the admin switched it on: the
+   row under the map picks a time, and the same layer shows it. */
+let raincast = null;
+let radarAhead = null; // the forecast time on the map in ms; null is the radar itself
+
+function radarStatus() {
+  $('radar-status').classList.toggle('is-ahead', Boolean(radarAhead));
+  text($('radar-status'), radarAhead
+    ? T('radar.forecast', { time: EFW_I18N.time(new Date(radarAhead)) })
+    : T('radar.updated', { time: EFW_I18N.time(new Date()) }));
+}
+
+function showRaincast(source) {
+  radarAhead = null;
+  $('radar-status').classList.remove('is-ahead');
+  $('toggle-lightning').disabled = false;
+  const on = Boolean(source && source.forecast_minutes && window.FW_RAINCAST);
+  if (on && !raincast) {
+    raincast = FW_RAINCAST.create($('raincast'), {
+      minutes: source.forecast_minutes,
+      url: `/api/radar/nowcast${EVENT_SLUG ? `?event=${EVENT_SLUG}` : ''}`,
+      pick: showRadarTime,
+    });
+  }
+  if (!raincast) return;
+  if (on) raincast.show();
+  else raincast.hide();
+}
+
+function showRadarTime(at) {
+  radarAhead = at;
+  // The flashes are what has happened: over a picture of later they would lie.
+  if (lightning && $('toggle-lightning').checked) {
+    if (at) lightning.hide();
+    else lightning.show();
+    $('lightning-note').hidden = Boolean(at);
+  }
+  $('toggle-lightning').disabled = Boolean(at);
+  if (!radarLayer || !radarLayer.wmsParams) return;
+  delete radarLayer.wmsParams.time;
+  radarLayer.setParams({ _t: radarStamp(radarSourceOf(radarSourceId)), ...(at ? { time: FW_RAINCAST.iso(at) } : {}) });
+  radarStatus();
 }
 
 /* ------------------------------------------------------------ model card */

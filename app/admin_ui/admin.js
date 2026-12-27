@@ -3776,7 +3776,7 @@
   /* ------------------------------------------------------------ maps (2026-11-25) */
 
   const STATE_WORDS = { off: 'Off', desk: 'Desk', public: 'Public' };
-  const mp = { data: null, models: [], kinds: {}, radar: true, pollen: true, contours: true, first: '', saved: { models: [], kinds: {} }, baseline: '' };
+  const mp = { data: null, models: [], kinds: {}, radar: true, radarForecast: false, pollen: true, contours: true, first: '', saved: { models: [], kinds: {} }, baseline: '' };
 
   async function loadMaps() {
     try {
@@ -3793,11 +3793,14 @@
     mp.models = (cur.models || []).slice();
     mp.kinds = Object.assign({}, cur.kinds);
     mp.radar = cur.radar !== false;
+    mp.radarForecast = cur.radar_forecast === true;
     mp.pollen = cur.pollen !== false;
     mp.contours = cur.contours !== false;
     mp.first = cur.default_model || mp.models[0] || '';
     mp.saved = { models: mp.models.slice(), kinds: Object.assign({}, mp.kinds) };
     $('maps-radar').checked = mp.radar;
+    $('maps-radar-forecast').checked = mp.radarForecast;
+    $('maps-radar-forecast').disabled = !mp.radar;
     $('maps-pollen').checked = mp.pollen;
     $('maps-pollen').disabled = !data.pollen_available;
     $('maps-contours').checked = mp.contours;
@@ -3844,6 +3847,7 @@
       models: mp.models,
       kinds: mp.kinds,
       radar: mp.radar,
+      radar_forecast: mp.radarForecast,
       pollen: mp.pollen,
       contours: mp.contours,
       default_model: mp.models.includes(mp.first) ? mp.first : mp.models[0] || '',
@@ -4020,7 +4024,8 @@
     });
   }
 
-  $('maps-radar').addEventListener('change', () => { mp.radar = $('maps-radar').checked; refreshBar(); });
+  $('maps-radar').addEventListener('change', () => { mp.radar = $('maps-radar').checked; $('maps-radar-forecast').disabled = !mp.radar; refreshBar(); });
+  $('maps-radar-forecast').addEventListener('change', () => { mp.radarForecast = $('maps-radar-forecast').checked; refreshBar(); });
   $('maps-pollen').addEventListener('change', () => { mp.pollen = $('maps-pollen').checked; refreshBar(); });
   $('maps-contours').addEventListener('change', () => { mp.contours = $('maps-contours').checked; refreshBar(); });
 

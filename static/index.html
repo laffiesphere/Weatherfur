@@ -216,6 +216,8 @@
         <label id="lightning-switch" hidden><input type="checkbox" id="toggle-lightning"> <svg class="lightning-mark" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8.5" fill="#a78bff" opacity="0.45"/><circle cx="9" cy="9" r="4" fill="#fff" stroke="#5b12d6" stroke-width="2"/></svg> <span data-i18n="radar.lightning">Lightning</span></label>
       </div>
       <div id="map" class="map"></div>
+      <!-- The next two hours, where the admin has it on (raincast.js). -->
+      <div class="raincast" id="raincast" hidden></div>
       <p class="radar-controls">
         <!-- Which radar, when more than one covers the event (app.js, buildRadarSources). -->
         <span class="press-group" id="radar-sources" role="radiogroup" aria-label="Radar" hidden></span>
@@ -415,6 +417,7 @@
 <script src="/mapfence.js"></script>
 <script src="/mapcredit.js"></script>
 <script src="/lightning.js"></script>
+<script src="/raincast.js"></script>
 <script src="/feedback.js"></script>
 <script src="/warncard.js"></script>
 <script src="/furcards.js"></script>
