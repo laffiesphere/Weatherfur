@@ -41,7 +41,7 @@ window.FW_LOOK = (function () {
       // The models' spread (app/providers/spread.py): under a day's high, and
       // in the summary where they are far apart.
       spread: 'high {from} to {to}', spreadTitle: 'The weather models are between {from} and {to} for the high, and between {lowFrom} and {lowTo} for the low',
-      open: 'The weather models still disagree about the high {when}: they range from {from} to {to}.', keyBand: 'The pale band around the line shows how far the weather models differ.',
+      open: 'The weather models still disagree about the high {when}: they range from {from} to {to}.',
       rainLikely: 'Rain is likely {when}.', rainMaybe: 'Showers are possible {when}.', dryRest: 'Otherwise it looks dry.',
       allDry: 'It looks dry.', mostlyDry: 'It looks mostly dry.', and: 'and',
       today: { day: 'today', morning: 'this morning', afternoon: 'this afternoon', evening: 'this evening', night: 'tonight' },
@@ -61,7 +61,7 @@ window.FW_LOOK = (function () {
       feel: { cold: 'kalt', cool: 'kühl', mild: 'mild', warm: 'warm', hot: 'heiß' }, temps: 'Es wird {feel}, mit Temperaturen von {low} bis {high}.',
       hotOn: 'Heiß wird es {when}.',
       spread: 'Höchst {from} bis {to}', spreadTitle: 'Die Wettermodelle liegen beim Höchstwert zwischen {from} und {to}, beim Tiefstwert zwischen {lowFrom} und {lowTo}',
-      open: 'Beim Höchstwert {when} sind sich die Wettermodelle noch uneinig: Sie liegen zwischen {from} und {to}.', keyBand: 'Das blasse Band um die Linie zeigt, wie weit die Wettermodelle auseinanderliegen.',
+      open: 'Beim Höchstwert {when} sind sich die Wettermodelle noch uneinig: Sie liegen zwischen {from} und {to}.',
       rainLikely: 'Regen ist {when} wahrscheinlich.', rainMaybe: 'Schauer sind {when} möglich.', dryRest: 'Sonst sieht es trocken aus.',
       allDry: 'Es sieht trocken aus.', mostlyDry: 'Es sieht weitgehend trocken aus.', and: 'und',
       today: { day: 'heute', morning: 'heute Morgen', afternoon: 'heute Nachmittag', evening: 'heute Abend', night: 'heute Nacht' },
@@ -1178,7 +1178,6 @@ window.FW_LOOK = (function () {
         const part = el('section', 'lk-chart-box');
         ahead.append(part);
         drawChart(part, last, item);
-        if (item.hours.some((entry) => isNum(entry.temp_from))) part.append(el('p', 'lk-quiet', W('keyBand')));
       }
     }
     ahead.append(daysBlock(last));
