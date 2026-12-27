@@ -604,7 +604,7 @@ thunder = "derived"
 maps = []
 attribution = "ECCC GEM HRDPS via Open-Meteo.com. Data source: Environment and Climate Change Canada"
 licence = "ECCC Data Server End-use Licence"
-url = "https://eccc-msc.github.io/open-data/licence/readme_en/"
+url = "https://eccc-msc.github.io/open-data/en/licence/"
 
 [gem_hrdps_west]
 name = "ECCC HRDPS West 1 km (experimental)"
@@ -624,7 +624,7 @@ thunder = "derived"
 maps = []
 attribution = "ECCC GEM HRDPS West via Open-Meteo.com. Data source: Environment and Climate Change Canada"
 licence = "ECCC Data Server End-use Licence"
-url = "https://eccc-msc.github.io/open-data/licence/readme_en/"
+url = "https://eccc-msc.github.io/open-data/en/licence/"
 
 [gem_rdps]
 name = "ECCC RDPS"
@@ -648,7 +648,7 @@ thunder = "derived"
 maps = []
 attribution = "ECCC GEM RDPS via Open-Meteo.com. Data source: Environment and Climate Change Canada"
 licence = "ECCC Data Server End-use Licence"
-url = "https://eccc-msc.github.io/open-data/licence/readme_en/"
+url = "https://eccc-msc.github.io/open-data/en/licence/"
 
 [gem_global]
 name = "ECCC GDPS"
@@ -666,7 +666,7 @@ variables_missing = ["visibility"]
 thunder = "derived"
 attribution = "ECCC GEM GDPS via Open-Meteo.com. Data source: Environment and Climate Change Canada"
 licence = "ECCC Data Server End-use Licence"
-url = "https://eccc-msc.github.io/open-data/licence/readme_en/"
+url = "https://eccc-msc.github.io/open-data/en/licence/"
 
 [geps]
 name = "ECCC GEPS"
@@ -682,7 +682,7 @@ steps = [[0, 384, 3]]
 members = 21
 attribution = "ECCC GEM GEPS via Open-Meteo.com. Data source: Environment and Climate Change Canada"
 licence = "ECCC Data Server End-use Licence"
-url = "https://eccc-msc.github.io/open-data/licence/readme_en/"
+url = "https://eccc-msc.github.io/open-data/en/licence/"
 
 # ---------------------------------------------------------------- East Asia (2026-12-22)
 #

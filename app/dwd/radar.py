@@ -106,7 +106,7 @@ def sources_for(lat: float, lon: float) -> List[Dict]:
 
     Near the edge of DWD's radars (Malmö, Prague) OPERA comes first: DWD's
     picture would stop beside the event."""
-    from app import opera  # noqa: PLC0415 -- keeps this module light to import
+    from app import geomet, opera  # noqa: PLC0415 -- keeps this module light to import
     from app.dwd import reach  # noqa: PLC0415
 
     radar = settings.radar
@@ -139,6 +139,8 @@ def sources_for(lat: float, lon: float) -> List[Dict]:
             "min_zoom": opera.MIN_ZOOM,
             "max_zoom": opera.MAX_ZOOM,
             "view": list(reach.opera_box(lat, lon) or opera.BOUNDS),
+            # The next hour, worked out here (app/operacast.py).
+            **({"frames": True} if _forecast() else {}),
         })
         if dwd_box and not reach.roomy(dwd_box, lat, lon):
             found.reverse()
@@ -156,6 +158,9 @@ def sources_for(lat: float, lon: float) -> List[Dict]:
                     "refresh_seconds": 120,
                     "basemap": US_BASEMAP,
                     "view": list(box),
+                    # The next hour, from Canada's service (app/geomet.py), which was
+                    # only checked for the mainland.
+                    **({"frames": True, "ahead": geomet.offered()} if region == "conus" and _forecast() else {}),
                 })
                 break
     return found

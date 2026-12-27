@@ -927,10 +927,11 @@ function loadOpera(source) {
       if (!radarLayer) {
         radarLayer = operaLayer(source, info).addTo(map);
         if (radarMeter) radarMeter.follow(radarLayer);
-      } else if (changed) {
+      } else if (changed && !radarAhead) {
         radarLayer.setUrl(info.tiles);
       }
-      operaStatus(info);
+      radarStatus();
+      if (raincast && (changed || !radarAhead)) raincast.refresh();
     })
     .catch(() => {
       if (radarSourceId === source.id) text($('radar-status'), T('radar.unavailable'));
@@ -963,7 +964,7 @@ function refreshRadar() {
     return;
   }
   if (!radarLayer) return;
-  if (source.forecast_minutes && raincast) raincast.refresh();
+  if (raincast) raincast.refresh();
   radarLayer.setParams({ _t: radarStamp(source) });
   radarStatus();
 }
@@ -975,30 +976,45 @@ let radarAhead = null; // the forecast time on the map in ms; null is the radar 
 
 function radarStatus() {
   $('radar-status').classList.toggle('is-ahead', Boolean(radarAhead));
+  const source = radarSourceOf(radarSourceId);
+  if (!radarAhead && source && source.kind === 'tiles') {
+    if (operaInfo) operaStatus(operaInfo);
+    return;
+  }
   text($('radar-status'), radarAhead
     ? T('radar.forecast', { time: EFW_I18N.time(new Date(radarAhead)) })
     : T('radar.updated', { time: EFW_I18N.time(new Date()) }));
 }
 
+let aheadLayer = null; // a forecast from another service than the radar's own
+
 function showRaincast(source) {
   radarAhead = null;
+  dropAhead();
   $('radar-status').classList.remove('is-ahead');
   $('toggle-lightning').disabled = false;
-  const on = Boolean(source && source.forecast_minutes && window.FW_RAINCAST);
-  if (on && !raincast) {
-    raincast = FW_RAINCAST.create($('raincast'), {
-      minutes: source.forecast_minutes,
-      later: source.later,
-      url: `/api/radar/nowcast${EVENT_SLUG ? `?event=${EVENT_SLUG}` : ''}`,
-      pick: showRadarTime,
-    });
-  }
-  if (!raincast) return;
-  if (on) raincast.show();
-  else raincast.hide();
+  if (raincast) raincast.hide();
+  raincast = null;
+  if (!source || !window.FW_RAINCAST || !(source.forecast_minutes || source.frames)) return;
+  raincast = FW_RAINCAST.create($('raincast'), {
+    minutes: source.forecast_minutes,
+    later: source.later,
+    frames: source.frames,
+    scan: source.kind === 'tiles',
+    url: `/api/radar/nowcast?source=${source.id}${eventQuery()}`,
+    pick: showRadarTime,
+  });
+  raincast.show();
 }
 
-function showRadarTime(at) {
+function dropAhead() {
+  if (aheadLayer) map.removeLayer(aheadLayer);
+  aheadLayer = null;
+}
+
+/** The map at a forecast time (`at` in ms, null for the radar itself).
+    `picture` is the server's frame, where it names them (raincast.js). */
+function showRadarTime(at, picture) {
   radarAhead = at;
   // The flashes are what has happened: over a picture of later they would lie.
   if (lightning && $('toggle-lightning').checked) {
@@ -1007,10 +1023,36 @@ function showRadarTime(at) {
     $('lightning-note').hidden = Boolean(at);
   }
   $('toggle-lightning').disabled = Boolean(at);
-  if (!radarLayer || !radarLayer.wmsParams) return;
-  delete radarLayer.wmsParams.time;
-  radarLayer.setParams({ _t: radarStamp(radarSourceOf(radarSourceId)), ...(at ? { time: FW_RAINCAST.iso(at) } : {}) });
+  const source = radarSourceOf(radarSourceId);
+  if (!radarLayer || !source) return;
+  if (source.kind === 'tiles') {
+    // A dry hour has no pictures of its own: the empty scan is right for it.
+    radarLayer.setUrl((at && picture && picture.tiles) || operaInfo.tiles);
+  } else if (source.ahead) {
+    showAhead(source.ahead, at ? picture.time : null);
+  } else {
+    delete radarLayer.wmsParams.time;
+    radarLayer.setParams({ _t: radarStamp(source), ...(at ? { time: FW_RAINCAST.iso(at) } : {}) });
+  }
   radarStatus();
+}
+
+/** Another service's forecast in place of the radar, which waits unseen. */
+function showAhead(ahead, time) {
+  radarLayer.setOpacity(time ? 0 : 0.75);
+  if (!time) {
+    dropAhead();
+    return;
+  }
+  if (aheadLayer) {
+    aheadLayer.setParams({ time });
+    return;
+  }
+  aheadLayer = L.tileLayer.wms(ahead.url, {
+    layers: ahead.layer, format: 'image/png', transparent: true, version: '1.3.0', opacity: 0.75,
+    attribution: ahead.attribution, time,
+  }).addTo(map);
+  if (radarMeter) radarMeter.follow(aheadLayer);
 }
 
 /* ------------------------------------------------------------ model card */

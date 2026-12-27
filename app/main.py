@@ -37,7 +37,7 @@ from app import allergy, climate, worldwarn
 from app.climate import data as climate_data
 from app.config import settings
 from app.dwd import icon, pollen, radar, raincast, ruc
-from app import logbuffer, opera
+from app import geomet, logbuffer, opera, operacast
 from app import applications, broadcast, compress, discord, imprint, verify
 from app.dwd.client import cache
 
@@ -779,20 +779,29 @@ def get_opera_info() -> JSONResponse:
 
 
 @app.get("/api/radar/nowcast", include_in_schema=False)
-def get_radar_nowcast(event: Optional[str] = SlugParam) -> JSONResponse:
-    """Rain at the event for the next two hours (DWD's radar forecast). Only
-    for an event, never a free point: each new place is a request to DWD."""
+def get_radar_nowcast(
+    event: Optional[str] = SlugParam,
+    source: str = Query("dwd", pattern="^(dwd|opera|mrms)$"),
+) -> JSONResponse:
+    """Rain at the event for the next hour or two, from the forecast of the
+    radar on the map. Only for an event, never a free point: each new place is
+    a request to somebody's service. Never waits for that: `pending` says that
+    the numbers are on their way."""
     try:
         lat, lon = maps.place_for(event)
     except LookupError:
         raise HTTPException(status_code=404, detail="No such event") from None
-    source = next((s for s in radar.sources_for(lat, lon) if s.get("forecast_minutes")), None)
-    if source is None:
+    found = next((s for s in radar.sources_for(lat, lon) if s["id"] == source), None) or {}
+    if not (found.get("forecast_minutes") or found.get("frames")):
         raise HTTPException(status_code=404, detail="No radar forecast here")
-    # Never waits for DWD: `pending` says that the numbers are on their way.
-    body = raincast.at_point(lat, lon)
-    if source.get("later"):
-        body["later"] = ruc.at_point(lat, lon)
+    if source == "opera":
+        body = operacast.at_point(lat, lon)
+    elif source == "mrms":
+        body = geomet.at_point(lat, lon)
+    else:
+        body = raincast.at_point(lat, lon)
+        if found.get("later"):
+            body["later"] = ruc.at_point(lat, lon)
     return JSONResponse(body, headers={"Cache-Control": "no-store"})
 
 
@@ -809,10 +818,26 @@ def get_opera_tile(stamp: str, z: int, x: int, y: int) -> Response:
     scan = opera.known(stamp)
     if scan is None or not opera.in_domain(z, x, y):
         raise HTTPException(status_code=404, detail="No such tile")
+    return _opera_tile(scan, z, x, y)
+
+
+@app.get("/tiles/opera/{stamp}/{move}/{minutes}/{z}/{x}/{y}.png", include_in_schema=False)
+def get_opera_ahead_tile(stamp: str, move: str, minutes: int, z: int, x: int, y: int) -> Response:
+    """The same scan moved on by some minutes (app/operacast.py). Only a
+    movement this server worked out itself, and only the buttons' minutes."""
+    if switches.low_spec():
+        raise HTTPException(status_code=404, detail="OPERA radar is off in low spec mode")
+    scan, ahead = opera.known(stamp), operacast.ahead(stamp, move, minutes)
+    if scan is None or ahead is None or not opera.in_domain(z, x, y):
+        raise HTTPException(status_code=404, detail="No such tile")
+    return _opera_tile(scan, z, x, y, ahead)
+
+
+def _opera_tile(scan: "opera.Scan", z: int, x: int, y: int, ahead: tuple = (0.0, 0.0)) -> Response:
     try:
-        png = opera.tile_png(scan, z, x, y)
+        png = opera.tile_png(scan, z, x, y, ahead)
     except Exception as exc:  # noqa: BLE001
-        logger.warning("OPERA tile %s/%s/%s/%s failed: %s", stamp, z, x, y, exc)
+        logger.warning("OPERA tile %s/%s/%s/%s failed: %s", scan.stamp, z, x, y, exc)
         raise HTTPException(status_code=502, detail="Radar data unavailable") from exc
     return Response(
         png,

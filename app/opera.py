@@ -277,8 +277,9 @@ def _api_root() -> str:
     return settings.radar.meteogate_api.rstrip("/")
 
 
-def _find_newest() -> Tuple[datetime, str]:
-    """The newest rain-rate composite: its time and its download address.
+def _find_recent() -> List[Tuple[datetime, str]]:
+    """The rain-rate composites of the last 75 minutes, oldest first: the time
+    and the download address of each.
 
     The API answers with download links to whichever store is serving (it
     moved to a backup store once already), so the address is taken from it
@@ -297,18 +298,17 @@ def _find_newest() -> Tuple[datetime, str]:
     if response.status_code == 204:
         raise OperaUnavailable("no composite in the last 75 minutes")
     response.raise_for_status()
-    best: Optional[Tuple[datetime, str]] = None
+    found_scans: Dict[datetime, str] = {}
     for link in response.json().get("links", []):
         href = link.get("href", "")
         found = re.search(r"OPERA@(\d{8}T\d{4})@0@RATE\.tiff?$", href)
         if link.get("rel") != "items" or not found:
             continue
         valid = datetime.strptime(found.group(1), "%Y%m%dT%H%M").replace(tzinfo=timezone.utc)
-        if best is None or valid > best[0]:
-            best = (valid, href)
-    if best is None:
+        found_scans[valid] = href
+    if not found_scans:
         raise OperaUnavailable("the API listed no GeoTIFF")
-    return best
+    return sorted(found_scans.items())
 
 
 def latest() -> Scan:
@@ -319,7 +319,8 @@ def latest() -> Scan:
         if stamp and fresh and stamp in _scans:
             return _scans[stamp]
         try:
-            valid, url = _find_newest()
+            listed = _find_recent()
+            valid, url = listed[-1]
         except Exception as exc:  # noqa: BLE001 -- any failure: keep the last one
             _latest["checked"] = time.monotonic()
             if stamp in _scans and datetime.now(timezone.utc) - _scans[stamp].valid < MAX_AGE:
@@ -333,7 +334,29 @@ def latest() -> Scan:
             while len(_scans) > KEEP_SCANS:
                 _scans.popitem(last=False)
         _latest["stamp"] = stamp
+        _latest["listed"] = listed
         return _scans[stamp]
+
+
+def newest_known() -> Optional[str]:
+    """The stamp of the newest scan as of the last look, or None when it is
+    time to look again. Asks nobody."""
+    with _latest_lock:
+        if time.monotonic() - float(_latest["checked"]) >= LATEST_TTL:
+            return None
+        return _latest["stamp"]
+
+
+def recent(count: int) -> List["Scan"]:
+    """The last scans of the list, oldest first, for the forecast (app/
+    operacast.py). Those no longer held for the map come as new ones, whose
+    tiles go with them once read."""
+    with _latest_lock:
+        out = []
+        for valid, url in (_latest.get("listed") or [])[-count:]:
+            stamp = f"{valid:%Y%m%dT%H%M}"
+            out.append(_scans.get(stamp) or Scan(stamp, valid, url))
+        return out
 
 
 def known(stamp: str) -> Optional[Scan]:
@@ -418,8 +441,9 @@ def in_domain(z: int, x: int, y: int) -> bool:
     return south < b_north and north > b_south and west < b_east and east > b_west
 
 
-def render_tile(scan: Scan, z: int, x: int, y: int) -> bytes:
-    """One 256-pixel Web-Mercator tile, as a paletted PNG."""
+def render_tile(scan: Scan, z: int, x: int, y: int, ahead: Tuple[float, float] = (0.0, 0.0)) -> bytes:
+    """One 256-pixel Web-Mercator tile, as a paletted PNG. ``ahead``: the scan
+    moved on by that many cells (down, right), app/operacast.py."""
     global _PALETTE
     n = 2 ** z
     px = (x + (np.arange(TILE) + 0.5) / TILE) / n
@@ -428,6 +452,7 @@ def render_tile(scan: Scan, z: int, x: int, y: int) -> bytes:
     lat = np.degrees(np.arctan(np.sinh(np.pi * (1 - 2 * py))))
     lon_grid, lat_grid = np.meshgrid(lon, lat)
     col, row = to_pixels(lat_grid, lon_grid)
+    col, row = col - ahead[1], row - ahead[0]
 
     levels = scan.levels()
     level = _level_for(z, levels)
@@ -447,19 +472,19 @@ def render_tile(scan: Scan, z: int, x: int, y: int) -> bytes:
 
 
 #: Tiles drawn, kept per scan. A tile is 1-15 kB; a map view is about 20.
-_drawn: "OrderedDict[Tuple[str, int, int, int], bytes]" = OrderedDict()
+_drawn: "OrderedDict[tuple, bytes]" = OrderedDict()
 _drawn_lock = threading.Lock()
 MAX_DRAWN = 800
 
 
-def tile_png(scan: Scan, z: int, x: int, y: int) -> bytes:
-    key = (scan.stamp, z, x, y)
+def tile_png(scan: Scan, z: int, x: int, y: int, ahead: Tuple[float, float] = (0.0, 0.0)) -> bytes:
+    key = (scan.stamp, z, x, y, ahead)
     with _drawn_lock:
         found = _drawn.get(key)
         if found is not None:
             _drawn.move_to_end(key)
             return found
-    png = render_tile(scan, z, x, y)
+    png = render_tile(scan, z, x, y, ahead)
     with _drawn_lock:
         _drawn[key] = png
         while len(_drawn) > MAX_DRAWN:

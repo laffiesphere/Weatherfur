@@ -176,7 +176,7 @@ def test_unknown_scan_is_never_fetched():
 def test_known_scan_tile_is_served_for_good(monkeypatch):
     scan = _FileScan(_cog(16, 16, 16, lambda r, c: 4.0))
     monkeypatch.setattr(opera, "known", lambda stamp: scan if stamp == scan.stamp else None)
-    monkeypatch.setattr(opera, "tile_png", lambda s, z, x, y: b"\x89PNG fake")
+    monkeypatch.setattr(opera, "tile_png", lambda s, z, x, y, ahead: b"\x89PNG fake")
     response = TestClient(app).get(f"/tiles/opera/{scan.stamp}/6/34/20.png")
     assert response.status_code == 200
     assert response.headers["content-type"] == "image/png"

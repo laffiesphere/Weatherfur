@@ -30,7 +30,7 @@ LICENCES = {
     "MIT": "https://opensource.org/license/mit",
     "SIL OFL 1.1": "https://openfontlicense.org",
     "ODbL": "https://www.openstreetmap.org/copyright",
-    "ECCC Data Server End-use Licence": "https://eccc-msc.github.io/open-data/licence/readme_en/",
+    "ECCC Data Server End-use Licence": "https://eccc-msc.github.io/open-data/en/licence/",
     "As Open-Meteo provides it (JMA terms apply)": "https://www.jma.go.jp/jma/en/copyright.html",
     "As Open-Meteo provides it": "https://open-meteo.com/en/licence",
 }
@@ -46,6 +46,10 @@ PRODUCERS = {
     "JMA": ("Japan Meteorological Agency (JMA)", "https://www.jma.go.jp/jma/indexe.html"),
     "CMA": ("China Meteorological Administration (CMA)", "https://www.cma.gov.cn/en/"),
 }
+
+#: What the licence asks every product to say.
+ECCC = ("Contains information licenced under the Data Server End-use Licence of "
+        "Environment and Climate Change Canada.")
 
 
 def _t(en: str, de: str) -> Dict[str, str]:
@@ -117,6 +121,10 @@ def build(basemap: Dict[str, Any]) -> Dict[str, Any]:
                       _t("European rain radar composite", "Europäisches Radarkomposit")),
                 _item("NOAA/NWS MRMS", "https://www.nssl.noaa.gov/projects/mrms/", "Public domain (US government)",
                       _t("Rain radar over the United States", "Regenradar über den USA")),
+                # The sentence is the licence's own and stays in English.
+                _item("Environment and Climate Change Canada, MSC GeoMet", "https://eccc-msc.github.io/open-data/en/",
+                      "ECCC Data Server End-use Licence",
+                      _t(f"Radar forecast for the United States. {ECCC}", f"Radarvorhersage für die USA. {ECCC}")),
                 _item("EUMETSAT Meteosat Third Generation, Lightning Imager", "https://user.eumetsat.int/catalogue/EO:EUM:DAT:0687",
                       "CC BY 4.0",
                       _t("Lightning over Europe and Africa. Contains modified EUMETSAT Meteosat data",

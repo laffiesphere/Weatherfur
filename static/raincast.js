@@ -1,4 +1,4 @@
-/* The next two hours of rain, under the radar (2026-12-27).
+/* The next hour or two of rain, under the radar (2026-12-27).
 
    DWD's radar layer is its RV product: the newest composite and DWD's own
    forecast from it, two hours ahead in 5-minute steps. The browser asks DWD for
@@ -12,6 +12,10 @@
 
    After it, where the admin has that on too, ICON-RUC to six hours ahead
    (app/dwd/ruc.py): bars only, since DWD draws no maps of that model.
+
+   Outside Germany the server names the times itself (`frames`): Europe's from
+   the scan moved along (app/operacast.py), the US's from Canada's service
+   (app/geomet.py). Each frame says how the map gets its picture.
 
    The admin switches both on: Maps, "Rain forecast on the radar" (off by
    default; the source then carries `forecast_minutes` and `later`,
@@ -70,10 +74,11 @@
 
   /** The row in `host`; `pick(ms or null)` is told which time the map shows
       (null: now, the radar itself). */
-  function create(host, { minutes, url, later, pick }) {
+  function create(host, { minutes, url, later, frames, scan, pick }) {
     const T = EFW_I18N.T;
     const clock = (ms) => EFW_I18N.time(new Date(ms));
     let times = [];
+    let pictures = []; // one per time, where the server names them
     let values = [];
     let after = []; // [ms, mm in ten minutes] from the model
     let chosen = 0;
@@ -101,7 +106,8 @@
         }
         const mm = values[i];
         const known = mm !== null && mm !== undefined;
-        const name = i ? clock(t) : T('radar.fcNow');
+        // OPERA's newest scan is a quarter of an hour old: it says so.
+        const name = i || scan ? clock(t) : T('radar.fcNow');
         button.querySelector('i').style.height = barHeight(known ? mm : 0);
         button.querySelector('.rc-time').textContent = name;
         button.title = known ? T('radar.fcAmount', { time: name, amount: EFW_I18N.rain(mm) }) : name;
@@ -137,8 +143,10 @@
     function choose(index) {
       chosen = index;
       draw();
-      pick(chosen ? times[chosen] : null);
+      tell();
     }
+
+    const tell = () => pick(chosen ? times[chosen] : null, pictures[chosen]);
 
     /** The numbers for the times on show; again shortly while the server is
         still waiting for DWD. */
@@ -147,6 +155,12 @@
         .then((response) => (response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`))))
         .then((body) => {
           if (mine !== asked) return;
+          if (frames) {
+            takeFrames(body.frames);
+            // Straight away once more: a new scan is being worked out.
+            if (body.pending && tries > 0) setTimeout(() => { if (mine === asked) ask(mine, tries - 1); }, PENDING_MS / 2);
+            return;
+          }
           values = tenMinutes(body.values, times);
           after = ((body.later && body.later.values) || []).map(([at, mm]) => [at * 1000, mm]);
           draw();
@@ -155,8 +169,29 @@
         .catch(() => { /* no bars: the buttons still move the map */ });
     }
 
+    /** The server's own times. None (dry data gap, rain without a direction):
+        no row, and the map is the radar alone. The time on the map stays, if it
+        is still on offer. */
+    function takeFrames(list) {
+      const before = chosen ? times[chosen] : null;
+      const was = pictures[chosen];
+      times = list.map((frame) => frame.t * 1000);
+      values = list.map((frame) => frame.mm);
+      pictures = list;
+      chosen = Math.max(0, times.indexOf(before));
+      host.hidden = !list.length;
+      if (list.length) draw();
+      if (before && (!chosen || was.tiles !== pictures[chosen].tiles)) tell();
+    }
+
     /** New times and numbers, at most once per 5-minute product. */
     function refresh() {
+      if (frames) {
+        if (times.length) draw(); // the language may have changed
+        asked += 1;
+        ask(asked, 20);
+        return;
+      }
       const next = timesFrom(Date.now(), minutes);
       if (next[0] === times[0]) { draw(); return; } // the language may have changed
       times = next;
@@ -171,8 +206,9 @@
       refresh,
       draw,
       // A map put up anew starts at now.
-      show() { host.hidden = false; chosen = 0; refresh(); },
-      hide() { host.hidden = true; chosen = 0; },
+      show() { host.hidden = Boolean(frames); chosen = 0; refresh(); },
+      // Nothing still on its way may bring the row back.
+      hide() { host.hidden = true; chosen = 0; asked += 1; times = []; },
     };
   }
 
