@@ -36,7 +36,7 @@ from app.longrange import state as longrange_state
 from app import allergy, climate, worldwarn
 from app.climate import data as climate_data
 from app.config import settings
-from app.dwd import icon, pollen, radar, raincast
+from app.dwd import icon, pollen, radar, raincast, ruc
 from app import logbuffer, opera
 from app import applications, broadcast, compress, discord, imprint, verify
 from app.dwd.client import cache
@@ -786,10 +786,14 @@ def get_radar_nowcast(event: Optional[str] = SlugParam) -> JSONResponse:
         lat, lon = maps.place_for(event)
     except LookupError:
         raise HTTPException(status_code=404, detail="No such event") from None
-    if not any(source.get("forecast_minutes") for source in radar.sources_for(lat, lon)):
+    source = next((s for s in radar.sources_for(lat, lon) if s.get("forecast_minutes")), None)
+    if source is None:
         raise HTTPException(status_code=404, detail="No radar forecast here")
     # Never waits for DWD: `pending` says that the numbers are on their way.
-    return JSONResponse(raincast.at_point(lat, lon), headers={"Cache-Control": "no-store"})
+    body = raincast.at_point(lat, lon)
+    if source.get("later"):
+        body["later"] = ruc.at_point(lat, lon)
+    return JSONResponse(body, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/tiles/opera/{stamp}/{z}/{x}/{y}.png", include_in_schema=False)

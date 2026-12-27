@@ -699,6 +699,7 @@ class MapsIn(BaseModel):
     kinds: Dict[str, str] = Field(default_factory=dict)
     radar: bool = True
     radar_forecast: bool = False
+    radar_ruc: bool = False
     pollen: bool = True
     contours: bool = True
     default_model: str = ""

@@ -111,7 +111,7 @@ def test_row_in_words():
         n: times.length, first: R.iso(times[0]), last: R.iso(times[times.length - 1]),
         clock: times.slice(1).every((t) => t % 600000 === 0),
         sum: R.tenMinutes([[times[0] / 1000 - 300, 0.1], [times[0] / 1000, 0.2], [times[2] / 1000, 1]], [times[0], times[2]]),
-        dry: row(0, 0, 0), from: row(0, 0.3, 0), until: row(0.3, 0.3, 0), lasts: row(0.3, 0.3), hole: row(0, null, 0), late: row(0, 0, null), one: row(0, null),
+        dry: row(0, 0, 0), from: row(0, 0.3, 0), until: row(0.3, 0.3, 0), lasts: row(0.3, 0.3), gap: row(0.3, 0, 0.3), hole: row(0, null, 0), late: row(0, 0, null), one: row(0, null),
         t1: times[1], t2: times[2],
       }));
     """
@@ -122,6 +122,7 @@ def test_row_in_words():
     assert out["dry"] == ["radar.fcDry", out["t2"]]
     assert out["from"] == ["radar.fcFrom", out["t1"]]
     assert out["until"] == ["radar.fcUntil", out["t2"]]
+    assert out["gap"] == ["radar.fcLasts", out["t2"]]
     assert out["lasts"] == ["radar.fcLasts", out["t1"]]
     assert out["hole"] is None and out["one"] is None
     assert out["late"] == ["radar.fcDry", out["t1"]]

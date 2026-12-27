@@ -476,6 +476,8 @@ def defaults() -> Dict[str, Any]:
         "radar": True,
         # DWD's two hours ahead on the radar (app/dwd/raincast.py, 2026-12-27).
         "radar_forecast": False,
+        # Then ICON-RUC to six hours ahead (app/dwd/ruc.py): 12 MB an hour while watched.
+        "radar_ruc": False,
         "pollen": bool(settings.pollen.enabled),
         "contours": True,
         "default_model": "",  # automatic: _opening_model
@@ -508,7 +510,7 @@ def current() -> Dict[str, Any]:
         if _cache["value"] is None or _cache["path"] != where or time.monotonic() - _cache["at"] > 30:
             merged = defaults()
             saved = raw() or {}
-            for key in ("models", "radar", "radar_forecast", "pollen", "contours", "default_model", "set_at", "set_by"):
+            for key in ("models", "radar", "radar_forecast", "radar_ruc", "pollen", "contours", "default_model", "set_at", "set_by"):
                 if key in saved:
                     merged[key] = saved[key]
             merged["kinds"].update({k: v for k, v in (saved.get("kinds") or {}).items() if k in KINDS})
@@ -563,6 +565,7 @@ def save(value: Dict[str, Any], *, by: str = "admin") -> Dict[str, Any]:
         "kinds": {**{k: "off" for k in KINDS}, **kinds},
         "radar": bool(value.get("radar", True)),
         "radar_forecast": bool(value.get("radar_forecast", False)),
+        "radar_ruc": bool(value.get("radar_ruc", False)),
         "pollen": bool(value.get("pollen", True)) and bool(settings.pollen.enabled),
         "contours": bool(value.get("contours", True)),
         "default_model": default_model,

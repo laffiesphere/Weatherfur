@@ -985,6 +985,7 @@ function showRaincast(source) {
   if (on && !raincast) {
     raincast = FW_RAINCAST.create($('raincast'), {
       minutes: source.forecast_minutes,
+      later: source.later,
       url: `/api/radar/nowcast${EVENT_SLUG ? `?event=${EVENT_SLUG}` : ''}`,
       pick: showRadarTime,
     });

@@ -10,8 +10,12 @@
    it rains and is the way to that time on the map. Without the numbers (DWD
    slow or away) the buttons still move the map.
 
-   The admin switches it on: Maps, "Rain forecast on the radar" (off by default;
-   the source then carries `forecast_minutes`, app/dwd/radar.py). */
+   After it, where the admin has that on too, ICON-RUC to six hours ahead
+   (app/dwd/ruc.py): bars only, since DWD draws no maps of that model.
+
+   The admin switches both on: Maps, "Rain forecast on the radar" (off by
+   default; the source then carries `forecast_minutes` and `later`,
+   app/dwd/radar.py). */
 (function () {
   'use strict';
 
@@ -57,23 +61,29 @@
     const last = times[known - 1];
     if (!wet.includes(true)) return ['radar.fcDry', last];
     if (!wet[0]) return ['radar.fcFrom', times[wet.indexOf(true)]];
-    const stops = wet.indexOf(false);
+    // Ten dry minutes between two showers are not the end of the rain.
+    const stops = wet.findIndex((now, i) => !now && !wet[i + 1]);
     return stops < 0 ? ['radar.fcLasts', last] : ['radar.fcUntil', times[stops]];
   }
 
+  const barHeight = (mm) => (mm >= WET_MM ? `${Math.round(Math.sqrt(Math.min(mm * 6, FULL_MM_H) / FULL_MM_H) * 100)}%` : '0');
+
   /** The row in `host`; `pick(ms or null)` is told which time the map shows
       (null: now, the radar itself). */
-  function create(host, { minutes, url, pick }) {
+  function create(host, { minutes, url, later, pick }) {
     const T = EFW_I18N.T;
     const clock = (ms) => EFW_I18N.time(new Date(ms));
     let times = [];
     let values = [];
+    let after = []; // [ms, mm in ten minutes] from the model
     let chosen = 0;
     let asked = 0;
 
-    host.innerHTML = '<p class="rc-says" aria-live="polite"></p><div class="rc-row" role="group"></div>';
-    const says = host.firstElementChild;
-    const row = host.lastElementChild;
+    host.innerHTML = '<div class="rc-part"><p class="rc-says" aria-live="polite"></p><div class="rc-row" role="group"></div></div>'
+      + '<div class="rc-part is-later" hidden><p class="rc-says"></p><div class="rc-row" role="img"></div></div>';
+    const [says, row] = host.firstElementChild.children;
+    const laterPart = host.lastElementChild;
+    const [laterSays, laterRow] = laterPart.children;
 
     function draw() {
       row.setAttribute('aria-label', T('radar.fcRow'));
@@ -92,13 +102,36 @@
         const mm = values[i];
         const known = mm !== null && mm !== undefined;
         const name = i ? clock(t) : T('radar.fcNow');
-        const share = known && mm >= WET_MM ? Math.sqrt(Math.min(mm * 6, FULL_MM_H) / FULL_MM_H) : 0;
-        button.querySelector('i').style.height = `${Math.round(share * 100)}%`;
+        button.querySelector('i').style.height = barHeight(known ? mm : 0);
         button.querySelector('.rc-time').textContent = name;
         button.title = known ? T('radar.fcAmount', { time: name, amount: EFW_I18N.rain(mm) }) : name;
         button.setAttribute('aria-label', button.title);
         button.setAttribute('aria-pressed', i === chosen ? 'true' : 'false');
       });
+      drawLater();
+    }
+
+    /** The model's bars, from where the radar forecast ends; the full hours
+        carry their time. */
+    function drawLater() {
+      const from = times[times.length - 1];
+      const shown = after.filter(([at]) => at > from);
+      laterPart.hidden = !shown.length;
+      if (!shown.length) return;
+      laterSays.textContent = T('radar.fcLater', { model: later });
+      laterRow.innerHTML = '';
+      let sum = 0;
+      for (const [at, mm] of shown) {
+        sum += mm;
+        const cell = document.createElement('span');
+        cell.className = 'rc-cell';
+        cell.innerHTML = '<span class="rc-bar"><i></i></span><span class="rc-time"></span>';
+        cell.querySelector('i').style.height = barHeight(mm);
+        if (at % 3600000 === 0) cell.querySelector('.rc-time').textContent = clock(at);
+        cell.title = T('radar.fcAmount', { time: clock(at), amount: EFW_I18N.rain(mm) });
+        laterRow.append(cell);
+      }
+      laterRow.setAttribute('aria-label', T('radar.fcLaterSum', { time: clock(shown[shown.length - 1][0]), amount: EFW_I18N.rain(sum) }));
     }
 
     function choose(index) {
@@ -115,8 +148,9 @@
         .then((body) => {
           if (mine !== asked) return;
           values = tenMinutes(body.values, times);
+          after = ((body.later && body.later.values) || []).map(([at, mm]) => [at * 1000, mm]);
           draw();
-          if (body.pending && tries > 0 && !host.hidden) setTimeout(() => { if (mine === asked) ask(mine, tries - 1); }, PENDING_MS);
+          if ((body.pending || (body.later && body.later.pending)) && tries > 0 && !host.hidden) setTimeout(() => { if (mine === asked) ask(mine, tries - 1); }, PENDING_MS);
         })
         .catch(() => { /* no bars: the buttons still move the map */ });
     }
@@ -130,7 +164,7 @@
       draw();
       if (chosen) pick(times[chosen]);
       asked += 1;
-      ask(asked, 8);
+      ask(asked, 20);
     }
 
     return {

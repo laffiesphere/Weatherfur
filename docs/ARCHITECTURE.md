@@ -324,7 +324,7 @@ The image now includes `libaec0`.
 | "Now" | DWD POI reports, own sensors | DWD POI at some stations (12375 Warszawa-Okęcie has it). IMGW's public synop API (`danepubliczne.imgw.pl/api/data/synop`) is a candidate |
 | Warnings | DWD WarnWetter | MeteoAlarm, like the rest of Europe (app/worldwarn/meteoalarm.py, 2026-12-26) |
 | Radar | DWD WMS | EUMETNET OPERA via MeteoGate, drawn here (app/opera.py, 2026-11-28); NOAA MRMS WMS for the US |
-| Radar forecast (optional, admin's Maps page) | DWD's RV product, two hours ahead: pictures straight from the WMS, the rain at the event through app/dwd/raincast.py (2026-12-27) | none |
+| Radar forecast (optional, admin's Maps page) | DWD's RV product, two hours ahead: pictures straight from the WMS, the rain at the event through app/dwd/raincast.py (2026-12-27); then ICON-D2-RUC to six hours, numbers only (app/dwd/ruc.py, its own switch) | none |
 | Lightning | EUMETSAT Lightning Imager WMS, read by the browser (app/lightning.py, 2026-12-04) | The same; NOAA nowCOAST WMS for the Americas and the Pacific |
 | Model maps | ICON-D2 fields | ICON-D2 covers western Poland; ICON-EU needs CCSDS |
 | Pollen | ICON-ART | Not checked yet |

@@ -964,7 +964,17 @@ a { color: var(--link); }
 /* The next two hours under the map (raincast.js): a button per ten minutes,
    its bar the rain at the event. */
 #radar-status.is-ahead { padding: 0 0.45rem; border-radius: var(--corner); background: var(--accent); color: var(--accent-ink); font-weight: var(--bold); }
-.raincast { margin-top: 0.65rem; }
+.raincast { display: flex; flex-wrap: wrap; gap: 0.6rem 1.5rem; margin-top: 0.65rem; }
+.rc-part { flex: 3 1 20rem; min-width: 0; }
+.rc-part.is-later { flex-grow: 2; }
+.rc-part[hidden] { display: none; }
+/* The model's bars: paler than the radar's, and nothing to press. */
+.is-later .rc-says { color: var(--muted); font-weight: var(--plain); }
+.is-later .rc-row { gap: 1px; }
+.is-later .rc-bar { margin: 0; }
+.is-later .rc-bar i { opacity: 0.6; }
+.rc-cell { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; padding: calc(0.25rem + 1px) 0; color: var(--muted); font-size: 0.75rem; }
+.is-later .rc-time { height: 1.2em; overflow: visible; margin: 0 -1rem; }
 .raincast[hidden] { display: none; }
 .rc-says { min-height: 1.4em; margin: 0 0 0.3rem; font-weight: var(--bold); }
 .rc-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; }

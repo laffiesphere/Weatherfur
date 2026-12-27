@@ -3776,7 +3776,7 @@
   /* ------------------------------------------------------------ maps (2026-11-25) */
 
   const STATE_WORDS = { off: 'Off', desk: 'Desk', public: 'Public' };
-  const mp = { data: null, models: [], kinds: {}, radar: true, radarForecast: false, pollen: true, contours: true, first: '', saved: { models: [], kinds: {} }, baseline: '' };
+  const mp = { data: null, models: [], kinds: {}, radar: true, radarForecast: false, radarRuc: false, pollen: true, contours: true, first: '', saved: { models: [], kinds: {} }, baseline: '' };
 
   async function loadMaps() {
     try {
@@ -3794,13 +3794,15 @@
     mp.kinds = Object.assign({}, cur.kinds);
     mp.radar = cur.radar !== false;
     mp.radarForecast = cur.radar_forecast === true;
+    mp.radarRuc = cur.radar_ruc === true;
     mp.pollen = cur.pollen !== false;
     mp.contours = cur.contours !== false;
     mp.first = cur.default_model || mp.models[0] || '';
     mp.saved = { models: mp.models.slice(), kinds: Object.assign({}, mp.kinds) };
     $('maps-radar').checked = mp.radar;
     $('maps-radar-forecast').checked = mp.radarForecast;
-    $('maps-radar-forecast').disabled = !mp.radar;
+    $('maps-radar-ruc').checked = mp.radarRuc;
+    radarSwitches();
     $('maps-pollen').checked = mp.pollen;
     $('maps-pollen').disabled = !data.pollen_available;
     $('maps-contours').checked = mp.contours;
@@ -3842,12 +3844,19 @@
     return mp.data.models.filter((row) => models.includes(row.id)).reduce((sum, row) => sum + mapsDayMb(row, kinds), 0);
   }
 
+  /** Each builds on the one before: the page, its forecast, ICON-RUC after it. */
+  function radarSwitches() {
+    $('maps-radar-forecast').disabled = !mp.radar;
+    $('maps-radar-ruc').disabled = !mp.radar || !mp.radarForecast;
+  }
+
   function mapsBody() {
     return {
       models: mp.models,
       kinds: mp.kinds,
       radar: mp.radar,
       radar_forecast: mp.radarForecast,
+      radar_ruc: mp.radarRuc,
       pollen: mp.pollen,
       contours: mp.contours,
       default_model: mp.models.includes(mp.first) ? mp.first : mp.models[0] || '',
@@ -4024,8 +4033,9 @@
     });
   }
 
-  $('maps-radar').addEventListener('change', () => { mp.radar = $('maps-radar').checked; $('maps-radar-forecast').disabled = !mp.radar; refreshBar(); });
-  $('maps-radar-forecast').addEventListener('change', () => { mp.radarForecast = $('maps-radar-forecast').checked; refreshBar(); });
+  $('maps-radar').addEventListener('change', () => { mp.radar = $('maps-radar').checked; radarSwitches(); refreshBar(); });
+  $('maps-radar-forecast').addEventListener('change', () => { mp.radarForecast = $('maps-radar-forecast').checked; radarSwitches(); refreshBar(); });
+  $('maps-radar-ruc').addEventListener('change', () => { mp.radarRuc = $('maps-radar-ruc').checked; refreshBar(); });
   $('maps-pollen').addEventListener('change', () => { mp.pollen = $('maps-pollen').checked; refreshBar(); });
   $('maps-contours').addEventListener('change', () => { mp.contours = $('maps-contours').checked; refreshBar(); });
 
