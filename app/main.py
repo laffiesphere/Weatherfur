@@ -887,13 +887,17 @@ def health() -> dict:
         "cache_age_seconds": {
             "observations": _age(f"poi:{settings.dwd.station_id}"),
             "forecast": _age(f"mosmix:{settings.dwd.station_id}:{settings.forecast_hours}"),
-            "warnings": _age(f"warnings:{','.join(settings.dwd.warncells)}"),
+            # One feed for every place and language, kept apart for each.
+            "warnings": _whole(cache.youngest("warnings:")),
         },
     }
 
 
 def _age(key: str):
-    age = cache.age(key)
+    return _whole(cache.age(key))
+
+
+def _whole(age):
     return None if age is None else int(age)
 
 

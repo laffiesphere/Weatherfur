@@ -100,10 +100,14 @@ function renderWarnings(warnings, data) {
   // down, a country it does not read): not "no warnings", but where the
   // issuer's own are (2026-12-22).
   const issuer = data && data.warnings_issuer;
-  if (!warnings.length && issuer && !data.warnings_scope && /^https:\/\//.test(issuer.url || '')) {
+  // The same over a list too old to be called current, with its time.
+  const old = data && data.warnings_old_since;
+  if ((old || !warnings.length) && issuer && !data.warnings_scope && /^https:\/\//.test(issuer.url || '')) {
     const box = document.createElement('p');
     box.className = 'warnings-elsewhere';
-    box.append(document.createTextNode(`${T('warnings.elsewhere', { issuer: issuer.name })} `));
+    box.append(document.createTextNode(`${old
+      ? T('warnings.old', { issuer: issuer.short || issuer.name, when: EFW_I18N.time(old) })
+      : T('warnings.elsewhere', { issuer: issuer.name })} `));
     const link = document.createElement('a');
     link.href = issuer.url;
     link.rel = 'noopener';
@@ -111,7 +115,6 @@ function renderWarnings(warnings, data) {
     link.textContent = T('warnings.elsewhereLink');
     box.append(link);
     host.append(box);
-    return;
   }
   if (!warnings.length) return;
   const worst = warnings[0];

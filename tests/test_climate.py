@@ -239,3 +239,37 @@ def test_the_world_map(con):
     _store_all(con)
     scen = client.get("/api/climate?event=summer-con&scenarios=1").json()
     assert scen["available"] and set(scen["scenarios"]) == {"ssp126", "ssp245", "ssp370", "ssp585"}
+
+
+def test_an_event_off_the_hour_has_a_climate(tmp_path, monkeypatch):
+    """A walk from 11:30: its stored hours are on the hour, and none was
+    found (2026-12-27, a server error instead of the view)."""
+    day = f"{date.today().year + 1}-07-15"
+    path = tmp_path / "events.json"
+    path.write_text(json.dumps({"events": [{
+        "slug": "walk", "name": "Walk", "kind": "convention", "timezone": "Europe/Warsaw",
+        "start": f"{day}T11:30:00+02:00", "end": f"{day}T13:30:00+02:00",
+        "location": {"name": "Park", "city": "Katowice", "country": "PL", "latitude": 50.26, "longitude": 19.02},
+    }]}))
+    monkeypatch.setattr(events.settings.events, "file", str(path))
+    events.clear_cache()
+    projection._cache.clear()
+    try:
+        walk = events.get("walk")
+        _store_all(walk)
+        result = climate.status(walk, profiles.preset("fullsuit"), "en")
+        assert result["available"]
+        assert all(p["facts"]["days"] > 0 for p in result["periods"])
+    finally:
+        events.clear_cache()
+        projection._cache.clear()
+
+
+def test_window_hours_start_with_the_hour_the_start_lies_in(con):
+    window = _store_all(con, models=False)
+    climate_ = clim.load(clim._file(window))
+    year = climate_.years[0]
+    noon = datetime(year, 7, 15, 11, 30, tzinfo=climate_.tz)
+    rows = climate_.window_hours(year, noon, noon + timedelta(hours=2))
+    assert [r["at"].hour for r in rows] == [11, 12, 13]
+    assert len(climate_.temperatures(year, noon, noon + timedelta(hours=2))) == 3

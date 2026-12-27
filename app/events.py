@@ -742,11 +742,14 @@ def day_outlook(
     days, event_hours = [], []
     for day in event.days():
         lo, hi = event.core_hours(day["date"])
-        hours = []
-        at = lo
+        # From the hour the day starts in, as the forecast is on the hour: from
+        # 11:30, or 08:00 in India (02:30 UTC), it met none (2026-12-27).
+        hours, expected = [], 0
+        at = lo.astimezone(timezone.utc).replace(minute=0, second=0, microsecond=0)
         while at < hi:
             if at in by_hour:
                 hours.append(by_hour[at])
+            expected += 1
             at += HOUR
         # Advice looks ahead: a day already under way is judged on what is left
         # of it, unless nothing is.
@@ -755,7 +758,6 @@ def day_outlook(
         if stats and verdicts:
             stats["verdict"] = verdict.for_hours(ahead, lang, profile, event.tz, seed, "day")
             stats["advice"] = verdict.advice_of(stats["verdict"], stats["advice"], event.country)
-        expected = int((hi - lo) / HOUR)
         entry = {
             "date": day["date"].isoformat(),
             "role": day["role"],

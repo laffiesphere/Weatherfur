@@ -850,6 +850,7 @@ def empty_summary(
         "daily": [],
         "warnings": [],
         "warnings_scope": None,
+        "warnings_old_since": None,
         "pollen": [],
         "radar": radar.radar_info(place.latitude, place.longitude),
         "site": _site_settings(),
@@ -950,10 +951,19 @@ def build_summary(
         {"points": [], "issued": None, "extremes": {}},
     )
     warnings_scope = place.name if place.warncells else None
+    warnings_old_since: Optional[datetime] = None
     if place.warncells:
         fetched_warnings, warnings_error = _collect(
             lambda: dwd_warnings.fetch_warnings(list(place.warncells), lang=lang), "warnings", []
         )
+        warnings_old_since = dwd_warnings.old_since(list(place.warncells), lang)
+        if warnings_old_since:
+            # What was in force then still helps until it ends, with a note of
+            # its age; nothing in it no longer means that there is nothing.
+            now = datetime.now(timezone.utc)
+            fetched_warnings = [w for w in fetched_warnings or [] if w.end and w.end > now]
+        if warnings_error or warnings_old_since:
+            warnings_scope = None
     elif place.country and place.country != "DE":
         # Outside Germany: the country's own service, where this site reads
         # it (app/worldwarn, 2026-12-22). None for the scope while nothing
@@ -1074,6 +1084,9 @@ def build_summary(
         # Which warning areas were watched, or None when there are none to
         # watch -- "no warnings" and "nobody checked" are different answers.
         "warnings_scope": warnings_scope,
+        # When the listed warnings were read, if that is too long ago to call
+        # them current (DWD not answering); None otherwise.
+        "warnings_old_since": warnings_old_since.isoformat() if warnings_old_since else None,
         # Where the warnings come from, for the credit under them.
         "warnings_issuer": _warnings_issuer(place),
         # What the country's weather law lets this site show (app/worldwarn/

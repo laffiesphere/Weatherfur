@@ -120,6 +120,12 @@ class TTLCache:
         entry = self._get(key)
         return None if entry is None else time.time() - entry[0]
 
+    def youngest(self, prefix: str) -> Optional[float]:
+        """The age of the newest entry whose key starts with ``prefix``."""
+        with self._lock:
+            stamps = [entry[0] for key, entry in self._data.items() if key.startswith(prefix)]
+        return time.time() - max(stamps) if stamps else None
+
     def clear(self) -> None:
         with self._lock:
             self._data.clear()

@@ -31,6 +31,7 @@ from typing import Any, Dict, List, Optional
 from app import fsi, profiles, service, verdict
 from app.config import settings
 from app.dwd import mosmix, stations
+from app.dwd import warnings as dwd_warnings
 from app.places import venue as venue_place
 from app.ratelimit import SlidingWindowLimiter
 
@@ -575,7 +576,8 @@ def _forecast(
             degraded.append("warnings unavailable")
 
     if place is not None:
-        warnings_scope = place.name if place.warncells else None
+        checked = place.warncells and not dwd_warnings.old_since(list(place.warncells), lang)
+        warnings_scope = place.name if checked else None
     else:
         warnings_scope = settings.location.name if near_venue else None
 

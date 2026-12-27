@@ -57,6 +57,7 @@ const KIOSK_STRINGS = {
     'alerts.label': 'Warnings and advisories',
     'alerts.none': 'No warnings right now.',
     'alerts.elsewhere': 'Official warnings: {issuer}, {site}',
+    'alerts.asOf': '{issuer} as of {when}',
     'chart.restricted': 'No forecast from us here: the law lets only {issuer} forecast. See their forecast.',
     'alerts.more': '+{n} more',
     'pollen.badge': 'Pollen',
@@ -125,6 +126,7 @@ const KIOSK_STRINGS = {
     'alerts.label': 'Warnungen und Hinweise',
     'alerts.none': 'Gerade keine Warnungen.',
     'alerts.elsewhere': 'Amtliche Warnungen: {issuer}, {site}',
+    'alerts.asOf': '{issuer}, Stand {when}',
     'chart.restricted': 'Hier keine Vorhersage von uns: das Gesetz erlaubt nur {issuer} Vorhersagen. Bitte dort nachsehen.',
     'alerts.more': '+{n} weitere',
     'pollen.badge': 'Pollen',
@@ -329,6 +331,7 @@ function alertRow({ badge, title, details, tone, kind }) {
    pollen only at "high", DWD's own threshold for heavy exposure, because
    grass counts sit above the moderate line for most of a northern-German
    summer, and a row that is there every day is a row nobody reads. */
+let alertsAsOf = '';
 function renderAlerts(data) {
   const host = $('alerts');
   if (!host) return;
@@ -382,6 +385,10 @@ function renderAlerts(data) {
   // who has them (2026-12-22).
   const none = document.querySelector('.alerts-none');
   const issuer = data.warnings_issuer;
+  // The list's time, once it is too old to be called current.
+  alertsAsOf = data.warnings_old_since && issuer
+    ? K('alerts.asOf', { issuer: issuer.short || issuer.name, when: EFW_I18N.time(data.warnings_old_since) })
+    : '';
   if (none) {
     none.textContent = !data.warnings_scope && issuer
       ? K('alerts.elsewhere', { issuer: issuer.name, site: (issuer.url || '').replace(/^https?:\/\/(www\.)?/, '').split('/')[0] })
@@ -402,7 +409,7 @@ function fitAlerts() {
     row.hidden = false;
   });
   host.classList.remove('is-brief', 'is-compact');
-  setText('alerts-more', '');
+  setText('alerts-more', rows.length ? alertsAsOf : '');
   if (!rows.length || !tile.offsetHeight) return;
   const bottom = tile.getBoundingClientRect().bottom - parseFloat(getComputedStyle(tile).paddingBottom || '0');
   // Standing on its end the tile has no height of its own: it takes it from
@@ -419,7 +426,7 @@ function fitAlerts() {
     rows[i].hidden = true;
     dropped += 1;
   }
-  if (dropped) setText('alerts-more', K('alerts.more', { n: dropped }));
+  if (dropped) setText('alerts-more', [alertsAsOf, K('alerts.more', { n: dropped })].filter(Boolean).join(' · '));
 }
 
 /* ------------------------------------------------------- suits, in turn */

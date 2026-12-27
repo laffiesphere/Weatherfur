@@ -191,6 +191,12 @@ COLUMNS = ("t", "td", "rh", "rain", "rain24", "wind", "gust", "sw", "cloud", "co
 _HOUR = timedelta(hours=1)
 
 
+def _on_the_hour(at: datetime) -> datetime:
+    """The hour ``at`` lies in. Hours are stored on the hour, so counting on
+    from an event's 11:30 met none of them (2026-12-27)."""
+    return at.replace(minute=0, second=0, microsecond=0)
+
+
 class _Year:
     """One year's stored hours: a column of plain numbers per value, and a
     row made only when it is asked for (2026-12-26). As a dict per hour the
@@ -251,11 +257,12 @@ class Climate:
         return sorted(self.hours)
 
     def window_hours(self, year: int, start: datetime, end: datetime) -> List[Dict[str, Any]]:
-        """The stored hours of ``year`` from ``start`` up to ``end`` (local)."""
+        """The stored hours of ``year`` from ``start`` up to ``end`` (local),
+        the hour ``start`` lies in included."""
         stored = self.hours.get(year)
         if stored is None:
             return []
-        out, at = [], start
+        out, at = [], _on_the_hour(start)
         while at < end:
             n = stored.find(at.replace(tzinfo=None))
             if n is not None:
@@ -269,7 +276,7 @@ class Climate:
         if stored is None:
             return []
         column, out = stored.columns[0], []
-        at, end = start.replace(tzinfo=None), end.replace(tzinfo=None)
+        at, end = _on_the_hour(start).replace(tzinfo=None), end.replace(tzinfo=None)
         while at < end:
             n = stored.find(at)
             if n is not None and column[n] == column[n]:

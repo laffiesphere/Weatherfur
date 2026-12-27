@@ -567,3 +567,23 @@ def test_the_front_pages_now_takes_the_forecast_once_the_measurement_is_old():
     assert shown["observed"] is False and shown["precipitation"] is None
     assert (shown["score"], shown["precipitation_prob"], shown["time"]) == (6.9, 60.0, "2030-08-18T16:00:00+02:00")
     assert shown["advice"]
+
+
+@pytest.mark.parametrize("zone, first, last, hours", [
+    ("Europe/Warsaw", "11:30", "13:30", 3),
+    ("Asia/Kolkata", "10:00", "13:00", 4),  # 04:30 UTC: off the hour there
+])
+def test_an_event_off_the_hour_has_a_forecast(catalogue, forecast, zone, first, last, hours):
+    """The forecast is on the hour (UTC): counted from 11:30, no hour of it
+    was found and the day stayed without a forecast (2026-12-27)."""
+    from zoneinfo import ZoneInfo
+
+    day = (datetime.now(ZoneInfo(zone)) + timedelta(days=2)).date().isoformat()
+    catalogue(_entry("walk", f"{day}T{first}", f"{day}T{last}", timezone=zone))
+    event = events.get("walk")
+    raw = service.place_forecast(event.place())
+    series = service.scored_series(raw["points"], "en", profiles.default(), event.tz)
+    days, overall = events.day_outlook(event, series, "en", profiles.default())
+    own = next(d for d in days if d["role"] == "day")
+    assert own["source"] == "forecast" and overall
+    assert own["covered"] == own["expected"] == hours

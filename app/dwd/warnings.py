@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
 from app.config import settings
@@ -21,6 +21,13 @@ from app.models import Warning
 logger = logging.getLogger(__name__)
 
 FEED_URL = "https://www.dwd.de/DWD/warnungen/warnapp/json/warnings.json"
+
+#: A list older than this, while DWD does not answer, is no longer passed off
+#: as current: the limit of the other countries' feeds (app/worldwarn/policy.py).
+#: On 2026-12-27 a 41 minutes old one was, without a word.
+STALE_S = 30 * 60
+#: Whether the last read of the feed failed.
+_failing = False
 
 #: DWD warning type code -> our coarse kind, used by the FSI caps and the icons.
 TYPES = {
@@ -186,9 +193,28 @@ def fetch_warnings(warncells: Optional[List[str]] = None, lang: str = "en") -> L
     warncells = warncells or settings.dwd.warncells
 
     def _fetch() -> List[Warning]:
-        return _parse_feed(fetch_bytes(FEED_URL), warncells, lang)
+        global _failing
+        try:
+            found = _parse_feed(fetch_bytes(FEED_URL), warncells, lang)
+        except Exception:
+            _failing = True
+            raise
+        _failing = False
+        return found
 
     # Cache per language: the payload is shared but the labels are not.
-    return cache.get_or_fetch(
-        f"warnings:{','.join(warncells)}:{lang}", settings.cache.warnings, _fetch
-    )
+    return cache.get_or_fetch(_key(warncells, lang), settings.cache.warnings, _fetch)
+
+
+def _key(warncells: List[str], lang: str) -> str:
+    return f"warnings:{','.join(warncells)}:{lang}"
+
+
+def old_since(warncells: List[str], lang: str = "en") -> Optional[datetime]:
+    """When the list ``fetch_warnings`` serves was read, once DWD has not
+    answered for ``STALE_S``; None while it is current. Only while reading
+    fails: a list nobody asked for in an hour is about to be replaced."""
+    age = cache.age(_key(warncells, lang))
+    if not _failing or age is None or age <= STALE_S:
+        return None
+    return datetime.now(timezone.utc) - timedelta(seconds=age)

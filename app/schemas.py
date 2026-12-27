@@ -252,7 +252,7 @@ class Warnings(BaseModel):
     count: int
     checked: bool = Field(
         description="Whether the place's official warnings could be looked at. False: an empty list "
-        "says nothing, point to `source_url`"
+        "says nothing, and listed warnings may be out of date: point to `source_url`"
     )
     source: Optional[str] = Field(default=None, description="The place's official weather service")
     source_url: Optional[str] = None
