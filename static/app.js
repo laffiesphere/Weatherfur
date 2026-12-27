@@ -3048,13 +3048,16 @@ function placeTabs() {
   put(link('crystal'), crystalTab ? tabs : list, crystalTab ? link('maps') : $('ev-allergy-at'));
 }
 
-/** Where the round buttons stand: over "now" on a phone, else in the tabs'
-    line. Moved only when that changes, so a tap never loses its button. */
+/** Where the round buttons stand: over "now" on a phone, with the pages as
+    the first of them (2026-12-27, the owner), else in the tabs' line. Moved only when that changes, so a tap never loses its button. */
 const NARROW = window.matchMedia('(max-width: 719px)');
 const SIDE_MENU = window.matchMedia('(min-width: 1000px)');
 function placeActs() {
   const acts = $('ev-acts');
   if (!acts) return;
+  const tabs = $('ev-menu');
+  if (NARROW.matches && tabs.parentElement !== acts) acts.prepend(tabs);
+  if (!NARROW.matches && tabs.parentElement === acts) $('ev-bar').prepend(tabs);
   const beside = NARROW.matches && page === 'home' && document.body.classList.contains('has-look');
   const home = beside ? $('ev-stage') : $('ev-bar');
   if (acts.parentElement !== home) home.append(acts);

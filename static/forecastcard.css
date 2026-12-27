@@ -16,7 +16,7 @@
 .fcast-ask { color: var(--link); font-size: 0.9em; font-weight: var(--bold); }
 /* Several by the same people: their names once, then one after the other. */
 .fcast-credit { display: block; margin-top: 0.7em; }
-.fcast-credit .ask-face { width: 2.6em; height: 2.6em; }
+.fcast-credit .ask-face { width: 1.6em; height: 1.6em; }
 .fcast-credit .fcast-about { display: flex; flex-wrap: wrap; gap: 0 0.6em; margin: 0.2em 0 0; }
 .fcast-credit .fcast-day { color: inherit; }
 .fcast-credit .fcast-when { margin-left: 0; }

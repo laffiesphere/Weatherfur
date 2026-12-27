@@ -107,7 +107,8 @@
 </header>
 
 <!-- Under the event's name (2026-12-27, the owner: much simpler, above all on
-     a phone): three tabs, and three round buttons for everything else. -->
+     a phone): the pages, and round buttons for everything else. On a phone
+     the pages are buttons too, over the round ones (app.js placeActs). -->
 <div class="ev-body">
 <div class="ev-bar" id="ev-bar">
   <!-- Pages of this document (app.js showPage, data-page-link). The forecast
@@ -126,10 +127,6 @@
       <span class="tab-name" data-i18n="ev.tabRadar">Radar</span><span class="tab-sub"></span></a>
   </nav>
   <div class="ev-acts" id="ev-acts">
-    <button type="button" class="ev-act" id="ev-list-btn" aria-haspopup="dialog" aria-controls="ev-sheet" aria-label="More" title="More" data-i18n-label="ev.more">
-      <span class="ev-disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="is-dots" d="M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/><path d="M9.5 6.5h10.5M9.5 12h10.5M9.5 17.5h10.5"/></svg></span>
-      <span class="ev-act-name" data-i18n="ev.more">More</span>
-    </button>
     <button type="button" class="ev-act is-suit" data-suit-step="fullsuit">
       <span class="ev-disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.6 2.2 9.4 4.6a7.6 7.6 0 0 1 5.2 0l3.8-2.4.2 7.3a6.6 6.6 0 0 1-13.2 0Z"/><path d="M3.4 21.8c.2-3.6 2.4-5.3 5-5.9a8.2 8.2 0 0 0 7.2 0c2.6.6 4.8 2.3 5 5.9Z"/></svg></span>
       <span class="ev-act-name" id="ev-suit-name"></span>
@@ -139,6 +136,10 @@
     <button type="button" class="ev-act is-hut" id="ev-hut" aria-pressed="false">
       <span class="ev-disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 2.5h11.5v8.5H2.5zM5.5 5.3h5.5M5.5 8.2h5.5M4.5 11v10.5M11.5 11v10.5"/><path d="M14 11h2.5v5h2.7v5.5h2.3"/><path class="is-strike" d="M3 21 21 3"/></svg></span>
       <span class="ev-act-name" id="ev-hut-name"></span>
+    </button>
+    <button type="button" class="ev-act" id="ev-list-btn" aria-haspopup="dialog" aria-controls="ev-sheet" aria-label="More" title="More" data-i18n-label="ev.more">
+      <span class="ev-disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="is-dots" d="M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/><path d="M9.5 6.5h10.5M9.5 12h10.5M9.5 17.5h10.5"/></svg></span>
+      <span class="ev-act-name" data-i18n="ev.more">More</span>
     </button>
   </div>
   <span class="ev-tip" id="ev-tip" role="status"></span>

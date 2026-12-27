@@ -7,9 +7,9 @@
                no "Why this score?" any more
      Details   six readings under the score, and the day's hourly chart
      the box   the furcaster's forecast ("Furcast") first, the summary second
-     the days  a row per day: its name, the index and the chance of rain hour
-               by hour, and its parts, one button for all; a part tapped
-               shows in "now"
+     the days  the parts of each day, and a tapped one shows in "now"; one
+               button folds them all to the index and the chance of rain,
+               hour by hour
      the bar   once "now" has scrolled away on a phone, a slim line of it
 
    Colour means the index and nothing else, but for the blue of rain. The
@@ -29,7 +29,7 @@ window.FW_LOOK = (function () {
   const WORDS = {
     en: {
       now: 'Now, {time} in {place}', nowShort: 'Now', measuredAt: 'Measured at {time}', measuredShort: 'Measured', back: 'Back to now', toTop: 'Back to the top',
-      details: 'Details', furcast: 'Furcast', words: 'Furcast and summary', days: 'The days', daysMore: 'Show more', daysLess: 'Show less', summary: 'Summary',
+      details: 'Details', furcast: 'Furcast', words: 'Furcast and summary', days: 'The days', daysMore: 'Show more', daysLess: 'Show less', summary: 'Summary', summaryBy: 'Automatic summary based on forecast',
       chanceOf: 'chance of rain', lastHour: 'last hour', nothing: 'Nothing reported', scoreAria: '{score} out of 10',
       rainChance: '{p}% chance of rain', daytime: 'daytime', thunderChance: '{p}% chance of a thunderstorm',
       thunder: 'Thunderstorms are possible {when}.',
@@ -52,7 +52,7 @@ window.FW_LOOK = (function () {
     },
     de: {
       now: 'Jetzt, {time} in {place}', nowShort: 'Jetzt', measuredAt: 'Gemessen um {time}', measuredShort: 'Gemessen', back: 'Zurück zu jetzt', toTop: 'Zurück nach oben',
-      details: 'Details', furcast: 'Furcast', words: 'Furcast und Zusammenfassung', days: 'Die Tage', daysMore: 'Mehr anzeigen', daysLess: 'Weniger anzeigen', summary: 'Zusammenfassung',
+      details: 'Details', furcast: 'Furcast', words: 'Furcast und Zusammenfassung', days: 'Die Tage', daysMore: 'Mehr anzeigen', daysLess: 'Weniger anzeigen', summary: 'Zusammenfassung', summaryBy: 'Automatische Zusammenfassung auf Basis der Vorhersage',
       chanceOf: 'Regenrisiko', lastHour: 'letzte Stunde', nothing: 'Keine Meldung', scoreAria: '{score} von 10',
       rainChance: '{p} % Regenwahrscheinlichkeit', daytime: 'tagsüber', thunderChance: '{p} % Gewitterwahrscheinlichkeit',
       thunder: 'Gewitter sind {when} möglich.',
@@ -680,7 +680,7 @@ window.FW_LOOK = (function () {
       body.setAttribute('aria-labelledby', `lk-tab-${words}`);
     }
     if (cards.length && (words === 'furcast' || !text)) body.append(...cards);
-    else body.append(el('p', 'lk-sum-text', text));
+    else body.append(el('p', 'lk-sum-text', text), el('p', 'lk-quiet lk-sum-by', W('summaryBy')));
     block.append(body);
     if (ask) block.append(ask);
     return block;
@@ -693,24 +693,6 @@ window.FW_LOOK = (function () {
     const today = EFW_I18N.localDate(new Date());
     const tomorrow = EFW_I18N.localDate(new Date(Date.now() + 24 * HOUR));
     return capital(item.day.date === today ? dict().today.day : item.day.date === tomorrow ? dict().tomorrow.day : item.names.long);
-  }
-
-  /** Of an open day: which day of the event it is, and its high and low. */
-  function dayHead(item, roles) {
-    const head = el('div', 'lk-day');
-    const high = EFW_I18N.tempShort(item.day.temp_max);
-    const low = EFW_I18N.tempShort(item.day.temp_min);
-    const hilo = el('span', 'lk-hilo');
-    hilo.title = W('highLow', { high, low });
-    hilo.append(el('b', null, high), ` / ${low}`);
-    head.append(el('small', null, kit.roleLabel(roles.get(item.day.date)) || ''), hilo);
-    const range = spreadOf(item.day, SPREAD_SHOWN);
-    if (range) {
-      const said = el('small', 'lk-spread', W('spread', range));
-      said.title = W('spreadTitle', range);
-      head.append(said);
-    }
-    return head;
   }
 
   /** One part of a day: its sky, temperature, index and chance of rain. A tap
@@ -793,28 +775,43 @@ window.FW_LOOK = (function () {
     if (again) again.scrollIntoView({ block: 'nearest' });
   }
 
-  /** A day: its name and its two bars, and when open the high and low and the
-      parts of the day. */
+  /** A day: its name, the date and which day of the event it is. Open, its
+      high and low and its parts; closed, only its two bars. */
   function dayRow(item, length, roles) {
-    const date = item.day.date;
+    const open = daysAreOpen();
+    const high = EFW_I18N.tempShort(item.day.temp_max);
+    const low = EFW_I18N.tempShort(item.day.temp_min);
+    const date = EFW_I18N.dayStart(item.day.date).toLocaleDateString(EFW_I18N.locale(), { day: 'numeric', month: 'short' });
     const card = el('article', 'lk-card');
-    const row = el('div', 'lk-row');
+    const row = el('div', open ? 'lk-row is-open' : 'lk-row');
     const name = el('h3', 'lk-row-day');
-    name.append(el('b', null, dayTitle(item)), ' ', el('small', null, EFW_I18N.dayStart(date).toLocaleDateString(EFW_I18N.locale(), { day: 'numeric', month: 'short' })));
-    const rain = highest(item.hours.map((entry) => entry.precipitation_prob));
-    const bars = dayBars(item, length);
-    bars.setAttribute('role', 'img');
-    bars.setAttribute('aria-label', [
-      W('highLow', { high: EFW_I18N.tempShort(item.day.temp_max), low: EFW_I18N.tempShort(item.day.temp_min) }),
-      isNum(item.day.fsi_avg) ? W('scoreAria', { score: item.day.fsi_avg.toFixed(1) }) : '', isNum(rain) ? W('rainChance', { p: Math.round(rain) }) : '',
-    ].filter(Boolean).join(', '));
-    row.append(name, bars);
+    name.append(el('b', null, dayTitle(item)), ' ', el('small', null, [date, kit.roleLabel(roles.get(item.day.date))].filter(Boolean).join(', ')));
+    row.append(name);
     card.append(row);
-    if (daysAreOpen()) {
-      const parts = el('div', 'lk-parts');
-      for (const part of item.parts) parts.append(partCell(item, part));
-      card.append(dayHead(item, roles), parts);
+    if (!open) {
+      const rain = highest(item.hours.map((entry) => entry.precipitation_prob));
+      const bars = dayBars(item, length);
+      bars.setAttribute('role', 'img');
+      bars.setAttribute('aria-label', [
+        W('highLow', { high, low }), isNum(item.day.fsi_avg) ? W('scoreAria', { score: item.day.fsi_avg.toFixed(1) }) : '',
+        isNum(rain) ? W('rainChance', { p: Math.round(rain) }) : '',
+      ].filter(Boolean).join(', '));
+      row.append(bars);
+      return card;
     }
+    const hilo = el('span', 'lk-hilo');
+    hilo.title = W('highLow', { high, low });
+    hilo.append(el('b', null, high), ` / ${low}`);
+    row.append(hilo);
+    const range = spreadOf(item.day, SPREAD_SHOWN);
+    if (range) {
+      const said = el('small', 'lk-spread', W('spread', range));
+      said.title = W('spreadTitle', range);
+      row.append(said);
+    }
+    const parts = el('div', 'lk-parts');
+    for (const part of item.parts) parts.append(partCell(item, part));
+    card.append(parts);
     return card;
   }
 
