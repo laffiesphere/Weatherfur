@@ -48,10 +48,6 @@ function text(el, value) {
 }
 
 let latest = null;
-const PAST_CONTEXT_HOURS = 6;
-/* Before the event the hourly card shows its first hours, from its start;
-   once it has started, the next 24 hours (2026-11-30, the user). */
-const FIRST_HOURS = 24;
 const STALE_AFTER_MS = 15 * 60 * 1000;
 
 /* When the service worker stored the payload we are showing, or null when it
@@ -186,22 +182,41 @@ function renderFurcasterWarnings(list) {
 /** Forecasts a person signed (app/forecasts.py), unfolded ones kept open
     when the page draws itself again. */
 const openForecasts = new Set();
-function renderForecasts(list, contacts) {
-  // Who signed a forecast is asked there: nobody is named twice.
+
+/** Who signed a forecast is asked there: nobody is named twice. */
+function contactsBeside(list, contacts) {
   const named = new Set([].concat(...list.map((item) => (item.authors || []).map((a) => a.name))));
-  FW_ASK.contacts($('furcaster-contacts'), contacts.filter((c) => !named.has(c.name)));
-  const host = $('furcaster-forecasts');
-  if (!host) return;
-  host.hidden = !list.length;
-  host.replaceChildren(...FW_FORECAST.cards(list, {
-    contacts,
+  return contacts.filter((c) => !named.has(c.name));
+}
+
+/** The furcasters' forecasts as cards. evlook.js puts them in its box; a page
+    without a forecast to draw shows them on their own (renderForecasts). */
+function forecastCards() {
+  return FW_FORECAST.cards((latest && latest.furcaster_forecasts) || [], {
+    contacts: (latest && latest.furcaster_contacts) || [],
     isOpen: (item) => openForecasts.has(item.id),
-    onToggle: (item, open) => {
-      openForecasts[open ? 'add' : 'delete'](item.id);
-      queueFit();
-    },
-  }));
-  queueFit(); // it moves where the one-screen layout starts
+    onToggle: (item, open) => openForecasts[open ? 'add' : 'delete'](item.id),
+  });
+}
+
+function askLine() {
+  const list = contactsBeside((latest && latest.furcaster_forecasts) || [], (latest && latest.furcaster_contacts) || []);
+  if (!list.length) return null;
+  const line = document.createElement('p');
+  line.className = 'ask-line';
+  FW_ASK.contacts(line, list);
+  return line;
+}
+
+/** On their own, while there is no forecast for evlook.js to draw. */
+function renderForecasts(alone) {
+  const host = $('furcaster-forecasts');
+  const line = $('furcaster-contacts');
+  if (!host || !line) return;
+  const cards = alone ? forecastCards() : [];
+  host.hidden = !cards.length;
+  host.replaceChildren(...cards);
+  FW_ASK.contacts(line, alone ? contactsBeside(latest.furcaster_forecasts || [], latest.furcaster_contacts || []) : []);
 }
 
 function warningCard(warning) {
@@ -289,114 +304,12 @@ function formatRange(start, end) {
 
 function renderFSI(data) {
   const fsi = data.fsi;
-  nowFsi = fsi || null; // what the panel shows when no forecast hour is picked
+  nowFsi = fsi || null;
   nowMeta = {
-    time: data.current ? data.current.time_local : null,
-    // The headline is scored from the station report -- the same reading
-    // "Right now" shows. The report does go missing, and then this number comes
-    // from the forecast, so the badge follows the source rather than assuming.
+    // The station's report does go missing, and then "current" is the
+    // forecast: the weather hut (syncActs) goes grey.
     measured: Boolean(data.current && ['poi', 'metar', 'own'].indexOf(data.current.source) !== -1),
   };
-  if (!fsi) {
-    text($('fsi-label'), T('band.bad'));
-    return;
-  }
-  renderIndexPanel();
-  renderWeights(fsi.subscores);
-}
-
-/**
- * The index panel, for exactly one hour.
- *
- * That hour is "now" -- the station's measurement -- unless a bar on the
- * forecast strip has been picked, and then everything in the panel moves to
- * that hour together: the number, the colour, the words, the mascot and the
- * breakdown. The badge in its corner says which of the two it is, in a
- * different shape for each, and "Back to now" returns it.
- *
- * It used to keep the measured score at the top while the breakdown underneath
- * followed the picked forecast hour, so the panel gave two answers at once and
- * nothing said which was which.
- */
-function renderIndexPanel() {
-  const card = $('fsi-card');
-  if (!card) return;
-
-  const entry = shownHour();
-  const hour = entry && typeof entry.score === 'number' ? entry : null;
-  const source = hour || nowFsi;
-  if (!source) return;
-
-  const band = EFW.band(source.score);
-  const color = source.color || band.color;
-
-  /* The tint and the ink chosen to read against it are one decision, so they go
-     on together, ink first: the worst case is then an untinted panel that is
-     still perfectly readable, never a tinted one with the wrong ink. */
-  card.style.setProperty('--ink', EFW.contrastText(color));
-  card.style.setProperty('--fsi', color);
-  card.classList.toggle('is-forecast', Boolean(hour));
-
-  text(dig($('fsi-score'), (el) => el.querySelector('.value')), source.score.toFixed(1));
-  renderCardWords(source, hour, band);
-
-  const badge = $('fsi-source');
-  if (badge) {
-    const measured = !hour && nowMeta.measured;
-    const at = hour ? hour.time : nowMeta.time;
-    badge.className = `source ${measured ? 'is-measured' : 'is-forecast'}`;
-    badge.textContent = at
-      ? T(measured ? 'fsi.measuredAt' : 'fsi.forecastFor', {
-          time: hour ? EFW_I18N.dateTime(at, { weekday: 'short' }) : EFW_I18N.time(at),
-        })
-      : '';
-    // Only a tag, except for an hour picked on a chart: then the way back.
-    const far = Boolean(pickedHour());
-    badge.classList.toggle('is-picked', far);
-    badge.disabled = !far;
-    badge.title = far ? T('fsi.backToNow') : '';
-  }
-  syncNowSwitch();
-
-  const subscores = hour && hour.subscores ? hour.subscores : nowFsi ? nowFsi.subscores : {};
-  const list = $('subscores');
-  if (list) renderSubscores(list, subscores);
-  renderCosts($('fsi-costs'), subscores, source.score);
-
-  if (mascot) {
-    // A warning in force for the hour on show outranks the score: the mascot
-    // should not be grinning through a thunderstorm that scores Excellent.
-    const from = hour ? EFW.hourStart(hour.time) : Date.now();
-    const danger = EFW.hazardDuring(latest && latest.warnings, from, from + 3600 * 1000);
-    const mood = danger ? 'danger' : band.key;
-    mascot.show(mascotImage(mood), mood);
-  }
-}
-
-/**
- * The card's words: a headline and one line.
- *
- * Since round 4 (2026-12-13) the server writes them to fit the weather of
- * the hour (`verdict`, app/verdict.py: "Bright and mild", "A great day for
- * the fursuit parade."), for "now" and for every forecast hour, so an
- * excellent hour in fog no longer reads like one in sunshine. The band's
- * name ("Excellent") then stays on the number as its tooltip: the colour
- * says it already. A payload without a verdict gets the band's name and its
- * fixed advice, as before.
- */
-function renderCardWords(source, hour, band) {
-  const verdict = source.verdict && source.verdict.headline ? source.verdict : null;
-  const bandName = source.label || band.label;
-  // A forecast hour carries no advice of its own: its band's comes with the
-  // scale the API publishes.
-  const advice = hour ? band.advice || '' : source.advice;
-  text($('fsi-label'), verdict ? verdict.headline : bandName);
-  text($('fsi-advice'), verdict ? verdict.line || '' : advice);
-  const score = $('fsi-score');
-  if (score) score.title = verdict ? bandName : '';
-  // Heat, storm or thunder: the line is advice to follow, so it reads stronger.
-  const words = document.querySelector('#fsi-card .fsi-text');
-  if (words) words.classList.toggle('is-safety', Boolean(verdict && verdict.safety));
 }
 
 /**
@@ -428,514 +341,11 @@ function pointsLost(subscores, score) {
   return costs.filter((cost) => cost.lost >= 0.05).sort((a, b) => b.lost - a.lost);
 }
 
-/** A part's name, from the labels the payload publishes once. */
-function partName(key) {
-  const weights = (nowFsi && nowFsi.subscores) || {};
-  return subLabels[key] || (weights[key] && weights[key].label) || key;
-}
-
-/* How many causes the list beside the number names; the rest fold into
-   "+n more", with their points in its tooltip. */
-const COSTS_SHOWN = 3;
-
-/** One cause as the list says it: "Rain −1.6". An allergy names its pollen
-    ("birch high −8.0"), as that is what to act on. */
-function costWords(cost, subscores) {
-  const pollen = subscores && subscores.pollen;
-  const name = cost.key === 'pollen' && pollen && pollen.species ? pollenWords(pollen) : partName(cost.key);
-  return { name, points: `−${cost.lost.toFixed(1)}` };
-}
-
-/**
- * The points the hour on show lost, beside the big number (round 5,
- * 2026-12-13, the owner: "the points lost can go directly next to the
- * index"), in both views: one short line per cause, the largest first, at
- * most three, the rest as "+n more". Nothing at all when none were lost.
- * It follows a picked hour like the number does (renderIndexPanel).
- */
-function renderCosts(host, subscores, score) {
-  if (!host) return;
-  host.innerHTML = '';
-  const costs = pointsLost(subscores, score) || [];
-  host.hidden = !costs.length;
-  if (host.hidden) return;
-
-  for (const cost of costs.slice(0, COSTS_SHOWN)) {
-    const words = costWords(cost, subscores);
-    const line = make('li', 'cost');
-    line.append(make('span', 'cost-name', words.name), make('b', 'cost-points', words.points));
-    // A part that decides the hour on its own says so on hover.
-    if (cost.alone) line.title = T('fsi.decidesAlone');
-    host.append(line);
-  }
-  const rest = costs.slice(COSTS_SHOWN);
-  if (rest.length) {
-    host.append(make('li', 'cost cost-more', T('fsi.costsMore', { n: rest.length })));
-  }
-  host.setAttribute('aria-label', T('fsi.costs'));
-  // Every cause on hover, the folded ones too.
-  host.title = costs.map((cost) => { const words = costWords(cost, subscores); return `${words.name} ${words.points}`; }).join(', ');
-  placeCosts();
-}
-
-/**
- * Beside the number, or under it. Beside when the list ends before the
- * mascot's drawing; else under the number, as one line that keeps left of
- * the drawing. Measured rather than guessed: the number's width follows the
- * card's height in the one-screen view, and the mascot's drawing can have
- * any shape. Run again whenever the card's size can have changed.
- */
-function placeCosts() {
-  const list = $('fsi-costs');
-  if (!list || list.hidden) return;
-  list.classList.remove('is-under');
-  list.style.paddingRight = '';
-  const edge = mascotLeftEdge();
-  if (edge === null) return;
-  if (list.getBoundingClientRect().right + 8 <= edge) return;
-  // Under: a line of its own across the row, its end kept clear of the
-  // mascot by padding (a narrower list would still fit beside the number).
-  list.classList.add('is-under');
-  list.style.paddingRight = `${Math.max(0, list.getBoundingClientRect().right - edge + 8)}px`;
-}
-
-/** Where the mascot's drawing begins on the left, on screen, or null when
-    there is none. Its box is wider than tall and the picture sits at its
-    right end (style.css .mascot), as wide as its own shape makes it. */
-function mascotLeftEdge() {
-  const img = document.querySelector('#fsi-card .mascot img');
-  if (!img || !img.offsetParent) return null;
-  const box = img.getBoundingClientRect();
-  const shape = img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 1;
-  return box.right - Math.min(box.width, box.height * shape);
-}
-
-/**
- * Under the hourly bars: what made each hour's score (2026-11-21). One row
- * per part, heaviest first, its hours in the same columns as the bars above
- * (same flex sizing, style.css .parts-cells), each cell in the colour of that
- * part's own score. The part that cost an hour the most points is ringed,
- * and each row counts the hours it did so.
- */
-let partsOpen = false;
-
-function renderParts(host, series, strip) {
-  if (!host) return;
-  host.innerHTML = '';
-  const weights = (nowFsi && nowFsi.subscores) || {};
-  const keys = Object.keys(weights).sort((a, b) => (weights[b].weight || 0) - (weights[a].weight || 0));
-  host.hidden = !keys.length || !series || !series.length;
-  if (host.hidden) return;
-
-  const columns = strip ? strip.querySelectorAll('.hour') : [];
-  const worst = series.map((entry) => {
-    const costs = entry && isNum(entry.score) ? pointsLost(entry.subscores, entry.score) : null;
-    return costs && costs.length ? costs[0] : null;
-  });
-  // The count is of the hours still to come: the grey ones are context.
-  const ahead = (index) => !(columns[index] && columns[index].classList.contains('is-past'));
-
-  // Folded behind a button (2026-11-28, the user): the rows only on request.
-  // Open or shut is kept across the five-minute refresh.
-  const head = document.createElement('div');
-  head.className = 'parts-head';
-  const toggle = document.createElement('button');
-  toggle.type = 'button';
-  toggle.className = 'press is-small parts-toggle';
-  toggle.setAttribute('aria-expanded', String(partsOpen));
-  toggle.setAttribute('aria-controls', 'parts-body');
-  toggle.append(document.createTextNode(T('parts.title')));
-  const chevron = document.createElement('span');
-  chevron.className = 'parts-chev';
-  chevron.setAttribute('aria-hidden', 'true');
-  toggle.append(chevron);
-  const key = document.createElement('span');
-  key.className = 'parts-key';
-  key.textContent = T('parts.ringed');
-  key.hidden = !partsOpen;
-  head.append(toggle, key);
-  host.append(head);
-  const body = document.createElement('div');
-  body.className = 'parts-body';
-  body.id = 'parts-body';
-  body.hidden = !partsOpen;
-  host.append(body);
-  toggle.addEventListener('click', () => {
-    partsOpen = !partsOpen;
-    toggle.setAttribute('aria-expanded', String(partsOpen));
-    body.hidden = !partsOpen;
-    key.hidden = !partsOpen;
-  });
-
-  for (const part of keys) {
-    const row = document.createElement('div');
-    row.className = 'parts-row';
-    const label = document.createElement('p');
-    label.className = 'parts-name';
-    const name = document.createElement('span');
-    name.textContent = partName(part);
-    const share = document.createElement('small');
-    // Pollen has no weight in the mean: it only caps (app/fsi.CAPPING).
-    share.textContent = weights[part].weight ? ` ${Math.round(weights[part].weight * 100)} %` : '';
-    name.append(share);
-    const hours = worst.filter((cost, index) => cost && cost.key === part && ahead(index)).length;
-    const count = document.createElement('span');
-    count.className = 'parts-count';
-    count.textContent = hours ? T('parts.costsMost', { n: hours }) : '';
-    label.append(name, count);
-
-    const cells = document.createElement('div');
-    cells.className = 'parts-cells';
-    series.forEach((entry, index) => {
-      const cell = document.createElement('span');
-      cell.className = 'cell';
-      cell.dataset.time = entry.time;
-      const column = columns[index];
-      if (column && column.classList.contains('is-past')) cell.classList.add('is-past');
-      const sub = entry.subscores && entry.subscores[part];
-      if (!isNum(entry.score) || !sub || !isNum(sub.score)) {
-        cell.classList.add('is-empty');
-      } else {
-        cell.style.setProperty('--c', EFW.scoreColor(sub.score));
-        const cost = worst[index];
-        if (cost && cost.key === part) {
-          cell.classList.add('is-worst');
-          if (cost.alone) cell.classList.add('is-alone');
-        }
-        const clock = EFW_I18N.time(entry.time);
-        cell.title = `${clock}  ${partName(part)} ${sub.score.toFixed(1)}${sub.reason ? `: ${EFW_I18N.rainText(sub.reason)}` : ''}` +
-          (cost && cost.key === part ? `  (−${cost.lost.toFixed(1)}${cost.alone ? `, ${T('fsi.decidesAlone')}` : ''})` : '');
-        cell.addEventListener('click', () => pickHour('timeline', entry.time));
-      }
-      cells.append(cell);
-    });
-    row.append(label, cells);
-    body.append(row);
-  }
-}
-
 /** The mascot's picture for a band (or "danger"), from config.json via the
     payload. A payload from before "danger" existed falls back to the band. */
 function mascotImage(mood) {
   const images = latest && latest.site && latest.site.mascot && latest.site.mascot.images;
   return (images && images[mood]) || '/mascot/placeholder.svg';
-}
-
-/**
- * The parts a score is made of, as a row of horizontal bars.
- *
- * The headline score and any hour picked off a chart are broken down the same
- * way, so one function draws both. An hour out of the series carries no names
- * with it -- they are the same four for all 120 of them, so the payload
- * publishes them once -- and `subLabels` puts them back.
- */
-function renderSubscores(list, subscores) {
-  list.innerHTML = '';
-  for (const key of Object.keys(subscores || {})) {
-    const entry = subscores[key];
-    const item = document.createElement('li');
-    if (entry.reason) item.title = EFW_I18N.rainText(entry.reason);
-
-    const name = document.createElement('span');
-    name.className = 'name';
-    name.textContent = entry.label || subLabels[key] || key;
-
-    const bar = document.createElement('span');
-    bar.className = 'bar';
-    const fill = document.createElement('span');
-    fill.className = 'fill';
-    fill.style.width = `${entry.score * 10}%`;
-    bar.append(fill);
-
-    const num = document.createElement('span');
-    num.className = 'num';
-    num.textContent = entry.score.toFixed(1);
-
-    item.append(name, bar, num);
-    list.append(item);
-  }
-}
-
-/** The names of the four parts, which the series no longer repeats per hour.
-    An older payload out of the offline cache has them on the current score
-    instead, so that is the fallback rather than four untranslated keys. */
-function labelsFor(data) {
-  if (data.subscore_labels) return data.subscore_labels;
-  const subscores = (data.fsi && data.fsi.subscores) || {};
-  const labels = {};
-  for (const key of Object.keys(subscores)) labels[key] = subscores[key].label;
-  return labels;
-}
-
-/* ------------------------------------------- how much each part of it counts */
-
-/* Geometry of the ring, in the units of its own 100x100 viewBox. The gap is
-   the card showing through between segments: a drawn divider would have to
-   pick a colour, and the card's colour changes with the score. */
-const PIE = { size: 100, radius: 34, width: 19, gap: 1.6 };
-const SVG_NS = 'http://www.w3.org/2000/svg';
-
-
-function renderWeights(subscores) {
-  const figure = $('weights');
-  const host = $('weights-pie');
-  const legend = $('weights-legend');
-  if (!figure || !host || !legend) return; // cached markup from before this existed
-
-  const parts = Object.keys(subscores)
-    .map(function (key) {
-      return { label: subscores[key].label, weight: subscores[key].weight || 0 };
-    })
-    .filter(function (part) {
-      return part.weight > 0;
-    })
-    .sort(function (a, b) {
-      return b.weight - a.weight;
-    });
-
-  const total = parts.reduce(function (sum, part) {
-    return sum + part.weight;
-  }, 0);
-
-  figure.hidden = parts.length < 2 || total <= 0;
-  if (figure.hidden) return;
-
-  const half = PIE.size / 2;
-  const circumference = 2 * Math.PI * PIE.radius;
-
-  const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', `0 0 ${PIE.size} ${PIE.size}`);
-  svg.setAttribute('role', 'img');
-
-  const ring = document.createElementNS(SVG_NS, 'g');
-  ring.setAttribute('transform', `rotate(-90 ${half} ${half})`);
-  svg.append(ring);
-
-  let start = 0; // distance along the ring the next segment begins at
-  const spoken = [];
-  legend.innerHTML = '';
-
-  for (let index = 0; index < parts.length; index += 1) {
-    const share = parts[index].weight / total;
-    const arc = share * circumference;
-    const drawn = Math.max(arc - PIE.gap, 0.5);
-    const step = `s${Math.min(index + 1, 4)}`;
-
-    const segment = document.createElementNS(SVG_NS, 'circle');
-    segment.setAttribute('class', `seg ${step}`);
-    segment.setAttribute('cx', half);
-    segment.setAttribute('cy', half);
-    segment.setAttribute('r', PIE.radius);
-    segment.setAttribute('stroke-width', PIE.width);
-    segment.setAttribute('stroke-dasharray', `${drawn} ${circumference - drawn}`);
-    segment.setAttribute('stroke-dashoffset', -(start + PIE.gap / 2));
-    ring.append(segment);
-    start += arc;
-
-    const percent = `${Math.round(share * 100)} %`;
-    spoken.push(`${parts[index].label} ${percent}`);
-
-    const row = document.createElement('li');
-    const swatch = document.createElement('span');
-    swatch.className = `swatch ${step}`;
-    const name = document.createElement('span');
-    name.className = 'name';
-    name.textContent = parts[index].label;
-    const value = document.createElement('span');
-    value.className = 'pct';
-    value.textContent = percent;
-    row.append(swatch, name, value);
-    legend.append(row);
-  }
-
-  svg.setAttribute('aria-label', T('fsi.weightsAlt', { parts: spoken.join(', ') }));
-  host.innerHTML = '';
-  host.append(svg);
-}
-
-/* Purely cosmetic: one particular score earns a video. */
-function renderEasterEgg(egg) {
-  const panel = $('egg');
-  if (!panel) return;
-  const show = egg === 'ravi67';
-  panel.hidden = !show;
-
-  const video = $('egg-video');
-  if (!video) return;
-  if (show && video.paused) video.play().catch(() => {});
-  if (!show) video.pause();
-}
-
-function renderLegend(host, withTemperature) {
-  if (!host) return;
-  host.innerHTML = '';
-  for (const { color, label } of EFW.bands()) {
-    // Chip and word in one box, so a wrapped row never parts the two.
-    const item = document.createElement('span');
-    item.className = 'item';
-    const chip = document.createElement('span');
-    chip.className = 'chip';
-    chip.style.setProperty('--c', color);
-    item.append(chip, document.createTextNode(label));
-    host.append(item);
-  }
-  if (withTemperature) {
-    // The line drawn over the bars (chart.js, tempLine).
-    const item = document.createElement('span');
-    item.className = 'item is-temp';
-    const line = document.createElement('span');
-    line.className = 'line';
-    item.append(line, document.createTextNode(T('chart.temperature')));
-    host.append(item);
-  }
-  // No line about the allergy here (cut 2026-12-13, the owner): the note
-  // beside "Simple | Details" and the points lost say it.
-  if (host.id === 'legend-strip') host.append(fsiInfo());
-}
-
-/* ---------- What the colours mean (2026-12-04) ----------
-   An "i" beside the legend: what the index is, what each band says, and the
-   way to the whole description. */
-let infoOpen = false;
-
-function fsiInfo() {
-  const wrap = document.createElement('span');
-  wrap.className = 'fsi-info';
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'fsi-info-btn';
-  button.textContent = 'i';
-  button.setAttribute('aria-label', T('info.button'));
-  button.setAttribute('aria-expanded', String(infoOpen));
-  button.setAttribute('aria-controls', 'fsi-info-card');
-  const card = document.createElement('div');
-  card.className = 'fsi-info-card';
-  card.id = 'fsi-info-card';
-  card.hidden = !infoOpen;
-  const add = (tag, content, className) => {
-    const node = document.createElement(tag);
-    if (className) node.className = className;
-    node.textContent = content;
-    card.append(node);
-    return node;
-  };
-  add('b', T('info.title'));
-  add('p', T('info.what'));
-  const list = add('ul', '');
-  const scale = EFW.bands();
-  scale.forEach((band, n) => {
-    const row = document.createElement('li');
-    const tile = document.createElement('span');
-    tile.className = 'fsi-info-band';
-    tile.style.setProperty('--c', band.color);
-    tile.style.setProperty('--ink', EFW.contrastText(band.color));
-    tile.textContent = `${band.min}–${n ? scale[n - 1].min : 10}`;
-    const words = document.createElement('span');
-    const name = document.createElement('b');
-    name.textContent = band.label;
-    words.append(name, document.createTextNode(band.advice ? ` ${band.advice}` : ''));
-    row.append(tile, words);
-    list.append(row);
-  });
-  add('p', T('info.worst'));
-  const more = add('a', T('nav.guide'));
-  more.href = '/guide';
-  const show = (open) => {
-    infoOpen = open;
-    card.hidden = !open;
-    button.setAttribute('aria-expanded', String(open));
-    // Under the legend when there is no room over it.
-    card.classList.remove('is-below');
-    const bar = document.querySelector('.topbar');
-    if (open && card.getBoundingClientRect().top < (bar ? bar.getBoundingClientRect().bottom : 0) + 8) card.classList.add('is-below');
-  };
-  button.addEventListener('click', () => show(card.hidden));
-  wrap.append(button, card);
-  wrap.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || card.hidden) return;
-    show(false);
-    button.focus();
-  });
-  return wrap;
-}
-
-document.addEventListener('click', (event) => {
-  if (!infoOpen || !event.target.closest || event.target.closest('.fsi-info')) return;
-  infoOpen = false;
-  const card = $('fsi-info-card');
-  if (card) {
-    card.hidden = true;
-    card.previousSibling.setAttribute('aria-expanded', 'false');
-  }
-});
-
-/* ------------------------------------------------------- current + daily */
-
-/* Every explanation panel needs an id of its own for aria-controls, and the
-   grids are rebuilt on every refresh, so the counter runs for the session. */
-let noteSeq = 0;
-
-function statGrid(host, items) {
-  host.innerHTML = '';
-
-  const note = document.createElement('p');
-  note.className = 'stat-note';
-  note.id = `stat-note-${(noteSeq += 1)}`;
-  note.hidden = true;
-  let open = null; // the button whose explanation is showing, if any
-
-  for (const raw of items) {
-    // [label, value, infoKey], or an object that can also carry a small
-    // picture of the number: a meter (0..1), a wind arrow, a line beneath.
-    const entry = Array.isArray(raw) ? { key: raw[0], value: raw[1], info: raw[2] } : raw;
-    const item = document.createElement('div');
-    item.className = entry.className ? `item ${entry.className}` : 'item';
-    const k = document.createElement('div');
-    k.className = 'k';
-    k.textContent = entry.key;
-    if (entry.info) k.append(document.createTextNode(' '), infoButton(entry.key, entry.info));
-    const v = document.createElement('div');
-    v.className = 'v';
-    v.textContent = entry.value;
-    if (entry.arrow !== undefined && entry.arrow !== null) v.prepend(windArrow(entry.arrow));
-    item.append(k, v);
-    if (entry.meter !== undefined && entry.meter !== null) {
-      const meter = document.createElement('div');
-      meter.className = 'meter';
-      const fill = document.createElement('i');
-      fill.style.width = `${Math.max(0, Math.min(1, entry.meter)) * 100}%`;
-      meter.append(fill);
-      item.append(meter);
-    }
-    if (entry.sub) {
-      const sub = document.createElement('div');
-      sub.className = 'sub';
-      sub.textContent = entry.sub;
-      item.append(sub);
-    }
-    host.append(item);
-  }
-
-  host.append(note);
-
-  function infoButton(term, infoKey) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'info';
-    button.textContent = 'i';
-    button.setAttribute('aria-label', T('info.about', { term: term }));
-    button.setAttribute('aria-expanded', 'false');
-    button.setAttribute('aria-controls', note.id);
-    button.addEventListener('click', function () {
-      const show = open !== button; // the same (i) again closes it
-      if (open) open.setAttribute('aria-expanded', 'false');
-      open = show ? button : null;
-      button.setAttribute('aria-expanded', show ? 'true' : 'false');
-      note.textContent = show ? T(infoKey) : '';
-      note.hidden = !show;
-    });
-    return button;
-  }
 }
 
 /** A value with its unit beside it in smaller type: "6.2" and "°C". The
@@ -956,424 +366,56 @@ function quantity(value) {
   return out;
 }
 
-/* The weather of the hour the card is about, laid out like the info kiosk:
-   the sky and the temperature large, then six readings as a label over a
-   value. The same six for "now" and for a picked hour, so nothing moves when
-   you pick one. When and where they are from is on the card's badge. */
-function renderConditions() {
-  const data = latest || {};
-  const hour = shownHour();
-  const current = data.current;
-  // Your own sensors speak for now only.
-  renderVenueReadings(hour ? null : data.measurements);
-
-  const host = $('now');
-  if (!host) return;
-  host.innerHTML = '';
-  text($('cond-icon'), '');
-  text($('cond-text'), '');
-  const rain = $('cond-rain');
-  if (rain) rain.hidden = true;
-  const temp = $('cond-temp');
-  if (temp) temp.innerHTML = '';
-  const source = hour || current;
-  if (!source) return;
-
-  const weather = source.weather || {};
-  EFW.paintSky($('cond-icon'), weather.icon || source.icon || '', weather.text || '', EFW.isDark(source));
-  text($('cond-text'), weather.text || '');
-  if (temp) temp.append(quantity(EFW_I18N.temp(source.temperature)));
-
-  // The chance of rain: the hour's own, or for "now" without a measurement the
-  // forecast hour we are in. A measurement has none: it says what fell.
-  const measured = !hour && nowMeta.measured;
-  let chance = hour ? hour.precipitation_prob : null;
-  if (!hour && !measured) {
-    const nowHour = EFW.hourStart(Date.now());
-    const next = (data.fsi_series || []).find((entry) => EFW.hourStart(entry.time) >= nowHour);
-    chance = next ? next.precipitation_prob : null;
-  }
-  // The simple view's reading: the chance with a drop as its unit.
-  if (rain && measured && isNum(source.precipitation)) {
-    rain.hidden = false;
-    rain.replaceChildren(EFW_I18N.rain(source.precipitation), EFW.drop());
-    rain.title = T('now.fell', { mm: EFW_I18N.rain(source.precipitation) });
-  } else if (rain && isNum(chance)) {
-    rain.hidden = false;
-    rain.replaceChildren(`${Math.round(chance)}%`, EFW.drop());
-    rain.title = T('now.chance', { p: Math.round(chance) });
-  }
-  const wetbulb = hour ? hour.wetbulb : nowFsi ? nowFsi.wetbulb : null;
-  const dewpoint = hour ? hour.dewpoint : nowFsi ? nowFsi.dewpoint : null;
-  const items = [
-    [T('now.humidity'), fmt(source.humidity, 0, ' %')],
-    // Named for what they are: both read below the air temperature.
-    [T('now.wetbulb'), EFW_I18N.temp(wetbulb)],
-    [T('now.dewpoint'), EFW_I18N.temp(dewpoint)],
-    [T('now.wind'), EFW_I18N.wind(source.wind_speed_kmh), source.wind_direction_name || ''],
-    [T('now.gusts'), EFW_I18N.wind(source.wind_gust_kmh)],
-    [T('now.rain1h'), EFW_I18N.rain(source.precipitation), '', isNum(chance) ? T('now.chance', { p: Math.round(chance) }) : ' '],
-  ];
-  for (const [label, value, note, below] of items) {
-    const item = document.createElement('div');
-    item.className = 'item';
-    const term = document.createElement('dt');
-    term.textContent = label;
-    const detail = document.createElement('dd');
-    detail.append(quantity(value));
-    if (note) {
-      const small = document.createElement('small');
-      small.textContent = note;
-      detail.append(small);
-    }
-    if (below) {
-      const line = document.createElement('small');
-      line.className = 'below';
-      line.textContent = below;
-      detail.append(line);
-    }
-    item.append(term, detail);
-    host.append(item);
-  }
-}
-
 const isNum = (value) => typeof value === 'number' && Number.isFinite(value);
 
-/** An arrow the way the wind blows -- DWD gives where it comes from, so it is
-    turned round. Drawn, not a glyph: an arrow character rotates off its axis. */
-function windArrow(fromDegrees) {
-  const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('class', 'wind-arrow');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.style.transform = `rotate(${(fromDegrees + 180) % 360}deg)`;
-  const path = document.createElementNS(SVG_NS, 'path');
-  path.setAttribute('d', 'M12 3 L18 15 L12 12 L6 15 Z');
-  svg.append(path);
-  return svg;
-}
-
 /**
- * Readings from your own sensors at the venue, above the DWD station's.
+ * Readings from your own sensors at the venue, under the forecast's in
+ * "Details" (evlook.js), or null.
  *
  * Only fresh ones arrive here (the server drops anything older than
- * measurements.max_age_seconds), and with none the block is not shown at all.
- * They sit beside the station's numbers rather than replacing them: the index
- * is still scored from the station, and the two are allowed to disagree.
+ * measurements.max_age_seconds). They sit beside the station's numbers rather
+ * than replacing them: the index is still scored from the station, and the two
+ * are allowed to disagree.
  */
-function renderVenueReadings(readings) {
-  const host = $('venue');
-  if (!host) return;
-  host.innerHTML = '';
-  host.hidden = !(readings && readings.length);
-  if (host.hidden) return;
-
-  for (const reading of readings) {
-    const row = document.createElement('div');
-    row.className = 'venue-reading';
-
-    const where = document.createElement('p');
-    where.className = 'venue-where';
-    where.textContent = T('venue.measuredAt', {
-      place: reading.label || reading.sensor_id,
-      time: EFW_I18N.time(reading.time),
-    });
-
-    const grid = document.createElement('div');
-    grid.className = 'now';
-    const items = [[T('now.temperature'), EFW_I18N.temp(reading.temperature_c)]];
-    if (reading.humidity_percent !== null && reading.humidity_percent !== undefined) {
-      items.push([T('now.humidity'), fmt(reading.humidity_percent, 0, ' %')]);
-    }
-    if (reading.wind_speed_kmh !== null && reading.wind_speed_kmh !== undefined) {
-      items.push([T('now.wind'), EFW_I18N.wind(reading.wind_speed_kmh)]);
-    }
-    if (reading.pressure_hpa !== null && reading.pressure_hpa !== undefined) {
-      items.push([T('now.pressure'), fmt(reading.pressure_hpa, 0, ' hPa')]);
-    }
-    statGrid(grid, items);
-    row.append(where, grid);
-    host.append(row);
+function venueReadings() {
+  const list = (latest && latest.measurements) || [];
+  if (!list.length) return null;
+  const host = document.createElement('div');
+  host.className = 'lk-venue';
+  for (const reading of list) {
+    const line = document.createElement('p');
+    const temp = document.createElement('b');
+    temp.textContent = EFW_I18N.temp(reading.temperature_c);
+    const more = [
+      isNum(reading.humidity_percent) ? fmt(reading.humidity_percent, 0, ' %') : '',
+      isNum(reading.wind_speed_kmh) ? EFW_I18N.wind(reading.wind_speed_kmh) : '',
+      isNum(reading.pressure_hpa) ? fmt(reading.pressure_hpa, 0, ' hPa') : '',
+    ].filter(Boolean).map((words) => `, ${words}`).join('');
+    line.append(`${T('venue.measuredAt', { place: reading.label || reading.sensor_id, time: EFW_I18N.time(reading.time) })} `, temp, more);
+    host.append(line);
   }
+  return host;
 }
 
-/* ---- conditions behind single bar */
-
-
-let picked = null; // ISO time of the selected hour
-let pickedChart = null; // which chart it was picked in
-let charts = []; // {key, strip, detail, series}, rebuilt on every render
 let conditionsByTime = new Map(); // ISO time -> the enriched entry from fsi_series
-let subLabels = {}; // sub-score key -> its name, published once per payload
-let nowFsi = null; // the current score, which the panel shows with nothing picked
-let nowMeta = { time: null, measured: false }; // when that score is from, and how
-let mascot = null; // the one flying round the index panel, once attached
+let nowFsi = null; // the current score
+let nowMeta = { measured: false }; // whether a station reports right now
 
 const hourEntry = (entry) => ({ ...entry, ...(conditionsByTime.get(entry.time) || {}) });
 
-/** Whether the one "now" card is on the page: while the event is on, or a
-    preview stands in for it. Without it (days ahead of an event), an open
-    day's chart shows a picked hour itself, under its bars. */
-function cardShown() {
-  const card = $('fsi-card');
-  return Boolean(card && !card.hidden);
-}
-
-/** The picked hour with everything known about it, from whichever chart. */
-function pickedHour() {
-  if (!picked) return null;
-  const chart = charts.find((item) => item.key === pickedChart);
-  const entry = chart && chart.series.find((item) => item.time === picked);
-  return entry ? hourEntry(entry) : null;
-}
-
-/* ---------- "Right now": measured or forecast (2026-12-04, the user) ----------
+/* ---------- "Now": measured or forecast (2026-12-04, the user) ----------
    A station says what is and what fell; a forecast says what is likely. They
-   were mixed (a "measured" hour with a chance of rain). */
-let nowView = 'forecast'; // the simple view has only this; the detailed one can switch
+   were mixed (a "measured" hour with a chance of rain). The weather hut among
+   the round buttons switches between them (2026-12-27). */
+let nowView = 'forecast';
 
-/** The forecast hour the card is about, or null for what was measured: a hour
-    picked on a chart, else this hour's forecast if that is what is asked for. */
+const showsMeasured = () => nowMeta.measured && nowView === 'measured';
+
+/** This hour's forecast, or null when the forecast has none. */
 function shownHour() {
-  if (!cardShown()) return null;
-  const hour = pickedHour();
-  if (hour || (!easyView && nowView !== 'forecast')) return hour;
   const at = EFW.hourStart(Date.now());
   const entry = ((latest && latest.fsi_series) || []).find((item) => EFW.hourStart(item.time) === at && isNum(item.score));
   return entry ? hourEntry(entry) : null;
-}
-
-function initNowSwitch() {
-  const badge = $('fsi-source');
-  if (badge) {
-    badge.addEventListener('click', clearPick);
-  }
-  for (const button of document.querySelectorAll('#now-switch [data-now]')) {
-    button.addEventListener('click', () => {
-      nowView = button.dataset.now;
-      clearPick(); // an hour picked on a chart gives way to now
-    });
-  }
-}
-
-function syncNowSwitch() {
-  const hour = pickedHour();
-  const on = nowMeta.measured ? nowView : 'forecast';
-  for (const button of document.querySelectorAll('#now-switch [data-now]')) {
-    const active = !hour && button.dataset.now === on;
-    button.classList.toggle('active', active);
-    button.setAttribute('aria-checked', String(active));
-    if (button.dataset.now === 'measured') {
-      button.disabled = !nowMeta.measured;
-      button.title = nowMeta.measured ? '' : T('now.noStation');
-    }
-  }
-}
-
-/** Two columns: the card's column stays in view while the days scroll by.
-    If it is taller than the window it sticks by its foot instead, so the
-    readings stay in view and only the top of the card slides under the bar.
-    Measured again whenever the card changes height. */
-function fitSideColumn() {
-  const side = document.querySelector('.ev-col-side');
-  if (!side) return;
-  const bar = document.querySelector('.topbar');
-  const below = (bar ? bar.offsetHeight : 0) + 16;
-  side.style.top = `${Math.min(below, window.innerHeight - side.offsetHeight - 16)}px`;
-}
-
-/* One screen (clean round 2026-12-13, round 2): on a wide screen the simple
-   view fills the window exactly (easy.css, "One screen"). Its cards take the
-   height left under the name and the controls, and what is above them (a
-   cover photo, a warning, a name on two lines) moves where they start, so
-   that is measured here rather than guessed in CSS. */
-function fitToScreen() {
-  const cols = document.querySelector('.ev-cols');
-  if (!cols || !cols.offsetParent) return; // not on show: nothing to fit
-  const top = cols.getBoundingClientRect().top + window.scrollY;
-  document.body.style.setProperty('--ev-fit-top', `${Math.round(top)}px`);
-  placeCosts(); // the card's new size moves the number and the mascot
-}
-
-/** Once per frame at most: resizing a window fires many events. */
-let fitQueued = false;
-function queueFit() {
-  if (fitQueued) return;
-  fitQueued = true;
-  requestAnimationFrame(() => {
-    fitQueued = false;
-    fitToScreen();
-  });
-}
-
-/** On one column the card can be far above the chart a bar was picked in:
-    bring it into view, unless a good part of it is there already. */
-function revealCard() {
-  const card = $('fsi-card');
-  if (!card || card.hidden) return;
-  const bar = document.querySelector('.topbar');
-  const top = bar ? bar.getBoundingClientRect().bottom : 0;
-  const rect = card.getBoundingClientRect();
-  const visible = Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, top);
-  if (visible > Math.min(220, rect.height * 0.5)) return;
-  const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  card.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' });
-}
-
-function registerChart(key, strip, detail, series) {
-  charts.push({ key, strip, detail, series });
-  return {
-    markNow: true,
-    selected: pickedChart === key ? picked : null,
-    onSelect: (entry) => pickHour(key, entry.time),
-  };
-}
-
-function pickHour(key, time) {
-  const same = pickedChart === key && picked === time; // clicking it again closes it
-  picked = same ? null : time;
-  pickedChart = same ? null : key;
-  applySelection();
-  // The meteogram reads the hour out itself; the card is right under it.
-  if (picked && key !== 'meteogram') revealCard();
-}
-
-function clearPick() {
-  picked = null;
-  pickedChart = null;
-  applySelection();
-}
-
-function applySelection() {
-  const stillThere = charts.some(
-    (chart) => chart.key === pickedChart && chart.series.some((e) => e.time === picked)
-  );
-  if (!stillThere) clearPickState(); // the hour dropped off the chart under it
-
-  // One place for a picked hour: the card, whenever it is on the page. Only
-  // without it does an open day show the hour under its own bars.
-  const inCard = cardShown();
-  for (const { key, strip, detail, series } of charts) {
-    if (!strip) continue; // degrade to one dead chart, never a dead page
-    const time = key === pickedChart ? picked : null;
-    for (const column of strip.querySelectorAll('.hour')) {
-      column.classList.toggle('is-selected', Boolean(time) && column.dataset.time === time);
-    }
-    if (key === 'timeline') {
-      for (const cell of document.querySelectorAll('#parts-grid .cell')) {
-        cell.classList.toggle('is-selected', Boolean(time) && cell.dataset.time === time);
-      }
-    }
-    if (!detail) continue;
-
-    const entry = time && !inCard ? series.find((item) => item.time === time) : null;
-    if (entry) {
-      renderHourDetail(detail, hourEntry(entry), true);
-    } else {
-      detail.innerHTML = '';
-      detail.hidden = true;
-    }
-  }
-
-  renderIndexPanel();
-  renderConditions();
-  if (window.FW_LOOK) FW_LOOK.sync();
-  fitSideColumn();
-}
-
-function clearPickState() {
-  picked = null;
-  pickedChart = null;
-}
-
-function renderHourDetail(host, entry, breakdown) {
-  host.innerHTML = '';
-
-  const color = entry.color || EFW.scoreColor(entry.score);
-  host.style.setProperty('--c', color);
-  host.style.setProperty('--c-ink', EFW.contrastText(color));
-
-  const head = document.createElement('div');
-  head.className = 'head';
-
-  const when = document.createElement('span');
-  when.className = 'when';
-  when.textContent = EFW_I18N.dateTime(entry.time, { weekday: 'short' });
-  head.append(when);
-
-  if (entry.weather && entry.weather.icon) {
-    const icon = document.createElement('span');
-    icon.className = 'icon';
-    icon.textContent = entry.weather.icon;
-    head.append(icon);
-  }
-
-  const conditions = document.createElement('span');
-  conditions.className = 'cond';
-  conditions.textContent = (entry.weather && entry.weather.text) || '';
-  head.append(conditions);
-
-  // Number and band as two pieces in one pill rather than "7.8 · Good".
-  const score = document.createElement('span');
-  score.className = 'score';
-  const value = document.createElement('b');
-  value.textContent = entry.score.toFixed(1);
-  score.append(value, document.createTextNode(entry.label || EFW.scoreLabel(entry.score)));
-  head.append(score);
-
-  const close = document.createElement('button');
-  close.type = 'button';
-  close.className = 'close';
-  close.textContent = '×';
-  close.setAttribute('aria-label', T('hour.close'));
-  close.addEventListener('click', clearPick);
-  head.append(close);
-
-  const grid = document.createElement('div');
-  grid.className = 'now';
-  statGrid(grid, [
-    [T('now.temperature'), EFW_I18N.temp(entry.temperature)],
-    [T('now.wetbulb'), EFW_I18N.temp(entry.wetbulb), 'info.wetbulb'],
-    [T('now.dewpoint'), EFW_I18N.temp(entry.dewpoint), 'info.dewpoint'],
-    [T('now.humidity'), fmt(entry.humidity, 0, ' %')],
-    [
-      T('now.wind'),
-      `${EFW_I18N.wind(entry.wind_speed_kmh)}${entry.wind_direction_name ? ` ${entry.wind_direction_name}` : ''}`,
-    ],
-    [T('now.gusts'), EFW_I18N.wind(entry.wind_gust_kmh)],
-    [T('hour.rain'), EFW_I18N.rain(entry.precipitation)],
-    [T('hour.rainChance'), fmt(entry.precipitation_prob, 0, ' %')],
-  ]);
-
-  host.append(head, grid);
-
-  // Where the hour's score came from, on the same bars the index card uses.
-  // Only where the card's own set is out of sight -- in the card itself those
-  // bars are a few lines below, and drawing a second copy here would ask the
-  // reader which of two identical rows is the one they picked.
-  const subscores = entry.subscores;
-  if (breakdown && subscores && Object.keys(subscores).length) {
-    const heading = document.createElement('p');
-    heading.className = 'subscores-head';
-    const word = document.createElement('span');
-    word.textContent = T('fsi.scoreHeader');
-    heading.append(word);
-
-    const list = document.createElement('ul');
-    list.className = 'subscores';
-    renderSubscores(list, subscores);
-    host.append(heading, list);
-  }
-
-  // Say so plainly, rather than letting a forecast for 09:00 read as advice.
-  if (EFW.hourStart(entry.time) + 3600 * 1000 <= Date.now()) {
-    const note = document.createElement('p');
-    note.className = 'past-note';
-    note.textContent = T('hour.past');
-    host.append(note);
-  }
-
-  host.hidden = false;
 }
 
 /**
@@ -1435,78 +477,6 @@ function conDaily(data) {
   return ((data && data.daily) || []).filter((day) => !day.continues);
 }
 
-/** "07:00–13:00", on the reader's chosen clock. */
-const span = (window) => `${EFW_I18N.time(window.start)}–${EFW_I18N.time(window.end)}`;
-
-/** A list of stretches, "07:00–13:00, 17:00–19:00", each in bold. */
-const spans = (windows) => windows.map((window) => `<strong>${span(window)}</strong>`).join(', ');
-
-/**
- * The line under a day's chart: when the day is good for suiting and when to
- * avoid it, by the band the hours are in.
- *
- * It used to name the day's best and worst stretch, which were relative to the
- * day: a day that never got past Fair still had a "best" stretch, and a perfect
- * one still had a "worst". Fair hours are now neither, and a day without good
- * hours says so.
- */
-function dayHilo(day) {
-  if (day.hour_count < 3) return `<span>${T('days.partial', { n: day.hour_count })}</span>`;
-
-  const parts = [];
-  const good = day.fsi_good_windows;
-  const avoid = day.fsi_avoid_windows || [];
-  if (good) {
-    if (day.fsi_good_all_day) parts.push(`<span class="good"><strong>${T('days.goodAllDay')}</strong></span>`);
-    else if (good.length) parts.push(`<span class="good">${T('days.good')} ${spans(good)}</span>`);
-    else parts.push(`<span class="none">${T('days.noGood')}</span>`);
-  }
-  if (avoid.length) parts.push(`<span class="avoid">${T('days.avoid')} ${spans(avoid)}</span>`);
-
-  return parts.join('');
-}
-
-/* Which days have their hourly chart open. Kept across the five-minute refresh
-   and a language switch, both of which redraw the list. */
-const openDays = new Set();
-
-/** The temperature span every row is drawn against, padded to whole degrees. */
-function tempScale(days) {
-  const values = [];
-  for (const day of days) {
-    if (isNum(day.temp_min)) values.push(day.temp_min);
-    if (isNum(day.temp_max)) values.push(day.temp_max);
-  }
-  if (!values.length) return null;
-  const lo = Math.floor(Math.min.apply(null, values));
-  const hi = Math.ceil(Math.max.apply(null, values));
-  return { lo, hi: hi > lo ? hi : lo + 1 };
-}
-
-/** Low and high as a bar on the shared scale, coloured by the temperatures. */
-function tempRange(day, scale) {
-  const wrap = document.createElement('span');
-  wrap.className = 'temp-range';
-  const low = document.createElement('span');
-  low.className = 'lo';
-  low.textContent = EFW_I18N.tempShort(day.temp_min);
-  const high = document.createElement('span');
-  high.className = 'hi';
-  high.textContent = EFW_I18N.tempShort(day.temp_max);
-  const track = document.createElement('span');
-  track.className = 'track';
-  if (scale && isNum(day.temp_min) && isNum(day.temp_max)) {
-    const at = (value) => ((value - scale.lo) / (scale.hi - scale.lo)) * 100;
-    const fill = document.createElement('i');
-    fill.style.left = `${at(day.temp_min)}%`;
-    fill.style.width = `${Math.max(4, at(day.temp_max) - at(day.temp_min))}%`;
-    // Plain ink, no colour (2026-12-21): a green-to-teal bar read as the index.
-    track.append(fill);
-  }
-  wrap.append(low, track, high);
-  return wrap;
-}
-
 /** The day's name, long and short: "Wednesday" on a wide row, "Wed" on a phone. */
 function dayName(day, locale) {
   const today = EFW_I18N.localDate(new Date());
@@ -1522,257 +492,17 @@ function dayName(day, locale) {
 
 /* ---------- Which hours the hourly card shows (2026-11-30) ---------- */
 
-/** Before the event: its first FIRST_HOURS hours, from the hour it starts,
-    an empty slot for any hour the forecast does not reach. Null once it has
-    started (or on a page without an event): then the next 24 hours. */
-function firstHours(data) {
-  const event = data.event || {};
-  if (!event.slug || !event.start) return null;
-  const start = EFW.hourStart(event.start);
-  if (!Number.isFinite(start) || start <= Date.now()) return null;
-  const known = new Map((data.fsi_series || []).map((entry) => [EFW.hourStart(entry.time), entry]));
-  const slots = [];
-  for (let i = 0; i < FIRST_HOURS; i += 1) {
-    const at = start + i * 3600 * 1000;
-    slots.push(known.get(at) || { time: new Date(at).toISOString(), score: null });
-  }
-  return slots;
-}
-
-/** The card's heading, its chart's name and the phone's jump button follow
-    which hours are on show. */
-function renderHoursHeading(data, first) {
-  const event = data.event || {};
-  const heading = easyView ? T('easy.hours') : first
-    ? T('fsi.firstHoursHeading', { n: FIRST_HOURS, event: event.short_name || event.name || '' })
-    : T('fsi.forecastHeading');
-  text($('forecast-heading'), heading);
-  for (const id of ['timeline', 'easy-hours']) {
-    const host = $(id);
-    if (host) host.setAttribute('aria-label', heading);
-  }
-  text($('jump-hours'), easyView ? T('easy.hours') : first ? T('ev.jumpFirst', { n: FIRST_HOURS }) : T('ev.jumpNext'));
-}
-
-/* ---------- The simple view (2026-11-30, the user) ---------- */
-
-/* Only the index: the hours in one row to slide and a row per day, each with
-   its score. What everybody sees first (2026-12-04); "Detailed" is remembered
-   in this browser, under a new key so the old default does not count as a choice. */
+/* ---------- Details (2026-12-27, the owner) ----------
+   One page, with the readings and the hourly chart behind one word under the
+   score, instead of a simple and a detailed view. Remembered in this browser,
+   under the old switch's key: whoever had the details open keeps them. */
 const VIEW_KEY = 'efw.view2';
-const EASY_RAIN_FROM = 10; // a chance of rain below this many percent is not worth a line
-let easyView = true;
-try { easyView = localStorage.getItem(VIEW_KEY) !== 'full'; } catch (e) { /* private mode */ }
+let detailsOpen = false;
+try { detailsOpen = localStorage.getItem(VIEW_KEY) === 'full'; } catch (e) { /* private mode */ }
 
-function initViewSwitch() {
-  const group = $('view-switch');
-  if (!group) return;
-  for (const button of group.querySelectorAll('[data-view]')) {
-    button.addEventListener('click', () => {
-      const easy = button.dataset.view === 'easy';
-      if (easy === easyView) return;
-      easyView = easy;
-      try { localStorage.setItem(VIEW_KEY, easy ? 'easy' : 'full'); } catch (e) { /* private mode */ }
-      syncViewSwitch();
-      if (latest) render(latest);
-    });
-  }
-  syncViewSwitch();
-}
-
-function syncViewSwitch() {
-  const page = document.querySelector('.page[data-page="home"]');
-  if (page) page.classList.toggle('is-easy', easyView);
-  document.body.classList.toggle('view-easy', easyView);
-  placeSourceBadge();
-  for (const button of document.querySelectorAll('#view-switch [data-view]')) {
-    const on = (button.dataset.view === 'easy') === easyView;
-    button.classList.toggle('active', on);
-    button.setAttribute('aria-checked', String(on));
-  }
-}
-
-/** A score on its band's colour, with the ink chosen to read on it. */
-function scoreTile(score, color) {
-  const tile = document.createElement('b');
-  tile.className = 'easy-score';
-  if (isNum(score)) {
-    const fill = color || EFW.band(score).color;
-    tile.style.setProperty('--c', fill);
-    tile.style.setProperty('--ink', EFW.contrastText(fill));
-    tile.textContent = score.toFixed(1);
-  } else {
-    tile.classList.add('is-empty');
-    tile.textContent = '–';
-  }
-  return tile;
-}
-
-/** The hours in one row to slide left and right, to the event's end
-    (2026-12-04, the user): the time, the sky, the temperature, the chance of
-    rain when there is one, the score. An hour clicked shows in the index
-    card, like a bar does. */
-function renderEasyHours(host, series, chart) {
-  const before = host.querySelector('.hours-row');
-  const keep = before ? before.scrollLeft : 0; // the five-minute refresh stays put
-  host.innerHTML = '';
-  if (!series.length) {
-    const none = document.createElement('p');
-    none.className = 'empty';
-    none.textContent = T('days.noData');
-    host.append(none);
-    return;
-  }
-  const row = document.createElement('div');
-  row.className = 'hours-row';
-  let lastDate = null;
-  for (const entry of series) {
-    const has = isNum(entry.score);
-    const tile = document.createElement(has ? 'button' : 'div');
-    tile.className = `hour easy-hour${has ? '' : ' is-empty'}`;
-    tile.dataset.time = entry.time;
-    const part = (className, content) => {
-      const span = document.createElement('span');
-      span.className = className;
-      span.textContent = content;
-      tile.append(span);
-      return span;
-    };
-    // Each day's name stands over its first hour.
-    const date = EFW_I18N.localDate(new Date(entry.time));
-    const fresh = date !== lastDate;
-    if (fresh && lastDate !== null) tile.classList.add('is-new-day');
-    lastDate = date;
-    part('easy-newday', fresh ? EFW_I18N.dayStart(date).toLocaleDateString(EFW_I18N.locale(), { weekday: 'short' }) : '');
-    part('easy-when', EFW_I18N.time(entry.time));
-    EFW.paintSky(part('easy-sky', ''), EFW.daySky(entry), '', EFW.isDark(entry)).setAttribute('aria-hidden', 'true');
-    part('easy-temp', isNum(entry.temperature) ? EFW_I18N.tempShort(entry.temperature) : '');
-    const p = entry.precipitation_prob;
-    rainChip(part('rain-chip', ''), isNum(p) && p >= EASY_RAIN_FROM ? p : null);
-    tile.append(scoreTile(entry.score, entry.color));
-    if (has) {
-      const label = entry.label || EFW.band(entry.score).label;
-      tile.type = 'button';
-      tile.title = label;
-      const spoken = [T('easy.scoreAria', {
-        when: EFW_I18N.dateTime(entry.time, { weekday: 'short' }), label, score: entry.score.toFixed(1),
-      })];
-      if (isNum(entry.temperature)) spoken.push(EFW_I18N.temp(entry.temperature, 0));
-      if (isNum(p)) spoken.push(`${T('hour.rainChance')} ${Math.round(p)}%`);
-      tile.setAttribute('aria-label', spoken.join(', '));
-      if (chart.selected === entry.time) tile.classList.add('is-selected');
-      tile.addEventListener('click', () => chart.onSelect(entry));
-    }
-    row.append(tile);
-  }
-
-  host.append(row, slideBar(row));
-  row.scrollLeft = keep;
-}
-
-/** A thin bar under a row that slides: how much of it shows, and where. It can
-    be pulled, and with a mouse so can the row itself. */
-function slideBar(row) {
-  const bar = document.createElement('div');
-  bar.className = 'slide-bar';
-  bar.setAttribute('aria-hidden', 'true');
-  const thumb = document.createElement('i');
-  bar.append(thumb);
-  const sync = () => {
-    const all = row.scrollWidth;
-    const shown = row.clientWidth;
-    bar.classList.toggle('is-whole', all - shown < 4);
-    if (!all) return;
-    thumb.style.width = `${(shown / all) * 100}%`;
-    thumb.style.left = `${(row.scrollLeft / all) * 100}%`;
-  };
-  row.addEventListener('scroll', sync, { passive: true });
-  // Drawn while another tab was open it measured nothing: again once it shows.
-  if (window.ResizeObserver) new ResizeObserver(sync).observe(row);
-  requestAnimationFrame(sync);
-
-  /* Pulling: by the bar, as far as the bar goes; by the row, along with it. */
-  const pull = (node, factor, mouseOnly) => {
-    node.addEventListener('pointerdown', (event) => {
-      if (event.button !== 0 || (mouseOnly && event.pointerType !== 'mouse')) return;
-      const from = event.clientX;
-      const left = row.scrollLeft;
-      let moved = false;
-      const move = (e) => {
-        if (!moved && Math.abs(e.clientX - from) < 5) return;
-        moved = true;
-        row.classList.add('is-pulled');
-        row.scrollLeft = left + (e.clientX - from) * factor();
-      };
-      const up = () => {
-        window.removeEventListener('pointermove', move);
-        window.removeEventListener('pointerup', up);
-        window.removeEventListener('pointercancel', up);
-        // The click that ends a pull must not pick the hour under it.
-        if (moved) setTimeout(() => row.classList.remove('is-pulled'), 0);
-      };
-      window.addEventListener('pointermove', move);
-      window.addEventListener('pointerup', up);
-      window.addEventListener('pointercancel', up);
-    });
-  };
-  pull(thumb, () => row.scrollWidth / Math.max(1, bar.clientWidth), false);
-  pull(row, () => -1, true);
-  row.addEventListener('click', (event) => {
-    if (!row.classList.contains('is-pulled')) return;
-    event.preventDefault();
-    event.stopPropagation();
-  }, true);
-  bar.addEventListener('click', (event) => {
-    if (event.target === thumb) return;
-    const box = bar.getBoundingClientRect();
-    row.scrollLeft = ((event.clientX - box.left) / box.width) * row.scrollWidth - row.clientWidth / 2;
-  });
-  return bar;
-}
-
-/** The day's name, its date and which day of the event it is. */
-function dayWhen(day, roles, locale) {
-  const when = document.createElement('span');
-  when.className = 'when';
-  const names = dayName(day, locale);
-  const name = document.createElement('span');
-  name.className = 'name';
-  const longName = document.createElement('span');
-  longName.className = 'long';
-  longName.textContent = names.long;
-  const shortName = document.createElement('span');
-  shortName.className = 'short';
-  shortName.setAttribute('aria-hidden', 'true');
-  shortName.textContent = names.short;
-  name.append(longName, shortName);
-  const small = document.createElement('span');
-  small.className = 'date';
-  small.textContent = EFW_I18N.dayStart(day.date).toLocaleDateString(locale, { day: 'numeric', month: 'short' });
-  const role = roles && roles.get(day.date);
-  if (role) {
-    const roleText = document.createElement('span');
-    roleText.className = 'role';
-    roleText.textContent = roleLabel(role);
-    small.append(roleText);
-  }
-  when.append(name, small);
-  return { when, names, role };
-}
-
-/** A chance of rain, the bluer the likelier. Keeps its room when there is none. */
-function rainChip(host, p) {
-  const known = isNum(p);
-  host.textContent = known ? `${Math.round(p)}%` : '';
-  if (known) {
-    host.append(EFW.drop());
-  }
-  host.classList.toggle('is-none', !known);
-  const tint = known ? EFW.rainColor(p) : '';
-  if (tint) host.style.setProperty('--r', tint);
-  host.classList.toggle('is-wet', known && p >= 45); // light enough a blue for dark ink
-  if (known) host.title = T('now.chance', { p: Math.round(p) });
-  return host;
+function setDetails(open) {
+  detailsOpen = open;
+  try { localStorage.setItem(VIEW_KEY, open ? 'full' : 'easy'); } catch (e) { /* private mode */ }
 }
 
 /* Parts of a day, by the place's clock. */
@@ -1792,14 +522,6 @@ function skyFor(hours) {
     if (!best || count[icon] > count[best]) best = icon;
   }
   return best;
-}
-
-/** A new element with a class and, when given, its text. */
-function make(tag, className, content) {
-  const node = document.createElement(tag);
-  node.className = className;
-  if (content !== undefined) node.textContent = content;
-  return node;
 }
 
 /**
@@ -1823,235 +545,6 @@ function partSummary(day, key, hours) {
     temp: temps.length ? Math.max(...temps) : null,
     verdict: null,
   };
-}
-
-/**
- * One part of a day (round 4, the owner: "morning, afternoon, evening, each
- * with its temperature and its FSI"): the sky, and beside it the
- * temperature over the index on its band's colour; under them its name and
- * its highest chance of rain. The warmest hour stands for the part, as that
- * is the one to plan a suit for. Its words, when the server has them, are
- * the tooltip.
- */
-function easyPart(day, key, hours) {
-  const sky = skyFor(hours);
-  const summary = partSummary(day, key, hours);
-  const part = make('span', `easy-part${sky ? '' : ' is-empty'}`);
-
-  const facts = make('span', 'easy-part-facts');
-  facts.append(
-    make('b', 'easy-part-temp', isNum(summary.temp) ? EFW_I18N.tempShort(summary.temp) : ''),
-    scoreTile(summary.score, summary.color)
-  );
-  // The name and the rain share one line under them: a short tile has no
-  // room for a line each.
-  const foot = make('span', 'easy-part-foot');
-  const rain = Math.max(...hours.map((entry) => hourEntry(entry).precipitation_prob).filter(isNum));
-  foot.append(make('small', 'easy-part-name', T(`easy.${key}`)), rainChip(make('span', 'rain-chip'), rain));
-  part.append(EFW.paintSky(make('span', 'easy-part-sky'), sky || '–', '', summary.dark === undefined ? null : summary.dark), facts, foot);
-
-  const verdict = summary.verdict;
-  if (verdict && verdict.headline) part.title = [verdict.headline, verdict.line].filter(Boolean).join('. ');
-  const last = hours[hours.length - 1];
-  part.classList.toggle('is-over', Boolean(last) && EFW.hourStart(last.time) + 3600 * 1000 <= Date.now());
-  return part;
-}
-
-/** A row per day (2026-12-04): its morning, afternoon and evening (easyPart),
-    the high and the low, and its hours as the index bar.
-    Nothing to open. */
-function renderEasyDays(days, roles) {
-  const host = $('days');
-  host.innerHTML = '';
-  const locale = EFW_I18N.locale();
-  for (const day of days) {
-    const row = make('article', 'day easy-day');
-    const { when, names, role } = dayWhen(day, roles, locale);
-    if (role) row.classList.add(`role-${role.role}`);
-    const slots = fullDay(day);
-
-    const parts = make('span', 'easy-parts');
-    for (const [key, from, to] of DAY_PARTS) {
-      const hours = slots.filter((entry) => {
-        const hour = EFW_I18N.hourOf(new Date(entry.time));
-        return hour >= from && hour < to;
-      });
-      parts.append(easyPart(day, key, hours));
-    }
-
-    const temps = make('span', 'easy-temps');
-    temps.append(make('b', 'hi', EFW_I18N.tempShort(day.temp_max)), make('span', 'lo', EFW_I18N.tempShort(day.temp_min)));
-
-    const bar = make('span', 'day-pill');
-    EFW.renderPill(bar, slots, { markNow: true, label: T('days.pillLabel', { day: names.long }) });
-
-    row.append(when, parts, temps, bar);
-    host.append(row);
-  }
-}
-
-function renderDays(days, roles) {
-  const host = $('days');
-  host.innerHTML = '';
-  const locale = EFW_I18N.locale();
-  const scale = tempScale(days);
-  const known = new Set(days.map((day) => day.date));
-  for (const date of Array.from(openDays)) if (!known.has(date)) openDays.delete(date);
-
-  days.forEach((day, index) => {
-    const row = document.createElement('article');
-    row.className = 'day';
-    const date = EFW_I18N.dayStart(day.date);
-    const panelId = `day-panel-${index}`;
-    const open = openDays.has(day.date);
-    row.classList.toggle('is-open', open);
-    const slots = fullDay(day);
-
-    // The whole row is the button that opens the day: a big target on a phone.
-    const head = document.createElement('button');
-    head.type = 'button';
-    head.className = 'day-row';
-    head.setAttribute('aria-expanded', String(open));
-    head.setAttribute('aria-controls', panelId);
-
-    const when = document.createElement('span');
-    when.className = 'when';
-    const names = dayName(day, locale);
-    const name = document.createElement('span');
-    name.className = 'name';
-    const longName = document.createElement('span');
-    longName.className = 'long';
-    longName.textContent = names.long;
-    const shortName = document.createElement('span');
-    shortName.className = 'short';
-    shortName.setAttribute('aria-hidden', 'true');
-    shortName.textContent = names.short;
-    name.append(longName, shortName);
-    const small = document.createElement('span');
-    small.className = 'date';
-    small.textContent = date.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
-    // On an event page: which day of the event this is.
-    const role = roles && roles.get(day.date);
-    if (role) {
-      const roleText = document.createElement('span');
-      roleText.className = 'role';
-      roleText.textContent = roleLabel(role);
-      small.append(roleText);
-      row.classList.add(`role-${role.role}`);
-    }
-    when.append(name, small);
-    // With an allergy: the day's worst chosen pollen, when there is any.
-    if (day.pollen && day.pollen.level && day.pollen.level !== 'none') {
-      const mark = document.createElement('span');
-      mark.className = `pollen-mark is-${day.pollen.level}`;
-      mark.textContent = pollenWords(day.pollen);
-      mark.title = T('allergy.day', { what: pollenWords(day.pollen) });
-      when.append(mark);
-    }
-
-    const sky = document.createElement('span');
-    sky.className = 'sky';
-    EFW.paintSky(sky, day.weather && day.weather.icon, (day.weather && day.weather.text) || '');
-
-    const pill = document.createElement('span');
-    pill.className = 'day-pill';
-    EFW.renderPill(pill, slots, {
-      markNow: true,
-      label: T('days.pillLabel', { day: names.long }),
-    });
-
-    const rain = document.createElement('span');
-    rain.className = 'rain';
-    rain.append(fmt(day.precipitation_prob, 0, '%'), EFW.drop());
-    const rainTint = EFW.rainColor(day.precipitation_prob);
-    if (rainTint) rain.style.setProperty('--r', rainTint);
-    // Past about half strength the blue is light enough to need dark ink.
-    if (isNum(day.precipitation_prob) && day.precipitation_prob >= 45) rain.classList.add('is-wet');
-
-    // No average chip (2026-11-20): the bar already says the day hour by hour.
-    const chevron = document.createElement('span');
-    chevron.className = 'chevron';
-    chevron.setAttribute('aria-hidden', 'true');
-
-    head.append(when, sky, pill, rain, tempRange(day, scale), chevron);
-
-    const panel = document.createElement('div');
-    panel.className = 'day-panel';
-    panel.id = panelId;
-    panel.hidden = !open;
-
-    head.addEventListener('click', () => {
-      if (openDays.has(day.date)) openDays.delete(day.date);
-      else openDays.add(day.date);
-      redrawDays();
-    });
-
-    row.append(head, panel);
-    host.append(row);
-    if (open) renderDayPanel(panel, day, slots, date, locale);
-  });
-}
-
-/** Only the day list, after one was opened or closed. Redrawn rather than
-    toggled: the hourly chart measures itself as it draws, and a hidden one
-    measures nothing. The rest of the page -- an open warning list, a picked
-    hour on the strip above -- stays exactly as it was. */
-function redrawDays() {
-  if (!latest || easyView) return;
-  charts = charts.filter((chart) => chart.key === 'timeline' || chart.key === 'meteogram');
-  renderDays(conDaily(latest), eventDays(latest));
-  applySelection();
-}
-
-/** An open day: what the sky does, its hours as the full bar chart (each one
-    can be picked), and when it is good for suiting. */
-function renderDayPanel(panel, day, slots, date, locale) {
-  const direction = day.wind_direction_name ? ` ${day.wind_direction_name}` : '';
-  const meta = document.createElement('p');
-  meta.className = 'meta';
-  for (const part of [
-    (day.weather && day.weather.text) || '',
-    // Native ICON output has no sunshine duration: no sun line rather than "–".
-    day.sunshine_hours == null ? '' : `${T('days.sun')} ${fmt(day.sunshine_hours, 0, ' h')}`,
-    // Mean to strongest gust; the mean alone when no gust is forecast.
-    isNum(day.wind_gust_kmh)
-      ? `${T('now.wind')} ${EFW_I18N.wind(day.wind_speed_kmh, { unit: false })}–${EFW_I18N.wind(day.wind_gust_kmh)}${direction}`
-      : `${T('now.wind')} ${EFW_I18N.wind(day.wind_speed_kmh)}${direction}`,
-    `${T('home.dayRain')} ${EFW_I18N.rain(day.precipitation)}`,
-  ]) {
-    if (!part) continue;
-    const span = document.createElement('span');
-    span.textContent = part;
-    meta.append(span);
-  }
-
-  const strip = document.createElement('div');
-  strip.className = 'timeline day-strip';
-  strip.setAttribute('role', 'group');
-  strip.setAttribute(
-    'aria-label',
-    `${T('days.heading')} — ${date.toLocaleDateString(locale, { weekday: 'long' })}`
-  );
-
-  // Before the event there is no card above: then a day shows a picked hour
-  // itself, where it was clicked.
-  const detail = document.createElement('div');
-  detail.className = 'hour-detail';
-  detail.hidden = true;
-
-  const hilo = document.createElement('div');
-  hilo.className = 'hilo';
-  hilo.innerHTML = dayHilo(day);
-
-  panel.append(meta, strip, detail, hilo);
-  EFW.renderStrip(strip, slots, {
-    labelEvery: 3,
-    emptyLabel: T('days.noData'),
-    icons: 'svg',
-    tempLine: true,
-    formatTemp: (t) => EFW_I18N.tempShort(t),
-    ...registerChart(day.date, strip, detail, slots),
-  });
 }
 
 /* ------------------------------------------------------------------ radar */
@@ -2380,6 +873,7 @@ function showRadarSource(id) {
   if (!warns && warningLayer && map.hasLayer(warningLayer)) map.removeLayer(warningLayer);
   if (warns && $('toggle-warnings').checked && warningLayer) warningLayer.addTo(map);
   $('radar-legend').hidden = !(source && source.kind === 'tiles');
+  showRaincast(source);
   if (!source) return;
   const view = source.view || source.bounds;
   if (view) radarFence.set([[view[0], view[1]], [view[2], view[3]]]);
@@ -2396,7 +890,7 @@ function showRadarSource(id) {
       })
       .addTo(map);
     if (radarMeter) radarMeter.follow(radarLayer);
-    text($('radar-status'), T('radar.updated', { time: EFW_I18N.time(new Date()) }));
+    radarStatus();
   } else {
     loadOpera(source);
   }
@@ -2466,8 +960,54 @@ function refreshRadar() {
     return;
   }
   if (!radarLayer) return;
+  if (source.forecast_minutes && raincast) raincast.refresh();
   radarLayer.setParams({ _t: radarStamp(source) });
-  text($('radar-status'), T('radar.updated', { time: EFW_I18N.time(new Date()) }));
+  radarStatus();
+}
+
+/* DWD's own radar forecast (raincast.js), where the admin switched it on: the
+   row under the map picks a time, and the same layer shows it. */
+let raincast = null;
+let radarAhead = null; // the forecast time on the map in ms; null is the radar itself
+
+function radarStatus() {
+  $('radar-status').classList.toggle('is-ahead', Boolean(radarAhead));
+  text($('radar-status'), radarAhead
+    ? T('radar.forecast', { time: EFW_I18N.time(new Date(radarAhead)) })
+    : T('radar.updated', { time: EFW_I18N.time(new Date()) }));
+}
+
+function showRaincast(source) {
+  radarAhead = null;
+  $('radar-status').classList.remove('is-ahead');
+  $('toggle-lightning').disabled = false;
+  const on = Boolean(source && source.forecast_minutes && window.FW_RAINCAST);
+  if (on && !raincast) {
+    raincast = FW_RAINCAST.create($('raincast'), {
+      minutes: source.forecast_minutes,
+      later: source.later,
+      url: `/api/radar/nowcast${EVENT_SLUG ? `?event=${EVENT_SLUG}` : ''}`,
+      pick: showRadarTime,
+    });
+  }
+  if (!raincast) return;
+  if (on) raincast.show();
+  else raincast.hide();
+}
+
+function showRadarTime(at) {
+  radarAhead = at;
+  // The flashes are what has happened: over a picture of later they would lie.
+  if (lightning && $('toggle-lightning').checked) {
+    if (at) lightning.hide();
+    else lightning.show();
+    $('lightning-note').hidden = Boolean(at);
+  }
+  $('toggle-lightning').disabled = Boolean(at);
+  if (!radarLayer || !radarLayer.wmsParams) return;
+  delete radarLayer.wmsParams.time;
+  radarLayer.setParams({ _t: radarStamp(radarSourceOf(radarSourceId)), ...(at ? { time: FW_RAINCAST.iso(at) } : {}) });
+  radarStatus();
 }
 
 /* ------------------------------------------------------------ model card */
@@ -2490,6 +1030,7 @@ const MODEL_WAIT_MS = 250;
 let modelInfo = null; // /api/maps
 let mapsOffer = null; // the same, fetched early for the tabs
 let mapModel = ''; // which model the maps are from
+let mapWanted = ''; // the one to go back to where it has the map
 let mapLines = true; // the contour lines on the colour maps
 let modelParam = 'clouds';
 let modelStep = 0;
@@ -2646,12 +1187,6 @@ function fieldReadout(value) {
   return `${EFW_I18N.getLang() === 'de' ? text.replace('.', ',') : text} ${unit}`.trim();
 }
 
-/** Hours between now and a step, rounded: the step buttons count from now. */
-function hoursFromNow(step) {
-  const when = mapTimes()[step];
-  return when ? Math.round((when.getTime() - Date.now()) / 3600000) : step;
-}
-
 /* Which models the reader may switch between, and the lines on or off. Both
    sit beside the tabs; a single model needs no picker. */
 function buildMapSwitches() {
@@ -2688,7 +1223,6 @@ function buildMapSwitches() {
    every score (app/allergy.py, ?allergy= beside ?suit=), so the card, the
    bars and the days agree; the page only says which are on: under the menu
    entry, in a note beside "Simple | Details", and in the details. */
-let allergyAnchor = null; // the entry or the note the panel hangs from
 let allergyReload = null;
 
 const allergyName = (key) => T(`pollen.${key}`);
@@ -2714,32 +1248,21 @@ function allergyMissing(info, chosen) {
   return (info.chosen || []).join() === chosen.join() && !info.applied;
 }
 
-/** The menu entry's line and the note beside "Simple | Details". */
+/** The entry's line in the list, and the note over the page. */
 function renderAllergyNote(info, chosen) {
   const entry = $('ev-menu-allergy');
   if (entry) {
     // The venue page, or a server from before allergies: no entry. Before
-    // the first answer (undefined) it stays, so the menu does not jump.
+    // the first answer (undefined) it stays, so the list does not jump.
     if (info !== undefined) entry.hidden = !info;
-    entry.classList.toggle('has-allergy', chosen.length > 0);
+    if (entry.hidden) fold(entry, false);
   }
   text($('allergy-sub'), chosen.length ? allergyNames(chosen) : '');
-  fitMenu();
   const note = $('allergy-note');
   if (!note) return;
   note.hidden = !info || !chosen.length;
   if (note.hidden) return;
-  note.innerHTML = '';
-  const names = document.createElement('span');
-  names.textContent = allergyNames(chosen);
-  note.append(names);
-  if (allergyMissing(info, chosen)) {
-    const quiet = document.createElement('span');
-    quiet.className = 'is-quiet';
-    quiet.textContent = T('allergy.noData');
-    note.append(quiet);
-  }
-  note.setAttribute('aria-label', `${T('allergy.title')}: ${note.textContent.trim()}`);
+  note.textContent = `${T('ev.scoredFor')} ${allergyNames(chosen)}${allergyMissing(info, chosen) ? ` (${T('allergy.noData')})` : ''}`;
 }
 
 /** The panel's ticks: the species this place has a pollen forecast for, and
@@ -2785,7 +1308,6 @@ function renderAllergy(data) {
   const chosen = EFW_I18N.getAllergies();
   renderAllergyNote(info, chosen);
   buildAllergyPanel(info, chosen);
-  placeAllergyPanel();
 }
 
 /** A tick: kept at once, the note follows at once, the scores a moment
@@ -2803,87 +1325,6 @@ function onAllergyPick() {
     buildModelHours();
     updateModel();
   }
-}
-
-/** Beside the menu's column on a wide screen, else under whatever opened
-    it, inside the window. */
-function placeAllergyPanel() {
-  const panel = $('allergy-panel');
-  if (!panel || panel.hidden || !allergyAnchor) return;
-  // In the menu's column on a wide screen (2026-12-21): hung beside the
-  // entry it covered the map picker, so the ticks open under the entry,
-  // in the column, and push Climate and the kiosk down.
-  const inMenu = allergyAnchor.id === 'ev-menu-allergy' && window.matchMedia('(min-width: 1340px)').matches;
-  panel.classList.toggle('is-in-menu', inMenu);
-  if (inMenu) {
-    if (panel.previousElementSibling !== allergyAnchor) allergyAnchor.after(panel);
-    panel.style.left = '';
-    panel.style.top = '';
-    return;
-  }
-  if (panel.parentElement !== document.body) document.body.append(panel);
-  const rect = menuStandIn(allergyAnchor).getBoundingClientRect();
-  const room = document.documentElement.clientWidth;
-  const width = panel.offsetWidth;
-  let left = allergyAnchor.id === 'allergy-note' ? rect.right - width : rect.left;
-  left = Math.max(8, Math.min(left, room - width - 8));
-  const top = rect.bottom + 6;
-  panel.style.left = `${Math.round(left + window.scrollX)}px`;
-  panel.style.top = `${Math.round(top + window.scrollY)}px`;
-}
-
-function openAllergyPanel(anchor) {
-  const panel = $('allergy-panel');
-  if (!panel) return;
-  if (!panel.hidden && allergyAnchor === anchor) {
-    closeAllergyPanel(false);
-    return;
-  }
-  allergyAnchor = anchor;
-  panel.hidden = false;
-  for (const el of [$('ev-menu-allergy'), $('allergy-note')]) if (el) el.setAttribute('aria-expanded', String(el === anchor));
-  placeAllergyPanel();
-  const first = panel.querySelector('input');
-  if (first) first.focus({ preventScroll: true });
-}
-
-function closeAllergyPanel(refocus) {
-  const panel = $('allergy-panel');
-  if (!panel || panel.hidden) return;
-  panel.hidden = true;
-  for (const el of [$('ev-menu-allergy'), $('allergy-note')]) if (el) el.setAttribute('aria-expanded', 'false');
-  if (refocus && allergyAnchor) menuStandIn(allergyAnchor).focus();
-  allergyAnchor = null;
-}
-
-/** The entry and the note open the panel; a click elsewhere or Escape
-    closes it, as the map picker's do (mappick.js). */
-function initAllergy() {
-  const panel = $('allergy-panel');
-  if (!panel) return;
-  document.body.append(panel); // hung by page coordinates, from the body
-  const entry = $('ev-menu-allergy');
-  if (entry) {
-    entry.addEventListener('click', (event) => {
-      event.preventDefault();
-      openAllergyPanel(entry);
-    });
-  }
-  const note = $('allergy-note');
-  if (note) note.addEventListener('click', () => openAllergyPanel(note));
-  document.addEventListener('click', (event) => {
-    if (panel.hidden) return;
-    const inside = (el) => el && el.contains(event.target);
-    if (!inside(panel) && !inside(entry) && !inside(note)) closeAllergyPanel(false);
-  });
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !panel.hidden) closeAllergyPanel(panel.contains(document.activeElement));
-  });
-  window.addEventListener('resize', placeAllergyPanel);
-  // The phone's menu row slides: the panel follows its entry.
-  const menu = $('ev-menu');
-  if (menu) menu.addEventListener('scroll', placeAllergyPanel, { passive: true });
-  renderAllergyNote(undefined, EFW_I18N.getAllergies());
 }
 
 /**
@@ -2945,6 +1386,7 @@ function ensureModelMap() {
   // city names on top would only say each one twice.
   const ground = groundFor(latest);
   if (window.FW_EUROPE) FW_EUROPE.addTo(modelMap, { cities: ground.own, land: !window.FW_FIELD });
+  followSize(modelMap);
   if (window.FW_FIELD) FW_FIELD.watermark(modelMap);
   const con = modelInfo.place;
   if (con && window.FW_FIELD && FW_FIELD.place) FW_FIELD.place(modelMap, con.latitude, con.longitude);
@@ -2990,7 +1432,6 @@ function fetchMaps() {
       .then((info) => {
         mapsOffer = info;
         resyncTabs();
-        if (latest) renderMiniMaps(latest, cardShown());
         return info;
       })
       .catch((error) => {
@@ -3061,6 +1502,7 @@ async function initModel() {
   const asked = new URLSearchParams(location.search).get('mapmodel');
   const pick = [asked, remembered, modelInfo.default_model].find((id) => id && models.some((m) => m.id === id));
   mapModel = pick || (models[0] ? models[0].id : '');
+  mapWanted = mapModel;
   // The first hour is the one nearest now.
   modelStep = 0;
   if (!mapKinds().includes(modelParam)) modelParam = mapKinds()[0] || 'clouds';
@@ -3087,26 +1529,16 @@ function realignStep(before) {
   modelStep = same >= 0 ? same : Math.min(modelStep, Math.max(0, times.length - 1));
 }
 
-function rememberedMapModel() {
-  try {
-    return localStorage.getItem('efw.mapModel') || '';
-  } catch (e) {
-    return '';
-  }
-}
-
-/** Kind first: a model without it gives way to the reader's own choice if
-    that has it, else to the sharpest that does. */
+/** Kind first: from the reader's own model (or the one the page opened with)
+    if that has it, else from the one on show, else from the sharpest. */
 function pickMapKind(key) {
   stopModelPlay();
   const before = isPollen() ? null : mapTimes()[modelStep];
   modelParam = key;
   if (key !== 'pollen' && window.FW_MAPPICK) {
     const fits = FW_MAPPICK.modelsFor(offeredMapModels(), key);
-    if (fits.length && !fits.some((m) => m.id === mapModel)) {
-      const own = fits.find((m) => m.id === rememberedMapModel());
-      mapModel = (own || fits[0]).id;
-    }
+    const best = [mapWanted, mapModel].find((id) => fits.some((m) => m.id === id));
+    if (fits.length) mapModel = best || fits[0].id;
   }
   realignStep(before);
   buildModelTabs();
@@ -3118,6 +1550,7 @@ function pickMapModel(id) {
   stopModelPlay();
   const before = isPollen() ? null : mapTimes()[modelStep];
   mapModel = id;
+  mapWanted = id;
   // A model without the parameter on show (greyed in the column, 2026-12-04)
   // brings its own first one; pollen gives way to the weather.
   const chosen = offeredMapModels().find((m) => m.id === id);
@@ -3130,10 +1563,13 @@ function pickMapModel(id) {
   updateModel();
 }
 
-function mapGroupWords() {
-  const out = {};
-  for (const g of ['overview', 'surface', 'precip', 'upper', 'convection', 'pollen']) out[g] = T(`maps.group.${g}`);
-  return out;
+/** The names of the picker's sections, and the maps' short names in them. */
+function mapPickWords(kinds) {
+  const sections = {};
+  for (const s of ['weather', 'temperature', 'rain', 'wind', 'upper', 'pollen']) sections[s] = T(`maps.sec.${s}`);
+  const short = {};
+  for (const k of kinds) if (T(`maps.short.${k.key}`).indexOf('maps.') !== 0) short[k.key] = T(`maps.short.${k.key}`);
+  return { model: T('maps.model'), sections, short };
 }
 
 /** "12Z 28 Nov": a run is named in UTC, as everyone who reads charts does. */
@@ -3147,43 +1583,17 @@ function buildModelTabs() {
   if (!tabs) return;
   const label = (key) => (key === 'pollen' ? T(`pollen.${pollenSpecies()}`) : T(`model.${key}`));
   if (window.FW_MAPPICK) {
-    // Every parameter there is (2026-12-04, the side column): the ones no
-    // model here has come greyed out.
-    const keys = (modelInfo && modelInfo.all_kinds) || modelParams().filter((k) => k !== 'pollen');
-    const kinds = keys.map((key) => ({
-      key,
-      label: label(key),
-      group: dig(modelInfo, 'kinds', key, 'group') || dig(modelInfo, 'kind_groups', key) || 'surface',
-      note: T(`maps.note.${key}`).indexOf('maps.') === 0 ? dig(modelInfo, 'kinds', key, 'note') : T(`maps.note.${key}`),
-    }));
-    // Pollen has a group of its own, after the weather, and needs no model.
-    // Named like the hourly pollen maps above it ("Birch pollen"), with what
-    // sets it apart, not the bare species of the allergy menu.
-    if (pollenSpecies()) kinds.push({ key: 'pollen', label: `${T(`model.${pollenSpecies()}`)}, ${T('maps.pollenDaily')}`, group: 'pollen', note: '', free: true });
-    // The lines switch sits at the foot of the column.
+    // Only what there is a map for (2026-12-27): nothing greyed out.
+    const kinds = modelParams().map((key) => ({ key, label: label(key), free: key === 'pollen' }));
+    const daily = kinds.find((k) => k.free);
+    if (daily) daily.label = `${T(`model.${pollenSpecies()}`)}, ${T('maps.pollenDaily')}`;
     const extra = $('map-switches');
-    FW_MAPPICK.render(
+    FW_MAPPICK.easy(
       tabs,
-      {
-        kinds,
-        kind: modelParam,
-        offered: offeredMapModels(),
-        catalogue: (modelInfo && modelInfo.catalogue) || [],
-        model: mapModel,
-      },
+      { kinds, kind: modelParam, offered: offeredMapModels(), model: mapModel },
       { kind: pickMapKind, model: pickMapModel },
-      {
-        model: T('maps.model'),
-        what: T('maps.what'),
-        groups: mapGroupWords(),
-        why: {
-          not_offered: T('maps.why.not_offered'),
-          unavailable: T('maps.why.unavailable'),
-          lacks: T('maps.why.lacks'),
-          needs: T('maps.why.needs'),
-        },
-      },
-      extra && !extra.hidden ? extra : null
+      mapPickWords(kinds),
+      { menu: $('map-model'), extra: extra && !extra.hidden ? extra : null }
     );
     return;
   }
@@ -3863,12 +2273,11 @@ function resyncTabs() {
   if (lastTabs) syncTabs(lastTabs[0], lastTabs[1], lastTabs[2]);
 }
 
-/** The event's menu (index.html, .ev-menu): grey out an entry that has
+/** The event's pages, as tabs and in the list: grey out an entry that has
     nothing to show, with why on it. Its words follow the language. */
 function syncTabs(event, forecastAvail, crystalAvail) {
   lastTabs = [event, forecastAvail, crystalAvail];
-  const menu = $('ev-menu');
-  if (menu) menu.setAttribute('aria-label', T('ev.menu'));
+  $('ev-menu').setAttribute('aria-label', T('ev.menu'));
   const opens = event.opens_at
     ? new Date(event.opens_at).toLocaleDateString(EFW_I18N.locale(), EFW_I18N.zoned({ day: 'numeric', month: 'short' }))
     : '';
@@ -3882,7 +2291,7 @@ function syncTabs(event, forecastAvail, crystalAvail) {
     // Low spec mode (app/switches.py, 2026-12-21): off on purpose, said so.
     maps: mapsOffered() ? '' : T(mapsOffer && mapsOffer.restricted ? 'maps.restricted' : mapsOffer && mapsOffer.low_spec ? 'maps.lowSpec' : 'maps.notOffered'),
   };
-  for (const link of document.querySelectorAll('.ev-menu [data-page-link]')) {
+  for (const link of document.querySelectorAll('[data-page-link]')) {
     const name = link.dataset.pageLink;
     const off = Boolean(why[name]);
     link.classList.toggle('is-off', off);
@@ -3903,8 +2312,8 @@ function syncTabs(event, forecastAvail, crystalAvail) {
     }
     link.querySelector('.tab-name').textContent = climate
       ? FW_LONGRANGE.L('lr.title.super_crystal_ball')
-      : T(PAGE_NAMES[name]);
-    // Under a grey entry, why it is grey (the wide menu shows it).
+      : T(TAB_NAMES[name]);
+    // Beside a grey entry, why it is grey (the list has room for it).
     const sub = link.querySelector('.tab-sub');
     sub.textContent = off ? why[name] : '';
     // The closed Forecast tab counts down to its opening (2026-11-28).
@@ -3918,13 +2327,12 @@ function syncTabs(event, forecastAvail, crystalAvail) {
       link.classList.remove('is-opening');
     }
   }
-  fitMenu();
+  placeTabs();
 }
 
 function renderEvent(data) {
   const event = data.event || {};
   const statusCard = $('event-status');
-  const daysCard = $('days-card');
 
   const status = event.status || 'live';
   // A sample shown as a preview whose real dates are far away: its outlook
@@ -3944,10 +2352,6 @@ function renderEvent(data) {
   }
   const startsIn = event.start ? new Date(event.start).getTime() - Date.now() : 0;
   const live = !event.slug || status === 'live' || (forecast && startsIn < 24 * 3600 * 1000);
-
-  // The index's own name follows the suit: a fursuiting index for anyone in
-  // one, an outdoor index for everybody else.
-  text($('fsi-heading'), FW_SUIT.indexName(suitParts(data)));
 
   // The event in the header: its logo, a mark if it is made up, its website.
   // Its own words and its other links wait, closed, at the foot of the page.
@@ -3974,7 +2378,6 @@ function renderEvent(data) {
     const showCover = (yes) => {
       cover.hidden = !yes;
       document.body.classList.toggle('has-cover', yes);
-      queueFit();
     };
     if (!photo) showCover(false);
     else {
@@ -3992,19 +2395,13 @@ function renderEvent(data) {
       } else if (img.complete) check();
     }
   }
-  const badges = $('ev-badges');
-  const opensOn = event.opens_at
-    ? new Date(event.opens_at).toLocaleDateString(EFW_I18N.locale(), EFW_I18N.zoned({ day: 'numeric', month: 'long', year: 'numeric' }))
-    : '';
-  if (badges) {
-    badges.innerHTML = '';
-    badges.hidden = !event.sample;
-    if (event.sample) {
-      const badge = document.createElement('span');
-      badge.className = 'ov-badge is-sample';
-      badge.textContent = T('ov.sample');
-      badges.append(badge);
-    }
+  // Made up, or a preview: a yellow word. What it means is a tap away
+  // (2026-12-27, the owner), not a paragraph over the forecast.
+  const sample = $('ev-sample');
+  if (sample) {
+    sample.hidden = !event.sample;
+    text($('ev-sample-note'), event.sample ? previewNote(data) || T('ov.sampleNote') : '');
+    if (!event.sample) $('ev-sample-note').hidden = true;
   }
   // The website as an icon beside the name (2026-12-07).
   const site = $('ev-site');
@@ -4017,9 +2414,6 @@ function renderEvent(data) {
       site.setAttribute('aria-label', T('ov.website'));
     }
   }
-  const suitBar = $('suit-bar');
-  if (suitBar) suitBar.hidden = !event.slug;
-
   // Why there is nothing to forecast, when there is not.
   let title = '';
   let body = '';
@@ -4069,21 +2463,11 @@ function renderEvent(data) {
   }
   // Days too far ahead for the hourly forecast: the long-range outlook
   // (static/longrange.js), for a locked event all of its days.
-  // For a sample: only while the preview is not on show (lr-card), and with
-  // a button to show it.
-  // The Crystal ball tab: the summary in the front page's slots, then the
-  // weeks, the sources and the big picture.
-  const lrCard = $('lr-card');
+  // The Crystal ball tab: the summary in the front page's slots, the weeks,
+  // the sources and the big picture closed under it.
   const lrSlots = $('lr-slots');
-  if (lrCard && window.FW_LONGRANGE) {
-    lrSlots.hidden = !crystalAvail || !FW_LONGRANGE.slots(lrSlots, event, data.bands, { easy: easyView });
-    // No weeks and outlooks that far ahead, only the climate: its numbers and
-    // its sources are the detailed view's.
-    if (crystalAvail && FW_LONGRANGE.isClimate(event)) {
-      lrCard.hidden = easyView || !FW_LONGRANGE.climateDetail(lrCard, event, FW_SUIT.token(FW_SUIT.get()));
-    } else {
-      lrCard.hidden = !crystalAvail || !FW_LONGRANGE.render(lrCard, event.long_range, data.bands, { event, detail: true, easy: easyView });
-    }
+  if (lrSlots && window.FW_LONGRANGE) {
+    lrSlots.hidden = !crystalAvail || !FW_LONGRANGE.slots(lrSlots, event, data.bands, { easy: false });
   }
   const none = $('crystal-none');
   if (none) {
@@ -4094,68 +2478,13 @@ function renderEvent(data) {
   // The forecast tab is only reached without a forecast when there is no
   // crystal ball either: then the status card says why.
 
-  // The index card shows whenever there is a forecast (2026-11-29): days
-  // before the event, its absence read as a glitch. The hourly card too
-  // (2026-11-30): before the event it shows the event's first hours, then
-  // the next 24 (render, hourWindow).
-  const [fsiCard, nextCard] = ['fsi-card', 'forecast-card'].map($);
-  if (fsiCard) fsiCard.hidden = !forecast;
-  if (nextCard) nextCard.hidden = !forecast;
-  // The toolbar is for the forecast and for the crystal ball or climate.
-  const tools = $('ev-tools');
-  if (tools) tools.hidden = !forecast && !crystalAvail;
   document.body.classList.toggle('no-forecast', !forecast);
-  // What to bring left the forecast page on 2026-12-21 (the owner); its
-  // card and row are gone from index.html, bring.js stays for the front page.
-  // Two columns whenever the card is there to stand beside the days.
-  const cols = document.querySelector('.ev-cols');
-  if (cols) cols.classList.toggle('is-live', forecast);
-  if (daysCard) daysCard.hidden = !forecast || !(data.daily || []).length;
+  document.body.classList.toggle('no-scores', !forecast && !crystalAvail);
+  $('ev-longrange').hidden = true; // renderEventSummary shows it when there are such days
 
   if (forecast && event.slug) renderEventSummary(data);
-  renderMiniMaps(data, forecast);
   if (window.FW_FEEDBACK) FW_FEEDBACK.show(forecast && event.slug ? event.slug : null);
-  renderJumps();
   return { forecast, live, held };
-}
-
-/* ---------- A phone (2026-11-30) ---------- */
-/** The small maps under the index, once it is known which maps there are. */
-function renderMiniMaps(data, forecast) {
-  const host = $('mini-maps');
-  if (!host || !window.FW_MINIMAPS) return;
-  if (!forecast) {
-    host.hidden = true;
-    return;
-  }
-  // Under the days (index.html). The simple view hides them (easy.css), and
-  // a hidden host is never scrolled into view, so nothing is fetched for it.
-  FW_MINIMAPS.render(host, {
-    data,
-    offer: mapsOffer,
-    paths: PAGE_PATHS,
-    open: (name) => {
-      goPage(name);
-      window.scrollTo(0, 0);
-    },
-  });
-}
-
-const EV_PHONE = '(max-width: 759px)';
-const phoneView = () => Boolean(window.matchMedia && matchMedia(EV_PHONE).matches);
-
-/** Under the index on a phone: buttons down to the next 24 hours and the
-    event's days, each only while its card is there. */
-function renderJumps() {
-  const nav = $('ev-jump');
-  if (!nav) return;
-  let any = false;
-  for (const link of nav.querySelectorAll('[data-jump]')) {
-    const target = $(link.dataset.jump);
-    link.hidden = !target || target.hidden;
-    if (!link.hidden) any = true;
-  }
-  nav.hidden = !any;
 }
 
 /** The days only a long-range outlook will cover, as small dashed boxes. */
@@ -4174,7 +2503,7 @@ function longRangeDays(days) {
   return list;
 }
 
-/** Around the day rows: the days not in range yet, and which models the
+/** Under the days: the days not in range yet, and which models the
     forecast is made of. Each day speaks for itself; there is no average over
     the event. */
 function renderEventSummary(data) {
@@ -4244,50 +2573,97 @@ function unique(list) {
   return out;
 }
 
+/* ---------- The three round buttons (2026-12-27, the owner) ----------
+   The list (everything else about this event), the suit the scores are for
+   and the weather hut (measured or forecast). They stand at the right of
+   "now" on a phone, else at the end of the tabs' line, with their names. */
+
+/** The suit as the button's disc says it: white, half and half, or grey. */
+const SUIT_STEPS = ['fullsuit', 'partial', 'none'];
+function suitStep(key) {
+  return key === 'fullpartial' || key === 'custom' ? 'partial' : key; // some of a suit
+}
+
+function syncActs() {
+  const key = FW_SUIT.keyOf(FW_SUIT.get());
+  const name = FW_SUIT.presetName(key);
+  for (const button of document.querySelectorAll('[data-suit-step]')) {
+    button.dataset.suitStep = suitStep(key);
+    button.setAttribute('aria-label', T('ev.suitButton', { suit: name }));
+    button.title = button.getAttribute('aria-label');
+  }
+  text($('ev-suit-name'), name);
+
+  const hut = $('ev-hut');
+  if (!hut) return;
+  const on = showsMeasured() && !(window.FW_LOOK && FW_LOOK.picked());
+  hut.setAttribute('aria-pressed', String(on));
+  hut.setAttribute('aria-disabled', String(!nowMeta.measured));
+  hut.setAttribute('aria-label', !nowMeta.measured ? T('now.noStation') : T(on ? 'ev.hutMeasured' : 'ev.hutForecast'));
+  hut.title = hut.getAttribute('aria-label');
+  text($('ev-hut-name'), T(on ? 'now.measured' : 'now.forecast'));
+  $('ev-hut-name').dataset.now = T('ev.hutNow'); // before it in the side menu, which has a page "Forecast" too
+}
+
+/** What a round button just did, in a word beside it, for a moment. */
+let sayTimer = null;
+function sayAt(button, words) {
+  const tip = $('ev-tip');
+  if (!tip) return;
+  const frame = tip.offsetParent;
+  tip.textContent = words;
+  tip.classList.add('is-on');
+  if (frame) {
+    const box = frame.getBoundingClientRect();
+    const own = button.getBoundingClientRect();
+    tip.style.top = `${Math.round(own.top - box.top + own.height / 2)}px`;
+    tip.style.right = SIDE_MENU.matches ? 'auto' : `${Math.round(box.right - own.left + 8)}px`;
+    tip.style.left = SIDE_MENU.matches ? `${Math.round(own.right - box.left + 8)}px` : 'auto';
+  }
+  clearTimeout(sayTimer);
+  sayTimer = setTimeout(() => tip.classList.remove('is-on'), Math.max(1600, words.length * 70));
+}
+
 function initSuit() {
+  // The parts one by one, in the list behind the first button.
   const host = $('ev-suit-picker');
-  // Three choices in a bar, like the info kiosk's; the full partial and
-  // the parts one by one behind "Customise".
-  if (host) suitPicker = FW_SUIT.mount(host, { compact: true, presets: ['none', 'partial', 'fullsuit'] });
-  // "Customise" is a button of its own beside the presets (2026-11-24).
-  const custom = host && host.querySelector('.suit-customise');
-  const bar = $('suit-bar');
-  let figure = null; // the outfit, opened under the row
-  if (custom && bar) {
-    custom.classList.add('suit-outfit-btn');
-    const words = custom.textContent;
-    custom.textContent = '';
-    // The icon is a file (2026-11-30: the user draws one): any one-colour
-    // drawing with a transparent ground, shown in the button's text colour.
-    custom.insertAdjacentHTML('afterbegin', '<span class="outfit-icon" aria-hidden="true"></span>');
-    custom.setAttribute('aria-label', words);
-    custom.append(Object.assign(document.createElement('span'), { className: 'suit-customise-label', textContent: words }));
-    custom.title = T('suit.outfit');
-    bar.append(custom);
-    // The figure opens under the row, over its full width.
-    figure = host.querySelector('.suit-body, .suit-figure, [data-suit-body]');
+  if (host) suitPicker = FW_SUIT.mount(host);
+  for (const button of document.querySelectorAll('[data-suit-step]')) {
+    button.addEventListener('click', () => {
+      const at = SUIT_STEPS.indexOf(suitStep(FW_SUIT.keyOf(FW_SUIT.get())));
+      const next = SUIT_STEPS[(at + 1) % SUIT_STEPS.length];
+      FW_SUIT.set(FW_SUIT.PRESETS[next]);
+      if (button.closest('.ev-acts') && NARROW.matches) sayAt(button, FW_SUIT.presetName(next)); // a wide screen has the name beside it
+    });
   }
-  // In the row over the page, with "Simple | Details" (clean round
-  // 2026-12-13: the menu beside the page took the tabs); on a phone in the
-  // detailed view as an icon. The figure goes along, under the row.
-  const place = () => {
-    const tabRow = $('ev-tabrow');
-    if (!bar || !tabRow) return;
-    tabRow.append(bar);
-    if (figure) bar.after(figure);
-  };
-  place();
-  FW_SUIT.onChange(() => load());
-  // Turning a tablet: the phone look and the wide one swap.
-  if (window.matchMedia) {
-    const query = matchMedia(EV_PHONE);
-    const again = () => {
-      place();
-      load();
-    };
-    if (query.addEventListener) query.addEventListener('change', again);
-    else if (query.addListener) query.addListener(again);
+  FW_SUIT.onChange(() => {
+    syncActs();
+    if (suitPicker) suitPicker.refresh();
+    load();
+  });
+  const hut = $('ev-hut');
+  if (hut) {
+    hut.addEventListener('click', () => {
+      if (!nowMeta.measured) {
+        sayAt(hut, T('now.noStation'));
+        return;
+      }
+      // With a day or an hour picked it shows neither: a tap asks for "measured".
+      nowView = hut.getAttribute('aria-pressed') === 'true' ? 'forecast' : 'measured';
+      FW_LOOK.unpick();
+      FW_LOOK.draw();
+      syncActs();
+      if (NARROW.matches) sayAt(hut, T(nowView === 'measured' ? 'now.measured' : 'now.forecast'));
+    });
   }
+  $('ev-slim-go').addEventListener('click', () => FW_LOOK.toTop());
+  const sample = $('ev-sample');
+  sample.addEventListener('click', () => {
+    const note = $('ev-sample-note');
+    note.hidden = !note.hidden;
+    sample.setAttribute('aria-expanded', String(!note.hidden));
+  });
+  syncActs();
 }
 
 /* ------------------------------------------------------------- preferences */
@@ -4301,6 +2677,7 @@ function initPreferences() {
       // name, the crystal ball's "Climate" among them.
       resyncTabs();
       if (suitPicker) suitPicker.refresh();
+      syncActs();
       load(); // generated text comes from the API, so refetch in the new language
     });
   }
@@ -4353,61 +2730,23 @@ function render(data) {
   // wherever it is read (2026-11-29).
   EFW_I18N.setZone(dig(data, 'event', 'timezone') || dig(data, 'location', 'timezone') || '');
 
-  charts = [];
   conditionsByTime = new Map((data.fsi_series || []).map((entry) => [entry.time, entry]));
-  subLabels = labelsFor(data);
 
   renderHeader(data);
   startClock(); // after setZone above: the con's time, not the reader's
   const phase = renderEvent(data);
   renderAllergy(data);
-  attachMascot(data);
   renderWarnings(phase.held ? [] : data.warnings, data);
   renderFurcasterWarnings(data.furcaster_warnings || []);
-  renderForecasts(data.furcaster_forecasts || [], data.furcaster_contacts || []);
+  renderForecasts(!phase.forecast || !(data.daily || []).length);
   if (!phase.forecast) {
     if (window.FW_LOOK) FW_LOOK.clear();
+    placeActs();
     renderFooterMeta(data);
     return; // nothing to forecast yet, or any more: the status card says why
   }
   renderFSI(data);
 
-  const timeline = $('timeline');
-  const easyHours = $('easy-hours');
-  const first = firstHours(data);
-  const outlook = first || EFW.outlook(data.fsi_series, 24, PAST_CONTEXT_HOURS);
-  renderHoursHeading(data, Boolean(first));
-  timeline.hidden = easyView;
-  if (easyHours) easyHours.hidden = !easyView;
-  if (easyView && easyHours) {
-    // Every hour still to come; before the event from its start.
-    const from = first ? EFW.hourStart(data.event.start) : EFW.hourStart(Date.now());
-    const known = (data.fsi_series || []).filter((entry) => EFW.hourStart(entry.time) >= from);
-    const ahead = known.length ? known : first || [];
-    renderEasyHours(easyHours, ahead, registerChart('timeline', easyHours, null, ahead));
-    const parts = $('parts-grid');
-    parts.innerHTML = '';
-    parts.hidden = true;
-  } else {
-    EFW.renderStrip(timeline, outlook, {
-      labelEvery: 2,
-      emptyLabel: T('days.noData'),
-      warnings: EFW.warningRanges(data.warnings).concat(EFW.furcasterRanges(data.furcaster_warnings)),
-      icons: 'svg',
-      tempLine: true,
-      formatTemp: (t) => EFW_I18N.tempShort(t),
-      // No panel of its own: a picked bar shows in the card beside it.
-      ...registerChart('timeline', timeline, null, outlook),
-    });
-    renderParts($('parts-grid'), outlook, timeline);
-  }
-
-  renderLegend($('legend-strip'), !easyView);
-  renderConditions();
-  fitSideColumn();
-  queueFit();
-  if (easyView) renderEasyDays(conDaily(data), eventDays(data));
-  else renderDays(conDaily(data), eventDays(data));
   renderLook(data);
   renderModelLegend();
   if (modelInfo) {
@@ -4416,7 +2755,7 @@ function render(data) {
     syncModelHours();
     syncModelPlay();
   }
-  applySelection(); // a panel left open survives the five-minute refresh
+  syncActs();
 
   // The subtitle is for trouble only, and says *which* kind of "not live" this
   // is: the offline copy, a server that could not reach DWD, or data that has
@@ -4501,15 +2840,17 @@ function renderFooterMeta(data) {
 }
 
 /** The event, the place and the map credit, all of which come from config.json. */
-/** The forecast itself (evlook.js, 2026-12-20): the timetable, the columns or
-    the meteogram. The cards under it (.ev-cols) are the detailed view's. */
+/** The forecast itself (evlook.js): now, the furcaster's words, the days. */
 function renderLook(data) {
   if (!window.FW_LOOK) return;
   FW_LOOK.render(data, {
-    easy: easyView, DAY_PARTS, fullDay, hourEntry, skyFor, partSummary, dayName, eventDays, roleLabel,
-    shownHour, mascotImage, clockPlace, suitParts, registerChart, pickHour, clearPick, pickedHour,
-    note: previewNote(data),
+    DAY_PARTS, fullDay, hourEntry, skyFor, partSummary, dayName, eventDays, roleLabel,
+    shownHour, measured: showsMeasured, mascotImage, clockPlace, suitParts, pointsLost, quantity,
+    details: () => detailsOpen, setDetails, changed: syncActs,
+    furcasts: forecastCards, askLine, venue: venueReadings,
+    pollenLine: (load) => T('allergy.day', { what: pollenWords(load) }),
   });
+  placeActs();
 }
 
 /** A sample shown before its own dates says so: its days are today's weather
@@ -4542,8 +2883,7 @@ function renderHeader(data) {
 }
 
 /* ---------- The con's clock (round 4, 2026-12-13, the owner) ----------
-   The time where the con is, ticking, so "Forecast for 16:00" has a "now"
-   beside it and a reader in another time zone need not work it out. */
+   The time where the con is, ticking, in the line over "now" (evlook.js). */
 
 let clockTimer = null;
 
@@ -4552,58 +2892,12 @@ function clockPlace(data) {
   return dig(data, 'event', 'location', 'city') || dig(data, 'location', 'name') || '';
 }
 
-/** The clock, once: the time on the page's clock (render sets the con's zone,
-    EFW_I18N.setZone) in the reader's 12 or 24 hours, and where that is. */
-function renderClock() {
-  const host = $('ev-clock');
-  if (!host || !latest) return;
-  const now = new Date();
-  const time = $('ev-clock-time');
-  time.textContent = EFW_I18N.time(now);
-  time.dateTime = now.toISOString();
-  const place = clockPlace(latest);
-  text($('ev-clock-place'), place ? T('ev.clockPlace', { place }) : '');
-  $('ev-clock-now').title = T('ev.clockTitle');
-  // Same time here and there: a phone leaves it out, its own status bar says
-  // it (easy.css, .is-same-time). Compared as shown, so in minutes.
-  const wall = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
-  host.classList.toggle('is-same-time', now.toLocaleString('en-GB', { ...wall, weekday: 'short' }) === now.toLocaleString('en-GB', EFW_I18N.zoned({ ...wall, weekday: 'short' })));
-  host.hidden = false;
-}
-
 /** Keeps the clock right: it is redrawn as each minute turns, not every
     second (whole minutes are all it shows). */
 function startClock() {
   clearTimeout(clockTimer);
-  renderClock();
+  if (window.FW_LOOK) FW_LOOK.tick();
   clockTimer = setTimeout(startClock, 60000 - (Date.now() % 60000) + 50);
-}
-
-/**
- * Where the card's badge ("Forecast for Sun 16:00") sits. In the simple view
- * it stands beside the clock in the header (round 4, the owner), so the hour
- * the forecast is for reads next to the time it is now. In the detailed view
- * it stays in the card, by the readings it dates and where a picked hour's
- * way back to now belongs. One element, moved, so renderIndexPanel keeps
- * writing to it wherever it is.
- */
-function placeSourceBadge() {
-  const badge = $('fsi-source');
-  const clock = $('ev-clock');
-  const lead = document.querySelector('#fsi-card .cond-lead');
-  if (!badge || !clock || !lead) return;
-  const home = easyView ? clock : lead;
-  if (badge.parentElement !== home) home.append(badge);
-}
-
-/** The mascot, once, on the index panel -- unless config.json switched it off. */
-function attachMascot(data) {
-  const settings = data.site && data.site.mascot;
-  if (settings && settings.enabled === false) {
-    if (mascot) mascot.hide(true);
-    return;
-  }
-  if (!mascot && window.EFW_MASCOT) mascot = EFW_MASCOT.attach($('fsi-card'));
 }
 
 async function load() {
@@ -4655,15 +2949,15 @@ async function load() {
    are all measured at render time, so a resize has to redraw rather than
    reflow. Debounced: a drag fires this continuously. */
 let resizeTimer = null;
-// The card's column is sticky only while it fits; opening its breakdown can
-// change that. (A details element's toggle does not bubble.)
-for (const fold of document.querySelectorAll('#fsi-card details')) {
-  fold.addEventListener('toggle', fitSideColumn);
-}
-
+let drawnWidth = window.innerWidth;
 window.addEventListener('resize', () => {
+  // A phone's address bar sliding away changes only the height.
+  if (window.innerWidth === drawnWidth) return;
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => latest && render(latest), 200);
+  resizeTimer = setTimeout(() => {
+    drawnWidth = window.innerWidth;
+    if (latest) render(latest);
+  }, 200);
 });
 
 /* The offline copy. Registered after load so it never competes with the first
@@ -4704,6 +2998,8 @@ const PAGE_PATHS = {
   radar: `${EVENT_BASE}/radar`,
   maps: `${EVENT_BASE}/maps`,
 };
+/* On the tabs and in the list: short, the page's own heading says the rest. */
+const TAB_NAMES = { home: 'nav.home', crystal: 'nav.crystal', radar: 'ev.tabRadar', maps: 'ev.tabMaps' };
 const PAGE_NAMES = { home: 'nav.home', crystal: 'nav.crystal', radar: 'nav.radar', maps: 'nav.maps' };
 
 let page = pageFromPath(location.pathname);
@@ -4735,109 +3031,127 @@ function showPage(name) {
   for (const block of document.querySelectorAll('[data-page]')) {
     block.hidden = block.dataset.page !== page;
   }
-  for (const link of document.querySelectorAll('.ev-menu [data-page-link]')) {
+  for (const link of document.querySelectorAll('[data-page-link]')) {
     const on = link.dataset.pageLink === page;
     link.classList.toggle('active', on);
     if (on) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
-  fitMenu();
-  revealMenuEntry();
-  queueFit();
+  placeTabs();
+  placeActs();
   syncDocumentTitle();
   startPage();
 }
 
-/* ---------- The menu on a phone (2026-12-26, the owner: it took too much
-   room) ----------
-   One line under the name: the entries that work here and fit, then "More"
-   with the rest. The entry on show always stays in the line. */
-const PHONE_MENU = window.matchMedia('(max-width: 759px)');
-let menuEntries = null; // the entries in the order of index.html
+/* ---------- The tabs and the list (2026-12-27, the owner) ----------
+   On a phone three tabs: the forecast (the crystal ball while there is none),
+   the maps and the radar; everything else is in the list behind the first
+   round button. From a tablet up there is room, so nothing hides: the pages
+   are all tabs, the rest stands beside the round buttons (placeList). On a
+   computer the same line is a menu down the left side, icons and words
+   (evlook.css). The page on show always has its tab. */
 
-/** An entry inside the closed "More" list has no place on the screen:
-    what hangs from it hangs from the button instead. */
-function menuStandIn(entry) {
-  return entry.closest('#ev-more-list') ? $('ev-more') : entry;
+/** Shares the forecast and the crystal ball out between the tabs and the list. */
+function placeTabs() {
+  const tabs = $('ev-menu');
+  const list = $('ev-list');
+  if (!tabs || !list) return;
+  const [event, forecastAvail, crystalAvail] = lastTabs || [{}, true, false];
+  const link = (name) => document.querySelector(`[data-page-link="${name}"]`);
+  const put = (node, home, before) => { if (node.parentElement !== home) home.insertBefore(node, before); };
+  const crystalFirst = crystalAvail && Boolean(window.FW_LONGRANGE && FW_LONGRANGE.crystalFirst(event));
+  const crystalTab = page === 'crystal' || crystalFirst || (crystalAvail && (!forecastAvail || !NARROW.matches));
+  const homeTab = page === 'home' || forecastAvail || !crystalAvail || !NARROW.matches;
+  put(link('home'), homeTab ? tabs : list, homeTab ? tabs.firstElementChild : list.firstElementChild);
+  put(link('crystal'), crystalTab ? tabs : list, crystalTab ? link('maps') : $('ev-allergy-at'));
 }
 
-function openMore(open) {
-  const button = $('ev-more');
-  const list = $('ev-more-list');
-  if (!button || !list) return;
-  list.hidden = !open;
-  button.setAttribute('aria-expanded', String(open));
+/** Where the round buttons stand: over "now" on a phone, with the pages as
+    the first of them (2026-12-27, the owner), else in the tabs' line. Moved only when that changes, so a tap never loses its button. */
+const NARROW = window.matchMedia('(max-width: 719px)');
+const SIDE_MENU = window.matchMedia('(min-width: 1000px)');
+function placeActs() {
+  const acts = $('ev-acts');
+  if (!acts) return;
+  const tabs = $('ev-menu');
+  if (NARROW.matches && tabs.parentElement !== acts) acts.prepend(tabs);
+  if (!NARROW.matches && tabs.parentElement === acts) $('ev-bar').prepend(tabs);
+  const beside = NARROW.matches && page === 'home' && document.body.classList.contains('has-look');
+  const home = beside ? $('ev-stage') : $('ev-bar');
+  if (acts.parentElement !== home) home.append(acts);
+  if (home.lastElementChild !== $('ev-tip')) home.append($('ev-tip'));
 }
 
-/** Shares the entries out between the line and the "More" list. */
-function fitMenu() {
-  const menu = $('ev-menu');
-  const button = $('ev-more');
-  const list = $('ev-more-list');
-  if (!menu || !button || !list) return;
-  if (!menuEntries) menuEntries = Array.from(menu.querySelectorAll('a'));
-  if (!PHONE_MENU.matches) {
-    // Only when there is something to put back: on a wide screen the allergy
-    // ticks may stand open between two entries.
-    if (list.firstElementChild) for (const link of menuEntries) menu.insertBefore(link, button);
-    openMore(false);
-    button.hidden = true;
-    return;
-  }
-  const inLine = new Set(menuEntries.filter((link) => !link.classList.contains('is-off') || link.classList.contains('active')));
-  const place = () => {
-    for (const link of menuEntries) {
-      if (inLine.has(link)) menu.insertBefore(link, button);
-      else list.append(link);
-    }
-    button.hidden = !menuEntries.some((link) => !inLine.has(link) && !link.hidden);
+/** The list's entries: in the list on a phone; on anything wider the climate
+    is a tab and the others stand with the round buttons (2026-12-27, the
+    owner: no overflow menu there). */
+function placeList() {
+  const list = $('ev-list');
+  const wide = !NARROW.matches;
+  const put = (id, home, before) => {
+    const node = $(id);
+    if (node && node.parentElement !== home) home.insertBefore(node, before);
   };
-  // Measured with the list closed: open, it could widen the menu itself.
-  const wasOpen = !list.hidden;
-  list.hidden = true;
-  place();
-  for (const link of menuEntries.slice().reverse()) {
-    if (menu.scrollWidth <= menu.clientWidth) break;
-    if (!inLine.has(link) || link.hidden || link.classList.contains('active')) continue;
-    inLine.delete(link);
-    place();
+  if ($('ev-sheet').open) $('ev-sheet').close();
+  put('ev-menu-climate', wide ? $('ev-menu') : list, wide ? null : list.firstElementChild);
+  put('ev-menu-suit', wide ? $('ev-acts') : list, $(wide ? 'ev-hut' : 'suit-panel'));
+  put('ev-menu-allergy', wide ? $('ev-acts') : list, wide ? null : $('allergy-panel'));
+  put('display-link', wide ? $('ev-acts') : list, null);
+  placeTabs();
+  placeActs();
+}
+
+/** An entry of the list that opens in place: its panel and its state. */
+function fold(entry, open) {
+  const panel = $(entry.getAttribute('aria-controls'));
+  if (panel) panel.hidden = !open;
+  entry.setAttribute('aria-expanded', String(open));
+}
+
+/** The list: a sheet from the foot of a phone. On a wide screen a small panel
+    under `entry`, with only what that opens. */
+function openList(entry) {
+  const sheet = $('ev-sheet');
+  if (!sheet || sheet.open) return;
+  for (const other of FOLDS.map($)) fold(other, other === entry);
+  text($('ev-sheet-title'), NARROW.matches || !entry ? T('ev.more') : entry.querySelector('.tab-name').textContent);
+  const own = (NARROW.matches || !entry ? $('ev-list-btn') : entry).getBoundingClientRect();
+  // Beside the menu at the left of a computer, else under what was pressed.
+  sheet.style.setProperty('--at-left', `${Math.round(own.right + 12)}px`);
+  sheet.style.setProperty('--at-top', `${Math.round(SIDE_MENU.matches ? Math.max(16, Math.min(own.top, window.innerHeight - 420)) : own.bottom + 8)}px`);
+  sheet.style.setProperty('--at-right', `${Math.max(16, Math.round(document.documentElement.clientWidth - own.right))}px`);
+  sheet.showModal();
+  if (entry && NARROW.matches) entry.focus();
+}
+
+const FOLDS = ['ev-menu-allergy', 'ev-menu-suit']; // the entries with a panel
+
+function initList() {
+  const sheet = $('ev-sheet');
+  if (!sheet) return;
+  $('ev-list-btn').addEventListener('click', () => openList());
+  $('allergy-note').addEventListener('click', () => openList($('ev-menu-allergy')));
+  for (const entry of FOLDS.map($)) {
+    entry.addEventListener('click', () => {
+      if (NARROW.matches) fold(entry, entry.getAttribute('aria-expanded') !== 'true');
+      else openList(entry);
+    });
   }
-  openMore(wasOpen && !button.hidden);
+  sheet.addEventListener('close', () => { for (const entry of FOLDS.map($)) fold(entry, false); });
+  sheet.addEventListener('click', (event) => {
+    // The ground beside the sheet, or a page that opens, closes it; a grey
+    // entry only says why.
+    const link = event.target.closest('a');
+    if (event.target === sheet || event.target.closest('.ev-sheet-close') || (link && !link.classList.contains('is-off'))) sheet.close();
+  });
 }
 
-function initMore() {
-  const button = $('ev-more');
-  const list = $('ev-more-list');
-  if (!button || !list) return;
-  button.addEventListener('click', () => openMore(list.hidden));
-  // A click on an entry or anywhere else closes it; a grey entry only says why.
-  document.addEventListener('click', (event) => {
-    if (list.hidden || button.contains(event.target)) return;
-    const link = event.target.closest && event.target.closest('a');
-    if (list.contains(event.target) && !(link && !link.classList.contains('is-off'))) return;
-    openMore(false);
-  });
-  document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || list.hidden) return;
-    openMore(false);
-    button.focus();
-  });
-  window.addEventListener('resize', fitMenu);
-  // The words are wider or narrower once the site's own font is in.
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitMenu);
-}
-
-/** On a tablet the menu is a row wider than the screen: slide it so the
-    entry on show is in view (the maps are past the edge). Only the row
-    moves, never the page, so no scrollIntoView. */
-function revealMenuEntry() {
-  const menu = $('ev-menu');
-  const active = menu && menu.querySelector('a.active');
-  if (!active || menu.scrollWidth <= menu.clientWidth) return;
-  const left = active.getBoundingClientRect().left - menu.getBoundingClientRect().left + menu.scrollLeft;
-  const right = left + active.offsetWidth;
-  if (left < menu.scrollLeft) menu.scrollLeft = left;
-  else if (right > menu.scrollLeft + menu.clientWidth) menu.scrollLeft = right - menu.clientWidth;
+/** A map draws for the size it was made at. Its card settles only once the
+    picker and the key are in it, and changes with the menu beside it. */
+function followSize(leaflet) {
+  if (!leaflet || leaflet.followed || !window.ResizeObserver) return;
+  leaflet.followed = new ResizeObserver(() => leaflet.invalidateSize());
+  leaflet.followed.observe(leaflet.getContainer());
 }
 
 /** Bring up whatever the page on show needs, once the data is in. */
@@ -4849,6 +3163,7 @@ function startPage() {
     initMap(latest);
     // A map set up while hidden, or resized while away, has the wrong size.
     if (map) map.invalidateSize();
+    followSize(map);
     refreshRadar();
   }
   if (page === 'maps') {
@@ -4859,7 +3174,7 @@ function startPage() {
 }
 
 function initPages() {
-  initMore();
+  initList();
   // The links name the event's own pages, so they work in a new tab too.
   for (const link of document.querySelectorAll('[data-page-link]')) {
     if (PAGE_PATHS[link.dataset.pageLink]) link.href = PAGE_PATHS[link.dataset.pageLink];
@@ -4908,17 +3223,17 @@ function initPages() {
     });
   }
   window.addEventListener('popstate', () => showPage(pageFromPath(location.pathname)));
-  window.addEventListener('resize', queueFit);
+  placeList();
+  if (NARROW.addEventListener) NARROW.addEventListener('change', placeList);
+  else NARROW.addListener(placeList); // Safari before 14
   showPage(page);
 }
 
 EFW_I18N.apply();
 initPreferences();
-initViewSwitch();
-initNowSwitch();
 initPages();
 initSuit();
-initAllergy();
+renderAllergyNote(undefined, EFW_I18N.getAllergies());
 initOffline();
 load();
 setInterval(refreshIfDue, REFRESH_MS);

@@ -305,10 +305,8 @@
       row.append(climate);
     }
     // Inside the event's header, under its name, in the page's column.
-    const tabRow = document.getElementById('ev-tabrow');
     const header = document.querySelector('.ev-header');
-    if (tabRow) tabRow.prepend(row);
-    else if (header) header.append(row);
+    if (header) header.append(row);
     else document.querySelector('.topbar').after(row);
   }
 

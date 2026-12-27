@@ -1,6 +1,7 @@
-/* A forecast in a person's own words (app/forecasts.py, 2026-12-26): their
-   pictures and names, which day it is about, the headline and the text. Used
-   by the event page and, as a preview, by the furcaster desk.
+/* A forecast in a person's own words (app/forecasts.py, 2026-12-26): the
+   headline and the text, and under it who wrote it, with their picture, and
+   which day it is about (the credit last: 2026-12-27, the owner). Used by the
+   event page and, as a preview, by the furcaster desk.
 
    Long texts show their first lines and open with a tap, so the scores keep
    the first screen. The words are shown as written, in whatever language.
@@ -41,7 +42,7 @@ const FW_FORECAST = (() => {
     return word(opts, 'written').replace('{t}', t);
   }
 
-  /** Who says so, first and large: it is their forecast. A contact of the
+  /** Who says so, with their picture. A contact of the
       event among them is asked here, not named in a line of their own. */
   function who(item, opts) {
     const line = FW_ASK.people(item.authors || [], opts.plain ? null : { contacts: opts.contacts });
@@ -89,15 +90,17 @@ const FW_FORECAST = (() => {
   }
 
   /** One card for the forecasts the same people signed: their names stand
-      once, over all of them. */
+      once, under all of them. */
   function signed(items, o) {
     const node = el('article', 'fcast');
-    const head = el('header', 'fcast-head');
-    head.append(who(items[0], o));
-    node.append(head);
+    const credit = el('footer', 'fcast-head fcast-credit');
+    credit.append(who(items[0], o));
     if (items.length === 1) {
-      head.append(...about(items[0], o));
       fill(node, items[0], o);
+      const line = el('p', 'fcast-about');
+      line.append(...about(items[0], o));
+      credit.append(line);
+      node.append(credit);
       return node;
     }
     for (const item of items) {
@@ -108,6 +111,7 @@ const FW_FORECAST = (() => {
       fill(part, item, o);
       node.append(part);
     }
+    node.append(credit);
     return node;
   }
 

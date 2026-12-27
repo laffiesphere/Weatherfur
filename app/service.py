@@ -23,7 +23,7 @@ from app import observing
 from app.dwd import warnings as dwd_warnings
 from app import worldwarn
 from app.worldwarn import meteoalarm
-from app.meteo import beaufort, is_daylight, wind_direction_name
+from app.meteo import beaufort, is_daylight, sun_times, wind_direction_name
 from app.models import OBSERVED_SOURCES, WeatherPoint, Warning
 from app.places import Place, venue
 from app.profiles import SuitProfile
@@ -58,6 +58,13 @@ def _scaled_max(values: List[Optional[float]], factor: float) -> Optional[float]
 #: Where a forecast is for, as (latitude, longitude): enough to know when the
 #: sun is up there.
 Where = Optional[Tuple[float, float]]
+
+
+@lru_cache(maxsize=2048)
+def _sun(day: str, tz: ZoneInfo, where: Tuple[float, float]) -> Dict[str, Optional[str]]:
+    """A local day's sunrise and sunset, for the night in the hourly chart."""
+    found = sun_times(datetime.fromisoformat(day).date(), tz, where[0], where[1])
+    return {name: at.isoformat(timespec="seconds") if at else None for name, at in found.items()}
 
 
 def _is_day(moment: datetime, tz: Optional[ZoneInfo] = None, where: Where = None) -> bool:
@@ -136,6 +143,8 @@ def _series_detail(
         "precipitation_prob": point.precipitation_prob,
         "thunder_prob": point.thunder_prob,
         "cloud_cover": point.cloud_cover,
+        # Only where it is: most hours are not worth the extra key.
+        **({"wet_ground": True} if fsi.wet_ground(point) else {}),
     }
 
 
@@ -441,6 +450,8 @@ def _daily_summary(
                 "fsi_avg": _mean([score for _, score in scored]),
             }
         )
+        if where is not None:
+            days[-1]["sun"] = _sun(day, tz, where)
         if series is not None:
             # In words: the rest of the day as its row is scored, and its parts.
             ahead_hours = [scored_hours[p.time.isoformat()] for p, _score in scored]
@@ -997,12 +1008,16 @@ def build_summary(
         if scored_now
         else None
     )
-    # The score in words that fit this hour's weather (app/verdict.py), next to
-    # the band's fixed advice, which stays as it was.
+    # The score in words that fit this hour's weather (app/verdict.py). Its line
+    # is the advice, too: the band's own knows the score, not the weather.
     seed = verdict.seed_of(place.latitude, place.longitude)
     fsi_now = current_fsi.to_dict() if current_fsi else None
     if fsi_now is not None:
         fsi_now["verdict"] = verdict.for_hour(verdict.entry_of(scored_now, current_fsi), lang, profile, tz, seed)
+        nice = f" {t(lang, 'easter.nice')}" if fsi_now.get("easter_egg") == "nice" else ""
+        line = verdict.advice_of(fsi_now["verdict"], None, place.country)
+        if line:
+            fsi_now["advice"] = line + nice
 
     # A station without observations in the POI feed is not a fault worth a
     # notice: most MOSMIX stations have none, and "now" is then the forecast.

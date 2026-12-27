@@ -36,7 +36,7 @@ from app.longrange import state as longrange_state
 from app import allergy, climate, worldwarn
 from app.climate import data as climate_data
 from app.config import settings
-from app.dwd import icon, pollen, radar
+from app.dwd import icon, pollen, radar, raincast, ruc
 from app import logbuffer, opera
 from app import applications, broadcast, compress, discord, imprint, verify
 from app.dwd.client import cache
@@ -776,6 +776,24 @@ def get_opera_info() -> JSONResponse:
         logger.warning("OPERA radar unavailable: %s", exc)
         raise HTTPException(status_code=503, detail="European radar unavailable") from exc
     return JSONResponse(body, headers={"Cache-Control": "public, max-age=60"})
+
+
+@app.get("/api/radar/nowcast", include_in_schema=False)
+def get_radar_nowcast(event: Optional[str] = SlugParam) -> JSONResponse:
+    """Rain at the event for the next two hours (DWD's radar forecast). Only
+    for an event, never a free point: each new place is a request to DWD."""
+    try:
+        lat, lon = maps.place_for(event)
+    except LookupError:
+        raise HTTPException(status_code=404, detail="No such event") from None
+    source = next((s for s in radar.sources_for(lat, lon) if s.get("forecast_minutes")), None)
+    if source is None:
+        raise HTTPException(status_code=404, detail="No radar forecast here")
+    # Never waits for DWD: `pending` says that the numbers are on their way.
+    body = raincast.at_point(lat, lon)
+    if source.get("later"):
+        body["later"] = ruc.at_point(lat, lon)
+    return JSONResponse(body, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/tiles/opera/{stamp}/{z}/{x}/{y}.png", include_in_schema=False)

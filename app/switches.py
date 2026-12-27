@@ -81,6 +81,12 @@ OFF: List[Dict[str, Any]] = [
         "where": "app/dwd/radar.py sources_for, /api/radar/opera, /tiles/opera",
     },
     {
+        "key": "ruc",
+        "name": "ICON-RUC on the radar",
+        "what": "The bars from two to six hours ahead (about 12 MB an hour while somebody looks). The radar's own two hours stay.",
+        "where": "app/dwd/radar.py _forecast",
+    },
+    {
         "key": "longrange",
         "name": "Long range (crystal ball)",
         "what": "No new EC46 weeks, SEAS5 months, weather regimes or NAO. What is stored still shows; an event with nothing stored shows no outlook.",

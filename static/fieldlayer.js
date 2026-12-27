@@ -983,7 +983,7 @@
 
   /** What the zoom wants; a coarser level until its tiles are in. */
   function groundFor(zoom, view, redraw) {
-    ground.redraw.add(redraw); // several maps on a page (static/minimaps.js)
+    ground.redraw.add(redraw); // several maps on a page
     const order = zoom < 5 ? ['l0'] : zoom < 7 ? ['l1', 'l0'] : ['l2', 'l1', 'l0'];
     for (const name of order) {
       const got = level(name, view);

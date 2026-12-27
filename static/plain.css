@@ -75,40 +75,9 @@ html { scroll-padding-top: calc(var(--topbar-h, 7rem) + 0.5rem); }
 
 /* ---------- the event's page ---------- */
 
-/* The menu is a list of words; a greyed one says why when pointed at. */
-.ev-menu-icon { display: none !important; }
-.ev-menu a { border-radius: 0; background: none !important; font-size: 1rem; }
-.ev-menu a.active { box-shadow: inset 0 -2px 0 var(--text-strong); }
-.ev-menu a:not(.is-opening):not(.has-allergy) .tab-sub { display: none !important; }
-@media (min-width: 1340px) {
-  .ev-menu a { padding-left: 0; }
-  .ev-menu a.active { box-shadow: none; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.35em; }
-  /* The small line (the allergies chosen, when the forecast opens) under
-     the name: with the icons gone, the icon's column put it beside it. */
-  .ev-menu a:is(.has-allergy, .is-off, .is-opening) .tab-sub { grid-column: 1 / -1; white-space: normal; }
-  /* The allergy ticks open in the column, under their entry (app.js
-     placeAllergyPanel, 2026-12-21), not over the page beside it. */
-  .allergy-panel.is-in-menu {
-    position: static;
-    width: auto;
-    margin: 0 0 0.5rem;
-    padding: 0.1rem 0 0.4rem;
-    border-radius: 0;
-    background: none;
-    box-shadow: none;
-  }
-  .allergy-panel.is-in-menu .allergy-title { display: none; }
-  .allergy-panel.is-in-menu .allergy-intro { font-size: 0.75rem; }
-  .allergy-panel.is-in-menu .allergy-item { padding-inline: 0; }
-}
-.ev-site { background: none; }
-.ev-clock-icon { display: none; }
-.view-easy .ev-clock .source { display: none; } /* "Now in ..." says it */
+.ev-site { background: none; } /* "Now in ..." says it */
 
-/* The suit, Simple | Details: words too (the group itself: press.css). */
-.ev-tabrow .suit-bar .suit-presets,
-.ev-tools .press-group,
-.view-pair .press-group,
+/* The regimes' choice: words too (the group itself: press.css). */
 .rg-bar .press-group {
   height: auto !important;
   padding: 0 !important;
@@ -118,9 +87,6 @@ html { scroll-padding-top: calc(var(--topbar-h, 7rem) + 0.5rem); }
   border-radius: 0;
   background: none !important;
 }
-.ev-tabrow .suit-bar .suit-presets button,
-.ev-tools .press-group > button,
-.view-pair .press-group > button,
 .rg-bar .press-group > button {
   height: auto !important;
   padding: 0.25rem 0 !important;
@@ -130,64 +96,14 @@ html { scroll-padding-top: calc(var(--topbar-h, 7rem) + 0.5rem); }
   font-size: 1rem !important;
   line-height: 1.3;
 }
-.ev-tabrow .suit-bar .suit-presets button.active,
-.ev-tools .press-group > button.active,
-.view-pair .press-group > button.active,
 .rg-bar .press-group > button.active {
   color: var(--text-strong);
   font-weight: var(--bold);
   box-shadow: inset 0 -2px 0 var(--text-strong);
 }
-.ev-tabrow .suit-bar .suit-customise.suit-outfit-btn { border: 0; background: none; }
-/* Open, it is underlined like the chosen suit. It kept the old filled look's
-   white ink without the fill under it, so it went invisible on a click. */
-.ev-tabrow .suit-bar .suit-customise.suit-outfit-btn[aria-expanded='true'] {
-  color: var(--text-strong);
-  border-radius: 0;
-  box-shadow: inset 0 -2px 0 var(--text-strong);
-}
-
-/* Details: the meteogram (evlook.js) says the headline, the sky, the
-   temperature and the index of the hour; the card under it only the rest. */
-.has-look .ev-cols { margin-top: 2.4rem; }
-.has-look .ev-jump,
-.has-look .forecast-card,
-.has-look .fsi-card .fsi-head,
-.has-look .fsi-card .fsi-top,
-.has-look .fsi-card .mascot,
-.has-look .cond-icon, .has-look .cond-temp, .has-look .cond-rain, .has-look .cond-text { display: none !important; }
-.has-look .fsi-card { background: none; color: var(--text); --ink: var(--text); }
-.has-look .fsi-card .fsi-cond { margin: 0; padding: 0; border: 0; background: none; color: inherit; }
-.has-look .cond-lead { display: block; margin: 0 0 1rem; padding: 0; border: 0; }
-.has-look .cond-lead .source {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text-strong);
-  font: inherit;
-  font-size: 1.5rem;
-  font-weight: var(--bold);
-  text-align: left;
-  opacity: 1;
-}
-.has-look .cond-lead .source::before { display: none; }
-.has-look .cond-grid { gap: 1rem 1.5rem; }
-.has-look .cond-grid .item { padding: 0; background: none; }
-.has-look .fsi-card .why { margin-top: 1.4rem; background: none; }
-/* Simple: all of it is in the look, except the days no forecast reaches. */
-.view-easy.has-look .ev-cols { display: block; height: auto; min-height: 0; margin-top: 0; }
-.view-easy.has-look .ev-col-side,
-.view-easy.has-look .mini-maps,
-.view-easy.has-look .days-card > :not(.ev-longrange) { display: none !important; }
-.view-easy.has-look .days-card { margin: 1.5rem 0 0; padding: 0; border: 0; }
 
 /* The days of the event, a line each. */
-.days-card .day,
-.days-card .day.is-open { border: 0; border-top: 1px solid var(--rule); border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-.days-card .days { gap: 0; }
-.day-row { border-radius: 0; padding-inline: 0 !important; }
 .day .rain { background: none !important; color: var(--text) !important; padding: 0; }
-.mini-maps > * { border: 0; border-radius: 0; box-shadow: none; }
 .bring-list .bring-item, .bring .bring-item { border: 0; border-radius: 0; background: none; padding: 0.25rem 0; }
 
 /* ---------- the front page ---------- */
@@ -252,20 +168,6 @@ html { scroll-padding-top: calc(var(--topbar-h, 7rem) + 0.5rem); }
   .home .hero-title { font-size: 1.9rem; }
 }
 
-/* ---------- second pass (2026-12-20) ---------- */
-
-.view-easy.has-look .ev-cols, .view-easy.has-look .ev-cols.is-live { display: block !important; height: auto !important; min-height: 0 !important; }
-.view-easy.has-look .days-card { flex: none !important; min-height: 0 !important; }
-/* "Why this score?" is the second voice of the card (2026-12-21, the owner:
-   greyer): all of it in the muted ink, at full opacity, so it stays >= 4.5:1. */
-.has-look .fsi-card .why, .has-look .fsi-card .why > summary, .has-look .fsi-card .why * { color: var(--muted); }
-.has-look .fsi-card .why :is(.subscores-head, .name, .num) { opacity: 1; }
-.has-look .fsi-card .why > summary { font-size: 1.2rem; font-weight: var(--bold); }
-.has-look .fsi-card .fsi-cond, .has-look .fsi-card .conditions { display: block; }
-.has-look .days-card .card-head { padding-inline: 0; }
-.day.role-arrival .day-row, .day.role-departure .day-row { opacity: 1; }
-
-
 /* The index now, in its own colour, like every other index on the site. */
 .home .feat .feat-score.is-soft { align-self: start; justify-items: start; min-width: 8.4rem; padding: 0.7rem 1rem; border: 0; border-radius: var(--stamp-r, 2px); background: var(--c, var(--surface-2)); color: var(--c-ink, var(--text)); text-align: left; }
 .home .feat .feat-score.is-soft * { color: inherit; opacity: 1; letter-spacing: 0; }
@@ -302,58 +204,8 @@ html { scroll-padding-top: calc(var(--topbar-h, 7rem) + 0.5rem); }
   .ev-title-row .ov-badge.is-sample { font-size: 0.85rem; }
   .ev-header { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.75rem; }
   .ev-header > .ev-cover, .ev-header > .subtitle { flex: 0 0 100%; }
-  /* The con's clock only where it tells the reader something: the con is in
-     another time zone. Then small, after the name if there is room. */
-  .ev-clock { margin: 0; }
-  .ev-clock.is-same-time { display: none; }
-  .ev-clock-now, .ev-clock-time { font-size: 0.85rem; }
-  .ev-frame { margin-top: 0; }
-  .ev-tabrow { margin: 0 0 0.75rem; }
-  .ev-tabrow .suit-bar .suit-presets, .view-pair .press-group { gap: 0.8rem !important; }
 
-  /* One line, nothing past the edges: what does not fit is in "More"
-     (app.js fitMenu). Each entry a full finger high. */
-  .ev-menu {
-    position: relative;
-    z-index: 5; /* its open list over the page */
-    column-gap: 1.1rem;
-    margin: 0 0 0.25rem;
-    padding: 0;
-    overflow: visible;
-  }
-  .ev-menu > a, .ev-more { min-height: 2.5rem; padding: 0.2rem 0; }
-  .ev-more:not([hidden]) {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    flex: none;
-    margin-left: auto;
-    border: 0;
-    background: none;
-    color: var(--text);
-    font: inherit;
-    font-weight: var(--bold);
-    cursor: pointer;
-  }
-  .ev-more svg { width: 0.8rem; height: 0.8rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .ev-more[aria-expanded='true'] svg { transform: rotate(180deg); }
-  .ev-more:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-  .ev-more-list:not([hidden]) {
-    position: absolute;
-    top: 100%;
-    right: 0;
-    display: grid;
-    min-width: 12rem;
-    max-width: 100%;
-    padding: 0.3rem 0;
-    border-radius: var(--corner);
-    background: var(--card);
-    box-shadow: 0 10px 28px rgb(15 23 32 / 18%);
-  }
-  .ev-more-list a { min-height: 2.75rem; padding: 0.3rem 1rem !important; white-space: normal; }
   /* A grey entry says why, now that there is room for it. */
-  .ev-menu .ev-more-list a.is-off .tab-sub { display: block !important; font-size: 0.8rem; font-weight: var(--plain); }
-  #ev-menu-climate, #ev-menu-climate[hidden] + #display-link { margin-left: 0; }
 }
 
 /* While it loads: still shapes, no shine running over them. */
@@ -465,10 +317,6 @@ h1.title, .title { background: none; -webkit-text-fill-color: currentColor; colo
   .home .feat .fw-main.has-days { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; gap: 1.1rem 1.5rem; min-height: 0; }
   .home .feat .fw-main .fw-sky { display: flex; flex-wrap: wrap; align-items: center; align-self: center; gap: 0.6rem 1rem; }
   .home .feat .feat-score { min-width: 9rem !important; }
-}
-@media (max-width: 380px) {
-  .view-easy .ev-tabrow, .ev-tabrow { flex-wrap: wrap; }
-  .ev-tabrow > .view-pair { margin-left: 0; }
 }
 @media (max-width: 760px) { .home .ov-row .lr-typ.is-box { justify-self: start; } }
 

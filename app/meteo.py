@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import math
-from typing import Optional
+from datetime import date, datetime, time, timedelta, timezone, tzinfo
+from typing import Dict, Optional
 
 
 def saturation_vapor_pressure(temp_c: float) -> float:
@@ -110,8 +111,6 @@ def solar_elevation(moment: "datetime", latitude: float, longitude: float) -> fl
     NOAA's general solar position formulas (the "fractional year" series):
     good to a fraction of a degree, which is all a day or night icon needs.
     """
-    from datetime import timezone  # noqa: PLC0415 - only this helper needs it
-
     utc = moment.astimezone(timezone.utc)
     hour = utc.hour + utc.minute / 60.0 + utc.second / 3600.0
     gamma = 2.0 * math.pi / 365.0 * (utc.timetuple().tm_yday - 1 + (hour - 12.0) / 24.0)
@@ -146,3 +145,30 @@ SUNRISE_ELEVATION = -0.833
 def is_daylight(moment: "datetime", latitude: float, longitude: float) -> bool:
     """Whether the sun is up at ``moment`` at that place."""
     return solar_elevation(moment, latitude, longitude) > SUNRISE_ELEVATION
+
+
+def sun_times(day: date, tz: tzinfo, latitude: float, longitude: float) -> Dict[str, Optional[datetime]]:
+    """Sunrise and sunset of a local calendar day, in ``tz``.
+
+    Either is None where the sun does not cross the horizon that day (a polar
+    summer or winter). The crossing is looked for between steps of a quarter
+    of an hour and then halved down to a few seconds.
+    """
+    begin = datetime.combine(day, time(), tzinfo=tz).astimezone(timezone.utc)
+    end = datetime.combine(day + timedelta(days=1), time(), tzinfo=tz).astimezone(timezone.utc)
+    found: Dict[str, Optional[datetime]] = {"sunrise": None, "sunset": None}
+    at, up = begin, is_daylight(begin, latitude, longitude)
+    while at < end:
+        then = min(at + timedelta(minutes=15), end)
+        then_up = is_daylight(then, latitude, longitude)
+        if then_up != up:
+            low, high = at, then
+            while high - low > timedelta(seconds=5):
+                middle = low + (high - low) / 2
+                if is_daylight(middle, latitude, longitude) == up:
+                    low = middle
+                else:
+                    high = middle
+            found["sunrise" if then_up else "sunset"] = high.astimezone(tz)
+        at, up = then, then_up
+    return found
