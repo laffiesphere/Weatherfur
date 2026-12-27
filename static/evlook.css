@@ -33,10 +33,10 @@
 .ev-acts { display: flex; flex-direction: row-reverse; gap: 1.25rem; }
 .ev-act { display: flex; align-items: center; gap: 0.6rem; min-height: 3rem; padding: 0; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; }
 .ev-act:hover .ev-act-name { color: var(--text-strong); }
-.ev-disc { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: var(--disc); color: var(--disc-ink); }
-.ev-disc svg { width: 1.7rem; height: 1.7rem; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.ev-disc { display: grid; place-items: center; flex: none; width: 2.4rem; height: 2.4rem; border-radius: 50%; background: var(--disc); color: var(--disc-ink); }
+.ev-disc svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .ev-disc .is-dots { stroke-width: 3.4; }
-#ev-list-btn .ev-disc svg { width: 1.55rem; height: 1.55rem; stroke-width: 2.4; }
+#ev-list-btn .ev-disc svg { width: 1.35rem; height: 1.35rem; stroke-width: 2.4; }
 .ev-act:focus-visible, .ev-slim-go:focus-visible, .ev-sample:focus-visible, .ev-pages a:focus-visible { outline: none; }
 .ev-act:focus-visible .ev-disc, .ev-slim-go:focus-visible, .ev-sample:focus-visible span, .ev-pages a:focus-visible .tab-name { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* The suit: white is all of it, half and half some of it, grey none. By day
@@ -229,10 +229,12 @@ body:is([data-page='maps'], [data-page='radar'], .no-scores) .ev-acts .is-suit {
   .look { max-width: 40rem; margin-inline: auto; }
   .ev-stage { max-width: 40rem; margin-inline: auto; }
   /* The round buttons one under the other, at the right of "now". */
-  .ev-stage > .ev-acts { position: absolute; z-index: 1; top: 0.5rem; right: -0.25rem; flex-direction: column; gap: 0.6rem; }
+  .ev-stage > .ev-acts { position: absolute; z-index: 1; top: 0.5rem; right: -0.25rem; flex-direction: column; gap: 0.1rem; }
   .ev-acts .ev-act-name { display: none; }
-  .ev-disc { width: 3rem; height: 3rem; }
-  .ev-acts { gap: 0.6rem; }
+  /* 40 px to see, 48 px to hit (2026-12-27, the owner: a bit smaller). */
+  .ev-act { justify-content: center; min-width: 2.75rem; }
+  .ev-disc { width: 2.5rem; height: 2.5rem; }
+  .ev-acts { gap: 0.25rem; }
   /* A sample has a fourth tab: then the buttons take a line of their own. */
   .ev-bar { flex-wrap: wrap; }
   .ev-bar > .ev-acts { margin-left: auto; }
@@ -245,7 +247,6 @@ body:is([data-page='maps'], [data-page='radar'], .no-scores) .ev-acts .is-suit {
   .ev-slim .lk-slim-temp { color: var(--text-strong); font-size: 1.6rem; font-variant-numeric: tabular-nums; }
   .ev-slim .lk-stamp { font-size: 1.25rem; font-weight: var(--bold); }
   .ev-slim .lk-chance { font-size: 1.1rem; font-weight: var(--bold); }
-  .ev-slim .ev-disc { width: 2.75rem; height: 2.75rem; }
 }
 @media (max-width: 350px) { .lk-part-names { font-size: 0.75rem; } }
 @media (prefers-reduced-motion: reduce) { .ev-slim, .ev-tip { transition: none; } }
