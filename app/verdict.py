@@ -40,6 +40,7 @@ from app.i18n import normalise, t
 from app.meteo import is_daylight, wind_chill
 from app.models import FSIResult, WeatherPoint
 from app.profiles import SuitProfile
+from app.worldwarn import policy
 
 # ------------------------------------------------------------------ facts
 
@@ -72,6 +73,10 @@ MODERATE_RAIN = (63, 64, 65)
 
 #: deg C: "hot" whatever anyone wears (see _hot).
 HOT_FOR_ANYONE = 30.0
+
+#: deg C: from here on water and shade are worth a word even when the heat part
+#: of the score is still perfect; up to here a jacket is (Facts.cooling, .jacket).
+COOLING_FROM, JACKET_MAX = 22.0, 18.0
 
 
 def _kind(code: Optional[int]) -> Optional[str]:
@@ -163,12 +168,25 @@ class Facts:
     heat: float  # lowest heat part of the score on a warm hour (10: none)
     sticky: float  # lowest humidity part
     pollen: Optional[Dict[str, Any]]  # the worst pollen part, with an allergy
+    wet_ground: bool = False  # it rained enough before, for most of the hours
 
     @property
     def temp(self) -> float:
         """The temperature that names the stretch: the high by day, the low
         once the evening cools it."""
         return self.temp_high if self.when == "day" else self.temp_low
+
+    @property
+    def cooling(self) -> bool:
+        """Whether heat is a topic at all, so that water and shade are advice:
+        heat or humidity cost points on a mild hour, or the air itself is warm."""
+        felt = self.heat < 10 or self.sticky <= 6.5
+        return (felt and self.temp_high >= 15) or self.temp_high >= COOLING_FROM
+
+    @property
+    def jacket(self) -> bool:
+        """Cool enough that a jacket is advice."""
+        return self.temp_low <= JACKET_MAX
 
     @property
     def sunny(self) -> bool:
@@ -285,6 +303,7 @@ def gather(
         heat=min(warm_heat, default=10.0),
         sticky=min(sticky, default=10.0),
         pollen=min(pollens, key=lambda p: p.get("score", 10.0), default=None),
+        wet_ground=sum(bool(e.get("wet_ground")) for e in hours) * 2 >= len(hours),
     )
 
 
@@ -341,11 +360,19 @@ SITUATIONS: Tuple[Situation, ...] = (
     # wet now and then
     Situation("showers", lambda f: f.wet_share > 0),
     Situation("windy", lambda f: f.gust >= GUST_STRONG or f.wind >= WIND_STRONG),
-    Situation("muggy", lambda f: f.sticky <= 4.5 or (f.cause == "stickiness" and f.sticky <= 6.5)),
+    Situation(
+        "muggy",
+        lambda f: f.temp_high >= 15 and (f.sticky <= 4.5 or (f.cause == "stickiness" and f.sticky <= 6.5)),
+    ),
     Situation("warm_sun", lambda f: f.heat <= 6.5 and f.temp_high >= 18 and f.sunny, day_only=True),
     Situation("warm", lambda f: f.heat <= 6.5 and f.temp_high >= 18),
+    # too cool to call it warm, and heat still collects in a suit
+    Situation("stuffy", lambda f: f.heat <= 6.5),
     # -- what cost a fine score its points
     Situation("rain_risk", lambda f: f.chance >= 40 or (f.cause == "precipitation" and f.chance >= 20)),
+    # it has stopped raining, but the ground still costs points (below zero it
+    # is ice, and the frosty row says so)
+    Situation("wet_ground", lambda f: f.cause == "precipitation" and f.wet_ground and f.temp_low > 0 and f.band != "excellent"),
     Situation("breezy", lambda f: f.cause == "wind" and (f.wind >= WIND_FRESH or f.gust >= GUST_FRESH)),
     Situation("still", lambda f: f.cause == "wind" and f.band != "excellent" and f.wind <= WIND_STILL and f.temp_high >= 15),
     Situation("fog", lambda f: f.fog_share >= 1 / 3),
@@ -381,14 +408,19 @@ def classify(facts: Facts) -> Situation:
 @dataclass(frozen=True)
 class Phrase:
     """One way to say a situation: (headline, line) in English and German.
-    Headlines at most six words, lines at most fourteen."""
+    Headlines at most six words, lines at most fourteen and a full sentence.
+
+    ``needs`` names the fact (a property of ``Facts``) that has to hold for the
+    advice to make sense: "drink water" needs "cooling", so a dry 6 deg C never
+    reads it, however low the score is."""
 
     en: Tuple[str, str]
     de: Tuple[str, str]
+    needs: Optional[str] = None
 
 
-def P(en_head: str, en_line: str, de_head: str, de_line: str) -> Phrase:
-    return Phrase((en_head, en_line), (de_head, de_line))
+def P(en_head: str, en_line: str, de_head: str, de_line: str, needs: Optional[str] = None) -> Phrase:
+    return Phrase((en_head, en_line), (de_head, de_line), needs)
 
 
 #: Situation -> who and when -> ways to say it.
@@ -401,172 +433,172 @@ PHRASES: Dict[str, Dict[str, List[Phrase]]] = {
         "any": [
             P("Thunder possible", "Stay near shelter and go inside at the first rumble.",
               "Gewitter möglich", "Bleib in der Nähe eines Gebäudes und geh beim ersten Donner rein."),
-            P("Thunderstorms around", "Keep outdoor plans short and close to a building.",
+            P("Thunderstorms around", "Keep outdoor plans short and stay close to a building.",
               "Gewitter in der Gegend", "Halte Pläne draußen kurz und bleib nah an einem Gebäude."),
             P("Risk of thunderstorms", "When you hear thunder, head indoors and wait it out.",
-              "Gewittergefahr", "Hörst du Donner, geh rein und warte es drinnen ab."),
+              "Gewittergefahr", "Wenn du Donner hörst, geh rein und warte drinnen ab."),
         ],
     },
     "storm": {
         "any": [
             P("Storm gusts", "Stay indoors if you can and keep away from trees.",
               "Sturmböen", "Bleib möglichst drinnen und halte Abstand zu Bäumen."),
-            P("Stormy wind", "Outdoor plans can wait; loose things may fly around.",
-              "Stürmischer Wind", "Pläne draußen können warten; lose Dinge können herumfliegen."),
+            P("Stormy wind", "Postpone outdoor plans, because loose things may fly around.",
+              "Stürmischer Wind", "Verschieb Pläne für draußen, denn lose Dinge können herumfliegen."),
         ],
         "suit": [
             P("Storm gusts", "Leave the suit indoors and keep away from trees.",
               "Sturmböen", "Lass den Suit drinnen und halte Abstand zu Bäumen."),
-            P("Too windy for suiting outside", "Gusts like these can lift a suit head off; stay inside.",
-              "Zu stürmisch für den Suit draußen", "Bei solchen Böen sitzt kein Suit-Kopf sicher; bleib drinnen."),
+            P("Too windy for suiting outside", "Gusts like these can lift a suit head off, so stay inside.",
+              "Zu stürmisch für den Suit draußen", "Bei solchen Böen hält kein Suit-Kopf sicher, also bleib drinnen."),
         ],
     },
     "heat_danger": {
         "full": [
-            P("Too hot for a fursuit", "Risk of heatstroke: stay out of suit outdoors.",
-              "Zu heiß für einen Fursuit", "Gefahr eines Hitzschlags: draußen bleibt der Suit aus."),
-            P("Dangerous heat in suit", "Suit up indoors only, drink plenty and watch each other.",
-              "Gefährliche Hitze im Suit", "Nur drinnen in den Suit, viel trinken und aufeinander achten."),
-            P("Heat risk for suiters", "Skip outdoor suiting; shade, water and the headless lounge.",
-              "Hitzegefahr für Suiter", "Draußen kein Suit; Schatten, Wasser und die Headless Lounge."),
+            P("Too hot for a fursuit", "There is a risk of heatstroke, so do not suit outdoors.",
+              "Zu heiß für einen Fursuit", "Es droht ein Hitzschlag, also trag den Suit nicht im Freien."),
+            P("Dangerous heat in suit", "Suit up indoors only, drink plenty and watch out for each other.",
+              "Gefährliche Hitze im Suit", "Trag den Suit nur drinnen, trink viel und achtet aufeinander."),
+            P("Heat risk for suiters", "Do not suit outdoors, and cool down in the headless lounge.",
+              "Hitzegefahr für Suiter", "Trag draußen keinen Suit und kühl dich in der Headless Lounge ab."),
         ],
         "partial": [
-            P("Dangerous heat", "Wear the suit head only indoors; drink plenty, stay in the shade.",
-              "Gefährliche Hitze", "Den Kopf nur drinnen tragen; viel trinken, im Schatten bleiben."),
+            P("Dangerous heat", "Wear the suit head indoors only, drink plenty and stay in the shade.",
+              "Gefährliche Hitze", "Trag den Kopf nur drinnen, trink viel und bleib im Schatten."),
             P("Too hot for suit parts", "Keep head and paws off outside and drink plenty.",
-              "Zu heiß für Suit-Teile", "Kopf und Pfoten draußen ablegen und viel trinken."),
+              "Zu heiß für Suit-Teile", "Leg Kopf und Pfoten draußen ab und trink viel."),
         ],
         "none": [
             P("Dangerous heat", "Stay in the shade, drink plenty and rest somewhere cool.",
               "Gefährliche Hitze", "Bleib im Schatten, trink viel und ruh dich an einem kühlen Ort aus."),
             P("Very hot", "Avoid effort outside and check on each other.",
-              "Sehr heiß", "Draußen Anstrengung meiden und aufeinander achten."),
+              "Sehr heiß", "Vermeide Anstrengung im Freien und achtet aufeinander."),
         ],
     },
     "freezing_rain": {
         "any": [
-            P("Freezing rain possible", "Paths can turn to ice: walk carefully, stay indoors if you can.",
-              "Gefrierender Regen möglich", "Wege können vereisen: vorsichtig gehen, möglichst drinnen bleiben."),
-            P("Risk of black ice", "Slippery paths: take it slow and wear shoes with grip.",
-              "Glättegefahr", "Rutschige Wege: langsam gehen und Schuhe mit Profil tragen."),
+            P("Freezing rain possible", "Paths can turn to ice, so stay indoors if you can.",
+              "Gefrierender Regen möglich", "Wege können vereisen, also bleib möglichst drinnen."),
+            P("Risk of black ice", "Paths are slippery, so walk slowly and wear shoes with grip.",
+              "Glättegefahr", "Die Wege sind rutschig, also geh langsam und trag Schuhe mit Profil."),
         ],
         "full": [
-            P("Freezing rain possible", "Feetpaws have no grip on ice: keep the suit indoors.",
-              "Gefrierender Regen möglich", "Feetpaws haben auf Eis keinen Halt: lass den Suit drinnen."),
-            P("Risk of black ice", "Slippery paths and wet fur: suit up indoors only.",
-              "Glättegefahr", "Glatte Wege und nasses Fell: nur drinnen in den Suit."),
+            P("Freezing rain possible", "Feetpaws have no grip on ice, so keep the suit indoors.",
+              "Gefrierender Regen möglich", "Feetpaws haben auf Eis keinen Halt, also lass den Suit drinnen."),
+            P("Risk of black ice", "Paths are slippery and fur gets wet, so suit up indoors only.",
+              "Glättegefahr", "Die Wege sind glatt und Fell wird nass, also bleib im Suit drinnen."),
         ],
     },
     "bitter_cold": {
         "any": [
             P("Bitter cold", "Cover all skin, keep trips outside short and warm up often.",
-              "Eisige Kälte", "Haut bedecken, nur kurz nach draußen und oft aufwärmen."),
-            P("Severe cold", "Frostbite risk on bare skin: hat, gloves, short trips.",
-              "Strenge Kälte", "Erfrierungsgefahr an nackter Haut: Mütze, Handschuhe, kurze Wege."),
+              "Eisige Kälte", "Bedeck deine Haut, geh nur kurz raus und wärm dich oft auf."),
+            P("Severe cold", "Bare skin can get frostbite, so wear a hat and gloves.",
+              "Strenge Kälte", "Nackte Haut kann erfrieren, also trag Mütze und Handschuhe."),
         ],
         "full": [
             P("Bitter cold", "The suit helps, but keep trips short and warm up often.",
-              "Eisige Kälte", "Der Suit hilft, trotzdem nur kurz raus und oft aufwärmen."),
-            P("Severe cold", "Fur keeps the worst off; handlers need warm layers and short trips.",
-              "Strenge Kälte", "Das Fell hält einiges ab; Handler brauchen warme Schichten und kurze Wege."),
+              "Eisige Kälte", "Der Suit hilft, aber geh nur kurz raus und wärm dich oft auf."),
+            P("Severe cold", "Fur keeps the worst off, but handlers need several warm layers.",
+              "Strenge Kälte", "Das Fell hält einiges ab, aber Handler brauchen mehrere warme Schichten."),
         ],
     },
     "hot_sun": {
         "full@day": [
-            P("Hot sun", "Keep suit-up rounds short and take headless lounge breaks.",
-              "Heiße Sonne", "Kurze Runden im Suit, Pausen in der Headless Lounge."),
+            P("Hot sun", "Keep your rounds in suit short and take headless lounge breaks.",
+              "Heiße Sonne", "Halte die Runden im Suit kurz und mach Pausen in der Headless Lounge."),
             P("Strong sun, hot suit", "Stay in the shade and visit the headless lounge often.",
               "Starke Sonne, heißer Suit", "Bleib im Schatten und geh oft in die Headless Lounge."),
-            P("Hot and sunny", "Short rounds only, with a handler, water and shade.",
-              "Heiß und sonnig", "Nur kurze Runden, mit Handler, Wasser und Schatten."),
+            P("Hot and sunny", "Keep rounds short, stay in the shade and bring a handler.",
+              "Heiß und sonnig", "Halte die Runden kurz, bleib im Schatten und nimm einen Handler mit."),
         ],
         "partial@day": [
             P("Hot sun", "Take the head off in the shade often and drink plenty.",
               "Heiße Sonne", "Nimm den Kopf im Schatten oft ab und trink viel."),
-            P("Hot and sunny", "Head on for photos, then off and into the shade.",
-              "Heiß und sonnig", "Kopf auf für Fotos, danach ab damit und in den Schatten."),
+            P("Hot and sunny", "Put the head on for photos, then cool down in the shade.",
+              "Heiß und sonnig", "Setz den Kopf für Fotos auf und kühl dich danach im Schatten ab."),
         ],
         "none@day": [
-            P("Hot sun", "Find shade, wear a hat and drink plenty of water.",
-              "Heiße Sonne", "Such Schatten, trag einen Hut und trink viel Wasser."),
-            P("Hot and sunny", "Sun cream, a hat and water; rest in the shade.",
-              "Heiß und sonnig", "Sonnencreme, Hut und Wasser; Pausen im Schatten."),
+            P("Hot sun", "Find some shade, wear a hat and drink plenty of water.",
+              "Heiße Sonne", "Such dir Schatten, trag einen Hut und trink viel Wasser."),
+            P("Hot and sunny", "Use sun cream, drink water and rest in the shade.",
+              "Heiß und sonnig", "Nimm Sonnencreme, trink Wasser und mach Pausen im Schatten."),
         ],
     },
     "hot": {
         "full": [
             P("Hot in a suit", "Keep rounds short and plan headless lounge breaks.",
               "Heiß im Suit", "Halte die Runden kurz und plane Pausen in der Headless Lounge."),
-            P("Heat in a suit", "Short rounds, plenty of water and a handler nearby.",
-              "Hitze im Suit", "Kurze Runden, viel Wasser und ein Handler in der Nähe."),
+            P("Heat in a suit", "Keep rounds short, drink plenty and have a handler nearby.",
+              "Hitze im Suit", "Halte die Runden kurz, trink viel und bleib bei einem Handler."),
             P("Hot for suiting", "Plan breaks in the headless lounge and drink often.",
               "Heiß für den Suit", "Plane Pausen in der Headless Lounge und trink oft."),
         ],
         "partial": [
             P("Hot under the head", "Take the head off often and keep water close.",
               "Heiß unter dem Kopf", "Nimm den Kopf oft ab und halte Wasser griffbereit."),
-            P("Hot in a partial", "Short rounds, head off in breaks, plenty of water.",
-              "Heiß im Partial", "Kurze Runden, Kopf ab in den Pausen, viel Wasser."),
+            P("Hot in a partial", "Keep rounds short and take the head off during breaks.",
+              "Heiß im Partial", "Halte die Runden kurz und nimm in den Pausen den Kopf ab."),
         ],
         "none": [
             P("Hot", "Take it easy, drink plenty and rest somewhere cool.",
-              "Heiß", "Lass es ruhig angehen, trink viel und ruh dich kühl aus."),
-            P("Hot air", "Light clothes, plenty of water and a cool place to rest.",
-              "Heiße Luft", "Leichte Kleidung, viel Wasser und ein kühler Ort zum Ausruhen."),
+              "Heiß", "Lass es ruhig angehen, trink viel und ruh dich im Kühlen aus."),
+            P("Hot air", "Wear light clothes, drink plenty and find a cool place to rest.",
+              "Heiße Luft", "Trag leichte Kleidung, trink viel und such dir einen kühlen Ort."),
         ],
     },
     "pollen": {
         "any": [
             P("Pollen: {species}, {level}", "Keep your allergy medicine at hand.",
               "Pollen: {species}, {level}", "Halte dein Allergiemittel griffbereit."),
-            P("Pollen: {species}, {level}", "Plan indoor breaks if eyes and nose start to itch.",
-              "Pollen: {species}, {level}", "Plane Pausen drinnen ein, wenn Augen und Nase jucken."),
+            P("Pollen: {species}, {level}", "Take a break indoors if your eyes or nose start to itch.",
+              "Pollen: {species}, {level}", "Mach drinnen Pause, wenn Augen oder Nase jucken."),
         ],
     },
     "snow": {
         "suit": [
-            P("Snowy", "Lovely for photos; dry the suit well afterwards.",
-              "Schnee", "Schön für Fotos; den Suit danach gut trocknen."),
+            P("Snowy", "Snow looks lovely in photos, but dry the suit well afterwards.",
+              "Schnee", "Schnee macht sich gut auf Fotos, aber trockne den Suit danach gründlich."),
             P("Snow falling", "Snow melts into the fur, so plan time to dry it.",
-              "Es schneit", "Schnee taut ins Fell, also Zeit zum Trocknen einplanen."),
+              "Es schneit", "Schnee taut im Fell, also plane Zeit zum Trocknen ein."),
         ],
         "full": [
-            P("Snowy", "Lovely for photos; dry the suit well afterwards.",
-              "Schnee", "Schön für Fotos; den Suit danach gut trocknen."),
+            P("Snowy", "Snow looks lovely in photos, but dry the suit well afterwards.",
+              "Schnee", "Schnee macht sich gut auf Fotos, aber trockne den Suit danach gründlich."),
             P("Snow falling", "Snow melts into the fur, so plan time to dry it.",
-              "Es schneit", "Schnee taut ins Fell, also Zeit zum Trocknen einplanen."),
-            P("Snowy and wintry", "Mind wet feetpaws and slippery paths.",
-              "Winterlich mit Schnee", "Vorsicht mit nassen Feetpaws und glatten Wegen."),
+              "Es schneit", "Schnee taut im Fell, also plane Zeit zum Trocknen ein."),
+            P("Snowy and wintry", "Paths can be slippery, and feetpaws get wet quickly.",
+              "Winterlich mit Schnee", "Wege können glatt sein, und Feetpaws werden schnell nass."),
         ],
         "none": [
-            P("Snowy", "Wrap up warm and mind slippery paths.",
+            P("Snowy", "Wrap up warm and watch out for slippery paths.",
               "Schnee", "Zieh dich warm an und pass auf glatten Wegen auf."),
-            P("Snow falling", "Warm boots and a hood help.",
-              "Es schneit", "Warme Stiefel und eine Kapuze helfen."),
+            P("Snow falling", "Wear warm boots and something with a hood.",
+              "Es schneit", "Zieh warme Stiefel und etwas mit Kapuze an."),
         ],
     },
     "rain": {
         "suit": [
-            P("Rainy", "Keep the suit indoors; wet fur takes hours to dry.",
-              "Regnerisch", "Lass den Suit drinnen; nasses Fell braucht Stunden zum Trocknen."),
-            P("Steady rain", "A time for indoor suiting and the dealers' den.",
-              "Anhaltender Regen", "Zeit für den Suit drinnen und den Dealers' Den."),
-            P("Wet out", "Suit up inside; outdoors, a rain cover and a towel help.",
-              "Nass draußen", "Lieber drinnen in den Suit; draußen helfen Regenschutz und Handtuch."),
+            P("Rainy", "Keep the suit indoors, because wet fur takes hours to dry.",
+              "Regnerisch", "Lass den Suit drinnen, denn nasses Fell braucht Stunden zum Trocknen."),
+            P("Steady rain", "This is a good time for indoor suiting and the dealers' den.",
+              "Anhaltender Regen", "Das ist eine gute Zeit für den Suit drinnen und den Dealers' Den."),
+            P("Wet outside", "Suit up indoors, or bring a rain cover and a towel.",
+              "Nass draußen", "Trag den Suit drinnen oder nimm Regenschutz und Handtuch mit."),
         ],
         "none": [
             P("Rainy", "Bring an umbrella or a rain jacket.",
               "Regnerisch", "Nimm einen Schirm oder eine Regenjacke mit."),
-            P("Steady rain", "A good time for the dealers' den and indoor panels.",
-              "Anhaltender Regen", "Gute Zeit für den Dealers' Den und Panels drinnen."),
+            P("Steady rain", "This is a good time for the dealers' den and indoor panels.",
+              "Anhaltender Regen", "Das ist eine gute Zeit für den Dealers' Den und Panels drinnen."),
         ],
         "suit@evening": [
-            P("Rainy evening", "Keep the suit indoors; wet fur takes hours to dry.",
-              "Regnerischer Abend", "Lass den Suit drinnen; nasses Fell braucht Stunden zum Trocknen."),
+            P("Rainy evening", "Keep the suit indoors, because wet fur takes hours to dry.",
+              "Regnerischer Abend", "Lass den Suit drinnen, denn nasses Fell braucht Stunden zum Trocknen."),
         ],
         "suit@night": [
             P("Rainy night", "Keep the suit indoors tonight.",
-              "Regnerische Nacht", "Der Suit bleibt heute Nacht drinnen."),
+              "Regnerische Nacht", "Lass den Suit heute Nacht drinnen."),
         ],
         "any@evening": [
             P("Rainy evening", "Bring an umbrella or a rain jacket.",
@@ -580,88 +612,88 @@ PHRASES: Dict[str, Dict[str, List[Phrase]]] = {
     # Drizzle or light rain: a little, but fur soaks it up.
     "drizzle": {
         "suit": [
-            P("Light drizzle", "A rain cover keeps the fur dry.",
-              "Leichter Nieselregen", "Ein Regenschutz hält das Fell trocken."),
-            P("A little rain", "Not much, but fur soaks it up: bring a cover.",
-              "Ein bisschen Regen", "Nicht viel, aber das Fell saugt es auf: Regenschutz mitnehmen."),
-            P("Drizzly", "Light rain adds up in fur; a cover and a towel help.",
-              "Nieselig", "Leichter Regen sammelt sich im Fell; Regenschutz und Handtuch helfen."),
+            P("Light drizzle", "Wear a rain cover to keep the fur dry.",
+              "Leichter Nieselregen", "Zieh einen Regenschutz über, damit das Fell trocken bleibt."),
+            P("A little rain", "It is not much, but fur soaks it up, so bring a cover.",
+              "Ein bisschen Regen", "Es ist nicht viel, aber Fell saugt es auf: Nimm Regenschutz mit."),
+            P("Drizzly", "Fur slowly soaks up light rain, so bring a cover and a towel.",
+              "Nieselig", "Fell saugt leichten Regen langsam auf, also nimm Regenschutz und Handtuch mit."),
         ],
         "none": [
             P("Light drizzle", "A light rain jacket is enough.",
               "Leichter Nieselregen", "Eine leichte Regenjacke reicht."),
             P("A little rain", "A hood or a small umbrella will do.",
-              "Ein bisschen Regen", "Eine Kapuze oder ein kleiner Schirm reichen."),
+              "Ein bisschen Regen", "Eine Kapuze oder ein kleiner Schirm reicht."),
         ],
     },
     "showers": {
         "suit": [
-            P("Showers at times", "Suit up near cover and keep a rain cover handy.",
-              "Zeitweise Schauer", "Im Suit nah am Dach bleiben, Regenschutz griffbereit."),
+            P("Showers at times", "Stay close to a roof and keep a rain cover handy.",
+              "Zeitweise Schauer", "Bleib nah an einem Dach und halte Regenschutz griffbereit."),
             P("On-and-off showers", "Use the dry spells and stay close to a roof.",
               "Mal Schauer, mal trocken", "Nutze die trockenen Phasen und bleib nah an einem Dach."),
-            P("A few showers", "Keep a towel and a rain cover in the bag.",
-              "Einzelne Schauer", "Handtuch und Regenschutz gehören in die Tasche."),
+            P("A few showers", "Pack a towel and a rain cover.",
+              "Einzelne Schauer", "Pack ein Handtuch und einen Regenschutz ein."),
         ],
         "none": [
             P("Showers at times", "Keep an umbrella handy.",
               "Zeitweise Schauer", "Halte einen Schirm bereit."),
-            P("A few showers", "A light rain jacket covers it.",
+            P("A few showers", "A light rain jacket is enough.",
               "Einzelne Schauer", "Eine leichte Regenjacke reicht."),
         ],
     },
     "windy": {
         "suit": [
-            P("Gusty", "Mind your head and tail out there.",
-              "Böig", "Pass draußen auf Kopf und Schwanz auf."),
+            P("Gusty", "Gusts can catch your head and tail, so watch out for both.",
+              "Böig", "Böen können Kopf und Schwanz erfassen, also pass auf beides auf."),
             P("Windy", "Hold on to your suit head in open spaces.",
-              "Windig", "Halt auf offenen Flächen den Suit-Kopf fest."),
-            P("Strong gusts", "Keep a hand free for your head and a handler close.",
-              "Kräftige Böen", "Eine Hand frei für den Kopf, einen Handler in der Nähe."),
+              "Windig", "Halt auf offenen Flächen deinen Suit-Kopf fest."),
+            P("Strong gusts", "Keep one hand free for your head and a handler close by.",
+              "Kräftige Böen", "Halte eine Hand für den Kopf frei und bleib bei deinem Handler."),
         ],
         "none": [
             P("Windy", "Hold on to your hat and con badge.",
               "Windig", "Halt Hut und Con-Badge gut fest."),
             P("Gusty", "A windproof jacket helps.",
-              "Böig", "Eine winddichte Jacke hilft."),
+              "Böig", "Eine winddichte Jacke hilft.", needs="jacket"),
         ],
     },
     "muggy": {
         "full": [
-            P("Muggy", "You'll be warm fast in a suit: pace yourself.",
-              "Schwül", "Im Suit wird dir schnell warm: teil dir die Kräfte ein."),
-            P("Sticky air", "Humid air slows cooling down: plan breaks and drink often.",
-              "Drückende Luft", "Feuchte Luft bremst das Abkühlen: Pausen einplanen, oft trinken."),
+            P("Muggy", "You will heat up quickly in a suit, so pace yourself.",
+              "Schwül", "Im Suit wird dir schnell warm, also teil dir deine Kräfte ein."),
+            P("Sticky air", "Humid air makes it harder to cool down, so take breaks and drink.",
+              "Drückende Luft", "Feuchte Luft bremst das Abkühlen, also mach Pausen und trink oft."),
         ],
         "partial": [
-            P("Muggy", "It gets stuffy under the head fast: take breaks to air out.",
-              "Schwül", "Unter dem Kopf wird es schnell stickig: Pausen zum Lüften."),
-            P("Sticky air", "Head off now and then, and drink often.",
-              "Drückende Luft", "Ab und zu den Kopf ab und oft trinken."),
+            P("Muggy", "It gets stuffy under the head, so take it off during breaks.",
+              "Schwül", "Unter dem Kopf wird es stickig, also nimm ihn in Pausen ab."),
+            P("Sticky air", "Take the head off now and then, and drink often.",
+              "Drückende Luft", "Nimm ab und zu den Kopf ab und trink oft."),
         ],
         "none": [
-            P("Muggy", "Sticky air: light clothes and water help.",
-              "Schwül", "Drückende Luft: leichte Kleidung und Wasser helfen."),
+            P("Muggy", "Wear light clothes and keep some water with you.",
+              "Schwül", "Trag leichte Kleidung und hab Wasser dabei."),
             P("Humid", "Take it easy and drink enough.",
-              "Feuchtwarm", "Lass es ruhig angehen und trink genug."),
+              "Feuchte Luft", "Lass es ruhig angehen und trink genug."),
         ],
     },
     "warm_sun": {
         "full@day": [
-            P("Warm sunshine", "A suit heats up fast in the sun: plan shade breaks.",
-              "Warmer Sonnenschein", "In der Sonne heizt sich ein Suit schnell auf: Schattenpausen einplanen."),
-            P("Sunny and warm", "Good in shorter rounds; keep water and shade close.",
-              "Sonnig und warm", "Gut in kürzeren Runden; Wasser und Schatten in der Nähe."),
+            P("Warm sunshine", "A suit heats up quickly in the sun, so take breaks in the shade.",
+              "Warmer Sonnenschein", "In der Sonne heizt sich ein Suit schnell auf, also such oft Schatten."),
+            P("Sunny and warm", "Keep your rounds shorter and stay close to water and shade.",
+              "Sonnig und warm", "Dreh kürzere Runden und bleib in der Nähe von Wasser und Schatten."),
         ],
         "partial@day": [
             P("Sunny and warm", "Take the head off in the shade now and then.",
               "Sonnig und warm", "Nimm ab und zu im Schatten den Kopf ab."),
-            P("Warm sunshine", "Drink often and air out under the head in breaks.",
-              "Warmer Sonnenschein", "Trink oft und lüfte in den Pausen unter dem Kopf."),
+            P("Warm sunshine", "Drink often and take the head off during breaks.",
+              "Warmer Sonnenschein", "Trink oft und nimm in den Pausen den Kopf ab."),
         ],
         "none@day": [
-            P("Sunny and warm", "Sun cream and water, and enjoy it.",
-              "Sonnig und warm", "Sonnencreme und Wasser, und dann genießen."),
+            P("Sunny and warm", "Put on sun cream, bring water and enjoy it.",
+              "Sonnig und warm", "Nimm Sonnencreme und Wasser mit und genieß es."),
             P("Warm sunshine", "A hat and a bottle of water are all you need.",
               "Warmer Sonnenschein", "Ein Hut und eine Flasche Wasser reichen."),
         ],
@@ -670,136 +702,166 @@ PHRASES: Dict[str, Dict[str, List[Phrase]]] = {
         "full": [
             P("Warm in a suit", "Plan breaks and drink water between rounds.",
               "Warm im Suit", "Plane Pausen ein und trink zwischen den Runden Wasser."),
-            P("Getting warm", "Fine in shorter rounds; keep water close.",
-              "Es wird warm", "Gut in kürzeren Runden; Wasser in der Nähe behalten."),
+            P("Getting warm", "Keep your rounds shorter and have water close by.",
+              "Es wird warm", "Dreh kürzere Runden und halte Wasser bereit."),
         ],
         "full@evening": [
-            P("Warm evening", "Still warm in a suit: breaks and water.",
-              "Warmer Abend", "Im Suit noch warm: Pausen und Wasser."),
+            P("Warm evening", "It is still warm in a suit, so take breaks and drink water.",
+              "Warmer Abend", "Im Suit ist es noch warm, also mach Pausen und trink Wasser."),
             P("Warm in a suit", "Plan breaks and drink water between rounds.",
               "Warm im Suit", "Plane Pausen ein und trink zwischen den Runden Wasser."),
         ],
         "partial": [
-            P("Warm under the head", "Take the head off in breaks and drink water.",
+            P("Warm under the head", "Take the head off during breaks and drink water.",
               "Warm unter dem Kopf", "Nimm in den Pausen den Kopf ab und trink Wasser."),
             P("Getting warm", "Short breaks without the head keep it comfortable.",
               "Es wird warm", "Kurze Pausen ohne Kopf halten es angenehm."),
         ],
         "none": [
-            P("Warm", "Light clothes and a bottle of water help.",
-              "Warm", "Leichte Kleidung und eine Flasche Wasser helfen."),
+            P("Warm", "Wear light clothes and bring a bottle of water.",
+              "Warm", "Trag leichte Kleidung und nimm eine Flasche Wasser mit."),
             P("Warm air", "Drink enough and take it easy.",
               "Warme Luft", "Trink genug und lass es ruhig angehen."),
+        ],
+    },
+    "stuffy": {
+        "suit": [
+            P("Stuffy in a suit", "Heat builds up in the suit, so take breaks and drink enough.",
+              "Stickig im Suit", "Im Suit staut sich die Wärme, also mach Pausen und trink genug."),
+            P("Close air", "A suit cools badly in this air, so keep your rounds shorter.",
+              "Stickige Luft", "Bei dieser Luft kühlt der Suit schlecht, also dreh kürzere Runden."),
+        ],
+        "none": [
+            P("Close air", "It feels warmer than it is, so take it easy.",
+              "Stickige Luft", "Es fühlt sich wärmer an, als es ist, also lass es ruhig angehen."),
         ],
     },
     "rain_risk": {
         "suit": [
             P("Rain possible", "Keep a rain cover handy and know where the nearest roof is.",
-              "Regen möglich", "Regenschutz griffbereit und das nächste Dach im Blick."),
-            P("A chance of rain", "Suit up, but stay close to shelter.",
-              "Regen nicht ausgeschlossen", "Ab in den Suit, aber bleib in der Nähe eines Dachs."),
-            P("Maybe a shower", "Fine for suiting; pack a rain cover just in case.",
-              "Vielleicht ein Schauer", "Gut für den Suit; Regenschutz für alle Fälle einpacken."),
+              "Regen möglich", "Halte Regenschutz bereit und merk dir das nächste Dach."),
+            P("A chance of rain", "You can suit up, but stay close to shelter.",
+              "Regen nicht ausgeschlossen", "Du kannst in den Suit, aber bleib in der Nähe eines Dachs."),
+            P("Maybe a shower", "Pack a rain cover just in case.",
+              "Vielleicht ein Schauer", "Pack für alle Fälle einen Regenschutz ein."),
         ],
         "none": [
-            P("Rain possible", "An umbrella in the bag won't hurt.",
-              "Regen möglich", "Ein Schirm in der Tasche schadet nicht."),
-            P("A chance of rain", "Take a light rain jacket along.",
+            P("Rain possible", "Put an umbrella in your bag.",
+              "Regen möglich", "Pack einen Schirm ein."),
+            P("A chance of rain", "Take a light rain jacket with you.",
               "Regen nicht ausgeschlossen", "Nimm eine leichte Regenjacke mit."),
+        ],
+    },
+    "wet_ground": {
+        "full": [
+            P("Wet ground", "It has rained, so protect your feetpaws and keep your tail up.",
+              "Nasser Boden", "Es hat geregnet, also schütz deine Feetpaws und halt den Schwanz hoch."),
+            P("Puddles about", "Feetpaws soak up puddles, so stay on paved paths.",
+              "Pfützen auf den Wegen", "Feetpaws saugen Pfützen auf, also bleib auf festen Wegen."),
+        ],
+        "partial": [
+            P("Wet ground", "It has rained, so keep your tail off the ground.",
+              "Nasser Boden", "Es hat geregnet, also halt den Schwanz vom Boden fern."),
+            P("Puddles about", "Watch where you sit and put your suit parts down.",
+              "Pfützen auf den Wegen", "Achte darauf, wo du sitzt und deine Suit-Teile ablegst."),
+        ],
+        "none": [
+            P("Wet ground", "It has rained, so wear shoes that can get wet.",
+              "Nasser Boden", "Es hat geregnet, also trag Schuhe, die nass werden dürfen."),
         ],
     },
     "breezy": {
         "suit": [
-            P("Breezy", "The breeze keeps the suit cool; hold on to your head.",
-              "Frischer Wind", "Der Wind kühlt den Suit; halt den Kopf gut fest."),
-            P("A fresh breeze", "Nice and airy in suit; mind your tail in gusts.",
-              "Frische Brise", "Schön luftig im Suit; in Böen auf den Schwanz achten."),
+            P("Breezy", "The breeze cools the suit, but hold on to your head.",
+              "Frischer Wind", "Der Wind kühlt den Suit, aber halt den Kopf gut fest."),
+            P("A fresh breeze", "It is nice and airy in suit, but watch your tail in gusts.",
+              "Frische Brise", "Im Suit ist es schön luftig, aber achte bei Böen auf den Schwanz."),
         ],
         "none": [
             P("Breezy", "A light jacket helps against the wind.",
-              "Frischer Wind", "Eine leichte Jacke hilft gegen den Wind."),
-            P("A fresh breeze", "Bring a layer; the wind makes it feel cooler.",
-              "Frische Brise", "Nimm eine Schicht mehr mit; der Wind kühlt."),
+              "Frischer Wind", "Eine leichte Jacke hilft gegen den Wind.", needs="jacket"),
+            P("A fresh breeze", "Hold on to anything light, such as your con badge.",
+              "Frische Brise", "Halt leichte Sachen wie deinen Con-Badge fest."),
         ],
     },
     "still": {
         "suit": [
-            P("Still air", "No breeze to cool the suit: take breaks somewhere cool.",
-              "Kein Wind", "Keine Brise kühlt den Suit: Pausen an einem kühlen Ort."),
-            P("Calm and close", "Without wind a suit warms up faster; plan breaks.",
-              "Windstill", "Ohne Wind wird es im Suit schneller warm; Pausen einplanen."),
+            P("Still air", "No breeze cools the suit, so take breaks somewhere cool.",
+              "Kein Wind", "Kein Wind kühlt den Suit, also mach Pausen an einem kühlen Ort."),
+            P("No wind", "A suit warms up faster without wind, so plan some breaks.",
+              "Windstill", "Ohne Wind wird es im Suit schneller warm, also plane Pausen ein."),
         ],
         "none": [
-            P("Calm air", "Hardly a breeze; light clothes are enough.",
-              "Windstill", "Kaum ein Lüftchen; leichte Kleidung reicht."),
-            P("Still air", "A calm, easy time to be outside.",
-              "Kein Wind", "Ruhig und angenehm für draußen."),
+            P("Calm air", "There is hardly any wind, so it is pleasant outside.",
+              "Windstill", "Es weht kaum Wind, also ist es draußen angenehm."),
+            P("Still air", "It is calm and easy to be outside.",
+              "Kein Wind", "Draußen ist es ruhig und angenehm."),
         ],
     },
     "fog": {
         "suit": [
-            P("Foggy", "Moody light for photos; damp air settles in the fur.",
-              "Neblig", "Stimmungsvolles Licht für Fotos; feuchte Luft legt sich ins Fell."),
-            P("Misty and grey", "Comfortable in suit; a dry towel helps afterwards.",
-              "Neblig-grau", "Angenehm im Suit; danach hilft ein trockenes Handtuch."),
+            P("Foggy", "Fog looks great in photos, but the damp settles in the fur.",
+              "Neblig", "Nebel wirkt toll auf Fotos, aber die Feuchtigkeit legt sich ins Fell."),
+            P("Misty and grey", "Damp air settles in the fur, so dry the suit afterwards.",
+              "Neblig und grau", "Feuchte Luft legt sich ins Fell, also trockne den Suit danach."),
         ],
         "none": [
-            P("Foggy", "Damp and grey; a warm layer helps.",
-              "Neblig", "Feucht und grau; eine warme Schicht hilft."),
-            P("Misty", "Take care crossing roads; drivers see less.",
-              "Diesig", "Vorsicht beim Überqueren von Straßen; Autofahrer sehen weniger."),
+            P("Foggy", "You will not see far, so allow a little more time.",
+              "Neblig", "Die Sicht ist schlecht, also plane etwas mehr Zeit ein."),
+            P("Misty", "Take care when you cross a road, because drivers see less.",
+              "Diesig", "Sei an Straßen vorsichtig, denn Autofahrer sehen weniger."),
         ],
     },
     "frosty": {
         "full": [
-            P("Frosty and dry", "Cosy in a suit; mind icy paths in feetpaws.",
-              "Frostig und trocken", "Im Suit kuschelig; mit Feetpaws Vorsicht auf glatten Wegen."),
-            P("Freezing but dry", "The fur keeps you warm; handlers need thick coats.",
-              "Frostig, aber trocken", "Das Fell hält warm; Handler brauchen dicke Jacken."),
+            P("Frosty and dry", "It is cosy in a suit, but icy paths are slippery in feetpaws.",
+              "Frostig und trocken", "Im Suit ist es kuschelig, aber mit Feetpaws rutschst du auf Eis."),
+            P("Freezing but dry", "The fur keeps you warm, but handlers need thick coats.",
+              "Frostig, aber trocken", "Das Fell hält dich warm, aber Handler brauchen dicke Jacken."),
         ],
         "partial": [
-            P("Frosty and dry", "Warm head and paws; wear warm layers with the partial.",
-              "Frostig und trocken", "Kopf und Pfoten warm; zum Partial warme Schichten anziehen."),
-            P("Freezing but dry", "Thermal layers under the partial keep the rest warm.",
-              "Frostig, aber trocken", "Thermowäsche unter dem Partial hält den Rest warm."),
+            P("Frosty and dry", "Head and paws stay warm, but the rest needs warm layers.",
+              "Frostig und trocken", "Kopf und Pfoten bleiben warm, aber der Rest braucht warme Schichten."),
+            P("Freezing but dry", "Wear thermal layers with the partial to stay warm.",
+              "Frostig, aber trocken", "Trag Thermowäsche zum Partial, damit dir warm bleibt."),
         ],
         "none": [
-            P("Frosty and dry", "Hat, gloves and a warm coat.",
-              "Frostig und trocken", "Mütze, Handschuhe und eine warme Jacke."),
-            P("Freezing but dry", "Wrap up warm and watch for icy patches.",
+            P("Frosty and dry", "Wear a hat, gloves and a warm coat.",
+              "Frostig und trocken", "Trag Mütze, Handschuhe und eine warme Jacke."),
+            P("Freezing but dry", "Wrap up warm and watch out for icy patches.",
               "Frostig, aber trocken", "Zieh dich warm an und achte auf glatte Stellen."),
         ],
     },
     "cold_dry": {
         "full": [
-            P("Crisp and dry", "Cosy in a suit, cold paws for everyone else.",
-              "Knackig kalt und trocken", "Im Suit kuschelig, alle anderen kriegen kalte Pfoten."),
-            P("Cold and dry", "Proper suiting weather: the fur keeps you warm.",
-              "Kalt und trocken", "Bestes Suit-Wetter: das Fell hält dich warm."),
-            P("Chilly and dry", "Great for long walks in suit; handlers, wrap up.",
-              "Frisch und trocken", "Super für lange Runden im Suit; Handler, zieht euch warm an."),
+            P("Crisp and dry", "It is cosy in a suit, but everyone else needs a warm coat.",
+              "Knackig kalt und trocken", "Im Suit ist es kuschelig, alle anderen brauchen eine warme Jacke."),
+            P("Cold and dry", "This is proper suiting weather, because the fur keeps you warm.",
+              "Kalt und trocken", "Das ist bestes Suit-Wetter, denn das Fell hält dich warm."),
+            P("Chilly and dry", "Long walks in suit are comfortable, but handlers should wrap up.",
+              "Frisch und trocken", "Lange Runden im Suit sind angenehm, aber Handler brauchen warme Kleidung."),
         ],
         "partial": [
-            P("Crisp and dry", "Head and paws stay warm; dress warmly underneath.",
-              "Knackig kalt und trocken", "Kopf und Pfoten bleiben warm; drunter warm anziehen."),
-            P("Cold and dry", "Good partial weather with a warm jacket.",
-              "Kalt und trocken", "Gutes Partial-Wetter mit warmer Jacke."),
+            P("Crisp and dry", "Head and paws stay warm, so dress warmly for the rest.",
+              "Knackig kalt und trocken", "Kopf und Pfoten bleiben warm, also zieh dich sonst warm an."),
+            P("Cold and dry", "This is good partial weather if you wear a warm jacket.",
+              "Kalt und trocken", "Mit einer warmen Jacke ist das gutes Partial-Wetter."),
         ],
         "none": [
             P("Crisp and dry", "Wrap up warm and enjoy the fresh air.",
               "Knackig kalt und trocken", "Zieh dich warm an und genieß die frische Luft."),
-            P("Cold and dry", "Coat, hat and gloves, and off you go.",
-              "Kalt und trocken", "Jacke, Mütze, Handschuhe, und los geht's."),
+            P("Cold and dry", "Wear a coat, a hat and gloves.",
+              "Kalt und trocken", "Zieh Jacke, Mütze und Handschuhe an."),
         ],
         "suit@evening": [
-            P("Chilly evening", "Cosy in a suit; handlers want a warm coat.",
-              "Kalter Abend", "Im Suit kuschelig; Handler brauchen eine warme Jacke."),
-            P("Crisp and dry", "Cosy in a suit, cold paws for everyone else.",
-              "Knackig kalt und trocken", "Im Suit kuschelig, alle anderen kriegen kalte Pfoten."),
+            P("Chilly evening", "It is cosy in a suit, but handlers need a warm coat.",
+              "Kalter Abend", "Im Suit ist es kuschelig, aber Handler brauchen eine warme Jacke."),
+            P("Crisp and dry", "The fur keeps you warm, but everyone else should wrap up.",
+              "Knackig kalt und trocken", "Das Fell hält dich warm, alle anderen brauchen warme Kleidung."),
         ],
         "suit@night": [
-            P("Cold night", "Cosy in a suit; everyone else wants a warm coat.",
-              "Kalte Nacht", "Im Suit kuschelig; alle anderen brauchen eine warme Jacke."),
+            P("Cold night", "It is cosy in a suit, but everyone else needs a warm coat.",
+              "Kalte Nacht", "Im Suit ist es kuschelig, alle anderen brauchen eine warme Jacke."),
         ],
         "none@evening": [
             P("Chilly evening", "Bring a warm coat and a hat.",
@@ -812,46 +874,46 @@ PHRASES: Dict[str, Dict[str, List[Phrase]]] = {
     },
     "cold": {
         "suit": [
-            P("Cold out", "Cosy in a suit; handlers want a warm coat.",
-              "Kalt draußen", "Im Suit kuschelig; Handler brauchen eine warme Jacke."),
-            P("Chilly", "Warm in fur; everyone else, wrap up.",
-              "Frisch", "Im Fell warm; alle anderen: warm anziehen."),
+            P("Cold outside", "It is cosy in a suit, but handlers need a warm coat.",
+              "Kalt draußen", "Im Suit ist es kuschelig, aber Handler brauchen eine warme Jacke."),
+            P("Chilly", "Fur keeps you warm, but everyone else should wrap up.",
+              "Frisch", "Fell hält warm, aber alle anderen brauchen warme Kleidung."),
         ],
         "none": [
-            P("Cold out", "A warm coat, hat and gloves.",
-              "Kalt draußen", "Warme Jacke, Mütze und Handschuhe."),
+            P("Cold outside", "Wear a warm coat, a hat and gloves.",
+              "Kalt draußen", "Trag eine warme Jacke, Mütze und Handschuhe."),
             P("Chilly", "Wrap up warm before you head out.",
               "Frisch", "Zieh dich warm an, bevor du rausgehst."),
         ],
     },
     "cool": {
         "suit": [
-            P("Cool and comfy", "Good suiting weather; you can stay out a while.",
-              "Kühl und angenehm", "Gutes Suit-Wetter; du kannst länger draußen bleiben."),
-            P("Fresh air", "Cool enough for long rounds in suit.",
-              "Frische Luft", "Kühl genug für lange Runden im Suit."),
+            P("Cool and comfy", "This is good suiting weather, and you can stay out a while.",
+              "Kühl und angenehm", "Das ist gutes Suit-Wetter, du kannst länger draußen bleiben."),
+            P("Fresh air", "It is cool enough for long rounds in suit.",
+              "Frische Luft", "Es ist kühl genug für lange Runden im Suit."),
             P("Nice and cool", "The suit stays comfortable for a good long while.",
               "Schön kühl", "Im Suit bleibt es lange angenehm."),
         ],
         "none": [
             P("Cool and fresh", "Bring a jacket and enjoy being outside.",
               "Kühl und frisch", "Nimm eine Jacke mit und genieß die Zeit draußen."),
-            P("A bit cool", "A warm layer and you're set.",
-              "Etwas kühl", "Eine warme Schicht, und es passt."),
+            P("A bit cool", "Put on a warm layer and you are set.",
+              "Etwas kühl", "Mit einer warmen Schicht bist du gut angezogen."),
         ],
         "suit@evening": [
-            P("Cool evening", "Comfortable in suit for an evening walk.",
-              "Kühler Abend", "Angenehm im Suit für einen Abendspaziergang."),
-            P("Fresh evening air", "Cool enough for a long evening round in suit.",
-              "Frische Abendluft", "Kühl genug für eine lange Abendrunde im Suit."),
+            P("Cool evening", "It is comfortable in suit for an evening walk.",
+              "Kühler Abend", "Im Suit ist es angenehm für einen Abendspaziergang."),
+            P("Fresh evening air", "It is cool enough for a long evening round in suit.",
+              "Frische Abendluft", "Es ist kühl genug für eine lange Abendrunde im Suit."),
         ],
         "suit@night": [
-            P("Cool night", "Comfortable in suit if you head out.",
-              "Kühle Nacht", "Angenehm im Suit, falls du rausgehst."),
+            P("Cool night", "It is comfortable in suit if you head out.",
+              "Kühle Nacht", "Im Suit ist es angenehm, falls du rausgehst."),
         ],
         "none@evening": [
-            P("Cool evening", "Bring a jacket for later.",
-              "Kühler Abend", "Nimm für später eine Jacke mit."),
+            P("Cool evening", "Bring a jacket if you head out.",
+              "Kühler Abend", "Nimm eine Jacke mit, wenn du rausgehst."),
         ],
         "none@night": [
             P("Cool night", "Bring a jacket if you head out.",
@@ -861,125 +923,129 @@ PHRASES: Dict[str, Dict[str, List[Phrase]]] = {
     "warm_fine": {
         "suit": [
             P("Warm but comfortable", "Keep water close and take breaks.",
-              "Warm, aber angenehm", "Wasser in der Nähe behalten und Pausen machen."),
-            P("Pleasantly warm", "Dry air helps; still drink between rounds.",
-              "Angenehm warm", "Trockene Luft hilft; trotzdem zwischen den Runden trinken."),
+              "Warm, aber angenehm", "Halte Wasser bereit und mach Pausen."),
+            P("Pleasantly warm", "It is comfortable in suit, but drink between rounds.",
+              "Angenehm warm", "Im Suit ist es angenehm, aber trink zwischen den Runden."),
         ],
         "none": [
-            P("Warm and pleasant", "Light clothes and water, and enjoy it.",
-              "Warm und angenehm", "Leichte Kleidung, Wasser, und genießen."),
-            P("Lovely and warm", "A great time to be outside.",
-              "Schön warm", "Herrliche Zeit für draußen."),
+            P("Warm and pleasant", "Wear light clothes, bring water and enjoy it.",
+              "Warm und angenehm", "Trag leichte Kleidung, nimm Wasser mit und genieß es."),
+            P("Lovely and warm", "This is a great time to be outside.",
+              "Schön warm", "Das ist eine herrliche Zeit für draußen."),
         ],
     },
     "mild_clear": {
         "suit@day": [
-            P("Bright and mild", "A great day for the fursuit parade.",
-              "Hell und mild", "Ein toller Tag für die Fursuit-Parade."),
-            P("Sunny and pleasant", "Good hours to suit up; keep water close.",
-              "Sonnig und angenehm", "Gute Stunden für den Suit; Wasser griffbereit."),
-            P("Blue sky, easy suiting", "Enjoy it, and take a shade break now and then.",
-              "Blauer Himmel, bestes Suit-Wetter", "Genieß es, und ab und zu eine Pause im Schatten."),
+            P("Bright and mild", "It is a great day for the fursuit parade.",
+              "Hell und mild", "Es ist ein toller Tag für die Fursuit-Parade."),
+            P("Sunny and pleasant", "These are good hours to suit up.",
+              "Sonnig und angenehm", "Das sind gute Stunden für den Suit."),
+            P("Blue sky, easy suiting", "Enjoy it, and rest in the shade now and then.",
+              "Blauer Himmel, bestes Suit-Wetter", "Genieß es und mach ab und zu im Schatten Pause.", needs="cooling"),
+            P("Clear sky, easy suiting", "Enjoy the sunshine while it is comfortable in suit.",
+              "Klarer Himmel, gutes Suit-Wetter", "Genieß die Sonne, solange es im Suit angenehm ist."),
         ],
         "none@day": [
-            P("Bright and mild", "Lovely weather to be outside.",
-              "Hell und mild", "Herrliches Wetter für draußen."),
-            P("Sunny and pleasant", "Perfect for watching the fursuit parade.",
-              "Sonnig und angenehm", "Perfekt, um bei der Fursuit-Parade zuzuschauen."),
+            P("Bright and mild", "This is lovely weather to be outside.",
+              "Hell und mild", "Das ist herrliches Wetter für draußen."),
+            P("Sunny and pleasant", "It is perfect weather for watching the fursuit parade.",
+              "Sonnig und angenehm", "Das Wetter ist perfekt, um die Fursuit-Parade anzuschauen."),
         ],
         "suit@evening": [
-            P("Clear and mild evening", "Lovely for an evening walk in suit.",
-              "Klarer, milder Abend", "Schön für einen Abendspaziergang im Suit."),
-            P("Mild, clear evening", "Good for photos at dusk; it cools off later.",
-              "Milder, klarer Abend", "Gut für Fotos in der Dämmerung; später wird es kühler."),
+            P("Clear and mild evening", "It is a lovely evening for a walk in suit.",
+              "Klarer, milder Abend", "Es ist ein schöner Abend für einen Spaziergang im Suit."),
+            P("Mild, clear evening", "This is a good time for photos in suit.",
+              "Milder, klarer Abend", "Das ist eine gute Zeit für Fotos im Suit."),
         ],
         "none@evening": [
-            P("Clear and mild evening", "Lovely for an evening walk.",
-              "Klarer, milder Abend", "Schön für einen Abendspaziergang."),
+            P("Clear and mild evening", "It is a lovely evening for a walk.",
+              "Klarer, milder Abend", "Es ist ein schöner Abend für einen Spaziergang."),
         ],
         "any@night": [
-            P("Clear, mild night", "Nice for a late walk.",
-              "Klare, milde Nacht", "Schön für einen späten Spaziergang."),
-            P("Mild and clear", "A pleasant night to be out.",
-              "Mild und klar", "Eine angenehme Nacht für draußen."),
+            P("Clear, mild night", "It is a nice night for a late walk.",
+              "Klare, milde Nacht", "Es ist eine schöne Nacht für einen späten Spaziergang."),
+            P("Mild and clear", "It is a pleasant night to be out.",
+              "Mild und klar", "Es ist eine angenehme Nacht für draußen."),
         ],
     },
     "mild_grey": {
         "suit": [
-            P("Cloudy and mild", "Comfortable in suit for a good while.",
-              "Bewölkt und mild", "Im Suit eine ganze Weile angenehm."),
-            P("Grey but mild", "Easy going in suit; take water along.",
-              "Grau, aber mild", "Entspannt im Suit; Wasser mitnehmen."),
+            P("Cloudy and mild", "It is comfortable in suit for a good while.",
+              "Bewölkt und mild", "Im Suit ist es eine ganze Weile angenehm."),
+            P("Grey but mild", "It is easy going in suit, but take water with you.",
+              "Grau, aber mild", "Im Suit ist es entspannt, aber nimm Wasser mit.", needs="cooling"),
         ],
         "suit@day": [
-            P("Grey but mild", "Comfortable in suit: no strong sun to heat the fur.",
-              "Grau, aber mild", "Angenehm im Suit: keine starke Sonne heizt das Fell auf."),
-            P("Cloudy and mild", "Comfortable in suit; the clouds keep the sun off.",
-              "Bewölkt und mild", "Angenehm im Suit; die Wolken halten die Sonne ab."),
+            P("Grey but mild", "It is comfortable in suit, with no strong sun on the fur.",
+              "Grau, aber mild", "Im Suit ist es angenehm, weil keine starke Sonne aufs Fell scheint."),
+            P("Cloudy and mild", "It is comfortable in suit, because clouds keep the sun off.",
+              "Bewölkt und mild", "Im Suit ist es angenehm, weil Wolken die Sonne abhalten."),
         ],
         "none": [
-            P("Cloudy and mild", "Pleasant enough; a light jacket will do.",
-              "Bewölkt und mild", "Angenehm genug; eine leichte Jacke reicht."),
-            P("Grey but mild", "A light layer is all you need.",
-              "Grau, aber mild", "Eine leichte Schicht reicht."),
+            P("Cloudy and mild", "It is pleasant enough, and a light jacket will do.",
+              "Bewölkt und mild", "Es ist angenehm, und eine leichte Jacke reicht.", needs="jacket"),
+            P("Grey but mild", "It is pleasant outside, even without a clear sky.",
+              "Grau, aber mild", "Draußen ist es auch ohne klaren Himmel angenehm."),
         ],
     },
     "mild": {
         "suit": [
-            P("Mild and pleasant", "Good suiting weather; drink water between rounds.",
-              "Mild und angenehm", "Gutes Suit-Wetter; zwischen den Runden Wasser trinken."),
-            P("Nice and mild", "Comfortable in suit for a good while.",
-              "Schön mild", "Im Suit eine ganze Weile angenehm."),
-            P("Good suiting weather", "Mild air; enjoy the con and keep water close.",
-              "Gutes Suit-Wetter", "Milde Luft; genieß die Con und hab Wasser dabei."),
+            P("Mild and pleasant", "This is good suiting weather, but drink water between rounds.",
+              "Mild und angenehm", "Das ist gutes Suit-Wetter, aber trink zwischen den Runden Wasser.", needs="cooling"),
+            P("Nice and mild", "It is comfortable in suit for a good while.",
+              "Schön mild", "Im Suit ist es eine ganze Weile angenehm."),
+            P("Good suiting weather", "The air is mild, so enjoy the con in suit.",
+              "Gutes Suit-Wetter", "Die Luft ist mild, also genieß die Con im Suit."),
         ],
         "none": [
-            P("Mild and pleasant", "Nice weather to be outside.",
-              "Mild und angenehm", "Schönes Wetter für draußen."),
-            P("Nice and mild", "A light jacket at most.",
-              "Schön mild", "Höchstens eine leichte Jacke."),
+            P("Mild and pleasant", "This is nice weather to be outside.",
+              "Mild und angenehm", "Das ist schönes Wetter für draußen."),
+            P("Nice and mild", "You need a light jacket at most.",
+              "Schön mild", "Du brauchst höchstens eine leichte Jacke."),
         ],
         "suit@evening": [
-            P("Mild evening", "Pleasant for an evening walk in suit.",
-              "Milder Abend", "Angenehm für einen Abendspaziergang im Suit."),
+            P("Mild evening", "It is pleasant for an evening walk in suit.",
+              "Milder Abend", "Es ist angenehm für einen Abendspaziergang im Suit."),
         ],
         "none@evening": [
-            P("Mild evening", "Pleasant for an evening walk.",
-              "Milder Abend", "Angenehm für einen Abendspaziergang."),
+            P("Mild evening", "It is pleasant for an evening walk.",
+              "Milder Abend", "Es ist angenehm für einen Abendspaziergang."),
         ],
         "any@night": [
-            P("Mild night", "Pleasant if you head out late.",
-              "Milde Nacht", "Angenehm, falls du spät noch rausgehst."),
+            P("Mild night", "It is pleasant if you head out late.",
+              "Milde Nacht", "Es ist angenehm, falls du spät noch rausgehst."),
         ],
     },
-    # The band rows: what the old advice said, a little shorter.
+    # The band rows know the score and nothing else, so they may only say how
+    # good the hour is. Water, shade, layers and umbrellas need a reason in
+    # the forecast, and belong to the rows above.
     "band_excellent": {
-        "suit": [P("Great suiting weather", "Enjoy the con, and keep water close.",
-                   "Bestes Suit-Wetter", "Genieß die Con und hab Wasser dabei.")],
-        "none": [P("Lovely weather", "A great time to be outside.",
-                   "Herrliches Wetter", "Eine tolle Zeit für draußen.")],
+        "suit": [P("Great suiting weather", "It is very comfortable in suit.",
+                   "Bestes Suit-Wetter", "Im Suit ist es sehr angenehm.")],
+        "none": [P("Lovely weather", "This is a great time to be outside.",
+                   "Herrliches Wetter", "Das ist eine tolle Zeit für draußen.")],
     },
     "band_good": {
-        "suit": [P("Good suiting weather", "Comfortable in suit; still take water with you.",
-                   "Gutes Suit-Wetter", "Angenehm im Suit; trotzdem Wasser mitnehmen.")],
-        "none": [P("Pleasant outside", "Dress for the weather and bring water.",
-                   "Angenehm draußen", "Passend anziehen und Wasser mitnehmen.")],
+        "suit": [P("Good suiting weather", "It is comfortable in suit.",
+                   "Gutes Suit-Wetter", "Im Suit ist es angenehm.")],
+        "none": [P("Pleasant outside", "This is a good time to be outside.",
+                   "Angenehm draußen", "Das ist eine gute Zeit für draußen.")],
     },
     "band_fair": {
-        "suit": [P("Okay for suiting", "Plan breaks and drink enough water.",
-                   "Okay für den Suit", "Plane Pausen ein und trink genug.")],
-        "none": [P("Okay outside", "Plan for the weather: a layer or an umbrella.",
-                   "Draußen okay", "Auf das Wetter einstellen: eine Schicht mehr oder ein Schirm.")],
+        "suit": [P("Okay for suiting", "You can suit up, but it is not ideal.",
+                   "Okay für den Suit", "Du kannst in den Suit, aber es ist nicht ideal.")],
+        "none": [P("Okay outside", "You can be outside, but it is not ideal.",
+                   "Draußen okay", "Du kannst rausgehen, aber es ist nicht ideal.")],
     },
     "band_poor": {
-        "suit": [P("Hard going in suit", "Keep rounds short and bring a handler.",
-                   "Anstrengend im Suit", "Halte die Runden kurz und nimm einen Handler mit.")],
-        "none": [P("Unpleasant outside", "Keep time outdoors short.",
+        "suit": [P("Hard going in suit", "Keep your time in suit outside short.",
+                   "Anstrengend im Suit", "Halte die Zeit im Suit draußen kurz.")],
+        "none": [P("Unpleasant outside", "Keep your time outdoors short.",
                    "Draußen unangenehm", "Halte die Zeit im Freien kurz.")],
     },
     "band_bad": {
-        "suit": [P("Not a time for suiting", "Stay out of suit or stick to indoor areas.",
-                   "Keine Zeit für den Suit", "Bleib aus dem Suit oder halte dich drinnen auf.")],
+        "suit": [P("Not a time for suiting", "Stay out of suit or keep to indoor areas.",
+                   "Keine Zeit für den Suit", "Lass den Suit aus oder bleib damit drinnen.")],
         "none": [P("Better indoors", "Stay inside if you can.",
                    "Lieber drinnen", "Bleib drinnen, wenn du kannst.")],
     },
@@ -1007,6 +1073,12 @@ def phrases(situation: str, group: str, when: str) -> List[Phrase]:
         if key in table:
             return table[key]
     raise KeyError(f"no phrase for {situation} / {group} / {when}")
+
+
+def fitting(options: List[Phrase], facts: Facts) -> List[Phrase]:
+    """The ways whose advice this weather gives a reason for. Every list has
+    one that needs nothing (tests/test_verdict.py)."""
+    return [phrase for phrase in options if phrase.needs is None or getattr(facts, phrase.needs)]
 
 
 def seed_of(latitude: float, longitude: float) -> str:
@@ -1060,7 +1132,7 @@ def for_hours(
     if facts is None:
         return None
     situation = classify(facts)
-    phrase = _pick(phrases(situation.key, facts.group, facts.when), situation.key, seed, facts.date, part)
+    phrase = _pick(fitting(phrases(situation.key, facts.group, facts.when), facts), situation.key, seed, facts.date, part)
     headline, line = _render(phrase, lang, facts)
     return {
         "situation": situation.key,
@@ -1071,6 +1143,15 @@ def for_hours(
         # precipitation, wind, stickiness or pollen; None at a perfect 10.
         "cause": facts.cause,
     }
+
+
+def advice_of(said: Optional[Dict[str, Any]], fallback: Optional[str], country: str = "") -> Optional[str]:
+    """The ``advice`` of an hour or a day: the verdict's line, which knows the
+    weather, where our own words may be shown (app/worldwarn/policy.py); the
+    band's fixed sentence, which knows only the score, everywhere else."""
+    if said and said.get("line") and policy.allows((country or "").upper(), "words"):
+        return said["line"]
+    return fallback
 
 
 def for_hour(
@@ -1101,6 +1182,7 @@ def entry_of(point: WeatherPoint, result: FSIResult) -> Dict[str, Any]:
         "wind_speed_kmh": point.wind_speed * 3.6 if point.wind_speed is not None else None,
         "wind_gust_kmh": point.wind_gust * 3.6 if point.wind_gust is not None else None,
         "weather": {"code": point.weather_code},
+        "wet_ground": fsi.wet_ground(point),
     }
 
 

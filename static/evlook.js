@@ -32,14 +32,15 @@ window.FW_LOOK = (function () {
       rainChance: '{p}% chance of rain', daytime: 'daytime', thunderChance: '{p}% chance of a thunderstorm',
       thunder: 'Thunderstorms are possible {when}.',
       highLow: 'High {high}, low {low}',
-      best: 'Best time outside: {day}, {from} to {to}.',
+      best: 'The best time to be outside is {when}, from {from} to {to}.',
       // The summary (summaryText): the temperatures, the rain, the best time.
-      feel: { cold: 'Cold', cool: 'Cool', mild: 'Mild', warm: 'Warm', hot: 'Hot' }, temps: '{feel}, {low} to {high}.',
+      feel: { cold: 'cold', cool: 'cool', mild: 'mild', warm: 'warm', hot: 'hot' }, temps: 'It will be {feel}, with temperatures from {low} to {high}.',
+      hotOn: 'It will be hot {when}.',
       // The models' spread (app/providers/spread.py): under a day's high, and
       // in the summary where they are far apart.
       spread: 'high {from} to {to}', spreadTitle: 'The weather models are between {from} and {to} for the high, and between {lowFrom} and {lowTo} for the low',
-      open: 'The high {when} is still open: the models say {from} to {to}.', keyBand: 'The pale band around the line shows how far the weather models differ.',
-      rainLikely: 'Rain is likely {when}.', rainMaybe: 'Maybe a shower {when}.', dryRest: 'Otherwise it looks dry.',
+      open: 'The weather models still disagree about the high {when}: they range from {from} to {to}.', keyBand: 'The pale band around the line shows how far the weather models differ.',
+      rainLikely: 'Rain is likely {when}.', rainMaybe: 'Showers are possible {when}.', dryRest: 'Otherwise it looks dry.',
       allDry: 'It looks dry.', mostlyDry: 'It looks mostly dry.', and: 'and',
       today: { day: 'today', morning: 'this morning', afternoon: 'this afternoon', evening: 'this evening', night: 'tonight' },
       tomorrow: { day: 'tomorrow', morning: 'tomorrow morning', afternoon: 'tomorrow afternoon', evening: 'tomorrow evening', night: 'tomorrow night' },
@@ -55,11 +56,12 @@ window.FW_LOOK = (function () {
       rainChance: '{p} % Regenwahrscheinlichkeit', daytime: 'tagsüber', thunderChance: '{p} % Gewitterwahrscheinlichkeit',
       thunder: 'Gewitter sind {when} möglich.',
       highLow: 'Höchstens {high}, mindestens {low}',
-      best: 'Beste Zeit draußen: {day}, {from} bis {to}.',
-      feel: { cold: 'Kalt', cool: 'Kühl', mild: 'Mild', warm: 'Warm', hot: 'Heiß' }, temps: '{feel}, {low} bis {high}.',
+      best: 'Die beste Zeit für draußen ist {when} von {from} bis {to} Uhr.',
+      feel: { cold: 'kalt', cool: 'kühl', mild: 'mild', warm: 'warm', hot: 'heiß' }, temps: 'Es wird {feel}, mit Temperaturen von {low} bis {high}.',
+      hotOn: 'Heiß wird es {when}.',
       spread: 'Höchst {from} bis {to}', spreadTitle: 'Die Wettermodelle liegen beim Höchstwert zwischen {from} und {to}, beim Tiefstwert zwischen {lowFrom} und {lowTo}',
-      open: 'Der Höchstwert {when} ist noch offen: Die Modelle sagen {from} bis {to}.', keyBand: 'Das blasse Band um die Linie zeigt, wie weit die Wettermodelle auseinanderliegen.',
-      rainLikely: 'Regen ist {when} wahrscheinlich.', rainMaybe: 'Vielleicht ein Schauer {when}.', dryRest: 'Sonst sieht es trocken aus.',
+      open: 'Beim Höchstwert {when} sind sich die Wettermodelle noch uneinig: Sie liegen zwischen {from} und {to}.', keyBand: 'Das blasse Band um die Linie zeigt, wie weit die Wettermodelle auseinanderliegen.',
+      rainLikely: 'Regen ist {when} wahrscheinlich.', rainMaybe: 'Schauer sind {when} möglich.', dryRest: 'Sonst sieht es trocken aus.',
       allDry: 'Es sieht trocken aus.', mostlyDry: 'Es sieht weitgehend trocken aus.', and: 'und',
       today: { day: 'heute', morning: 'heute Morgen', afternoon: 'heute Nachmittag', evening: 'heute Abend', night: 'heute Nacht' },
       tomorrow: { day: 'morgen', morning: 'morgen früh', afternoon: 'morgen Nachmittag', evening: 'morgen Abend', night: 'morgen Nacht' },
@@ -265,12 +267,13 @@ window.FW_LOOK = (function () {
     return { best, worst };
   }
 
-  const stretchWords = (key, found) => W(key, { day: found.item.names.long, from: clock(found.from), to: clock(found.to) });
+  const stretchWords = (key, found) => W(key, { when: whenWords(found.item), from: clock(found.from), to: clock(found.to) });
 
   /* ---------- the summary (2026-12-21, the owner) ---------- */
 
   const LIKELY = 50; // % chance of rain from which rain "is likely"
   const MAYBE = 25; // and from which "maybe a shower"
+  const HOT = 27; // deg C: a day's high from which it is hot
   const dict = () => WORDS[EFW_I18N.getLang()] || WORDS.en;
 
   /** "today", "tomorrow evening", "on Wednesday": when, as said in a sentence. */
@@ -344,12 +347,15 @@ window.FW_LOOK = (function () {
     const lows = open.map((item) => item.day.temp_min).filter(isNum);
     if (highs.length && lows.length) {
       const mean = highs.reduce((a, b) => a + b, 0) / highs.length;
-      const feel = mean < 3 ? 'cold' : mean < 14 ? 'cool' : mean < 21 ? 'mild' : mean < 27 ? 'warm' : 'hot';
+      const feel = mean < 6 ? 'cold' : mean < 14 ? 'cool' : mean < 21 ? 'mild' : mean < HOT ? 'warm' : 'hot';
       said.push(W('temps', {
         feel: words.feel[feel],
         low: EFW_I18N.tempShort(Math.min.apply(null, lows)),
         high: EFW_I18N.tempShort(Math.max.apply(null, highs)),
       }));
+      // "Warm" on the whole can still hide a hot day, and that one matters.
+      const hot = feel === 'hot' ? [] : open.filter((item) => isNum(item.day.temp_max) && item.day.temp_max >= HOT);
+      if (hot.length) said.push(W('hotOn', { when: listWords(hot.map((item) => whenWords(item))) }));
     }
     // The day the models disagree on most, when they really do.
     const widest = open.filter((item) => spreadOf(item.day, SPREAD_OPEN))

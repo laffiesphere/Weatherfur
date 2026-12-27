@@ -83,7 +83,9 @@ def band_scale(lang: str = "en", profile: Optional[SuitProfile] = None) -> List[
     """The scale as the API publishes it, for legends and client-side colouring.
 
     The advice rides along so a client showing a forecast hour -- which carries
-    only its score -- can still say what that score means for the reader.
+    only its score -- can still say what that score means for the reader. It says
+    how good the hour is and nothing about the weather, which a score does not
+    know: advice such as "drink water" comes from app/verdict.py.
     """
     return [
         {
@@ -294,6 +296,14 @@ def _wet_hour_score(rate: float, exposure: float = 1.0) -> float:
     return _blend(_step(RAIN_IF_IT_FALLS_UNSUITED, rate, 0.5), suited, exposure)
 
 
+#: mm in 24 h from which the ground counts as wet.
+WET_GROUND_MM = 2.0
+
+
+def wet_ground(point: WeatherPoint) -> bool:
+    return (point.precipitation_24h or 0.0) >= WET_GROUND_MM
+
+
 def _precipitation_score(
     point: WeatherPoint, lang: str, profile: Optional[SuitProfile] = None
 ) -> Tuple[float, str]:
@@ -350,7 +360,7 @@ def _precipitation_score(
 
     # Wet ground means muddy paws for hours after the rain stops -- feet paws
     # and tails first, shoes hardly at all.
-    if (point.precipitation_24h or 0.0) >= 2.0:
+    if wet_ground(point):
         penalty = 2.0 * profile.exposure("ground")
         if penalty >= 0.05:
             score -= penalty
