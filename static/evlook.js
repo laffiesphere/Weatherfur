@@ -8,7 +8,8 @@
      Details   six readings under the score, and the day's hourly chart
      the box   the furcaster's forecast ("Furcast") first, the summary second
      the days  a row per day: its name, the index and the chance of rain hour
-               by hour. It unfolds; a part of a day tapped shows in "now"
+               by hour, and its parts, one button for all; a part tapped
+               shows in "now"
      the bar   once "now" has scrolled away on a phone, a slim line of it
 
    Colour means the index and nothing else, but for the blue of rain. The
@@ -28,7 +29,7 @@ window.FW_LOOK = (function () {
   const WORDS = {
     en: {
       now: 'Now, {time} in {place}', nowShort: 'Now', measuredAt: 'Measured at {time}', measuredShort: 'Measured', back: 'Back to now', toTop: 'Back to the top',
-      details: 'Details', furcast: 'Furcast', words: 'Furcast and summary', days: 'The days', summary: 'Summary',
+      details: 'Details', furcast: 'Furcast', words: 'Furcast and summary', days: 'The days', daysMore: 'Show more', daysLess: 'Show less', summary: 'Summary',
       chanceOf: 'chance of rain', lastHour: 'last hour', nothing: 'Nothing reported', scoreAria: '{score} out of 10',
       rainChance: '{p}% chance of rain', daytime: 'daytime', thunderChance: '{p}% chance of a thunderstorm',
       thunder: 'Thunderstorms are possible {when}.',
@@ -51,7 +52,7 @@ window.FW_LOOK = (function () {
     },
     de: {
       now: 'Jetzt, {time} in {place}', nowShort: 'Jetzt', measuredAt: 'Gemessen um {time}', measuredShort: 'Gemessen', back: 'Zurück zu jetzt', toTop: 'Zurück nach oben',
-      details: 'Details', furcast: 'Furcast', words: 'Furcast und Zusammenfassung', days: 'Die Tage', summary: 'Zusammenfassung',
+      details: 'Details', furcast: 'Furcast', words: 'Furcast und Zusammenfassung', days: 'Die Tage', daysMore: 'Mehr anzeigen', daysLess: 'Weniger anzeigen', summary: 'Zusammenfassung',
       chanceOf: 'Regenrisiko', lastHour: 'letzte Stunde', nothing: 'Keine Meldung', scoreAria: '{score} von 10',
       rainChance: '{p} % Regenwahrscheinlichkeit', daytime: 'tagsüber', thunderChance: '{p} % Gewitterwahrscheinlichkeit',
       thunder: 'Gewitter sind {when} möglich.',
@@ -694,7 +695,7 @@ window.FW_LOOK = (function () {
     return capital(item.day.date === today ? dict().today.day : item.day.date === tomorrow ? dict().tomorrow.day : item.names.long);
   }
 
-  /** Of a day unfolded: which day of the event it is, and its high and low. */
+  /** Of an open day: which day of the event it is, and its high and low. */
   function dayHead(item, roles) {
     const head = el('div', 'lk-day');
     const high = EFW_I18N.tempShort(item.day.temp_max);
@@ -757,7 +758,7 @@ window.FW_LOOK = (function () {
   /** A day in two bars, an hour a step: the index in its colours, and under it
       the chance of rain, the bluer the likelier. */
   function dayBars(item, length) {
-    const pic = svg('svg', { class: 'lk-bars', viewBox: `0 0 ${length} 30`, preserveAspectRatio: 'none', 'aria-hidden': 'true' });
+    const pic = svg('svg', { class: 'lk-bars', viewBox: `0 0 ${length} 30`, preserveAspectRatio: 'none' });
     const begins = EFW_I18N.dayBegins(item.day.date);
     const now = EFW.hourStart(Date.now());
     pic.append(svg('rect', { class: 'lk-bar-none', x: 0, y: 0, width: length, height: 18 }), svg('rect', { class: 'lk-bar-none', x: 0, y: 21, width: length, height: 9 }));
@@ -772,30 +773,44 @@ window.FW_LOOK = (function () {
     return pic;
   }
 
-  const opened = new Set(); // the days unfolded, by date
+  /* Whether the days show their parts under the bars: open until the reader
+     closes them, all with one button, and kept in this browser (2026-12-27,
+     the owner). */
+  const DAYS_KEY = 'efw.days';
+  let daysOpen = null;
+  function daysAreOpen() {
+    if (daysOpen === null) {
+      try { daysOpen = localStorage.getItem(DAYS_KEY) !== 'bars'; } catch (error) { daysOpen = true; }
+    }
+    return daysOpen;
+  }
+  function openDays(open) {
+    daysOpen = open;
+    try { localStorage.setItem(DAYS_KEY, open ? 'open' : 'bars'); } catch (error) { /* not remembered, still applied */ }
+    draw();
+    // The page above the button grew or shrank: it stays in sight.
+    const again = document.querySelector('#ev-look [data-k="days"]');
+    if (again) again.scrollIntoView({ block: 'nearest' });
+  }
 
-  /** A day: its name and its two bars. A tap unfolds the rest: high and low,
-      and the parts of the day (2026-12-27, the owner). */
+  /** A day: its name and its two bars, and when open the high and low and the
+      parts of the day. */
   function dayRow(item, length, roles) {
     const date = item.day.date;
-    const on = opened.has(date);
     const card = el('article', 'lk-card');
-    const row = button('lk-row', `day-${date}`, () => {
-      if (on) opened.delete(date);
-      else opened.add(date);
-      draw();
-    });
+    const row = el('div', 'lk-row');
+    const name = el('h3', 'lk-row-day');
+    name.append(el('b', null, dayTitle(item)), ' ', el('small', null, EFW_I18N.dayStart(date).toLocaleDateString(EFW_I18N.locale(), { day: 'numeric', month: 'short' })));
     const rain = highest(item.hours.map((entry) => entry.precipitation_prob));
-    row.setAttribute('aria-expanded', String(on));
-    row.setAttribute('aria-label', [
-      dayTitle(item), W('highLow', { high: EFW_I18N.tempShort(item.day.temp_max), low: EFW_I18N.tempShort(item.day.temp_min) }),
+    const bars = dayBars(item, length);
+    bars.setAttribute('role', 'img');
+    bars.setAttribute('aria-label', [
+      W('highLow', { high: EFW_I18N.tempShort(item.day.temp_max), low: EFW_I18N.tempShort(item.day.temp_min) }),
       isNum(item.day.fsi_avg) ? W('scoreAria', { score: item.day.fsi_avg.toFixed(1) }) : '', isNum(rain) ? W('rainChance', { p: Math.round(rain) }) : '',
     ].filter(Boolean).join(', '));
-    const name = el('span', 'lk-row-day');
-    name.append(el('b', null, dayTitle(item)), el('small', null, EFW_I18N.dayStart(date).toLocaleDateString(EFW_I18N.locale(), { day: 'numeric', month: 'short' })));
-    row.append(name, dayBars(item, length), chevron());
+    row.append(name, bars);
     card.append(row);
-    if (on) {
+    if (daysAreOpen()) {
       const parts = el('div', 'lk-parts');
       for (const part of item.parts) parts.append(partCell(item, part));
       card.append(dayHead(item, roles), parts);
@@ -811,17 +826,12 @@ window.FW_LOOK = (function () {
     const ahead = days.filter((item) => item.parts.some((part) => !part.over));
     const shown = ahead.length ? ahead : days;
     const length = barHours(shown);
-    const scale = el('div', 'lk-scale');
-    scale.setAttribute('aria-hidden', 'true');
-    const hours = el('span', 'lk-scale-hours');
-    for (let hour = 0; hour < length; hour += 6) {
-      const tick = el('span', null, hourText(hour % DAY_HOURS));
-      tick.style.left = `${(hour / length) * 100}%`;
-      hours.append(tick);
-    }
-    scale.append(hours);
-    block.append(scale);
     for (const item of shown) block.append(dayRow(item, length, roles));
+    const open = daysAreOpen();
+    const more = button('lk-details', 'days', () => openDays(!open));
+    more.setAttribute('aria-expanded', String(open));
+    more.append(el('span', null, W(open ? 'daysLess' : 'daysMore')), chevron());
+    block.append(more);
     return block;
   }
 
@@ -838,8 +848,8 @@ window.FW_LOOK = (function () {
   }
 
   /** "15", or "3pm" on a twelve-hour clock. */
-  const hourName = (time) => hourText(EFW_I18N.hourOf(new Date(time)));
-  function hourText(hour) {
+  function hourName(time) {
+    const hour = EFW_I18N.hourOf(new Date(time));
     if (EFW_I18N.getClock() !== '12') return String(hour).padStart(2, '0');
     return `${hour % 12 || 12}${hour < 12 ? 'am' : 'pm'}`;
   }
