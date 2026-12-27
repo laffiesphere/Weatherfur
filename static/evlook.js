@@ -156,10 +156,10 @@ window.FW_LOOK = (function () {
   const PARTS = () => kit.DAY_PARTS.concat([NIGHT]);
   const partName = (key) => (key === 'night' ? W('night') : EFW_I18N.T(`easy.${key}`));
 
-  /** The night summed up from its own hours: the mean index, the lowest
-      temperature and the words most of its hours share (the server's for
-      each hour, app/verdict.py). */
-  function nightSummary(own) {
+  /** A part summed up from its own hours: the mean index, the lowest
+      temperature of a night or the highest of any other part, and the words
+      most of its hours share (the server's for each hour, app/verdict.py). */
+  function hoursSummary(own, night) {
     const scored = own.filter((entry) => isNum(entry.score));
     if (!scored.length) return { score: null, color: null, temp: null, verdict: null };
     const mean = scored.reduce((sum, entry) => sum + entry.score, 0) / scored.length;
@@ -175,7 +175,7 @@ window.FW_LOOK = (function () {
     return {
       score: Math.round(mean * 10) / 10,
       color: null, // the band's
-      temp: temps.length ? Math.min.apply(null, temps) : null,
+      temp: temps.length ? Math[night ? 'min' : 'max'].apply(null, temps) : null,
       verdict,
     };
   }
@@ -188,7 +188,7 @@ window.FW_LOOK = (function () {
 
   /** The night as the server sums it up (the day's `day_parts`, app/verdict.py):
       its index, lowest temperature and words. Null for an older payload or a
-      night with no hours (the last day), which nightSummary then reads from
+      night with no hours (the last day), which hoursSummary then reads from
       the hourly series. */
   function serverNight(day) {
     const own = (day.day_parts || []).find((part) => part.key === 'night');
@@ -217,12 +217,18 @@ window.FW_LOOK = (function () {
       const next = EFW_I18N.localDate(begins + 30 * HOUR);
       const parts = PARTS().map(([key, from, to]) => {
         const night = key === 'night';
-        const own = (night ? series : hours).filter((entry) => {
+        const all = (night ? series : hours).filter((entry) => {
           const at = new Date(entry.time);
           const hour = EFW_I18N.hourOf(at);
           return hour >= from && hour < to && EFW_I18N.localDate(at) === (night ? next : day.date);
         });
-        const end = own.length ? EFW.hourStart(own[own.length - 1].time) + HOUR : 0;
+        const end = all.length ? EFW.hourStart(all[all.length - 1].time) + HOUR : 0;
+        // Of the part that is running only what is still ahead counts: the
+        // rain of an hour ago is no reason to say "rain is likely this
+        // evening" (2026-12-27). One that is over keeps its hours.
+        const ahead = all.filter((entry) => EFW.hourStart(entry.time) + HOUR > Date.now());
+        const running = ahead.length > 0 && ahead.length < all.length;
+        const own = running ? ahead : all;
         const rain = own.map((entry) => entry.precipitation_prob).filter(isNum);
         // Its sky counted by day and drawn by night when most of it is dark.
         const scored = own.filter((entry) => entry.icon || entry.weather);
@@ -240,7 +246,7 @@ window.FW_LOOK = (function () {
           rain: rain.length ? Math.max.apply(null, rain) : null,
           thunder: highest(own.map((entry) => entry.thunder_prob)),
           over: end <= Date.now(),
-        }, night ? (serverNight(day) || nightSummary(own)) : kit.partSummary(day, key, own));
+        }, running ? hoursSummary(own, night) : night ? (serverNight(day) || hoursSummary(own, true)) : kit.partSummary(day, key, own));
       });
       return { day, hours, parts, next, names: kit.dayName(day, EFW_I18N.locale()) };
     });
