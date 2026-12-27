@@ -2584,6 +2584,7 @@ function syncActs() {
   hut.setAttribute('aria-label', !nowMeta.measured ? T('now.noStation') : T(on ? 'ev.hutMeasured' : 'ev.hutForecast'));
   hut.title = hut.getAttribute('aria-label');
   text($('ev-hut-name'), T(on ? 'now.measured' : 'now.forecast'));
+  $('ev-hut-name').dataset.now = T('ev.hutNow'); // before it in the side menu, which has a page "Forecast" too
 }
 
 /** What a round button just did, in a word beside it, for a moment. */
@@ -2598,7 +2599,8 @@ function sayAt(button, words) {
     const box = frame.getBoundingClientRect();
     const own = button.getBoundingClientRect();
     tip.style.top = `${Math.round(own.top - box.top + own.height / 2)}px`;
-    tip.style.right = `${Math.round(box.right - own.left + 8)}px`;
+    tip.style.right = SIDE_MENU.matches ? 'auto' : `${Math.round(box.right - own.left + 8)}px`;
+    tip.style.left = SIDE_MENU.matches ? `${Math.round(own.right - box.left + 8)}px` : 'auto';
   }
   clearTimeout(sayTimer);
   sayTimer = setTimeout(() => tip.classList.remove('is-on'), Math.max(1600, words.length * 70));
@@ -3027,8 +3029,9 @@ function showPage(name) {
    On a phone three tabs: the forecast (the crystal ball while there is none),
    the maps and the radar; everything else is in the list behind the first
    round button. From a tablet up there is room, so nothing hides: the pages
-   are all tabs, the rest stands beside the round buttons (placeList). The
-   page on show always has its tab. */
+   are all tabs, the rest stands beside the round buttons (placeList). On a
+   computer the same line is a menu down the left side, icons and words
+   (evlook.css). The page on show always has its tab. */
 
 /** Shares the forecast and the crystal ball out between the tabs and the list. */
 function placeTabs() {
@@ -3048,6 +3051,7 @@ function placeTabs() {
 /** Where the round buttons stand: over "now" on a phone, else in the tabs'
     line. Moved only when that changes, so a tap never loses its button. */
 const NARROW = window.matchMedia('(max-width: 719px)');
+const SIDE_MENU = window.matchMedia('(min-width: 1000px)');
 function placeActs() {
   const acts = $('ev-acts');
   if (!acts) return;
@@ -3091,7 +3095,9 @@ function openList(entry) {
   for (const other of FOLDS.map($)) fold(other, other === entry);
   text($('ev-sheet-title'), NARROW.matches || !entry ? T('ev.more') : entry.querySelector('.tab-name').textContent);
   const own = (NARROW.matches || !entry ? $('ev-list-btn') : entry).getBoundingClientRect();
-  sheet.style.setProperty('--at-top', `${Math.round(own.bottom + 8)}px`);
+  // Beside the menu at the left of a computer, else under what was pressed.
+  sheet.style.setProperty('--at-left', `${Math.round(own.right + 12)}px`);
+  sheet.style.setProperty('--at-top', `${Math.round(SIDE_MENU.matches ? Math.max(16, Math.min(own.top, window.innerHeight - 420)) : own.bottom + 8)}px`);
   sheet.style.setProperty('--at-right', `${Math.max(16, Math.round(document.documentElement.clientWidth - own.right))}px`);
   sheet.showModal();
   if (entry && NARROW.matches) entry.focus();
