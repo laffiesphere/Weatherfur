@@ -352,8 +352,8 @@ body:is([data-page='maps'], [data-page='radar'], .no-scores) .ev-acts .is-suit {
      owner; the round buttons are for a phone and a tablet). */
   .ev-body { display: grid; grid-template-columns: 10rem minmax(0, 1fr); grid-template-rows: repeat(4, auto) 1fr; column-gap: clamp(1.25rem, 2.5vw, 3rem); align-items: start; }
   .ev-body > * { grid-column: 2; min-width: 0; }
-  /* Its auto margins would shrink it to what is in it. */
-  .ev-body > main { width: 100%; }
+  /* Their auto margins would shrink them to what is in them. */
+  .ev-body > :is(main, .skeleton, .load-notice) { width: 100%; }
   .ev-body > .ev-bar { grid-column: 1; grid-row: 1 / -1; position: sticky; z-index: 2; top: calc(var(--topbar-h, 4.6rem) + 1rem); display: block; margin: 0; }
   .ev-pages { display: block; }
   .ev-acts { display: block; margin: 1rem 0 0; padding-top: 1rem; border-top: 1px solid var(--rule); }
