@@ -926,7 +926,7 @@ window.FW_LOOK = (function () {
     head.append(el('h3', null, dayTitle(item)), el('small', null, [date, kit.roleLabel(kit.eventDays(data).get(item.day.date))].filter(Boolean).join(', ')));
 
     // What the two rows of figures are: a drop, and the wind with its unit.
-    const names = svg('svg', { class: 'lk-chart-names', width: 34, height: R.high, viewBox: `0 0 34 ${R.high}`, role: 'img', 'aria-label': `${W('rainRow')}, ${EFW_I18N.T('now.rain')} (${EFW_I18N.rainUnit()}), ${EFW_I18N.T('now.wind')} (${EFW_I18N.windUnit()})` });
+    const names = svg('svg', { class: 'lk-chart-names', width: 40, height: R.high, viewBox: `0 0 40 ${R.high}`, role: 'img', 'aria-label': `${W('rainRow')}, ${EFW_I18N.T('now.rain')} (${EFW_I18N.rainUnit()}), ${EFW_I18N.T('now.wind')} (${EFW_I18N.windUnit()})` });
     const drop = svg('svg', { class: 'lk-mark', x: 0, y: R.rain - 13, width: 12, height: 16, viewBox: MARKS.rain[0] });
     drop.append(svg('path', { d: MARKS.rain[1] }));
     names.append(drop, svg('text', { class: 'lk-c-unit', x: 14, y: R.rain }, '%'), svg('text', { class: 'lk-c-unit', x: 14, y: R.amount }, EFW_I18N.rainUnit()), svg('text', { class: 'lk-c-unit', x: 0, y: R.wind }, EFW_I18N.windUnit()));
