@@ -118,13 +118,23 @@ def test_a_model_that_ends_during_the_day_does_not_count_for_it(asked):
     assert payload["daily"][0]["temp_spread"]["high"][1] == 6.0
 
 
-def test_today_and_a_stub_of_a_day_have_none(asked):
-    asked.models = {name: flat(5.0) for name in SIX}
+def test_today_and_a_stub_of_a_day_have_none_but_their_hours_ahead_do(asked):
+    asked.models = {name: flat(4.0 + i) for i, name in enumerate(SIX)}  # 4 to 9
     payload = page("2026-12-23", "2026-12-26")
     payload["daily"][1]["partial"] = True
+    payload["fsi_series"] = payload["fsi_series"][:36]  # the stub ends at noon
     spread.add(payload, PLACE, NOW)
     assert not any("temp_spread" in d for d in payload["daily"])
-    assert asked.calls == []  # and nothing is asked for them
+    # It is 10:00 at the venue: that hour and all after it.
+    assert ["temp_from" in e for e in payload["fsi_series"]] == [False] * 10 + [True] * 26
+    assert (payload["fsi_series"][10]["temp_from"], payload["fsi_series"][10]["temp_to"]) == (4.0, 9.0)
+
+
+def test_nothing_is_asked_for_hours_that_are_over(asked):
+    asked.models = {name: flat(5.0) for name in SIX}
+    payload = page("2026-12-22")
+    spread.add(payload, PLACE, NOW)
+    assert "temp_from" not in payload["fsi_series"][0] and asked.calls == []
 
 
 def test_when_open_meteo_is_down_the_page_stands_and_waits_to_ask_again(asked):

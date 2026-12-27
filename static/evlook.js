@@ -48,7 +48,7 @@ window.FW_LOOK = (function () {
       tomorrow: { day: 'tomorrow', morning: 'tomorrow morning', afternoon: 'tomorrow afternoon', evening: 'tomorrow evening', night: 'tomorrow night' },
       weekday: { day: 'on {day}', morning: 'on {day} morning', afternoon: 'on {day} afternoon', evening: 'on {day} evening', night: 'on {day} night' },
       night: 'night', partSpan: '{part}, {from} to {to}', nightSpan: 'The night into {day}, {from} to {to}; the temperature is its lowest',
-      chartLabel: 'Weather, temperature, chance of rain, wind and the index for every hour of the day', rainRow: 'Chance of rain', sunrise: 'Sunrise', sunset: 'Sunset',
+      chartLabel: 'Weather, temperature, chance and amount of rain, wind and the index for every hour of the day', rainRow: 'Chance of rain', sunrise: 'Sunrise', sunset: 'Sunset',
     },
     de: {
       now: 'Jetzt, {time} in {place}', nowShort: 'Jetzt', measuredAt: 'Gemessen um {time}', measuredShort: 'Gemessen', back: 'Zurück zu jetzt', toTop: 'Zurück nach oben',
@@ -68,7 +68,7 @@ window.FW_LOOK = (function () {
       tomorrow: { day: 'morgen', morning: 'morgen früh', afternoon: 'morgen Nachmittag', evening: 'morgen Abend', night: 'morgen Nacht' },
       weekday: { day: 'am {day}', morning: 'am {day}morgen', afternoon: 'am {day}nachmittag', evening: 'am {day}abend', night: 'in der {day}nacht' },
       night: 'nachts', partSpan: '{part}, {from} bis {to}', nightSpan: 'Die Nacht auf {day}, {from} bis {to}; die Temperatur ist ihr Tiefstwert',
-      chartLabel: 'Wetter, Temperatur, Regenwahrscheinlichkeit, Wind und Index für jede Stunde des Tages', rainRow: 'Regenrisiko', sunrise: 'Sonnenaufgang', sunset: 'Sonnenuntergang',
+      chartLabel: 'Wetter, Temperatur, Regenwahrscheinlichkeit und -menge, Wind und Index für jede Stunde des Tages', rainRow: 'Regenrisiko', sunrise: 'Sonnenaufgang', sunset: 'Sonnenuntergang',
     },
   };
 
@@ -867,8 +867,17 @@ window.FW_LOOK = (function () {
     return `${hour % 12 || 12}${hour < 12 ? 'am' : 'pm'}`;
   }
 
+  /** The rain of an hour as the chart writes it: no unit, no zeros, and not
+      where the chance is so small that the hour counts as dry (skyOf). */
+  function fallOf(entry) {
+    if (!isNum(entry.precipitation) || (isNum(entry.precipitation_prob) && entry.precipitation_prob < MARGIN_DRY)) return '';
+    const inches = EFW_I18N.rainUnit() === 'in';
+    const said = inches ? (entry.precipitation / 25.4).toFixed(2) : entry.precipitation.toFixed(1);
+    return Number(said) ? (inches ? said.replace(/^0/, '') : said) : '';
+  }
+
   // Where each row of the chart sits, from the top in px.
-  const CHART_ROWS = { clock: 16, sky: 24, icon: 28, sun: 80, top: 112, foot: 226, rain: 246, wind: 268, strip: 280, bar: 30, high: 310 };
+  const CHART_ROWS = { clock: 16, sky: 24, icon: 28, sun: 80, top: 112, foot: 226, rain: 246, amount: 264, wind: 286, strip: 298, bar: 30, high: 328 };
   let chartAt = null; // {date, left}: how far the chart is scrolled, kept over a redraw
 
   /** The hours the sun is down, as [from, to] in ms, and every sunrise and
@@ -917,10 +926,10 @@ window.FW_LOOK = (function () {
     head.append(el('h3', null, dayTitle(item)), el('small', null, [date, kit.roleLabel(kit.eventDays(data).get(item.day.date))].filter(Boolean).join(', ')));
 
     // What the two rows of figures are: a drop, and the wind with its unit.
-    const names = svg('svg', { class: 'lk-chart-names', width: 34, height: R.high, viewBox: `0 0 34 ${R.high}`, role: 'img', 'aria-label': `${W('rainRow')}, ${EFW_I18N.T('now.wind')} (${EFW_I18N.windUnit()})` });
+    const names = svg('svg', { class: 'lk-chart-names', width: 34, height: R.high, viewBox: `0 0 34 ${R.high}`, role: 'img', 'aria-label': `${W('rainRow')}, ${EFW_I18N.T('now.rain')} (${EFW_I18N.rainUnit()}), ${EFW_I18N.T('now.wind')} (${EFW_I18N.windUnit()})` });
     const drop = svg('svg', { class: 'lk-mark', x: 0, y: R.rain - 13, width: 12, height: 16, viewBox: MARKS.rain[0] });
     drop.append(svg('path', { d: MARKS.rain[1] }));
-    names.append(drop, svg('text', { class: 'lk-c-unit', x: 14, y: R.rain }, '%'), svg('text', { class: 'lk-c-unit', x: 0, y: R.wind }, EFW_I18N.windUnit()));
+    names.append(drop, svg('text', { class: 'lk-c-unit', x: 14, y: R.rain }, '%'), svg('text', { class: 'lk-c-unit', x: 14, y: R.amount }, EFW_I18N.rainUnit()), svg('text', { class: 'lk-c-unit', x: 0, y: R.wind }, EFW_I18N.windUnit()));
 
     const scroller = el('div', 'lk-chart');
     scroller.tabIndex = 0;
@@ -1019,6 +1028,8 @@ window.FW_LOOK = (function () {
       if (img) pic.append(svg('image', { href: img.getAttribute('src'), x: mid(i) - size / 2, y: R.icon + 15 - size / 2, width: size, height: size }));
       if (isNum(entry.temperature)) row('lk-c-t', i, y(entry.temperature) - 10, EFW_I18N.tempShort(entry.temperature));
       if (isNum(entry.precipitation_prob) && entry.precipitation_prob >= MARGIN_DRY) row('lk-c-p', i, R.rain, Math.round(entry.precipitation_prob));
+      const fall = fallOf(entry);
+      if (fall) row('lk-c-mm', i, R.amount, fall);
       if (isNum(entry.wind_speed_kmh)) row('lk-c-w', i, R.wind, EFW_I18N.wind(entry.wind_speed_kmh, { unit: false }));
       if (!isNum(entry.score)) return;
       const fill = entry.color || EFW.band(entry.score).color;

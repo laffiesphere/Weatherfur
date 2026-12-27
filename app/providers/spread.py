@@ -186,10 +186,12 @@ def add(payload: Dict[str, Any], place: Any, now: Optional[datetime] = None) -> 
 
     * a day still to come gets ``temp_spread``: ``{"high": [lo, hi], "low":
       [lo, hi], "models": n, "ensemble": bool}``;
-    * its hours in ``fsi_series`` get ``temp_from`` and ``temp_to``;
+    * every hour from this one on, today's too, gets ``temp_from`` and
+      ``temp_to`` in ``fsi_series`` (2026-12-27, the owner);
     * ``credits`` gains the services asked.
 
-    Today is left out: half of it is over, and its high mostly settled."""
+    Today's high and low have no range: half of the day is over, and they are
+    mostly settled."""
     if not enabled():
         return
     now = now or datetime.now(timezone.utc)
@@ -203,22 +205,28 @@ def add(payload: Dict[str, Any], place: Any, now: Optional[datetime] = None) -> 
         and entry.get("temp_max") is not None
         and entry.get("temp_min") is not None
     }
-    if not days:
+    # The hours still to come, this one among them, in the venue's days.
+    this_hour = now.astimezone(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    by_day: Dict[date, List[Tuple[datetime, Dict[str, Any]]]] = {}
+    for entry in payload.get("fsi_series") or []:
+        at = datetime.fromisoformat(entry["time"]).astimezone(timezone.utc)
+        hour = at.replace(minute=0)
+        if hour >= this_hour and entry.get("temperature") is not None:
+            by_day.setdefault(at.astimezone(tz).date(), []).append((hour, entry))
+    if not days and not by_day:
         return
     # Always as far as the forecast goes: one answer per place, whoever asks.
     models = _ask("models", place.latitude, place.longitude, 12)
     if not models:
         return
 
-    by_day: Dict[date, List[Tuple[datetime, Dict[str, Any]]]] = {}
-    for entry in payload.get("fsi_series") or []:
-        at = datetime.fromisoformat(entry["time"]).astimezone(timezone.utc)
-        by_day.setdefault(at.astimezone(tz).date(), []).append((at, entry))
-
     ensemble: Optional[Dict[str, Series]] = None
     used: set = set()
-    for day, entry in sorted(days.items()):
-        hours = _hours_of(day, tz)
+
+    def says(hours: Sequence[datetime]) -> Optional[Tuple[Dict[str, Series], Dict[str, Series]]]:
+        """The models that have all of these hours, and the ensemble's members
+        where they are too few. None when that is no range."""
+        nonlocal ensemble
         full = _covering(models, hours)
         members: Dict[str, Series] = {}
         if len(full) < ENOUGH:
@@ -226,7 +234,18 @@ def add(payload: Dict[str, Any], place: Any, now: Optional[datetime] = None) -> 
                 ensemble = _ask("ensemble", place.latitude, place.longitude, 12)
             members = _covering(ensemble, hours)
             if not members and len(full) < FEWEST:
-                continue
+                return None
+        used.update(name.replace("temperature_2m_", "", 1) for name in full)
+        if members:
+            used.add(ENSEMBLE[1])
+        return full, members
+
+    for day, entry in sorted(days.items()):
+        hours = _hours_of(day, tz)
+        found = says(hours)
+        if not found:
+            continue
+        full, members = found
         spans = {}
         for key, pick, own in (("high", max, entry["temp_max"]), ("low", min, entry["temp_min"])):
             low, high = _span(
@@ -235,13 +254,14 @@ def add(payload: Dict[str, Any], place: Any, now: Optional[datetime] = None) -> 
             )
             spans[key] = [round(low, 1), round(high, 1)]
         entry["temp_spread"] = {**spans, "models": len(full), "ensemble": bool(members)}
-        used.update(name.replace("temperature_2m_", "", 1) for name in full)
-        if members:
-            used.add(ENSEMBLE[1])
-        for at, hour in by_day.get(day, []):
-            at = at.replace(minute=0)
-            if hour.get("temperature") is None or at not in hours:
-                continue
+
+    # Day by day, so that the band is made of the same models all day long.
+    for ahead in by_day.values():
+        found = says([at for at, _ in ahead])
+        if not found:
+            continue
+        full, members = found
+        for at, hour in ahead:
             low, high = _span(
                 [series[at] for series in full.values()] + [hour["temperature"]],
                 [series[at] for series in members.values()],

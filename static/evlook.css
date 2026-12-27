@@ -232,12 +232,12 @@ body:is([data-page='maps'], [data-page='radar'], .no-scores) .ev-acts .is-suit {
 .lk-chart-names { display: block; margin-right: 0.25rem; }
 .lk-chart-names .lk-mark { fill: var(--rain-text); }
 .lk-c-unit { fill: var(--muted); font-size: 0.8rem; }
-.lk-chart { overflow-x: auto; overflow-y: hidden; min-height: 310px; scrollbar-width: thin; overscroll-behavior-x: contain; }
+.lk-chart { overflow-x: auto; overflow-y: hidden; min-height: 328px; scrollbar-width: thin; overscroll-behavior-x: contain; }
 .lk-chart:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .lk-chart svg { display: block; cursor: pointer; }
 .lk-chart-frame svg { font-family: var(--font-body); }
 .lk-chart text { text-anchor: middle; font-variant-numeric: tabular-nums; }
-.lk-chart :is(.lk-c-t, .lk-c-p, .lk-c-w) { paint-order: stroke; stroke: var(--surface-0); stroke-width: 3px; stroke-linejoin: round; }
+.lk-chart :is(.lk-c-t, .lk-c-p, .lk-c-mm, .lk-c-w) { paint-order: stroke; stroke: var(--surface-0); stroke-width: 3px; stroke-linejoin: round; }
 .lk-c-night { fill: var(--night); }
 /* By day the drawn skies need a sky behind them, as everywhere (plain.css). */
 .lk-c-sky { fill: none; }
@@ -247,13 +247,14 @@ body:is([data-page='maps'], [data-page='radar'], .no-scores) .ev-acts .is-suit {
 .lk-c-sun path { fill: none; stroke: var(--sun); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .lk-c-sun text { fill: var(--text); font-size: 0.8rem; }
 .lk-c-rain { fill: #4a8fd0; opacity: 0.42; }
-.lk-c-band { fill: var(--text-strong); opacity: 0.14; }
+.lk-c-band { fill: var(--text-strong); opacity: 0.26; }
 .lk-c-part { fill: var(--text-strong); opacity: 0.12; }
 .lk-c-temp { fill: none; stroke: var(--text-strong); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
 .lk-c-t { fill: var(--text-strong); font-size: 1rem; font-weight: var(--bold); }
 .is-tight :is(.lk-c-t, .lk-c-score) { font-size: 0.875rem; }
 .lk-c-hour, .lk-c-w { fill: var(--muted); font-size: 0.875rem; }
 .lk-c-p { fill: var(--rain-text); font-size: 0.875rem; font-weight: var(--bold); }
+.lk-c-mm { fill: var(--rain-text); font-size: 0.875rem; }
 .lk-c-score { font-size: 0.95rem; font-weight: var(--bold); }
 .lk-c-past { fill: var(--surface-0); opacity: 0.55; pointer-events: none; }
 .lk-c-now { stroke: var(--now); stroke-width: 2; }
