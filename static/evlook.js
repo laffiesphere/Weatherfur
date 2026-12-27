@@ -196,6 +196,16 @@ window.FW_LOOK = (function () {
     return { score: own.score, color: own.color, temp: own.temp_min, verdict: own.verdict || null };
   }
 
+  /** The sky of an hour. The weather code and the chance of rain can come from
+      two models: a rain cloud over "0%" (and an index that counts it as dry)
+      contradicts itself, so there the cloud stays without the rain. Snow and
+      thunder are always shown, and so is what a station reports. */
+  function skyOf(entry) {
+    const sky = EFW.daySky(entry);
+    const dry = isNum(entry.precipitation_prob) && entry.precipitation_prob < MARGIN_DRY;
+    return dry && /[\u{1F326}\u{1F327}]/u.test(sky) ? '\u2601' : sky;
+  }
+
   /** Each day with its hours (with their weather) and its four parts. */
   function readDays(data) {
     const series = (data.fsi_series || []).map(kit.hourEntry);
@@ -222,7 +232,7 @@ window.FW_LOOK = (function () {
           key,
           start,
           end: start + (to - from) * HOUR,
-          sky: kit.skyFor(scored.map((entry) => ({ icon: EFW.daySky(entry) }))),
+          sky: kit.skyFor(scored.map((entry) => ({ icon: skyOf(entry) }))),
           // The server's own call (the sun at this place and time, app/verdict.py);
           // the hours' flags only when an older payload has none.
           hours: own,
@@ -428,9 +438,9 @@ window.FW_LOOK = (function () {
   function hourFacts(entry, more) {
     const facts = {
       temp: entry.temperature,
-      sky: EFW.daySky(entry),
+      sky: skyOf(entry),
       dark: EFW.isDark(entry),
-      text: (entry.weather && entry.weather.text) || '',
+      text: (skyOf(entry) === EFW.daySky(entry) && entry.weather && entry.weather.text) || '',
       score: entry.score,
       color: entry.color,
       verdict: entry.verdict || { headline: entry.label || '' },
@@ -915,7 +925,10 @@ window.FW_LOOK = (function () {
     box.append(head, frame);
 
     const room = scroller.clientWidth;
-    const step = Math.max(room < 700 ? 42 : 27, room / hours.length);
+    // A finger's width on a phone. On a wider screen as narrow as the figures
+    // allow, so that the whole day fits and no hour is cut off at the edge.
+    const long = temps.some((t) => EFW_I18N.tempShort(t).length > 3);
+    const step = Math.max(room < 600 ? 42 : long ? 27 : 23, room / hours.length);
     const wide = step * hours.length;
     const t0 = EFW.hourStart(hours[0].time);
     const tEnd = EFW.hourStart(hours[hours.length - 1].time) + HOUR;
@@ -993,7 +1006,7 @@ window.FW_LOOK = (function () {
     const size = Math.min(44, step + 4);
     hours.forEach((entry, i) => {
       row('lk-c-hour', i, R.clock, hourName(entry.time));
-      const sky = EFW.daySky(entry);
+      const sky = skyOf(entry);
       const drawn = sky && EFW.paintSky(el('span'), sky, '', EFW.isDark(entry));
       const img = drawn && drawn.querySelector('img');
       if (img) pic.append(svg('rect', { class: `lk-c-sky${drawn.classList.contains('is-night-sky') ? ' is-night-sky' : ''}`, x: x(i), y: R.sky + 1, width: step + 0.4, height: 36 }));
@@ -1004,7 +1017,7 @@ window.FW_LOOK = (function () {
       if (!isNum(entry.score)) return;
       const fill = entry.color || EFW.band(entry.score).color;
       pic.append(svg('rect', { x: x(i), y: R.strip, width: step + 0.4, height: R.bar, fill }));
-      row('lk-c-score', i, R.strip + 20, entry.score.toFixed(1), { fill: EFW.contrastText(fill) });
+      row('lk-c-score', i, R.strip + 20, entry.score.toFixed(1).replace('10.0', '10'), { fill: EFW.contrastText(fill) });
     });
 
     // Warnings: a line over the hours they are for, in their own colour.
