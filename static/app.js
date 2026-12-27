@@ -2613,7 +2613,7 @@ function initSuit() {
       const at = SUIT_STEPS.indexOf(suitStep(FW_SUIT.keyOf(FW_SUIT.get())));
       const next = SUIT_STEPS[(at + 1) % SUIT_STEPS.length];
       FW_SUIT.set(FW_SUIT.PRESETS[next]);
-      if (button.closest('.ev-acts')) sayAt(button, FW_SUIT.presetName(next));
+      if (button.closest('.ev-acts') && NARROW.matches) sayAt(button, FW_SUIT.presetName(next)); // a wide screen has the name beside it
     });
   }
   FW_SUIT.onChange(() => {
@@ -2633,7 +2633,7 @@ function initSuit() {
       FW_LOOK.unpick();
       FW_LOOK.draw();
       syncActs();
-      sayAt(hut, T(nowView === 'measured' ? 'now.measured' : 'now.forecast'));
+      if (NARROW.matches) sayAt(hut, T(nowView === 'measured' ? 'now.measured' : 'now.forecast'));
     });
   }
   $('ev-slim-go').addEventListener('click', () => FW_LOOK.toTop());

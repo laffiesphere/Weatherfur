@@ -543,7 +543,9 @@ window.FW_LOOK = (function () {
     const chanceNode = el('p');
     const inner = el('span', 'lk-chance is-rain');
     inner.append(mark('rain'), el('span', null, rainWords(facts)));
-    chanceNode.append(tint(inner, facts, 'precipitation'));
+    // Always blue-grey, also when rain costs points (2026-12-27, the owner);
+    // the amount in the details wears the index's colour then.
+    chanceNode.append(inner);
     rain.append(chanceNode, el('small', null, W(facts.measured ? 'lastHour' : 'chanceOf')));
     const storm = chance('thunder', facts.thunder);
     if (storm) rain.append(storm);
@@ -977,7 +979,7 @@ window.FW_LOOK = (function () {
     );
     const rain = el('span', 'lk-chance is-rain');
     rain.append(mark('rain'), el('span', null, rainWords(facts)));
-    go.append(tint(rain, facts, 'precipitation'));
+    go.append(rain);
   }
 
   const still = () => Boolean(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);

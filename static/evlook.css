@@ -1,11 +1,12 @@
 /* How an event's forecast is drawn: see evlook.js (2026-12-27, the owner:
    much simpler, above all on a phone). Type and space do the work; a colour
-   is always the index, but for the blue of rain. Sizes: 72 px for the
-   temperature, 32 px for the headline, 17 px to read, 14 px beside a figure. */
+   is always the index, and the chance of rain a quiet blue-grey. Sizes: 72 px
+   for the temperature, 32 px for the headline, 17 px to read, 14 px beside a
+   figure. */
 
-:root { --rain-text: #7cc8ff; --disc: #2a313b; --disc-ink: #eef1f4; --slim: #212833; --sample: #ffd633; }
+:root { --rain-text: #9fb6cc; --disc: #2a313b; --disc-ink: #eef1f4; --slim: #212833; --sample: #ffd633; }
 /* Deeper by day so it reads on the white cards. */
-:root[data-theme='light'] { --rain-text: #1c5fae; --disc: #33414f; --disc-ink: #fff; --slim: #fff; }
+:root[data-theme='light'] { --rain-text: #38536f; --disc: #33414f; --disc-ink: #fff; --slim: #fff; }
 
 /* ---------- the header ---------- */
 
