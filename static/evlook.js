@@ -881,11 +881,16 @@ window.FW_LOOK = (function () {
     return `${hour % 12 || 12}${hour < 12 ? 'am' : 'pm'}`;
   }
 
-  /** The rain of an hour as the chart writes it, without the unit. Zeros too,
-      and at any chance: the models' amount and their chance do not always agree,
-      and a gap would hide that (2026-12-27, the owner). */
+  /** Whether the models are sure of a dry hour: not a trace of rain, and no
+      chance of any. Only then do its rain figures stay empty, since "0.0" reads
+      as slight rain (2026-12-27, the owner). */
+  const surelyDry = (entry) => !(entry.precipitation > 0) && !(Math.round(entry.precipitation_prob) > 0);
+
+  /** The rain of an hour as the chart writes it, without the unit. A trace is
+      "0.0", and an amount shows at any chance: the two do not always agree, and
+      a gap would hide that. */
   function fallOf(entry) {
-    if (!isNum(entry.precipitation)) return '';
+    if (!isNum(entry.precipitation) || surelyDry(entry)) return '';
     const inches = EFW_I18N.rainUnit() === 'in';
     const amount = inches ? entry.precipitation / 25.4 : entry.precipitation;
     // Three characters at most, so that a downpour stays in its own column.
@@ -1046,7 +1051,7 @@ window.FW_LOOK = (function () {
       if (img) pic.append(svg('rect', { class: `lk-c-sky${drawn.classList.contains('is-night-sky') ? ' is-night-sky' : ''}`, x: x(i), y: R.sky + 1, width: step + 0.4, height: 36 }));
       if (img) pic.append(svg('image', { href: img.getAttribute('src'), x: mid(i) - size / 2, y: R.icon + 15 - size / 2, width: size, height: size }));
       if (isNum(entry.temperature)) row('lk-c-t', i, y(entry.temperature) - 10, EFW_I18N.tempShort(entry.temperature));
-      if (isNum(entry.precipitation_prob)) row(`lk-c-p${entry.precipitation_prob < MARGIN_DRY ? ' is-dry' : ''}`, i, R.rain, Math.round(entry.precipitation_prob), narrow(Math.round(entry.precipitation_prob)));
+      if (isNum(entry.precipitation_prob) && !surelyDry(entry)) row(`lk-c-p${entry.precipitation_prob < MARGIN_DRY ? ' is-dry' : ''}`, i, R.rain, Math.round(entry.precipitation_prob), narrow(Math.round(entry.precipitation_prob)));
       const fall = fallOf(entry);
       if (fall) row(`lk-c-mm${Number(fall) ? '' : ' is-dry'}`, i, R.amount, fall);
       if (isNum(entry.wind_speed_kmh)) row('lk-c-w', i, R.wind, EFW_I18N.wind(entry.wind_speed_kmh, { unit: false }), narrow(EFW_I18N.wind(entry.wind_speed_kmh, { unit: false })));
