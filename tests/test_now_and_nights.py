@@ -15,7 +15,7 @@ from app.dwd import mosmix, observations, pollen
 from app.dwd import warnings as dwd_warnings
 from app.dwd.client import cache, field_cache
 from app.main import app
-from app.meteo import is_daylight, solar_elevation
+from app.meteo import is_daylight, solar_elevation, sun_times
 from app.models import WeatherPoint
 from app.weather_codes import wet_rate
 from tests.test_events import _entry, _today, catalogue, forecast  # noqa: F401 - fixtures
@@ -236,3 +236,22 @@ def test_the_old_fan_art_links_lead_to_the_front_page():
         answer = client.get(path, follow_redirects=False)
         assert answer.status_code == 302 and answer.headers["location"] == "/"
     assert client.get("/mascot", follow_redirects=False).status_code == 404
+
+
+@pytest.mark.parametrize("day, zone, where, sunrise, sunset", [
+    # As the almanac has them (checked against astral 3.2).
+    (date(2027, 7, 9), "Europe/Berlin", (52.52, 13.41), "04:54", "21:27"),
+    (date(2027, 1, 15), "Europe/Berlin", (52.52, 13.41), "08:10", "16:21"),
+    (date(2027, 3, 28), "Europe/Berlin", (52.52, 13.41), "06:51", "19:32"),
+    (date(2027, 1, 15), "Australia/Melbourne", (-37.81, 144.96), "06:14", "20:43"),
+])
+def test_sunrise_and_sunset(day, zone, where, sunrise, sunset):
+    found = sun_times(day, ZoneInfo(zone), *where)
+    for name, wanted in (("sunrise", sunrise), ("sunset", sunset)):
+        minutes = found[name].hour * 60 + found[name].minute
+        hour, minute = wanted.split(":")
+        assert abs(minutes - int(hour) * 60 - int(minute)) <= 3, (name, found[name])
+
+
+def test_a_polar_day_has_no_sunrise():
+    assert sun_times(date(2027, 6, 21), ZoneInfo("Europe/Oslo"), 69.65, 18.96) == {"sunrise": None, "sunset": None}

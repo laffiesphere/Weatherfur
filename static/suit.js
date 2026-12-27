@@ -210,8 +210,7 @@ window.FW_SUIT = (function () {
    * Draw the picker into `host`.
    *
    * options.compact: presets only, with the figure behind a "Customise" button.
-   * options.presets: which presets get a button (default all four); one chosen
-   * through "Customise" that is not among them still shows, lit.
+   * options.presets: which presets get a button (default all four).
    * Changes are saved and announced through onChange() at once; there is no
    * "apply" step to forget.
    */
@@ -236,11 +235,9 @@ window.FW_SUIT = (function () {
     figure.className = 'suit-figure';
     const side = document.createElement('div');
     side.className = 'suit-side';
-    const hint = document.createElement('p');
-    hint.className = 'suit-hint';
     const list = document.createElement('ul');
     list.className = 'suit-parts';
-    side.append(hint, list);
+    side.append(list);
     body.append(figure, side);
     host.append(body);
 
@@ -277,25 +274,20 @@ window.FW_SUIT = (function () {
     function draw() {
       const key = keyOf(parts);
       presets.innerHTML = '';
-      const shown = (opts.presets || ORDER).slice();
-      if (shown.indexOf(key) === -1) shown.push(key);
-      for (const name of shown) {
+      // Parts that make up none of them light none: the ticks say it.
+      for (const name of opts.presets || ORDER) {
         const button = document.createElement('button');
         button.type = 'button';
         button.setAttribute('role', 'radio');
         button.setAttribute('aria-checked', String(name === key));
         button.className = name === key ? 'active' : '';
         button.textContent = presetName(name);
-        if (name !== 'custom') {
-          button.title = PRESETS[name].length ? PRESETS[name].map(partName).join(', ') : T('suit.noneHint');
-          button.addEventListener('click', () => {
-            parts = PRESETS[name].slice();
-            set(parts);
-            draw();
-          });
-        } else {
-          button.disabled = true;
-        }
+        button.title = PRESETS[name].length ? PRESETS[name].map(partName).join(', ') : T('suit.noneHint');
+        button.addEventListener('click', () => {
+          parts = PRESETS[name].slice();
+          set(parts);
+          draw();
+        });
         presets.append(button);
       }
       if (customise) {
@@ -307,7 +299,6 @@ window.FW_SUIT = (function () {
         if (customise.title) customise.title = T('suit.outfit');
       }
 
-      hint.textContent = T('suit.hint');
       list.innerHTML = '';
       for (const part of PARTS) {
         const item = document.createElement('li');

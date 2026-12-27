@@ -3024,9 +3024,11 @@ function showPage(name) {
 }
 
 /* ---------- The tabs and the list (2026-12-27, the owner) ----------
-   Three tabs: the forecast (the crystal ball while there is none), the maps
-   and the radar. Everything else is in the list behind the first round
-   button. The page on show always has its tab. */
+   On a phone three tabs: the forecast (the crystal ball while there is none),
+   the maps and the radar; everything else is in the list behind the first
+   round button. From a tablet up there is room, so nothing hides: the pages
+   are all tabs, the rest stands beside the round buttons (placeList). The
+   page on show always has its tab. */
 
 /** Shares the forecast and the crystal ball out between the tabs and the list. */
 function placeTabs() {
@@ -3037,15 +3039,15 @@ function placeTabs() {
   const link = (name) => document.querySelector(`[data-page-link="${name}"]`);
   const put = (node, home, before) => { if (node.parentElement !== home) home.insertBefore(node, before); };
   const crystalFirst = crystalAvail && Boolean(window.FW_LONGRANGE && FW_LONGRANGE.crystalFirst(event));
-  const crystalTab = page === 'crystal' || crystalFirst || (crystalAvail && !forecastAvail);
-  const homeTab = page === 'home' || forecastAvail || !crystalAvail;
+  const crystalTab = page === 'crystal' || crystalFirst || (crystalAvail && (!forecastAvail || !NARROW.matches));
+  const homeTab = page === 'home' || forecastAvail || !crystalAvail || !NARROW.matches;
   put(link('home'), homeTab ? tabs : list, homeTab ? tabs.firstElementChild : list.firstElementChild);
-  put(link('crystal'), crystalTab ? tabs : list, crystalTab ? link('maps') : $('ev-menu-allergy'));
+  put(link('crystal'), crystalTab ? tabs : list, crystalTab ? link('maps') : $('ev-allergy-at'));
 }
 
 /** Where the round buttons stand: over "now" on a phone, else in the tabs'
     line. Moved only when that changes, so a tap never loses its button. */
-const NARROW = window.matchMedia('(max-width: 999px)');
+const NARROW = window.matchMedia('(max-width: 719px)');
 function placeActs() {
   const acts = $('ev-acts');
   if (!acts) return;
@@ -3055,6 +3057,25 @@ function placeActs() {
   if (home.lastElementChild !== $('ev-tip')) home.append($('ev-tip'));
 }
 
+/** The list's entries: in the list on a phone; on anything wider the climate
+    is a tab and the others stand with the round buttons (2026-12-27, the
+    owner: no overflow menu there). */
+function placeList() {
+  const list = $('ev-list');
+  const wide = !NARROW.matches;
+  const put = (id, home, before) => {
+    const node = $(id);
+    if (node && node.parentElement !== home) home.insertBefore(node, before);
+  };
+  if ($('ev-sheet').open) $('ev-sheet').close();
+  put('ev-menu-climate', wide ? $('ev-menu') : list, wide ? null : list.firstElementChild);
+  put('ev-menu-suit', wide ? $('ev-acts') : list, $(wide ? 'ev-hut' : 'suit-panel'));
+  put('ev-menu-allergy', wide ? $('ev-acts') : list, wide ? null : $('allergy-panel'));
+  put('display-link', wide ? $('ev-acts') : list, null);
+  placeTabs();
+  placeActs();
+}
+
 /** An entry of the list that opens in place: its panel and its state. */
 function fold(entry, open) {
   const panel = $(entry.getAttribute('aria-controls'));
@@ -3062,27 +3083,34 @@ function fold(entry, open) {
   entry.setAttribute('aria-expanded', String(open));
 }
 
-/** The list: a sheet from the foot of a phone, a small panel under its button
-    on a wide screen. `entry` is opened in it, when one is asked for. */
+/** The list: a sheet from the foot of a phone. On a wide screen a small panel
+    under `entry`, with only what that opens. */
 function openList(entry) {
   const sheet = $('ev-sheet');
   if (!sheet || sheet.open) return;
-  for (const other of sheet.querySelectorAll('[aria-controls]')) fold(other, other === entry);
-  const own = $('ev-list-btn').getBoundingClientRect();
+  for (const other of FOLDS.map($)) fold(other, other === entry);
+  text($('ev-sheet-title'), NARROW.matches || !entry ? T('ev.more') : entry.querySelector('.tab-name').textContent);
+  const own = (NARROW.matches || !entry ? $('ev-list-btn') : entry).getBoundingClientRect();
   sheet.style.setProperty('--at-top', `${Math.round(own.bottom + 8)}px`);
   sheet.style.setProperty('--at-right', `${Math.max(16, Math.round(document.documentElement.clientWidth - own.right))}px`);
   sheet.showModal();
-  if (entry) entry.focus();
+  if (entry && NARROW.matches) entry.focus();
 }
+
+const FOLDS = ['ev-menu-allergy', 'ev-menu-suit']; // the entries with a panel
 
 function initList() {
   const sheet = $('ev-sheet');
   if (!sheet) return;
   $('ev-list-btn').addEventListener('click', () => openList());
   $('allergy-note').addEventListener('click', () => openList($('ev-menu-allergy')));
-  for (const entry of sheet.querySelectorAll('[aria-controls]')) {
-    entry.addEventListener('click', () => fold(entry, entry.getAttribute('aria-expanded') !== 'true'));
+  for (const entry of FOLDS.map($)) {
+    entry.addEventListener('click', () => {
+      if (NARROW.matches) fold(entry, entry.getAttribute('aria-expanded') !== 'true');
+      else openList(entry);
+    });
   }
+  sheet.addEventListener('close', () => { for (const entry of FOLDS.map($)) fold(entry, false); });
   sheet.addEventListener('click', (event) => {
     // The ground beside the sheet, or a page that opens, closes it; a grey
     // entry only says why.
@@ -3159,8 +3187,9 @@ function initPages() {
     });
   }
   window.addEventListener('popstate', () => showPage(pageFromPath(location.pathname)));
-  if (NARROW.addEventListener) NARROW.addEventListener('change', placeActs);
-  else NARROW.addListener(placeActs); // Safari before 14
+  placeList();
+  if (NARROW.addEventListener) NARROW.addEventListener('change', placeList);
+  else NARROW.addListener(placeList); // Safari before 14
   showPage(page);
 }
 

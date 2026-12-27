@@ -268,8 +268,9 @@
   <button type="button" class="ev-act is-suit" data-suit-step="fullsuit"><span class="ev-disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.6 2.2 9.4 4.6a7.6 7.6 0 0 1 5.2 0l3.8-2.4.2 7.3a6.6 6.6 0 0 1-13.2 0Z"/><path d="M3.4 21.8c.2-3.6 2.4-5.3 5-5.9a8.2 8.2 0 0 0 7.2 0c2.6.6 4.8 2.3 5 5.9Z"/></svg></span></button>
 </div>
 
-<!-- Everything else about this event, behind the first round button. An entry
-     with a panel opens in place. -->
+<!-- Everything else about this event, behind the first round button on a phone.
+     An entry with a panel opens in place. A wider screen has the entries beside
+     the round buttons (app.js placeList); this then holds only their panels. -->
 <dialog class="ev-sheet" id="ev-sheet" aria-labelledby="ev-sheet-title">
   <div class="ev-sheet-in">
     <h2 class="visually-hidden" id="ev-sheet-title" data-i18n="ev.more">More</h2>
@@ -286,6 +287,7 @@
         <svg class="ev-icon icon-climate" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13.5V5a2 2 0 0 1 4 0v8.5a4 4 0 1 1-4 0Z"/><path d="M12 9.5v7"/></svg>
         <span class="tab-name" data-i18n="nav.crystal">Crystal ball</span><span class="tab-sub"></span>
       </a>
+      <span id="ev-allergy-at" hidden></span>
       <!-- The reader's pollen allergies (2026-12-13): the species this place
            has a forecast for. Chosen ones lower the scores, on the server. -->
       <button type="button" id="ev-menu-allergy" aria-expanded="false" aria-controls="allergy-panel">
@@ -298,7 +300,7 @@
         <p class="allergy-source" id="allergy-source"></p>
       </div>
       <button type="button" id="ev-menu-suit" aria-expanded="false" aria-controls="suit-panel">
-        <svg class="ev-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.6 2.2 9.4 4.6a7.6 7.6 0 0 1 5.2 0l3.8-2.4.2 7.3a6.6 6.6 0 0 1-13.2 0Z"/><path d="M3.4 21.8c.2-3.6 2.4-5.3 5-5.9a8.2 8.2 0 0 0 7.2 0c2.6.6 4.8 2.3 5 5.9Z"/></svg>
+        <svg class="ev-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12.2c-3 0-5.6 3-5.6 5.6 0 1.6 1.2 2.6 2.7 2.4 1-.1 1.9-.5 2.9-.5s1.9.4 2.9.5c1.5.2 2.7-.8 2.7-2.4 0-2.6-2.6-5.6-5.6-5.6Z"/><ellipse cx="9" cy="6.2" rx="1.7" ry="2.5"/><ellipse cx="15" cy="6.2" rx="1.7" ry="2.5"/><ellipse cx="4.7" cy="11" rx="1.5" ry="2.2"/><ellipse cx="19.3" cy="11" rx="1.5" ry="2.2"/></svg>
         <span class="tab-name" data-i18n="ev.suitParts">Suit parts</span>
       </button>
       <div class="suit-panel" id="suit-panel" hidden><div id="ev-suit-picker"></div></div>

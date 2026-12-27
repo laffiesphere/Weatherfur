@@ -363,10 +363,11 @@
 .suit-art [data-part] .line,
 .suit-art [data-part].is-on .line { fill: none; stroke: var(--card-solid); pointer-events: none; }
 .suit-art [data-part]:not(.is-on) .line { stroke: var(--muted); opacity: 0.6; }
+.suit-art [data-part] .ink { fill: var(--muted); stroke: none; opacity: 0.6; pointer-events: none; }
+.suit-art [data-part].is-on .ink { fill: var(--card-solid); opacity: 1; }
 .suit-art .decor { fill: none; stroke: var(--muted); pointer-events: none; }
 .suit-art title { pointer-events: none; }
 
-.suit-hint { margin: 0 0 0.5rem; font-size: 0.85rem; color: var(--muted); }
 .suit-parts { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
 .suit-parts label {
   display: inline-flex;

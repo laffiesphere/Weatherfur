@@ -4,9 +4,9 @@
    for the temperature, 32 px for the headline, 17 px to read, 14 px beside a
    figure. */
 
-:root { --rain-text: #9fb6cc; --disc: #2a313b; --disc-ink: #eef1f4; --slim: #212833; --sample: #ffd633; }
+:root { --rain-text: #9fb6cc; --disc: #2a313b; --disc-ink: #eef1f4; --slim: #212833; --sample: #ffd633; --night: rgb(110 140 200 / 17%); --sun: #ffc94d; }
 /* Deeper by day so it reads on the white cards. */
-:root[data-theme='light'] { --rain-text: #38536f; --disc: #33414f; --disc-ink: #fff; --slim: #fff; }
+:root[data-theme='light'] { --rain-text: #38536f; --disc: #33414f; --disc-ink: #fff; --slim: #fff; --night: rgb(20 40 90 / 15%); --sun: #a35c00; }
 
 /* ---------- the header ---------- */
 
@@ -90,6 +90,23 @@ body:is([data-page='maps'], [data-page='radar'], .no-scores) .ev-acts .is-suit {
 .allergy-item input { width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--accent); }
 .allergy-item.is-missing { color: var(--muted); }
 .allergy-item small { margin-left: auto; font-size: 0.85rem; }
+
+/* The suit's parts: four presets in one row, the figure with the parts beside
+   it. White is worn, as on the round button. */
+.suit-panel { padding: 0.25rem 0 1rem; }
+.suit-panel .suit-presets { display: grid; grid-template-columns: repeat(4, auto); gap: 0; padding: 3px; border-radius: 8px; background: var(--disc); }
+.suit-panel .suit-presets button { min-height: 2.5rem; padding: 0 0.2rem; border: 0; border-radius: 6px; background: none; color: var(--disc-ink); font-size: 0.95rem; white-space: nowrap; }
+.suit-panel .suit-presets button.active { background: #fff; color: #0e1116; }
+.suit-panel :is(.suit-presets button, .suit-parts input):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.suit-panel .suit-body { grid-template-columns: 8.5rem minmax(0, 1fr); gap: 1.5rem; align-items: center; margin-top: 1.1rem; }
+.suit-panel .suit-art { --worn: #f2f4f7; --worn-ink: #0e1116; }
+.suit-panel .suit-art [data-part].is-on * { fill: var(--worn); stroke: var(--worn-ink); }
+.suit-panel .suit-art [data-part].is-on .line { fill: none; stroke: var(--worn-ink); opacity: 0.55; }
+.suit-panel .suit-art [data-part].is-on .ink { fill: var(--worn-ink); stroke: none; }
+.suit-panel .suit-art [data-part]:not(.is-on) > :not(.line, .ink) { fill: var(--surface-2); stroke-dasharray: 3 4; }
+.suit-panel .suit-parts { gap: 0; }
+.suit-panel .suit-parts label { display: flex; justify-content: space-between; min-height: 2.75rem; font-size: 1.05rem; font-weight: var(--plain); }
+.suit-panel .suit-parts input { order: 1; width: 1.35rem; height: 1.35rem; margin: 0; accent-color: var(--text-strong); }
 
 /* ---------- warnings ---------- */
 
@@ -199,38 +216,50 @@ body:is([data-page='maps'], [data-page='radar'], .no-scores) .ev-acts .is-suit {
 
 /* ---------- the meteogram ---------- */
 
-.lk-chart { overflow-x: auto; overflow-y: hidden; min-height: 330px; }
-.lk-chart svg { display: block; touch-action: pan-x pan-y; cursor: pointer; font-family: var(--font-body); }
-.lk-c-name { fill: var(--text-strong); font: var(--bold) 1.3rem var(--font-display); }
-.lk-c-date { fill: var(--muted); font-size: 0.875rem; }
-.lk-c-day { stroke: var(--text); stroke-opacity: 0.22; }
-.lk-c-day.is-midnight { stroke-dasharray: 3 4; }
+.lk-chart-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.6rem; margin-bottom: 0.6rem; }
+.lk-chart-head h3 { font-family: var(--font-display); font-size: 1.3rem; font-weight: var(--bold); line-height: 1.2; color: var(--text-strong); }
+.lk-chart-frame { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+.lk-chart-names { display: block; margin-right: 0.25rem; }
+.lk-chart-names .lk-mark { fill: var(--rain-text); }
+.lk-c-unit { fill: var(--muted); font-size: 0.8rem; }
+.lk-chart { overflow-x: auto; overflow-y: hidden; min-height: 310px; scrollbar-width: thin; overscroll-behavior-x: contain; }
+.lk-chart:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.lk-chart svg { display: block; cursor: pointer; }
+.lk-chart-frame svg { font-family: var(--font-body); }
+.lk-chart text { text-anchor: middle; font-variant-numeric: tabular-nums; }
+.lk-chart :is(.lk-c-t, .lk-c-p, .lk-c-w) { paint-order: stroke; stroke: var(--surface-0); stroke-width: 3px; stroke-linejoin: round; }
+.lk-c-night { fill: var(--night); }
+/* By day the drawn skies need a sky behind them, as everywhere (plain.css). */
+.lk-c-sky { fill: none; }
+:root[data-theme='light'] .lk-c-sky { fill: var(--sky-block); }
+:root[data-theme='light'] .lk-c-sky.is-night-sky { fill: var(--sky-block-night); }
+.lk-c-day { stroke: var(--text); stroke-opacity: 0.35; stroke-dasharray: 3 4; }
+.lk-c-sun path { fill: none; stroke: var(--sun); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.lk-c-sun text { fill: var(--text); font-size: 0.8rem; }
 .lk-c-rain { fill: #4a8fd0; opacity: 0.42; }
 .lk-c-band { fill: var(--text-strong); opacity: 0.14; }
-.lk-c-part { fill: var(--text-strong); opacity: 0.09; }
+.lk-c-part { fill: var(--text-strong); opacity: 0.12; }
 .lk-c-temp { fill: none; stroke: var(--text-strong); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
-.lk-c-hi, .lk-c-lo, .lk-c-score { text-anchor: middle; font-variant-numeric: tabular-nums; }
-.lk-c-hi { fill: var(--text-strong); font-size: 1.2rem; font-weight: var(--bold); }
-.lk-c-lo { fill: var(--muted); font-size: 1rem; }
-.lk-c-hi, .lk-c-lo { paint-order: stroke; stroke: var(--surface-0); stroke-width: 4px; stroke-linejoin: round; }
-.lk-c-score { font-size: 1rem; font-weight: var(--bold); }
-.lk-c-past { fill: var(--surface-0); opacity: 0.6; }
+.lk-c-t { fill: var(--text-strong); font-size: 1rem; font-weight: var(--bold); }
+.is-tight :is(.lk-c-t, .lk-c-score) { font-size: 0.875rem; }
+.lk-c-hour, .lk-c-w { fill: var(--muted); font-size: 0.875rem; }
+.lk-c-p { fill: var(--rain-text); font-size: 0.875rem; font-weight: var(--bold); }
+.lk-c-score { font-size: 0.95rem; font-weight: var(--bold); }
+.lk-c-past { fill: var(--surface-0); opacity: 0.55; pointer-events: none; }
 .lk-c-now { stroke: var(--now); stroke-width: 2; }
-.lk-c-hour { fill: var(--muted); font-size: 0.875rem; text-anchor: middle; font-variant-numeric: tabular-nums; }
-.lk-c-cursor { stroke: var(--text-strong); stroke-width: 1; }
 .lk-chart rect { shape-rendering: crispEdges; }
 .lk-chart-box .lk-quiet { margin-top: 0.5rem; }
 
-/* ---------- one column, up to a small tablet ---------- */
+/* ---------- one column, on a phone ---------- */
 
 .ev-slim { display: none; }
-@media (max-width: 999px) {
-  .look > * + * { margin-top: 1.25rem; }
-  .look > .lk-words { margin-top: 0.4rem; }
+@media (max-width: 719px) {
+  .lk-main, .lk-main > * + * { margin-top: 1.25rem; }
+  .lk-side > .lk-words { margin-top: 0.4rem; }
   .look { max-width: 40rem; margin-inline: auto; }
   .ev-stage { max-width: 40rem; margin-inline: auto; }
   /* The round buttons one under the other, at the right of "now". */
-  .ev-stage > .ev-acts { position: absolute; z-index: 1; top: 0.5rem; right: -0.25rem; flex-direction: column; gap: 0.1rem; }
+  .ev-stage > .ev-acts { position: absolute; z-index: 1; top: 0.5rem; right: -0.125rem; flex-direction: column; gap: 0.1rem; }
   .ev-acts .ev-act-name { display: none; }
   /* 40 px to see, 48 px to hit (2026-12-27, the owner: a bit smaller). */
   .ev-act { justify-content: center; min-width: 2.75rem; }
@@ -254,25 +283,52 @@ body:is([data-page='maps'], [data-page='radar'], .no-scores) .ev-acts .is-suit {
 @media (max-width: 350px) { .lk-part-names { font-size: 0.75rem; } }
 @media (prefers-reduced-motion: reduce) { .ev-slim, .ev-tip { transition: none; } }
 
-/* ---------- a wide screen ---------- */
+/* ---------- a tablet and wider ---------- */
 
-/* Now at the left, staying in view; the days as columns beside it, the words
-   under them, the hourly chart over them when the details are open. */
+/* Now at the left with the words under it; the hourly chart and the days
+   beside them. Nothing hides behind a button: every page is a tab, and the
+   round buttons carry their names. */
+@media (min-width: 720px) {
+  .ev-bar { flex-wrap: wrap; margin-bottom: 1.25rem; }
+  .ev-acts { flex-direction: row; gap: 0.25rem; margin-left: auto; }
+  #ev-list-btn { display: none; }
+  .ev-acts > :is(button, a) { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0.2rem; box-sizing: border-box; min-width: 4.6rem; min-height: 3.75rem; padding: 0 0.25rem; border: 0; background: none; color: var(--text); font: inherit; text-decoration: none; cursor: pointer; }
+  .ev-acts > [hidden] { display: none; }
+  .ev-acts :is(.ev-act-name, .tab-name) { font-size: 0.85rem; line-height: 1.2; white-space: nowrap; }
+  .ev-acts > :is(button, a):hover :is(.ev-act-name, .tab-name) { color: var(--text-strong); text-decoration: underline; text-underline-offset: 0.2em; }
+  .ev-acts > :is(button, a) > .ev-icon { box-sizing: border-box; width: 2.4rem; height: 2.4rem; padding: 0.5rem; border-radius: 50%; background: var(--disc); color: var(--disc-ink); overflow: visible; }
+  .ev-acts .tab-sub { display: none; }
+  .ev-acts > :is(button, a):focus-visible { outline: none; }
+  .ev-acts > :is(button, a):focus-visible :is(.ev-icon, .ev-disc) { outline: 2px solid var(--focus); outline-offset: 2px; }
+  body:is([data-page='maps'], [data-page='radar'], .no-scores) .ev-acts :is(#ev-menu-suit, #ev-menu-allergy) { display: none; }
+
+  .look:not([hidden]) { display: grid; grid-template-columns: minmax(17rem, 5fr) minmax(0, 7fr); gap: 1rem clamp(1.25rem, 3vw, 3.5rem); align-items: start; }
+  .lk-side, .lk-main { display: grid; gap: 1rem; min-width: 0; }
+  .lk-main > * { min-width: 0; }
+  .lk-now-words { padding-inline: 0.5rem; }
+
+  /* What an entry opens: a panel under it, with its name on top. */
+  .ev-sheet { width: 23rem; margin: var(--at-top, 6rem) var(--at-right, 1rem) auto auto; max-height: calc(100vh - var(--at-top, 6rem) - 1rem); border-radius: var(--radius); }
+  .ev-sheet::backdrop { background: rgb(0 0 0 / 35%); }
+  .ev-sheet-in { padding-block: 1rem; }
+  .ev-sheet-in > h2.visually-hidden { position: static; width: auto; height: auto; margin: 0 3rem 0.9rem 0; clip: auto; clip-path: none; overflow: visible; font-family: var(--font-display); font-size: 1.3rem; line-height: 1.5; }
+  .ev-list > :is(a, button) { display: none; }
+  .ev-list .allergy-panel, .ev-list .suit-panel { padding: 0; }
+  .ev-list > :first-child:not([hidden]) { width: auto; }
+}
+
+/* ---------- a computer ---------- */
+
+/* The days as columns. */
 @media (min-width: 1000px) {
-  .ev-bar { margin-bottom: 1.25rem; }
   .ev-pages a { font-size: 1.2rem; }
-  .look:not([hidden]) { display: grid; grid-template-columns: minmax(20rem, 26rem) minmax(0, 1fr); grid-template-rows: auto auto 1fr; grid-template-areas: 'now chart' 'now days' 'now words'; gap: 1rem clamp(1.5rem, 3vw, 3.5rem); align-items: start; }
-  .lk-now { grid-area: now; position: sticky; top: calc(var(--topbar-h, 4.6rem) + 1rem); }
-  .lk-chart-box { grid-area: chart; }
-  .lk-days { grid-area: days; }
-  .lk-words { grid-area: words; }
+  .look:not([hidden]) { grid-template-columns: minmax(20rem, 26rem) minmax(0, 1fr); }
   .lk-now-words { min-height: 9.5rem; padding-inline: 1rem; }
   .lk-now h2 { font-size: 2.6rem; }
   .lk-line { font-size: 1.15rem; }
   .lk-now-temp { font-size: 5rem; }
   .lk-figures { grid-template-columns: repeat(2, 8.5rem); }
   .lk-figures > .lk-sky { font-size: 6rem; }
-  .lk-tabs { justify-content: flex-start; }
   .lk-part-names { display: none; }
   .lk-days { display: grid; grid-template-columns: repeat(var(--days), minmax(9.5rem, 17rem)); gap: 0.75rem; overflow-x: auto; }
   .lk-card + .lk-card { margin-top: 0; }
@@ -288,7 +344,4 @@ body:is([data-page='maps'], [data-page='radar'], .no-scores) .ev-acts .is-suit {
   .lk-part > .lk-stamp { grid-area: score; }
   .lk-part > .lk-part-rain { grid-area: rain; justify-items: end; }
   .lk-part.is-empty { min-height: 5rem; align-content: start; }
-
-  .ev-sheet { width: 22rem; margin: var(--at-top, 6rem) var(--at-right, 1rem) auto auto; max-height: calc(100vh - var(--at-top, 6rem) - 1rem); border-radius: var(--radius-small, 6px); }
-  .ev-sheet::backdrop { background: rgb(0 0 0 / 35%); }
 }
