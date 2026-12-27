@@ -1167,7 +1167,7 @@ OVERVIEW_TEMP_EDGES = _steps(OVERVIEW_TEMP[0], OVERVIEW_TEMP[1], 2.0)
 #: (violet, blue, cyan, green, yellow, orange, red), so two neighbouring
 #: 2 °C steps always differ, and turns from blue to cyan-teal at 0 °C, the
 #: line a reader looks for first in winter. Deeper and thinner since
-#: 2026-12-26: the owner set the whole look by eye (tools/overview-tuner).
+#: 2026-12-26: the owner set the whole look by eye (tools/map-tuner).
 OVERVIEW_TEMP_COLOURS: Tuple[Tuple[float, int, int, int], ...] = (
     (-24.0, 80, 30, 127),
     (-16.0, 104, 66, 183),
