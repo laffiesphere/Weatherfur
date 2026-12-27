@@ -487,36 +487,6 @@ a { color: var(--link); }
 
 /* ---------- Fursuiting index (the panel takes the score colour) ---------- */
 
-/* Solid, not glass: the colour IS the answer. Above the cards that follow it,
-   so the mascot can fly over their top edge instead of under it. */
-.fsi-card {
-  z-index: 2;
-  /* The part of the mascot above the panel sits in this gap, not on the title. */
-  margin-top: calc(var(--mascot-size) * 0.32);
-  background: var(--fsi, var(--card-solid));
-  border-color: color-mix(in srgb, var(--fsi, #fff) 70%, #000);
-  color: var(--ink, var(--text));
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  transition: background-color 320ms ease, border-color 320ms ease;
-}
-
-/* Everything inside inherits the contrast ink chosen in JS. */
-.fsi-card h2,
-.fsi-card .subscores-head,
-.fsi-card .explain summary { color: var(--ink, var(--text)); }
-
-.fsi-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem 0.6rem;
-  margin-bottom: 0.4rem;
-  /* Keeps the heading and badge clear of the mascot on the right. */
-  padding-right: calc(var(--mascot-size) * 0.95);
-}
-.fsi-card h2 { opacity: 0.85; }
-
 /* Which hour the panel is about, and whether that is a reading or a forecast.
    Two different shapes, not just two different words: a filled dot for a
    measurement, a hollow one inside a dashed outline for a forecast. */
@@ -558,75 +528,7 @@ a { color: var(--link); }
 .back-to-now:hover { background: color-mix(in srgb, var(--ink, #000) 12%, transparent); }
 .back-to-now:focus-visible { outline: 2px solid var(--ink, var(--accent)); outline-offset: 2px; }
 
-/* Like the info display: the band name and the advice beside the number.
-   Both keep clear of the mascot in the top right: here it hangs down past
-   the first line of advice. */
-.fsi-top {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem 1.4rem;
-  min-height: calc(var(--mascot-size) * 0.45);
-}
-
-.fsi-score { display: flex; align-items: baseline; font-family: var(--font-display); }
-.fsi-score .value { font-size: clamp(4.2rem, 6vw, 5.6rem); font-weight: var(--bold); line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-.fsi-score .max { font-size: 1.2rem; opacity: 0.7; margin-left: 0.15rem; }
-
-.fsi-text { flex: 1 1 auto; min-width: 0; margin-right: calc(var(--mascot-size) * 0.95); container-type: inline-size; }
-/* One word that cannot wrap ("Ausgezeichnet"): it shrinks to the room beside
-   the number rather than running into the mascot. */
-.fsi-label { margin: 0; font-family: var(--font-display); font-size: clamp(1.6rem, 2.4vw, 2.2rem); font-size: min(clamp(1.6rem, 2.4vw, 2.2rem), 13cqi); font-weight: var(--bold); line-height: 1.1; }
-.fsi-advice { margin: 0.2rem 0 0; font-size: 1rem; font-weight: var(--bold); opacity: 0.9; }
-
-/* What took points off the hour on show: one quiet line of chips. */
-.fsi-costs {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.3rem 0.4rem;
-  margin: 0.75rem 0 0;
-  font-size: 0.85rem;
-  font-weight: var(--bold);
-}
-.fsi-costs .k {
-  margin-right: 0.15rem;
-  font-size: 0.75rem;
-  font-weight: var(--bold);
-  letter-spacing: 0;
-  opacity: 0.72;
-}
-.fsi-costs .cost {
-  padding: 0.08rem 0.55rem;
-  border-radius: var(--corner);
-  background: color-mix(in srgb, var(--ink, #000) 14%, transparent);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.fsi-costs .cost small { font-size: 0.85rem; font-weight: var(--bold); opacity: 0.85; }
-
-/* The weather of that hour, on the page's own plain ground inside the tinted
-   card: the readings keep their colours whatever the score is. */
-.fsi-cond {
-  margin-top: 0.9rem;
-  padding: 0.9rem 1rem;
-  border-radius: var(--radius-small, 12px);
-  background: var(--card-solid);
-  color: var(--text);
-  border: 1px solid color-mix(in srgb, #000 22%, transparent);
-}
-.fsi-cond .venue { margin-bottom: 0.8rem; }
-
 /* Compact sub-scores: label, bar, number on one line each. */
-.subscores-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  margin: 1.1rem 0 0.35rem;
-  font-size: 0.75rem;
-  font-weight: var(--bold);
-  letter-spacing: 0;
-  opacity: 0.72;
-}
 
 .subscores { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
 .subscores li { display: grid; grid-template-columns: 8.5rem 1fr 2.2rem; align-items: center; gap: 0.6rem; font-size: 0.85rem; }
@@ -657,32 +559,7 @@ a { color: var(--link); }
   letter-spacing: 0;
   opacity: 0.75;
 }
-
-.weights-body { display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem 1.1rem; margin-top: 0.6rem; }
-
-.weights-pie { flex: 0 0 auto; width: 116px; }
-.weights-pie svg { display: block; width: 100%; height: auto; }
 .weights .seg { fill: none; stroke: color-mix(in srgb, var(--ink, var(--text)) var(--step), transparent); }
-
-.weights-legend {
-  flex: 1 1 11rem;
-  max-width: 20rem;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 0.35rem;
-}
-.weights-legend li { display: grid; grid-template-columns: 0.7rem 1fr auto; align-items: center; gap: 0.55rem; }
-.weights-legend .swatch {
-  width: 0.7rem;
-  height: 0.7rem;
-  border-radius: 3px;
-  background: color-mix(in srgb, var(--ink, var(--text)) var(--step), transparent);
-}
-.weights-legend .pct { font-weight: var(--bold); }
-
-.weights-note { font-size: 0.85rem; opacity: 0.8; }
 
 /* ---------- The mascot ---------- */
 
@@ -828,12 +705,6 @@ a { color: var(--link); }
 
 /* The strips sit on their own darker inset, so every band colour stays
    distinguishable whatever the backdrop is doing behind the card. */
-.forecast-card .timeline,
-.day .day-strip {
-  background: var(--inset);
-  border-radius: var(--radius-small);
-}
-.forecast-card .timeline { height: 180px; padding: 0.6rem 0.55rem 1.5rem; }
 
 .legend { margin: 0.6rem 0 0; font-size: 0.85rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 0.35rem 0.9rem; align-items: center; }
 .legend .item { display: inline-flex; align-items: center; gap: 0.35rem; }
@@ -844,81 +715,6 @@ a { color: var(--link); }
   background: linear-gradient(90deg, #5aa9ff, #ffd166, #ff7b54);
   box-shadow: 0 0 0 1px rgb(0 0 0 / 45%);
 }
-
-/* What set each hour (app.js, renderParts): a row of cells per part, sized
-   exactly like the bars above (.timeline .hour: flex 1 1 22px, max 48px,
-   3px apart, the strip's 0.55rem side padding), so a cell sits under its
-   bar. The ring marks the part that cost that hour the most. */
-.parts-grid { margin: 0.9rem 0 0; display: grid; gap: 0.55rem; }
-.parts-grid[hidden] { display: none; }
-.parts-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.2rem 1rem;
-  margin: 0;
-  font-size: 0.85rem;
-}
-.parts-head b { color: var(--text-strong); }
-/* Folded behind a button (2026-11-28): the rows open on request. */
-.parts-head { align-items: center; }
-.parts-key[hidden] { display: none; }
-.parts-chev {
-  width: 0.42rem;
-  height: 0.42rem;
-  margin-left: 0.1rem;
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  transform: translateY(-20%) rotate(45deg);
-  transition: transform 160ms ease;
-}
-.parts-toggle[aria-expanded='true'] .parts-chev { transform: translateY(20%) rotate(-135deg); }
-.parts-body { display: grid; gap: 0.55rem; }
-.parts-body[hidden] { display: none; }
-.parts-key { color: var(--muted); font-size: 0.85rem; }
-.parts-key::before {
-  content: '';
-  display: inline-block;
-  width: 0.7rem;
-  height: 0.7rem;
-  margin-right: 0.35rem;
-  vertical-align: -0.08rem;
-  border-radius: 3px;
-  box-shadow: inset 0 0 0 2px var(--text-strong);
-}
-.parts-row { display: grid; gap: 0.2rem; }
-.parts-name {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  margin: 0;
-  padding: 0 0.55rem;
-  font-size: 0.85rem;
-  color: var(--text);
-}
-.parts-name small { color: var(--muted); }
-.parts-count { color: var(--muted); font-size: 0.75rem; }
-.parts-cells {
-  display: flex;
-  gap: 3px;
-  padding: 3px 0.55rem;
-  border-radius: var(--radius-small);
-  background: var(--inset);
-}
-.parts-cells .cell {
-  flex: 1 1 22px;
-  max-width: 48px;
-  height: 0.95rem;
-  border-radius: 3px;
-  background: var(--c, transparent);
-  opacity: 0.88;
-  cursor: pointer;
-}
-.parts-cells .cell.is-empty { background: none; box-shadow: inset 0 0 0 1px var(--glass-edge); opacity: 1; cursor: default; }
-.parts-cells .cell.is-past { filter: grayscale(1); opacity: 0.4; }
-.parts-cells .cell.is-worst { opacity: 1; box-shadow: inset 0 0 0 2px var(--text-strong); }
-.parts-cells .cell.is-selected { outline: 2px solid var(--text); outline-offset: 1px; opacity: 1; }
-.parts-cells .cell:not(.is-empty):hover { opacity: 1; filter: brightness(1.12); }
 
 /* The temperature over the bars (chart.js, drawTempLine): a thin coloured
    line with a dark halo, so it reads over every band colour. */
@@ -983,29 +779,6 @@ a { color: var(--link); }
   opacity: 1;
 }
 
-/* Full width under the figures: in an 8rem column a definition would come out
-   three words to the line. */
-.stat-note {
-  grid-column: 1 / -1;
-  margin: 0;
-  padding: 0.5rem 0.7rem;
-  border-radius: var(--radius-small);
-  border-left: 3px solid currentColor;
-  background: color-mix(in srgb, var(--ink, #000) 14%, transparent);
-  font-size: 0.85rem;
-  line-height: 1.45;
-}
-
-.wind-arrow {
-  flex: none;
-  width: 1.05em;
-  height: 1.05em;
-  margin-right: 0.35em;
-  fill: var(--link);
-  transition: transform 320ms ease;
-}
-
-
 /* Your own sensors at the venue, set apart above the station's figures. */
 .venue {
   display: grid;
@@ -1023,7 +796,6 @@ a { color: var(--link); }
 /* One line per day, read across like a lab's sample rack: the day, its sky,
    its index as one coloured bar, rain, and its temperatures on a scale every
    row shares. A row opens into the full hourly chart. */
-.days-card .card-head { margin-bottom: 0.35rem; }
 .days { display: grid; gap: 0.45rem; }
 
 .day {
@@ -1038,26 +810,6 @@ a { color: var(--link); }
   border-color: color-mix(in srgb, var(--tint-line) 45%, transparent);
 }
 
-.day-row {
-  display: grid;
-  width: 100%;
-  grid-template-columns: 7rem 1.9rem minmax(0, 1fr) 3.9rem minmax(8.5rem, 11rem) 0.8rem;
-  grid-template-areas: 'when sky pill rain temps chev';
-  align-items: center;
-  gap: 0.35rem 0.8rem;
-  margin: 0;
-  padding: 0.6rem 0.9rem;
-  border: 0;
-  border-radius: var(--radius);
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.day-row:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
-.day-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-
 .day .when { grid-area: when; display: grid; min-width: 0; line-height: 1.15; }
 .day .when .name {
   font-family: var(--font-display);
@@ -1071,7 +823,6 @@ a { color: var(--link); }
 .day .when .name .short { display: none; }
 .day .when .date { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.75rem; font-weight: var(--plain); color: var(--muted); letter-spacing: 0; }
 .day .sky { grid-area: sky; font-size: 1.5rem; line-height: 1; text-align: center; }
-.day .day-pill { grid-area: pill; height: 14px; }
 .day .rain {
   grid-area: rain;
   justify-self: end;
@@ -1084,24 +835,6 @@ a { color: var(--link); }
 }
 .day .rain.is-wet { color: var(--ink-dark); }
 
-.temp-range {
-  grid-area: temps;
-  display: grid;
-  grid-template-columns: 2.1rem minmax(0, 1fr) 2.1rem;
-  align-items: center;
-  gap: 0.4rem;
-  font-weight: var(--bold);
-}
-.temp-range .lo { color: var(--muted); text-align: right; }
-.temp-range .hi { color: var(--text-strong); }
-.temp-range .track {
-  position: relative;
-  height: 6px;
-  border-radius: var(--corner);
-  background: color-mix(in srgb, var(--text) 12%, transparent);
-}
-.temp-range .track i { position: absolute; top: 0; bottom: 0; border-radius: var(--corner); }
-
 .day .chevron {
   grid-area: chev;
   justify-self: end;
@@ -1113,18 +846,6 @@ a { color: var(--link); }
   transition: transform 180ms ease;
 }
 .day.is-open .chevron { transform: translateY(25%) rotate(-135deg); }
-
-.day-panel { padding: 0.15rem 0.9rem 0.85rem; }
-.day-panel .meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.15rem 1.1rem;
-  margin: 0 0 0.7rem;
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-
-.day .day-strip { height: 130px; padding: 0.5rem 0.5rem 1.35rem; }
 
 .day .hilo {
   display: flex;
@@ -1147,17 +868,7 @@ a { color: var(--link); }
      enough on a phone, and the travel days are quieter anyway. */
   .day .when .role { display: none; }
   .day .when .name { font-size: 1rem; }
-  .day-row {
-    grid-template-columns: 5.2rem 1.7rem minmax(4rem, 1fr) 3.2rem 0.7rem;
-    grid-template-areas:
-      'when sky temps temps chev'
-      'pill pill pill rain rain';
-    gap: 0.45rem 0.6rem;
-    padding: 0.6rem 0.75rem;
-  }
-  .temp-range { grid-template-columns: 1.8rem minmax(0, 1fr) 1.8rem; }
   .day .rain { font-size: 0.75rem; }
-  .day-panel { padding: 0.15rem 0.7rem 0.75rem; }
 }
 
 /* ---------- The one-line bar (day rows; the widget has its own copy) ---------- */
@@ -1726,70 +1437,11 @@ a { color: var(--link); }
 .model-legend .note { color: var(--muted); font-size: 0.85rem; }
 .model-legend .note .arrow { color: var(--text); }
 
-/* ---------- conditions behind one bar, opened by clicking it ---------- */
-
-.hour-detail {
-  margin-top: 0.8rem;
-  padding: 0.75rem 0.9rem;
-  border-radius: var(--radius);
-  border-left: 4px solid var(--c, var(--accent));
-  background: color-mix(in srgb, #000 20%, transparent);
-}
-
-.hour-detail .head {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.3rem 0.7rem;
-  margin-bottom: 0.65rem;
-}
-.hour-detail .when { font-weight: var(--bold); }
-.hour-detail .icon { font-size: 1.2rem; line-height: 1; }
-.hour-detail .cond { font-size: 0.85rem; opacity: 0.85; }
-.hour-detail .score {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.35rem;
-  padding: 0.15rem 0.65rem;
-  border-radius: var(--corner);
-  font-size: 0.85rem;
-  font-weight: var(--bold);
-  background: var(--c);
-  color: var(--c-ink);
-}
-.hour-detail .score b { font-weight: var(--bold); }
-.hour-detail .close {
-  border: 0;
-  padding: 0 0.15rem;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-size: 1.2rem;
-  line-height: 1;
-  cursor: pointer;
-  opacity: 0.65;
-}
-.hour-detail .close:hover { opacity: 1; }
-
-.hour-detail .now { grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: 0.55rem 1rem; }
-.hour-detail .now .item .v { font-size: 1rem; }
-
-.hour-detail .past-note { margin: 0.55rem 0 0; font-size: 0.85rem; opacity: 0.75; }
-
-/* A day card's panel carries its own breakdown of the hour -- the index panel
-   is several screens up. Nothing here is tinted with the score, so the track
-   behind each bar is mixed from the text colour. */
-.hour-detail .subscores-head { margin-top: 0.75rem; }
-.hour-detail .subscores .bar { background: color-mix(in srgb, var(--text) 16%, transparent); }
-
 /* ---------- Weather icons above the bars ---------- */
 
 /* Reserve a row above the bars so the icons sit clear of the tallest hour.
    These rules come after the padding shorthands above so they win. */
 .timeline.has-icons { padding-top: 1.5rem; }
-.forecast-card .timeline.has-icons { padding-top: 1.6rem; }
-.day .day-strip.has-icons { padding-top: 1.45rem; }
 
 .timeline .wx {
   position: absolute;
@@ -1802,18 +1454,12 @@ a { color: var(--link); }
   filter: saturate(1.15);
 }
 
-/* ---------- easter egg ---------- */
-
-.egg-card { display: grid; justify-items: center; gap: 0.5rem; }
-.egg-card video { max-width: 100%; max-height: 340px; border-radius: var(--radius-small); }
-
 /* ---------- warnings marked on the index bars ---------- */
 
 /* Warnings stack above the icon row, so make room for both. Measured from the
    row count the chart actually drew (--warn-rows). */
 .timeline.has-warnings { padding-top: var(--warn-space); }
-.timeline.has-icons.has-warnings,
-.forecast-card .timeline.has-icons.has-warnings { padding-top: calc(var(--warn-space) + 1.5rem); }
+.timeline.has-icons.has-warnings { padding-top: calc(var(--warn-space) + 1.5rem); }
 
 .warn-track {
   position: absolute;
@@ -1997,19 +1643,9 @@ a { color: var(--link); }
 .warning.is-advance { border-style: dashed; border-color: color-mix(in srgb, #e53935 55%, var(--glass-edge)); }
 .warning .advance-note { font-weight: var(--bold); color: #ff6b66; }
 
-/* No room beside both the number and the mascot ("Ausgezeichnet" is long):
-   the words go under the number, below the mascot, and use the full width. */
-@media (max-width: 600px) {
-  .fsi-top { flex-wrap: wrap; }
-  .fsi-text { flex-basis: 100%; }
-  .fsi-text { margin-right: 0; }
-}
-
 /* ---------- Phones ---------- */
 
 @media (max-width: 480px) {
-  .fsi-score .value { font-size: 3.4rem; }
-  .fsi-label { font-size: 1.5rem; }
   .subscores li { grid-template-columns: 6.2rem 1fr 2rem; }
   .card { padding: 1rem 1rem; }
   .day .temps { margin-left: 0; }
@@ -2498,17 +2134,6 @@ a { color: var(--link); }
   .topbar .kofi-long { display: none; }
   .topbar .kofi-short { display: inline; }
 }
-/* Points lost: one number with its arrow (2026-11-24), on any band colour. */
-.fsi-costs { display: flex; align-items: center; gap: 0.5rem; cursor: help; }
-.fsi-costs .cost-total {
-  padding: 0.1rem 0.6rem;
-  border-radius: var(--corner);
-  background: rgb(0 0 0 / 16%);
-  font-size: 1rem;
-  font-weight: var(--bold);
-  font-variant-numeric: tabular-nums;
-}
-.fsi-costs .cost-total.is-flat { opacity: 0.8; }
 
 /* ======================================================================
    Round 11 (2026-11-28): the forecast card, on the front page's featured
@@ -2613,11 +2238,8 @@ a { color: var(--link); }
   white-space: nowrap;
 }
 .fw-row-rain.is-wet { color: var(--ink-dark); }
-.fw-row .temp-range { grid-area: auto; grid-template-columns: 1.7rem minmax(0, 1fr) 1.7rem; gap: 0.25rem; font-size: 0.85rem; }
-.fw-row .temp-range.is-typical { grid-template-columns: 0 0 minmax(0, 1fr); gap: 0; }
 /* only the typical high: a narrow last column */
 .fw-rows.is-typical .fw-row { grid-template-columns: 2.9rem 1.3rem minmax(2.5rem, 1fr) 3.3rem 2.8rem; }
-.fw-row .temp-range.is-typical .hi { text-align: right; }
 
 @media (max-width: 1260px) {
   .feat .fw-main { grid-template-columns: minmax(8rem, 9.5rem) minmax(8.5rem, 11rem) minmax(17rem, 1fr); }

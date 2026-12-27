@@ -1,23 +1,18 @@
-/* How an event's forecast is drawn (2026-12-20, the owner: the page looked
-   generated; the timetable for phones, the meteogram for the details, new
-   tiles for a large screen).
+/* How an event's forecast is drawn (2026-12-27, the owner: much simpler,
+   above all on a phone). One page for every screen; it replaces the
+   timetable, the board and the switch between "Simple" and "Details".
 
-     phone, simple view    the timetable: a line per day, its morning,
-                           afternoon and evening, the day's rain and its
-                           high and low at the right end
-     wide, simple view     the board: the hour it is now large on the left,
-                           the days beside it (settled 2026-12-21)
-     details               the meteogram: the whole con on one line of time.
-                           An hour picked on it drives the readings below
-                           (app.js, pickHour).
+     now       the hour it is, in the middle: headline, temperature, index and
+               rain. What costs points wears the index's colour, so there is
+               no "Why this score?" any more
+     Details   six readings under the score, and the day's hourly chart
+     the box   the furcaster's forecast ("Furcast") first, the summary second
+     the days  a card per day; a part of a day tapped shows in "now"
+     the bar   once "now" has scrolled away on a phone, a slim line of it
 
-   Every look starts with a summary of the con's forecast in a few plain
-   sentences (summaryText; 2026-12-21, the owner: "Summary" where "Now in
-   Paris" stood). Nothing is circled any more, and what to bring is gone.
-
-   What they share: no boxes, no pills, no emoji. Colour means the index and
-   nothing else. The words are the server's (app/verdict.py), but for the
-   summary, which is put together here.
+   Colour means the index and nothing else, but for the blue of rain. The
+   words are the server's (app/verdict.py), but for the summary, which is put
+   together here (summaryText).
 
    app.js draws the page and then calls FW_LOOK.render(data, kit); `kit`
    holds the helpers of app.js used here, so this file needs nothing from
@@ -31,7 +26,9 @@ window.FW_LOOK = (function () {
 
   const WORDS = {
     en: {
-      summary: 'Summary', now: 'Now', measured: 'Measured in {place} at {time}', of10: 'of 10', rain: '{p}% rain', dry: 'dry', high: 'High', low: 'Low',
+      now: 'Now, {time} in {place}', nowShort: 'Now', measuredAt: 'Measured at {time}', measuredShort: 'Measured', back: 'Back to now', toTop: 'Back to the top',
+      details: 'Details', furcast: 'Furcast', words: 'Furcast and summary', days: 'The days', summary: 'Summary',
+      chanceOf: 'chance of rain', lastHour: 'last hour', nothing: 'Nothing reported', scoreAria: '{score} out of 10',
       rainChance: '{p}% chance of rain', daytime: 'daytime', thunderChance: '{p}% chance of a thunderstorm',
       thunder: 'Thunderstorms are possible {when}.',
       highLow: 'High {high}, low {low}',
@@ -48,11 +45,13 @@ window.FW_LOOK = (function () {
       tomorrow: { day: 'tomorrow', morning: 'tomorrow morning', afternoon: 'tomorrow afternoon', evening: 'tomorrow evening', night: 'tomorrow night' },
       weekday: { day: 'on {day}', morning: 'on {day} morning', afternoon: 'on {day} afternoon', evening: 'on {day} evening', night: 'on {day} night' },
       night: 'night', partSpan: '{part}, {from} to {to}', nightSpan: 'The night into {day}, {from} to {to}; the temperature is its lowest',
-      key: 'The line is the temperature, blue the chance of rain, the strip the index. Pick an hour to see it in full below.', back: 'Back to now',
-      chartLabel: 'Temperature, chance of rain and the index for every hour of the event',
+      key: 'The line is the temperature, blue the chance of rain, the strip the index. Tap an hour to see it above.',
+      chartLabel: 'Temperature, chance of rain and the index for every hour of the day',
     },
     de: {
-      summary: 'Zusammenfassung', now: 'Jetzt', measured: 'Gemessen in {place} um {time}', of10: 'von 10', rain: '{p} % Regen', dry: 'trocken', high: 'Höchst', low: 'Tiefst',
+      now: 'Jetzt, {time} in {place}', nowShort: 'Jetzt', measuredAt: 'Gemessen um {time}', measuredShort: 'Gemessen', back: 'Zurück zu jetzt', toTop: 'Zurück nach oben',
+      details: 'Details', furcast: 'Furcast', words: 'Furcast und Zusammenfassung', days: 'Die Tage', summary: 'Zusammenfassung',
+      chanceOf: 'Regenrisiko', lastHour: 'letzte Stunde', nothing: 'Keine Meldung', scoreAria: '{score} von 10',
       rainChance: '{p} % Regenwahrscheinlichkeit', daytime: 'tagsüber', thunderChance: '{p} % Gewitterwahrscheinlichkeit',
       thunder: 'Gewitter sind {when} möglich.',
       highLow: 'Höchstens {high}, mindestens {low}',
@@ -66,13 +65,16 @@ window.FW_LOOK = (function () {
       tomorrow: { day: 'morgen', morning: 'morgen früh', afternoon: 'morgen Nachmittag', evening: 'morgen Abend', night: 'morgen Nacht' },
       weekday: { day: 'am {day}', morning: 'am {day}morgen', afternoon: 'am {day}nachmittag', evening: 'am {day}abend', night: 'in der {day}nacht' },
       night: 'nachts', partSpan: '{part}, {from} bis {to}', nightSpan: 'Die Nacht auf {day}, {from} bis {to}; die Temperatur ist ihr Tiefstwert',
-      key: 'Die Linie ist die Temperatur, blau die Regenwahrscheinlichkeit, der Streifen der Index. Wähle eine Stunde, dann steht sie unten ganz ausführlich.', back: 'Zurück zu jetzt',
-      chartLabel: 'Temperatur, Regenwahrscheinlichkeit und Index für jede Stunde des Events',
+      key: 'Die Linie ist die Temperatur, blau die Regenwahrscheinlichkeit, der Streifen der Index. Tippe auf eine Stunde, dann steht sie oben.',
+      chartLabel: 'Temperatur, Regenwahrscheinlichkeit und Index für jede Stunde des Tages',
     },
   };
 
   let kit = null; // app.js's helpers, from the last render
-  let last = null; // the payload last drawn, for a resize
+  let last = null; // the payload last drawn
+  let days = []; // its days, as readDays gives them
+  let pick = null; // what "now" shows instead of now: {date, key}, a part of a day, or {time}, an hour
+  let words = 'furcast'; // which of the box's two texts is on show
 
   const isNum = (value) => typeof value === 'number' && Number.isFinite(value);
 
@@ -114,26 +116,15 @@ window.FW_LOOK = (function () {
     return pic;
   }
 
-  /** "[drop] 80%": the chance of rain, or nothing when there is none to tell.
-      With `words`, "[drop] 80 % chance" (the line under "now"). */
-  function chance(kind, p, always, words) {
+  /** "[drop] 80%": the chance of rain, or nothing when there is none to tell. */
+  function chance(kind, p, always) {
     if (!isNum(p)) return null;
     if (kind === 'thunder' && p < THUNDER_MIN) return null;
     if (kind === 'rain' && p < MARGIN_DRY && !always) return null;
     const node = el('span', `lk-chance is-${kind}`);
     node.title = W(kind === 'rain' ? 'rainChance' : 'thunderChance', { p: Math.round(p) });
-    node.append(mark(kind), el('span', null, words ? EFW_I18N.T('now.chance', { p: Math.round(p) }) : `${Math.round(p)}%`));
+    node.append(mark(kind), el('span', null, `${Math.round(p)}%`));
     return node;
-  }
-
-  /** The chance of rain and, when worth it, of a thunderstorm, together. */
-  function chances(rain, thunder, className, always, words) {
-    const box = el('span', className || 'lk-chances');
-    const wet = chance('rain', rain, always, words);
-    const storm = chance('thunder', thunder, false, words);
-    if (wet) box.append(wet);
-    if (storm) box.append(storm);
-    return box;
   }
 
   const highest = (list) => {
@@ -232,6 +223,7 @@ window.FW_LOOK = (function () {
           sky: kit.skyFor(scored.map((entry) => ({ icon: EFW.daySky(entry) }))),
           // The server's own call (the sun at this place and time, app/verdict.py);
           // the hours' flags only when an older payload has none.
+          hours: own,
           dark: serverDark(day, key, scored.length ? dark * 2 > scored.length : null),
           rain: rain.length ? Math.max.apply(null, rain) : null,
           thunder: highest(own.map((entry) => entry.thunder_prob)),
@@ -379,71 +371,257 @@ window.FW_LOOK = (function () {
     return said.join(' ');
   }
 
-  /** "Summary", and the con's forecast told in a few sentences: in a box of
-      its own, under "Now" (2026-12-21, the owner). */
-  function summaryBlock(days) {
-    const text = summaryText(days);
-    const block = el('section', 'lk-sum');
-    if (!text) return block;
-    block.append(el('h2', 'lk-when', W('summary')), el('p', 'lk-sum-text', text));
-    return block;
+  /* ---------- what "now" is about ---------- */
+
+  const capital = (said) => said.charAt(0).toUpperCase() + said.slice(1);
+  const pct = (p) => (isNum(p) ? `${Math.round(p)}%` : '–');
+  const total = (list) => {
+    const known = list.filter(isNum);
+    return known.length ? known.reduce((a, b) => a + b, 0) : null;
+  };
+
+  /** The part of a day picked, or null: {item, part}. */
+  function pickedPart() {
+    if (!pick || !pick.key) return null;
+    const item = days.find((one) => one.day.date === pick.date);
+    const part = item && item.parts.find((one) => one.key === pick.key);
+    return part && part.sky ? { item, part } : null;
   }
 
-  /* ---------- parts every look has ---------- */
+  function pickedHour() {
+    if (!pick || !pick.time) return null;
+    for (const item of days) {
+      const entry = item.hours.find((one) => one.time === pick.time);
+      if (entry && isNum(entry.score)) return entry;
+    }
+    return null;
+  }
 
-  /** One hour told: where, how warm, what sky, the index, and its words.
-      `entry` is an hour of the forecast; `label` says which. */
-  function hourBlock(entry, label) {
-    const block = el('section', 'lk-now');
-    const verdict = entry.verdict || {};
-    const facts = el('div', 'lk-now-facts');
-    const text = (entry.weather && entry.weather.text) || '';
-    const sky = EFW.paintSky(el('span', 'lk-sky'), EFW.daySky(entry), text, EFW.isDark(entry));
-    // "Light rain, [drop] 95 % chance" (2026-12-21: "95% rain" read oddly).
-    const more = el('span', 'lk-now-more');
-    const odds = chances(entry.precipitation_prob, entry.thunder_prob, null, true, true);
-    if (text) more.append(el('span', null, odds.childNodes.length ? `${text},` : text));
-    if (odds.childNodes.length) more.append(odds);
-    facts.append(
-      sky,
-      el('b', 'lk-now-temp', isNum(entry.temperature) ? EFW_I18N.tempShort(entry.temperature) : ''),
-      more
-    );
-    // The index's name over the figure, "of 10" on the figure's line: the
-    // long "of 10 on the Fursuiting Index" beside it wrapped badly (2026-12-21).
+  /** Which parts of the score lost points, and how many (app.js, pointsLost).
+      A part of a day: the mean over its hours. */
+  function costsOf(hours) {
+    const lost = {};
+    for (const entry of hours) {
+      for (const cost of kit.pointsLost(entry.subscores, entry.score) || []) {
+        lost[cost.key] = (lost[cost.key] || 0) + cost.lost / hours.length;
+      }
+    }
+    return lost;
+  }
+
+  /** The keys worth a colour: none while the index is in its best band, else
+      the dearest one and any other that took half a point. */
+  const COST_SHOWN = 0.5;
+  function coloured(lost, score) {
+    const keys = Object.keys(lost).sort((a, b) => lost[b] - lost[a]);
+    if (!keys.length || !isNum(score) || score >= EFW.bands()[0].min) return [];
+    return keys.filter((key, i) => !i || lost[key] >= COST_SHOWN);
+  }
+
+  /** An hour, measured or forecast, as "now" shows it. */
+  function hourFacts(entry, more) {
+    const facts = {
+      temp: entry.temperature,
+      sky: EFW.daySky(entry),
+      dark: EFW.isDark(entry),
+      text: (entry.weather && entry.weather.text) || '',
+      score: entry.score,
+      color: entry.color,
+      verdict: entry.verdict || { headline: entry.label || '' },
+      chance: entry.precipitation_prob,
+      thunder: entry.thunder_prob,
+      rain: entry.precipitation,
+      humidity: entry.humidity,
+      wetbulb: entry.wetbulb,
+      dewpoint: entry.dewpoint,
+      wind: entry.wind_speed_kmh,
+      gusts: entry.wind_gust_kmh,
+      from: entry.wind_direction_name || '',
+      costs: coloured(costsOf([entry]), entry.score),
+      pollen: entry.subscores && entry.subscores.pollen,
+    };
+    return Object.assign(facts, more);
+  }
+
+  /** A part of a day as "now" shows it: the hour its temperature is from
+      stands for how damp it is; wind at its strongest, rain in all. */
+  function partFacts(item, part) {
+    const near = part.hours.filter((entry) => isNum(entry.temperature))
+      .sort((a, b) => Math.abs(a.temperature - part.temp) - Math.abs(b.temperature - part.temp))[0] || {};
+    const strongest = part.hours.slice().sort((a, b) => (b.wind_speed_kmh || 0) - (a.wind_speed_kmh || 0))[0] || {};
+    const scored = part.hours.filter((entry) => isNum(entry.score));
+    const pollen = scored.map((entry) => entry.subscores && entry.subscores.pollen).find(Boolean);
+    return {
+      stamp: capital(whenWords(item, part)),
+      short: `${item.names.short} ${partName(part.key)}`,
+      picked: true,
+      temp: part.temp,
+      sky: part.sky,
+      dark: part.dark,
+      text: '',
+      score: part.score,
+      color: part.color,
+      verdict: part.verdict || {},
+      chance: part.rain,
+      thunder: part.thunder,
+      rain: total(part.hours.map((entry) => entry.precipitation)),
+      humidity: near.humidity,
+      wetbulb: near.wetbulb,
+      dewpoint: near.dewpoint,
+      wind: strongest.wind_speed_kmh,
+      gusts: highest(part.hours.map((entry) => entry.wind_gust_kmh)),
+      from: strongest.wind_direction_name || '',
+      costs: coloured(costsOf(scored), part.score),
+      pollen,
+    };
+  }
+
+  const nowWords = () => W('now', { time: EFW_I18N.time(new Date()), place: kit.clockPlace(last) });
+
+  /** Everything "now" and the slim bar say: the part or hour picked, else what
+      a station measured (the weather hut), else this hour's forecast. */
+  function subject() {
+    const found = pickedPart();
+    if (found) return partFacts(found.item, found.part);
+    const hour = pickedHour();
+    if (hour) {
+      return hourFacts(hour, {
+        stamp: EFW_I18N.dateTime(hour.time, { weekday: 'long' }), short: EFW_I18N.time(hour.time), picked: true,
+      });
+    }
+    const entry = kit.measured() ? null : kit.shownHour();
+    if (entry) return hourFacts(entry, { stamp: nowWords(), short: W('nowShort'), clock: true });
+    const seen = last.current;
+    if (!seen || !last.fsi) return null;
+    const measured = kit.measured();
+    return hourFacts(Object.assign({}, seen, last.fsi, { time: seen.time || last.fsi.time }), measured
+      ? { stamp: W('measuredAt', { time: EFW_I18N.time(seen.time_local) }), short: W('measuredShort'), measured: true }
+      : { stamp: nowWords(), short: W('nowShort'), clock: true });
+  }
+
+  /* ---------- now ---------- */
+
+  /** A figure; in the index's colour when it is what costs points. */
+  function tint(node, facts, key) {
+    if (facts.costs.indexOf(key) === -1) return node;
+    const fill = facts.color || EFW.band(facts.score).color;
+    node.classList.add('is-cost');
+    node.style.setProperty('--c', fill);
+    node.style.setProperty('--c-ink', EFW.contrastText(fill));
+    return node;
+  }
+
+  function button(className, key, press) {
+    const node = el('button', className);
+    node.type = 'button';
+    node.dataset.k = key; // so the focus survives a redraw (render)
+    node.addEventListener('click', press);
+    return node;
+  }
+
+  /** What stands beside the drop: the chance, or what a station saw fall. */
+  const rainWords = (facts) => (facts.measured ? (isNum(facts.rain) ? EFW_I18N.rain(facts.rain) : '–') : pct(facts.chance));
+
+  function figures(facts) {
+    const box = el('div', 'lk-figures');
+    const temp = el('b', 'lk-now-temp');
+    temp.append(tint(el('span', null, isNum(facts.temp) ? EFW_I18N.tempShort(facts.temp) : '–'), facts, 'thermal_humidity'));
+
     const score = el('div', 'lk-now-score');
-    const figure = el('span', 'lk-now-figure');
-    figure.append(stamp(entry.score, entry.color), el('span', 'lk-of10', W('of10')));
-    score.append(el('span', 'lk-index-name', FW_SUIT.indexName(kit.suitParts(last))), figure);
-    const words = el('div', 'lk-now-words');
-    words.append(el('h2', null, verdict.headline || entry.label || ''), el('p', null, verdict.line || ''));
-    words.classList.toggle('is-safety', Boolean(verdict.safety));
-    block.append(el('p', 'lk-when', label), words, facts, score);
+    const figure = el('p');
+    figure.setAttribute('aria-label', `${FW_SUIT.indexName(kit.suitParts(last))}: ${isNum(facts.score) ? W('scoreAria', { score: facts.score.toFixed(1) }) : '–'}`);
+    figure.append(stamp(facts.score, facts.color), el('span', 'lk-of10', '/10'));
+    score.append(figure, el('small', null, FW_SUIT.presetName(FW_SUIT.keyOf(kit.suitParts(last)))));
+
+    const rain = el('div', 'lk-now-rain');
+    const chanceNode = el('p');
+    const inner = el('span', 'lk-chance is-rain');
+    inner.append(mark('rain'), el('span', null, rainWords(facts)));
+    chanceNode.append(tint(inner, facts, 'precipitation'));
+    rain.append(chanceNode, el('small', null, W(facts.measured ? 'lastHour' : 'chanceOf')));
+    const storm = chance('thunder', facts.thunder);
+    if (storm) rain.append(storm);
+
+    box.append(temp, EFW.paintSky(el('span', 'lk-sky'), facts.sky, facts.text, facts.dark), score, rain);
+    return box;
+  }
+
+  /** The six readings of "Details", and the con's own sensors under them. */
+  function readings(facts) {
+    const T = EFW_I18N.T;
+    const list = el('dl', 'lk-readings');
+    for (const [name, value, key, note] of [
+      [T('now.humidity'), isNum(facts.humidity) ? `${Math.round(facts.humidity)} %` : null],
+      [T('now.wetbulb'), isNum(facts.wetbulb) ? EFW_I18N.temp(facts.wetbulb) : null, 'thermal_humidity'],
+      [T('now.dewpoint'), isNum(facts.dewpoint) ? EFW_I18N.temp(facts.dewpoint) : null, 'stickiness'],
+      [T('now.wind'), isNum(facts.wind) ? EFW_I18N.wind(facts.wind) : null, 'wind', facts.from],
+      [T('now.gusts'), isNum(facts.gusts) ? EFW_I18N.wind(facts.gusts) : null, 'wind'],
+      [T('now.rain'), isNum(facts.rain) ? EFW_I18N.rain(facts.rain) : null, 'precipitation'],
+    ]) {
+      const item = el('div');
+      const figure = el('span', 'lk-reading');
+      figure.append(value ? kit.quantity(value) : '–');
+      const dd = el('dd');
+      dd.append(key ? tint(figure, facts, key) : figure);
+      if (note) dd.append(' ', el('small', null, note));
+      item.append(el('dt', null, name), dd);
+      list.append(item);
+    }
+    return list;
+  }
+
+  function nowBlock(facts) {
+    const block = el('section', 'lk-now');
+    block.setAttribute('aria-label', W('nowShort'));
+    const when = el('p', 'lk-when');
+    const said = el('span', facts.clock ? 'lk-clock' : null, facts.stamp);
+    when.append(said);
+    if (facts.picked) {
+      const back = button('lk-back', 'back', () => choose(null));
+      back.textContent = W('back');
+      when.append(' ', back);
+    }
+    const verdict = facts.verdict || {};
+    const line = el('p', 'lk-line', verdict.line || '');
+    line.classList.toggle('is-safety', Boolean(verdict.safety));
+    const top = el('div', 'lk-now-words');
+    top.append(when, el('h2', null, verdict.headline || ''), line);
+    block.append(top, figures(facts));
+
+    // The one cause with no figure of its own: the reader's pollen.
+    if (facts.costs.indexOf('pollen') !== -1 && facts.pollen) {
+      const air = el('p', 'lk-pollen');
+      air.append(tint(el('span', null, kit.pollenLine(facts.pollen)), facts, 'pollen'));
+      block.append(air);
+    }
+
+    const more = button('lk-details', 'details', () => { kit.setDetails(!kit.details()); draw(); });
+    more.setAttribute('aria-expanded', String(kit.details()));
+    more.append(el('span', null, W('details')), chevron());
+    block.append(more);
+    if (kit.details()) {
+      block.append(readings(facts));
+      const own = facts.picked ? null : kit.venue();
+      if (own) block.append(own);
+    }
+    const who = mascot(facts);
+    if (who) block.append(who);
     return block;
   }
 
-  /** The hour it is: its forecast, or what was measured (the detailed view's
-      "Right now" switch: app.js, shownHour is then nothing). */
-  function nowBlock(data) {
-    const place = kit.clockPlace(data);
-    const entry = kit.shownHour();
-    if (entry) return hourBlock(entry, W('now'));
-    const seen = data.current;
-    if (!seen || !data.fsi) return el('section', 'lk-now');
-    return hourBlock(Object.assign({}, data.fsi, {
-      temperature: seen.temperature, icon: seen.weather && seen.weather.icon, weather: seen.weather, precipitation_prob: null,
-      time: seen.time || data.fsi.time, is_day: seen.is_day,
-    }), W('measured', { place, time: EFW_I18N.time(seen.time_local) }));
+  function chevron() {
+    const pic = svg('svg', { class: 'lk-chevron', viewBox: '0 0 12 12', 'aria-hidden': 'true' });
+    pic.append(svg('path', { d: 'M2.5 4.5 6 8l3.5-3.5' }));
+    return pic;
   }
 
-  /** The mascot, as happy as the hour. Standing on the page, not in a box. */
-  function mascot(data) {
-    const set = data.site && data.site.mascot;
-    const entry = kit.shownHour();
-    if (!entry || (set && set.enabled === false)) return null;
-    const from = EFW.hourStart(entry.time);
-    const danger = EFW.hazardDuring(data.warnings, from, from + HOUR);
-    const src = kit.mascotImage(danger ? 'danger' : EFW.band(entry.score).key);
+  /** The mascot, as happy as the hour, where somebody has drawn one. */
+  function mascot(facts) {
+    const set = last.site && last.site.mascot;
+    if ((set && set.enabled === false) || !isNum(facts.score)) return null;
+    const from = EFW.hourStart(Date.now());
+    const danger = !facts.picked && EFW.hazardDuring(last.warnings, from, from + HOUR);
+    const src = kit.mascotImage(danger ? 'danger' : EFW.band(facts.score).key);
     if (/(^|\/)placeholder\.svg$/.test(src)) return null; // nobody drew this band: no dashed stand-in
     const img = el('img', 'lk-mascot');
     img.alt = '';
@@ -451,238 +629,158 @@ window.FW_LOOK = (function () {
     return img;
   }
 
-  /* What to bring left the forecast on 2026-12-21 (the owner); bring.js stays
-     for the front page. */
+  /* ---------- the box: Furcast | Summary ---------- */
 
-  /** "Sunday" with "20 Dec, Day 1" under it. */
-  function dayHead(item, roles) {
-    const head = el('span', 'lk-day');
-    const role = kit.roleLabel(roles.get(item.day.date));
-    const date = EFW_I18N.dayStart(item.day.date).toLocaleDateString(EFW_I18N.locale(), { day: 'numeric', month: 'short' });
-    head.append(el('b', null, item.names.long), el('small', null, [date, role].filter(Boolean).join(', ')));
-    return head;
+  /** The furcaster's own words come first (2026-12-27, the owner); without
+      any there is only the summary, and nothing to choose. */
+  function wordsBlock() {
+    const text = summaryText(days);
+    const cards = kit.furcasts();
+    const block = el('section', 'lk-words');
+    if (!text && !cards.length) return null;
+    const ask = kit.askLine();
+    if (!cards.length || !text) {
+      block.append(el('h2', null, W(cards.length ? 'furcast' : 'summary')));
+    } else {
+      block.setAttribute('aria-label', W('words'));
+      const tabs = el('div', 'lk-tabs');
+      tabs.setAttribute('role', 'tablist');
+      const keys = ['furcast', 'summary'];
+      for (const key of keys) {
+        const tab = button('lk-tab', `tab-${key}`, () => { words = key; draw(); });
+        const on = words === key;
+        tab.setAttribute('role', 'tab');
+        tab.setAttribute('aria-selected', String(on));
+        tab.setAttribute('aria-controls', 'lk-words-body');
+        tab.id = `lk-tab-${key}`;
+        tab.tabIndex = on ? 0 : -1;
+        tab.append(el('span', null, W(key)));
+        tabs.append(tab);
+      }
+      tabs.addEventListener('keydown', (event) => {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        words = words === 'furcast' ? 'summary' : 'furcast';
+        draw();
+        document.getElementById(`lk-tab-${words}`).focus();
+      });
+      block.append(tabs);
+    }
+    const body = el('div', 'lk-words-body');
+    body.id = 'lk-words-body';
+    if (cards.length && text) {
+      body.setAttribute('role', 'tabpanel');
+      body.setAttribute('aria-labelledby', `lk-tab-${words}`);
+    }
+    if (cards.length && (words === 'furcast' || !text)) body.append(...cards);
+    else body.append(el('p', 'lk-sum-text', text));
+    block.append(body);
+    if (ask) block.append(ask);
+    return block;
   }
 
-  /* ---------- the timetable ---------- */
+  /* ---------- the days ---------- */
 
-  /** A day's chance of rain, the highest of its parts on show, and its high
-      and low, the temperatures at the right end (2026-12-21, the owner). */
-  function dayFacts(item, tag, className, rainUnder) {
-    const facts = el(tag, className);
-    // The day's own parts: the night after it belongs to the next date.
-    const own = item.parts.filter((part) => part.key !== 'night');
-    const rains = own.map((part) => part.rain).filter(isNum);
-    const rain = rains.length ? Math.max.apply(null, rains) : item.day.precipitation_prob;
-    const thunder = highest(own.map((part) => part.thunder).concat(item.day.thunder_prob));
-    const wet = isNum(rain) ? chances(rain, thunder, 'lk-chances lk-day-rain', true) : null;
-    // Said, as the detailed view counts all 24 hours: 2 % here and 24 % there
-    // looked like a mistake (2026-12-23).
-    if (wet && rains.length) wet.firstChild.prepend(el('span', 'lk-day-when', W('daytime')));
-    const hilo = el('span', 'lk-day-temps');
+  /** "Today" with "20 Dec, Day 1", and the high and low at the end. */
+  function dayHead(item, roles) {
+    const head = el('div', 'lk-day');
+    const today = EFW_I18N.localDate(new Date());
+    const tomorrow = EFW_I18N.localDate(new Date(Date.now() + 24 * HOUR));
+    const name = item.day.date === today ? dict().today.day : item.day.date === tomorrow ? dict().tomorrow.day : item.names.long;
+    const date = EFW_I18N.dayStart(item.day.date).toLocaleDateString(EFW_I18N.locale(), { day: 'numeric', month: 'short' });
     const high = EFW_I18N.tempShort(item.day.temp_max);
     const low = EFW_I18N.tempShort(item.day.temp_min);
+    const hilo = el('span', 'lk-hilo');
     hilo.title = W('highLow', { high, low });
     hilo.append(el('b', null, high), ` / ${low}`);
-    // In a column the rain goes left of the temperatures, in a row under them.
-    // An empty line where a day has no chance of rain, so the columns stay level.
-    if (!rainUnder) facts.append(wet || el('span'));
-    facts.append(hilo);
+    head.append(el('h3', null, capital(name)), el('small', null, [date, kit.roleLabel(roles.get(item.day.date))].filter(Boolean).join(', ')), hilo);
     const range = spreadOf(item.day, SPREAD_SHOWN);
     if (range) {
-      const said = el('span', 'lk-day-spread', W('spread', range));
+      const said = el('small', 'lk-spread', W('spread', range));
       said.title = W('spreadTitle', range);
-      facts.append(said);
+      head.append(said);
     }
-    if (wet && rainUnder) facts.append(wet);
-    return facts;
-  }
-
-  function table(host, data, days) {
-    const roles = kit.eventDays(data);
-
-    const node = el('table', 'lk-table');
-    const head = el('tr');
-    head.append(el('td'));
-    for (const [key] of PARTS()) head.append(thead(partName(key)));
-    head.append(thead(`${W('high')}, ${W('low')}`, 'lk-hilo'));
-    const body = el('tbody');
-    for (const item of days) {
-      const row = el('tr');
-      const th = el('th');
-      th.scope = 'row';
-      th.append(dayHead(item, roles));
-      row.append(th);
-      for (const part of item.parts) {
-        const cell = el('td', `lk-part${part.over ? ' is-over' : ''}`);
-        cell.title = partSpan(item, part);
-        if (part.sky) {
-          const in1 = el('div', 'lk-cell');
-          const say = el('span', 'lk-say');
-          say.append(
-            el('span', 'lk-say-head', part.verdict ? part.verdict.headline : ''),
-            chances(part.rain, part.thunder, null, true)
-          );
-          in1.append(
-            EFW.paintSky(el('span', 'lk-sky'), part.sky, '', part.dark),
-            el('b', 'lk-temp', isNum(part.temp) ? EFW_I18N.tempShort(part.temp) : ''),
-            stamp(part.score, part.color),
-            say
-          );
-          cell.append(in1);
-        }
-        row.append(cell);
-      }
-      row.append(dayFacts(item, 'td', 'lk-hilo', true));
-      body.append(row);
-    }
-    const thd = el('thead');
-    thd.append(head);
-    node.append(thd, body);
-
-    host.append(top1(data), summaryBlock(days), node);
-    noteFirst(host);
-  }
-
-  function thead(words, className) {
-    const th = el('th', className, words);
-    th.scope = 'col';
-    return th;
-  }
-
-  /** The hour it is now across the top, the mascot at its end. */
-  function top1(data) {
-    const head = el('div', 'lk-top');
-    head.append(nowBlock(data));
-    const who = mascot(data);
-    if (who) head.append(who);
     return head;
   }
 
-  /* ---------- the days as columns ---------- */
-
-  /** One part of a day: its name; the temperature, the index and, at the
-      right end like the day's high and low, the chance of rain (2026-12-21,
-      the owner: "5° (score) [drop] X%"), a thunderstorm's under it when there
-      is one; then the sky and its words. */
-  function partRow(item, part) {
-    const row = el('div', `lk-slot${part.over ? ' is-over' : ''}`);
-    const name = el('span', 'lk-slot-name', partName(part.key));
-    name.title = partSpan(item, part);
-    row.append(name);
-    // Always the same four lines, empty where there is nothing, so the parts
-    // stand level across the days (evlook.css, subgrid).
+  /** One part of a day: its sky, temperature, index and chance of rain. A tap
+      shows it in "now". */
+  function partCell(item, part) {
+    const name = partName(part.key);
     if (!part.sky) {
-      row.append(el('span', 'lk-slot-line'), el('span'), el('span', 'lk-slot-storm'), el('span', 'lk-slot-say'));
-      return row;
+      const none = el('div', 'lk-part is-empty');
+      none.append(el('span', 'lk-part-name', name));
+      return none;
     }
-    const line = el('div', 'lk-slot-line');
-    line.append(
-      el('b', 'lk-temp', isNum(part.temp) ? EFW_I18N.tempShort(part.temp) : ''),
-      stamp(part.score, part.color)
+    const cell = button(`lk-part${part.over ? ' is-over' : ''}`, `${item.day.date}-${part.key}`, () => {
+      const same = pick && pick.date === item.day.date && pick.key === part.key;
+      choose(same ? null : { date: item.day.date, key: part.key }, true);
+    });
+    const on = Boolean(pick && pick.date === item.day.date && pick.key === part.key);
+    const temp = isNum(part.temp) ? EFW_I18N.tempShort(part.temp) : '';
+    cell.setAttribute('aria-pressed', String(on));
+    cell.setAttribute('aria-label', [
+      capital(whenWords(item, part)), part.verdict && part.verdict.headline, temp,
+      isNum(part.score) ? W('scoreAria', { score: part.score.toFixed(1) }) : '', isNum(part.rain) ? W('rainChance', { p: Math.round(part.rain) }) : '',
+    ].filter(Boolean).join(', '));
+    cell.title = partSpan(item, part);
+    const rain = el('span', 'lk-part-rain');
+    for (const node of [chance('rain', part.rain, true), chance('thunder', part.thunder)]) if (node) rain.append(node);
+    cell.append(
+      el('span', 'lk-part-name', name),
+      EFW.paintSky(el('span', 'lk-sky'), part.sky, '', part.dark),
+      el('b', 'lk-temp', temp),
+      stamp(part.score, part.color),
+      rain
     );
-    const wet = chance('rain', part.rain, true);
-    const say = el('div', 'lk-slot-say');
-    say.append(EFW.paintSky(el('span', 'lk-sky'), part.sky, '', part.dark), el('span', null, (part.verdict && part.verdict.headline) || ''));
-    // A thunderstorm under the rain, at the same right end.
-    const storm = el('span', 'lk-slot-storm');
-    const bolt = chance('thunder', part.thunder);
-    if (bolt) storm.append(bolt);
-    row.append(line, wet || el('span'), storm, say);
-    return row;
+    return cell;
   }
 
-  function dayColumn(item, roles) {
-    const col = el('section', 'lk-col');
-    const name = el('h3');
-    name.append(dayHead(item, roles));
-    const parts = el('div', 'lk-slots');
-    for (const part of item.parts) parts.append(partRow(item, part));
-    col.append(name, dayFacts(item, 'p', 'lk-col-hilo'), parts);
-    return col;
-  }
-
-  function dayColumns(data, days) {
+  function daysBlock(data) {
     const roles = kit.eventDays(data);
-    const row = el('div', 'lk-cols');
-    row.style.setProperty('--days', days.length);
-    // The day, its high and low, and four lines for each part: the card's own
-    // height, so a part more or less never leaves a line outside the box.
-    row.style.setProperty('--lk-rows', 2 + 4 * PARTS().length);
-    for (const item of days) row.append(dayColumn(item, roles));
-    return row;
-  }
-
-  /** Now large on the left, the summary in its box under it, the days beside. */
-  function board(host, data, days) {
-    const side = el('div', 'lk-side');
-    const now = nowBlock(data);
-    const who = mascot(data);
-    if (who) now.append(who);
-    side.append(now, summaryBlock(days));
-    host.append(side, dayColumns(data, days));
-    noteFirst(host);
-  }
-
-  /** A sample before its own dates: a line over the forecast that says the
-      days are today's weather at the venue (app.js, previewNote). */
-  function noteFirst(host) {
-    if (kit.note) host.prepend(el('p', 'lk-note', kit.note));
+    const block = el('section', 'lk-days');
+    block.setAttribute('aria-label', W('days'));
+    const names = el('div', 'lk-part-names');
+    names.setAttribute('aria-hidden', 'true');
+    for (const [key] of PARTS()) names.append(el('span', null, partName(key)));
+    block.append(names);
+    // A day that is over is no forecast any more; at the very end they stay.
+    const ahead = days.filter((item) => item.parts.some((part) => !part.over));
+    const shown = ahead.length ? ahead : days;
+    block.style.setProperty('--days', shown.length);
+    for (const item of shown) {
+      const card = el('article', 'lk-card');
+      const parts = el('div', 'lk-parts');
+      for (const part of item.parts) parts.append(partCell(item, part));
+      card.append(dayHead(item, roles), parts);
+      block.append(card);
+    }
+    return block;
   }
 
   /* ---------- the meteogram ---------- */
 
-  function chart(host, data, days) {
-    const top = el('div', 'lk-top');
-    const say = el('div', 'lk-readout');
-    say.append(nowBlock(data));
-    top.append(say);
-    const who = mascot(data);
-    if (who) top.append(who);
-
-    const scroller = el('div', 'lk-chart');
-    const foot = el('div', 'lk-foot');
-    const banded = days.some((item) => item.hours.some((entry) => isNum(entry.temp_from)));
-    foot.append(el('p', 'lk-quiet', W('key').replace('. ', banded ? `. ${W('keyBand')} ` : '. ')));
-    host.append(top, summaryBlock(days), scroller, foot);
-    noteFirst(host);
-    drawChart(scroller, say, data, days);
+  /** The day the chart is of: the one picked, else today, else the first
+      still to come. */
+  function chartDay() {
+    const has = (item) => item.hours.some((entry) => isNum(entry.temperature));
+    const today = EFW_I18N.localDate(new Date());
+    const own = pick && days.find((item) => (pick.key ? item.day.date === pick.date : item.hours.some((entry) => entry.time === pick.time)));
+    return own || days.find((item) => item.day.date === today && has(item))
+      || days.find((item) => has(item) && item.parts.some((part) => !part.over)) || days.find(has) || null;
   }
 
-  /** The hours the meteogram shows (2026-12-21): from LEAD hours before now,
-      not the whole of a day mostly gone by, to the end of the event and LEAD
-      hours past it on a day that is not one of the event's own. */
-  const LEAD = 3;
-  function chartDays(data, days) {
+  /** The meteogram of one day: `item` is one of readDays'. */
+  function drawChart(scroller, data, item) {
     const roles = kit.eventDays(data);
-    const event = data.event || {};
-    const endIso = (event.preview && event.preview.end) || event.end;
-    const after = endIso ? new Date(endIso).getTime() + LEAD * HOUR : Infinity;
-    const from = EFW.hourStart(Date.now()) - LEAD * HOUR;
-    const cut = days.map((item) => {
-      const until = roles.has(item.day.date) ? Infinity : after;
-      return Object.assign({}, item, {
-        hours: item.hours.filter((entry) => {
-          const at = EFW.hourStart(entry.time);
-          return at >= from && at < until;
-        }),
-      });
-    }).filter((item) => item.hours.length);
-    // A con long gone by, or a reading of an old copy: all of it.
-    return cut.length ? cut : days;
-  }
-
-  function drawChart(scroller, say, data, all) {
-    const roles = kit.eventDays(data);
-    const days = chartDays(data, all);
-    const hours = [].concat.apply([], days.map((item) => item.hours));
+    const list = [item];
+    const hours = item.hours;
     if (!hours.length) return;
     const t0 = EFW.hourStart(hours[0].time);
     const tEnd = EFW.hourStart(hours[hours.length - 1].time) + HOUR;
     const wide = Math.max(scroller.clientWidth, hours.length * 7);
     const phone = scroller.clientWidth < 700;
-    // The rest of the window, within reason; a phone gets a fixed height.
-    const room = window.innerHeight - scroller.getBoundingClientRect().top - window.scrollY - 110;
-    const high = phone ? 380 : Math.max(380, Math.min(620, room));
+    const foot = 24; // the clock under the index
+    const high = phone ? 330 : 380;
     const step = wide / hours.length;
     const x = (i) => i * step;
     const xAt = (ms) => ((ms - t0) / HOUR) * step; // a moment, on the same scale
@@ -699,7 +797,7 @@ window.FW_LOOK = (function () {
     const span = Math.max(8, Math.max.apply(null, reach) + 1 - low); // a calm con stays a calm line
     const y = (t) => plotEnd - 46 - ((t - low) / span) * (plotEnd - 46 - plotTop);
 
-    const pic = svg('svg', { width: wide, height: high, viewBox: `0 0 ${wide} ${high}`, role: 'img', 'aria-label': W('chartLabel') });
+    const pic = svg('svg', { width: wide, height: high + foot, viewBox: `0 0 ${wide} ${high + foot}`, role: 'img', 'aria-label': W('chartLabel') });
 
     // Rain from the foot up: the height is the chance.
     const rainTop = hours.map((entry) => {
@@ -720,7 +818,7 @@ window.FW_LOOK = (function () {
     // day has room for), the sky by its parts, and each part's index written
     // into the strip where it is still to come, clear of the line for now.
     let i0 = 0;
-    days.forEach((item) => {
+    list.forEach((item) => {
       const n = item.hours.length;
       const width = x(n);
       if (i0) pic.append(svg('line', { class: 'lk-c-day', x1: x(i0), x2: x(i0), y1: 0, y2: high }));
@@ -738,7 +836,7 @@ window.FW_LOOK = (function () {
       i0 += n;
     });
     const size = Math.min(44, x(6) - 2);
-    days.forEach((item) => {
+    list.forEach((item) => {
       item.parts.forEach((part) => {
         const a = Math.max(part.start, t0);
         const b = Math.min(part.end, tEnd);
@@ -774,15 +872,16 @@ window.FW_LOOK = (function () {
     });
     pic.append(svg('path', { class: 'lk-c-temp', d: path }));
     i0 = 0;
+    const labels = []; // drawn last, clear of the fade over what is past
     let lastLow = -99; // a low at midnight belongs to both days: written once
     // Is there rain under a label that hangs below the line? Then it goes over it.
     const wetUnder = (i, top) => [i - 1, i, i + 1].some((k) => k >= 0 && k < rainTop.length && rainTop[k] < top + 4);
-    days.forEach((item) => {
+    list.forEach((item) => {
       const own = item.hours.map((entry, i) => ({ t: entry.temperature, i: i0 + i })).filter((p) => isNum(p.t));
       if (own.length && x(item.hours.length) >= 40) {
         const hi = own.reduce((a, b) => (b.t > a.t ? b : a));
         const lo = own.reduce((a, b) => (b.t < a.t ? b : a));
-        const mark = (p, dy, cls) => pic.append(svg('text', {
+        const mark = (p, dy, cls) => labels.push(svg('text', {
           class: cls, x: Math.max(16, Math.min(wide - 16, x(p.i) + step / 2)), y: y(p.t) + dy,
         }, EFW_I18N.tempShort(p.t)));
         mark(hi, -12, 'lk-c-hi');
@@ -810,106 +909,161 @@ window.FW_LOOK = (function () {
     // What is over is faded; a line for now.
     const past = (Date.now() - t0) / HOUR;
     if (past > 0 && past < hours.length) {
-      pic.append(svg('rect', { class: 'lk-c-past', x: 0, y: plotTop - 8, width: x(past), height: high }));
+      pic.append(svg('rect', { class: 'lk-c-past', x: 0, y: plotTop - 8, width: x(past), height: high - plotTop + 8 }));
       pic.append(svg('line', { class: 'lk-c-now', x1: x(past), x2: x(past), y1: plotTop - 8, y2: high }));
     }
+    labels.forEach((label) => pic.append(label));
+
+    // The clock, every six hours.
+    hours.forEach((entry, i) => {
+      const at = new Date(entry.time);
+      if (i && EFW_I18N.hourOf(at) % 6 === 0) pic.append(svg('text', { class: 'lk-c-hour', x: x(i), y: high + 17 }, EFW_I18N.time(at)));
+    });
+
     const cursor = svg('line', { class: 'lk-c-cursor', y1: plotTop - 8, y2: high, visibility: 'hidden' });
     pic.append(cursor);
 
-    // Pointing at an hour reads it out above; a click keeps it, and the
-    // readings under the chart follow (app.js, pickHour). The same click
-    // again, or the words "Back to now", let it go.
+    // A click on an hour shows it in "now"; the same click again, or "Back to
+    // now", lets it go. What is on show is marked: the hour with a line, a
+    // part of the day with a pale ground.
+    const mine = pickedPart();
+    if (mine && mine.item === item) {
+      const from = Math.max(0, xAt(mine.part.start));
+      pic.prepend(svg('rect', { class: 'lk-c-part', x: from, y: plotTop - 8, width: Math.max(0, Math.min(wide, xAt(mine.part.end)) - from), height: high - plotTop + 8 }));
+    }
     const at = (event) => hours[Math.floor((event.clientX - pic.getBoundingClientRect().left) / step)];
-    let shown = null;
-    const show = (entry, kept) => {
-      shown = entry ? entry.time : null;
+    const point = (entry) => {
       cursor.setAttribute('visibility', entry ? 'visible' : 'hidden');
-      if (!entry) {
-        say.replaceChildren(nowBlock(data));
-        return;
-      }
+      if (!entry) return;
       const i = hours.indexOf(entry);
       cursor.setAttribute('x1', x(i) + step / 2);
       cursor.setAttribute('x2', x(i) + step / 2);
-      const block = hourBlock(entry, EFW_I18N.dateTime(entry.time, { weekday: 'long' }));
-      if (kept) {
-        const back = el('button', 'lk-back', W('back'));
-        back.type = 'button';
-        back.addEventListener('click', () => kit.clearPick());
-        block.querySelector('.lk-when').append(' ', back);
-      }
-      say.replaceChildren(block);
     };
-    const keptHour = () => {
-      const hour = kit.pickedHour();
-      return hour ? hours.find((entry) => entry.time === hour.time) || null : null;
-    };
+    const kept = hours.find((entry) => pick && entry.time === pick.time) || null;
+    point(kept);
     pic.addEventListener('pointermove', (event) => {
-      const entry = at(event);
-      if (event.pointerType === 'mouse' && entry && isNum(entry.score) && entry.time !== shown) show(entry, entry === keptHour());
+      if (event.pointerType === 'mouse') point(at(event) || kept);
     });
+    pic.addEventListener('pointerleave', () => point(kept));
     pic.addEventListener('click', (event) => {
       const entry = at(event);
-      if (entry && isNum(entry.score)) kit.pickHour('meteogram', entry.time);
+      if (entry && isNum(entry.score)) choose(kept === entry ? null : { time: entry.time });
     });
-    pic.addEventListener('pointerleave', (event) => {
-      if (event.pointerType === 'mouse') show(keptHour(), true);
-    });
-    kit.registerChart('meteogram', scroller, null, hours);
-    sync = () => show(keptHour(), true);
-    if (keptHour()) sync();
     scroller.replaceChildren(pic);
+  }
+
+  /* ---------- the slim bar ---------- */
+
+  /** "Now" in one line, for when it has scrolled away (easy to miss which hour
+      a long page was about). A tap goes back up. */
+  function drawBar(facts) {
+    const go = document.getElementById('ev-slim-go');
+    if (!go) return;
+    go.replaceChildren();
+    if (!facts) return;
+    go.setAttribute('aria-label', W('toTop'));
+    go.title = W('toTop');
+    go.append(
+      el('span', 'lk-slim-when', facts.short),
+      EFW.paintSky(el('span', 'lk-sky'), facts.sky, '', facts.dark),
+      tint(el('b', 'lk-slim-temp', isNum(facts.temp) ? EFW_I18N.tempShort(facts.temp) : '–'), facts, 'thermal_humidity'),
+      stamp(facts.score, facts.color)
+    );
+    const rain = el('span', 'lk-chance is-rain');
+    rain.append(mark('rain'), el('span', null, rainWords(facts)));
+    go.append(tint(rain, facts, 'precipitation'));
+  }
+
+  const still = () => Boolean(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  /** Up to "now". */
+  function toTop() {
+    window.scrollTo({ top: 0, behavior: still() ? 'auto' : 'smooth' });
+  }
+
+  let watcher = null;
+  function watch(block) {
+    const bar = document.getElementById('ev-slim');
+    if (!bar || !window.IntersectionObserver) return;
+    if (watcher) watcher.disconnect();
+    watcher = new IntersectionObserver((seen) => {
+      const entry = seen[seen.length - 1];
+      bar.classList.toggle('is-on', !entry.isIntersecting && entry.boundingClientRect.top < 0);
+    }, { rootMargin: '-64px 0px 0px 0px' });
+    watcher.observe(block);
   }
 
   /* ---------- in and out ---------- */
 
-  const LOOKS = { board, table, chart };
-  const PHONE = '(max-width: 759px)';
-  let sync = null; // brings the meteogram in line with the picked hour
+  /** Show a part or an hour in "now", or now itself (null). From the days the
+      page goes up to it when it is out of sight. */
+  function choose(what, reveal) {
+    pick = what;
+    draw();
+    if (kit.changed) kit.changed();
+    const block = document.querySelector('#ev-look .lk-now');
+    if (what && reveal && block && block.getBoundingClientRect().top < 0) toTop();
+  }
 
-  function current() {
-    if (!kit || !kit.easy) return 'chart';
-    if (window.matchMedia && matchMedia(PHONE).matches) return 'table';
-    // A large screen: the board (settled 2026-12-21, ab.js "ev-desk"; now on
-    // top with today wide, and the timetable, went).
-    return 'board';
+  function draw() {
+    const host = document.getElementById('ev-look');
+    if (!host || !last) return;
+    const held = document.activeElement && host.contains(document.activeElement) ? document.activeElement.dataset.k : null;
+    if (pick && !pickedPart() && !pickedHour()) pick = null; // it dropped off the forecast
+    const facts = subject();
+    host.replaceChildren();
+    const now = facts ? nowBlock(facts) : null;
+    if (now) host.append(now);
+    const box = wordsBlock();
+    if (box) host.append(box);
+    if (kit.details()) {
+      const item = chartDay();
+      if (item) {
+        const part = el('section', 'lk-chart-box');
+        const scroller = el('div', 'lk-chart');
+        const banded = item.hours.some((entry) => isNum(entry.temp_from));
+        part.append(scroller, el('p', 'lk-quiet', W('key').replace('. ', banded ? `. ${W('keyBand')} ` : '. ')));
+        host.append(part);
+        drawChart(scroller, last, item);
+      }
+    }
+    host.append(daysBlock(last));
+    drawBar(facts);
+    if (now) watch(now);
+    if (held) {
+      const again = host.querySelector(`[data-k="${held}"]`) || host.querySelector('[data-k="details"]');
+      if (again) again.focus({ preventScroll: true });
+    }
   }
 
   /** Draw the page's forecast, or take it away when there is none. */
   function render(data, helpers) {
     last = data;
     kit = helpers;
-    sync = null;
     const host = document.getElementById('ev-look');
     if (!host) return;
     const on = Boolean((data.daily || []).length);
     host.hidden = !on;
     document.body.classList.toggle('has-look', on);
-    host.className = `look is-${current()}`;
-    host.replaceChildren();
-    if (on) LOOKS[current()](host, data, readDays(data));
+    days = on ? readDays(data) : [];
+    if (on) draw();
+    else host.replaceChildren();
   }
 
   function clear() {
     last = null;
-    sync = null;
+    days = [];
+    pick = null;
     const host = document.getElementById('ev-look');
     if (host) host.hidden = true;
     document.body.classList.remove('has-look');
   }
 
-  // The meteogram is drawn for the width it has, and a phone gets another
-  // look; a phone's address bar sliding away changes only the height and
-  // must not redraw anything.
-  let width = window.innerWidth;
-  window.addEventListener('resize', () => {
-    if (!last || window.innerWidth === width) return;
-    width = window.innerWidth;
-    requestAnimationFrame(() => {
-      const host = document.getElementById('ev-look');
-      if (last && (current() === 'chart' || !host.classList.contains(`is-${current()}`))) render(last, kit);
-    });
-  });
+  /** The minute turned: only the words that tell the time (app.js, startClock). */
+  function tick() {
+    const node = document.querySelector('#ev-look .lk-clock');
+    if (node && last) node.textContent = nowWords();
+  }
 
-  return { render, clear, sync: () => { if (sync) sync(); } };
+  return { render, clear, draw, tick, toTop, picked: () => Boolean(pick), unpick: () => { pick = null; } };
 })();

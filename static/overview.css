@@ -54,7 +54,6 @@
   font-size: 0.75rem;
   font-weight: var(--plain);
   letter-spacing: 0.04em;
-  /* no capitals (clean round) */
 }
 .ov-badge.is-sample {
   border-style: dashed;
@@ -162,7 +161,6 @@
 .ov-stretch::after { content: ''; position: absolute; inset: 0; border-radius: inherit; z-index: 1; }
 .ov-stretch:focus-visible { outline: none; }
 .ov-row:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
-
 
 .ov-days {
   display: flex;
@@ -413,36 +411,6 @@
 .ev-site svg { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .ev-site:hover, .ev-site:focus-visible { background: color-mix(in srgb, var(--link) 18%, transparent); outline: none; }
 
-/* Who the scores are for: the three choices in a bar, like the board's. */
-.suit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; margin: 0 0 1rem; }
-.suit-bar[hidden] { display: none; }
-.suit-bar-k { font-size: 0.85rem; font-weight: var(--plain); color: var(--muted); }
-.suit-bar .suit-picker { display: contents; }
-/* One segmented control, like the language switch; "Customise" a quiet word
-   beside it. */
-.suit-bar .suit-presets {
-  display: inline-flex;
-  flex-wrap: nowrap;
-  gap: 0;
-  border: 1px solid var(--glass-edge);
-  border-radius: var(--corner);
-  overflow: hidden;
-  background: color-mix(in srgb, var(--surface-2) 60%, transparent);
-}
-.suit-bar .suit-presets button { border: 0; border-radius: 0; background: none; padding: 0.38rem 0.85rem; font-size: 0.85rem; }
-.suit-bar .suit-presets button.active { background: var(--accent); color: var(--accent-ink); }
-.suit-bar .suit-customise {
-  padding: 0.2rem 0.1rem;
-  border: 0;
-  background: none;
-  color: var(--muted);
-  font-size: 0.85rem;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.suit-bar .suit-customise:hover { color: var(--text); }
-.suit-bar .suit-body { flex-basis: 100%; margin-top: 0.4rem; }
-
 /* The partner's own words, closed until asked for. */
 .ev-about > summary { cursor: pointer; font-weight: var(--bold); color: var(--text); }
 .ev-about[open] > summary { margin-bottom: 0.6rem; }
@@ -453,12 +421,6 @@
 
 /* The hour on show, like the info display: the weather and the temperature
    large on the left, six readings in a grid on the right, units set smaller. */
-.fsi-cond .conditions {
-  display: grid;
-  grid-template-columns: minmax(0, 0.85fr) minmax(0, 2fr);
-  align-items: center;
-  gap: 1rem 1.6rem;
-}
 .cond-lead {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -500,7 +462,6 @@
    so "now" and a picked hour are the same height. */
 .cond-grid small.below { display: block; margin: 0.1rem 0 0; min-height: 1.1em; white-space: nowrap; }
 @media (max-width: 640px) {
-  .fsi-cond .conditions { grid-template-columns: 1fr; }
   .cond-grid { padding: 0.9rem 0 0; border-left: 0; border-top: 1px solid var(--glass-edge); }
 }
 
@@ -532,23 +493,6 @@
 .ev-longrange { margin: 0.8rem 0 0; font-size: 0.85rem; color: var(--muted); }
 .ev-longrange b { color: var(--text); }
 
-
-/* Travel days are context, not the event: a little quieter. */
-.day.role-arrival .day-row, .day.role-departure .day-row { opacity: 0.72; }
-.day.role-arrival.is-open .day-row, .day.role-departure.is-open .day-row { opacity: 1; }
-
-/* "Why this score?" -- the breakdown, folded away until asked for. */
-.fsi-card .why { margin-top: 0.8rem; }
-.fsi-card .why > summary {
-  cursor: pointer;
-  font-size: 0.85rem;
-  font-weight: var(--bold);
-  color: var(--ink, var(--text));
-  opacity: 0.85;
-}
-.fsi-card .why[open] > summary { margin-bottom: 0.6rem; }
-
-
 /* ---------- What to bring ---------- */
 
 .bring { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.45rem; margin: 0.75rem 0 0; }
@@ -573,7 +517,6 @@
 .bring-card .bring { flex-direction: column; align-items: stretch; margin: 0.4rem 0 0; }
 .bring-card .bring-item { justify-content: flex-start; gap: 0.45rem; }
 .bring-card .bring-when { margin-left: auto; }
-.ev-col-side .bring-card { margin-top: 1.2rem; }
 
 /* ---------- Map ---------- */
 
@@ -645,18 +588,12 @@
   .guide-bandlist span:last-child { grid-column: 1 / -1; }
 }
 
-
 /* ---------- Event page: one column on a phone, two on a wide screen ---------- */
 
 /* The cards sit in two wrappers (side, main) in the markup. Narrow, the
    wrappers step aside and the cards fall into one column in this order. */
-.ev-cols { display: flex; flex-direction: column; }
-.ev-col { display: contents; }
 #event-status { order: 1; }
-#fsi-card { order: 2; }
 #bring-card { order: 3; }
-#forecast-card { order: 4; }
-#days-card { order: 5; }
 #ev-about { order: 6; }
 #egg { order: 7; }
 
@@ -667,22 +604,9 @@
 /* While it is on, on a wide screen: like the board lying on its side, the
    index and right now on the left, the next hours and the days on the right. */
 @media (min-width: 1180px) {
-  .event-page:has(.ev-cols.is-live) { --column: 1360px; }
-  .ev-cols.is-live {
-    display: grid;
-    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-    gap: 0 1.2rem;
-    align-items: start;
-  }
-  .ev-cols.is-live .ev-col { display: block; }
   /* The title can be bigger with the room. */
   .event-page .title { font-size: clamp(1.6rem, 3.2vw, 3rem); }
-  /* The side column is narrower: the readings under the weather. It stays
-     in view while the days scroll by, so a bar picked down there shows
-     beside it. */
-  .ev-col-side .fsi-cond .conditions { grid-template-columns: 1fr; }
-  .ev-col-side .cond-grid { padding: 0.9rem 0 0; border-left: 0; border-top: 1px solid var(--glass-edge); }
-  .ev-cols.is-live .ev-col-side { position: sticky; top: 4.2rem; } /* top: fitSideColumn() */
+/* top: fitSideColumn() */
 }
 
 /* ======================================================================
@@ -704,57 +628,16 @@
   border-bottom: 2px solid var(--glass-edge);
 }
 
-
-
-/* The outfit: presets, then "Customise" as a button of its own. */
-.suit-bar { align-items: center; }
-.suit-outfit-btn { display: inline-flex; align-items: center; gap: 0.4rem; }
-.outfit-icon { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-body[data-page='radar'] .suit-bar, body[data-page='maps'] .suit-bar,
+/* The outfit: presets { align-items: center; }
 body[data-page='radar'] .suit-body, body[data-page='maps'] .suit-body { display: none; }
-.suit-bar.is-in-header { margin: 0.8rem 0 0; }
 @media (min-width: 900px) {
   .ev-header { position: relative; }
-  .suit-bar.is-in-header { position: absolute; right: 0; top: 1.6rem; margin: 0; }
 }
 .ev-to-crystal { margin-left: 0.5rem; }
-.suit-outfit-btn, .suit-outfit-btn:hover { text-decoration: none; }
-.suit-outfit-btn .suit-customise-label { text-decoration: none; font-weight: var(--bold); }
-.suit-bar .suit-customise.suit-outfit-btn { text-decoration: none; color: var(--text-strong); }
 
 /* Settled 2026-11-24: the tabs and, right of them, who the scores are for
    (no "Scored for" any more) and Customise, on one row under the name. */
-.ev-tabrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; margin-top: 1rem; }
-.ev-tabrow .site-nav.ev-tabs { margin: 0; }
-.ev-tabrow .suit-bar { margin: 0; flex-wrap: nowrap; gap: 0.5rem; }
-.ev-tabrow .suit-bar-k { display: none; }
 .ev-tabs .tab-sub { display: none !important; }
-/* Customise sits like the presets beside it: the same height and pill, no slab. */
-.suit-bar .suit-customise.suit-outfit-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  height: 2.3rem;
-  margin: 0;
-  padding: 0 0.95rem;
-  border: 1px solid var(--glass-edge);
-  border-radius: var(--corner);
-  background: var(--surface-2);
-  box-shadow: none;
-  transform: none;
-  font-size: 0.85rem;
-  font-weight: var(--bold);
-}
-.suit-bar .suit-customise.suit-outfit-btn:hover { border-color: var(--accent); }
-.suit-bar .suit-customise.suit-outfit-btn[aria-expanded='true'] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-@media (max-width: 760px) {
-  .ev-tabrow { justify-content: flex-start; }
-}
-.ev-tabrow .suit-presets button { white-space: nowrap; }
-@media (max-width: 420px) {
-  .ev-tabrow .suit-presets button { padding-inline: 0.6rem; }
-  .suit-bar .suit-customise.suit-outfit-btn { padding: 0 0.7rem; }
-}
 
 /* The description of the site (2026-11-28): two parts, their headings
    between the cards; the contents grouped the same way; commands as blocks. */
@@ -789,16 +672,6 @@ body[data-page='radar'] .suit-body, body[data-page='maps'] .suit-body { display:
 
 /* The outfit icon is a file (static/icons/customise.svg), drawn in the
    button's text colour. */
-.outfit-icon {
-  display: inline-block;
-  width: 1.15rem;
-  height: 1.15rem;
-  flex: none;
-  background: currentColor;
-  -webkit-mask: url('/icons/customise.svg') center / contain no-repeat;
-  mask: url('/icons/customise.svg') center / contain no-repeat;
-}
-.ev-jump { display: none; }
 
 @media (max-width: 759px) {
   /* ---------- The banner behind the header ---------- */
@@ -851,72 +724,12 @@ body[data-page='radar'] .suit-body, body[data-page='maps'] .suit-body { display:
   .ev-site { width: 2rem; height: 2rem; margin-left: -0.35rem; }
   .ev-site svg { width: 1rem; height: 1rem; }
 
-  /* ---------- The tabs and the outfit icon on one row ----------
-     (2026-11-30) The six tabs ran off the screen's edge: now a grid of
-     three by two that always fits, the outfit icon beside it. */
-  .ev-tabrow { flex-wrap: nowrap; align-items: flex-start; gap: 0.5rem; margin-top: 0.7rem; }
-  .ev-tabrow .suit-bar { flex: none; }
-  .ev-tabrow .site-nav.ev-tabs {
-    flex: 1 1 auto;
-    min-width: 0;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.2rem;
-    width: auto;
-    margin: 0;
-    padding: 0.25rem;
-    border-radius: var(--radius);
-    overflow: visible;
-  }
-  .ev-tabrow .site-nav.ev-tabs a {
-    display: grid;
-    place-items: center;
-    align-content: center;
-    min-width: 0;
-    padding: 0.42rem 0.25rem;
-    border-radius: var(--radius-small);
-    font-size: 0.85rem;
-    line-height: 1.15;
-    text-align: center;
-    white-space: normal;
-  }
-  /* The closed Forecast tab keeps saying when it opens, small, under its name. */
-  .ev-tabrow .ev-tabs a.is-off.is-opening { display: grid; gap: 0.15rem; }
-  .ev-tabrow .ev-tabs a.is-opening .tab-sub { padding: 0 0.35rem; font-size: 0.75rem; white-space: normal; }
-  /* Only the icon, until it is pressed: then the three choices beside it
-     and the figure under the row. */
-  .suit-bar .suit-presets { display: none; }
-  .suit-bar .suit-customise.suit-outfit-btn {
-    width: 2.6rem;
-    height: 2.6rem;
-    padding: 0;
-    justify-content: center;
-    border-radius: var(--radius);
-  }
-  .suit-bar .suit-customise.suit-outfit-btn .suit-customise-label { display: none; }
-  .suit-bar .suit-customise.suit-outfit-btn .outfit-icon { width: 1.45rem; height: 1.45rem; }
-  .ev-tabrow:has(.suit-outfit-btn[aria-expanded='true']) { flex-wrap: wrap; }
-  .ev-tabrow:has(.suit-outfit-btn[aria-expanded='true']) .suit-bar { flex-basis: 100%; justify-content: flex-end; }
-  .suit-bar:has(.suit-outfit-btn[aria-expanded='true']) .suit-presets { display: inline-flex; }
-
   /* ---------- The index first, the way on under it ---------- */
-  .ev-jump:not([hidden]) {
-    order: 3;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 0.6rem;
-    margin: -0.2rem 0 1rem;
-  }
-  .ev-jump .press { flex: 1 1 9rem; justify-content: center; text-align: center; font-size: 0.85rem; }
-  .ev-jump [hidden] { display: none; }
-  #forecast-card { order: 4; }
-  #days-card { order: 5; }
   #ev-about { order: 6; }
   #egg { order: 7; }
   /* What to bring at the very end. */
   #bring-card { order: 20; }
-  #forecast-card, #days-card, #bring-card { scroll-margin-top: calc(var(--bar-h, 3.4rem) + 0.8rem); }
+  #bring-card { scroll-margin-top: calc(var(--bar-h, 3.4rem) + 0.8rem); }
 }
 
 /* The Impressum (app/imprint.html). */

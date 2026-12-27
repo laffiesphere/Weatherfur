@@ -294,8 +294,7 @@ html { background: var(--backdrop-base); }
 .feat-score.is-soft {
   box-shadow: none !important;
 }
-.day,
-.fsi-cond {
+.day {
   border-color: transparent !important;
 }
 

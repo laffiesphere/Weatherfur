@@ -180,7 +180,11 @@ def test_overview_is_the_front_page(client):
 def test_event_page_is_served(client):
     response = client.get("/e/ef31")
     assert response.status_code == 200
-    assert "Fursuiting Index" in response.text
+    # The page's frame (2026-12-27): three tabs, three round buttons, the
+    # place the forecast is drawn in and the list with everything else.
+    for mark in ('data-page-link="home"', 'data-page-link="maps"', 'data-page-link="radar"',
+                 'id="ev-list-btn"', 'data-suit-step', 'id="ev-hut"', 'id="ev-look"', 'id="ev-sheet"'):
+        assert mark in response.text
 
 
 def test_static_assets_are_served(client):
