@@ -38,7 +38,9 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from app import config, content
+import requests
+
+from app import config, content, outages
 from app.config import settings
 from app.dwd import observations
 from app.dwd import stations as mosmix_stations
@@ -115,6 +117,18 @@ def parse_inventory(raw: bytes) -> List[Dict[str, Any]]:
             }
         )
     return out
+
+
+def _noaa(url: str) -> bytes:
+    """METARs from aviationweather.gov, which now and then does not answer for
+    a minute: reported only when it lasts (app/outages.py)."""
+    try:
+        raw = fetch_bytes(url, timeout=20)
+    except requests.RequestException as exc:
+        outages.failed("aviationweather.gov", exc)
+        raise
+    outages.worked("aviationweather.gov")
+    return raw
 
 
 def _write_atomic(target: Path, payload: Dict[str, Any]) -> None:
@@ -406,7 +420,7 @@ def reporting_near(lat: float, lon: float, max_km: float) -> List[Tuple[Dict[str
     )
 
     def fetch() -> List[Tuple[Dict[str, Any], WeatherPoint]]:
-        raw = fetch_bytes(NOAA_BBOX_URL.format(box=box), timeout=20)
+        raw = _noaa(NOAA_BBOX_URL.format(box=box))
         items = json.loads(raw) if raw.strip() else []
         newest: Dict[str, Tuple[Dict[str, Any], WeatherPoint]] = {}
         reports: Dict[str, List[WeatherPoint]] = {}
@@ -596,7 +610,7 @@ def metar_points(icao: str, hours: int = 3) -> List[WeatherPoint]:
         raise LookupError("METARs are switched off (observing.noaa)")
 
     def fetch() -> List[WeatherPoint]:
-        raw = fetch_bytes(NOAA_METAR_URL.format(ids=icao, hours=hours), timeout=20)
+        raw = _noaa(NOAA_METAR_URL.format(ids=icao, hours=hours))
         items = json.loads(raw or b"[]") if raw.strip() else []
         points = [p for p in (metar_point(i) for i in items if isinstance(i, dict)) if p is not None]
         if not points:

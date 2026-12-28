@@ -11,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 import requests
 
-from app import outages
+from app import observing, outages
 from app.dwd import client
 from app.dwd.client import TTLCache
 from app.providers import catalogue, openmeteo
@@ -144,7 +144,8 @@ def _fetch():
     return openmeteo.fetch(catalogue.get("icon_eu"), 53.561, 9.986, 24)
 
 
-@pytest.mark.parametrize("minute, rush", [(47, False), (56, False), (57, True), (0, True), (9, True), (10, False)])
+@pytest.mark.parametrize("minute, rush", [(47, False), (56, False), (57, True), (0, True), (9, True), (10, False),
+                                          (17, False), (28, True), (30, True), (34, True), (35, False)])
 def test_the_busy_minutes(minute, rush):
     assert RUSH(datetime(2026, 12, 28, 17, minute, tzinfo=timezone.utc)) is rush
 
@@ -207,9 +208,43 @@ def test_what_nobody_looks_at_any_more_is_left_alone(busy):
 
 def test_the_round_comes_before_the_hour():
     at = datetime(2026, 12, 28, 17, 30, tzinfo=timezone.utc)
-    assert at + timedelta(seconds=openmeteo.Ahead._until_next(at)) == at.replace(minute=openmeteo.AHEAD_MIN, second=20)
+    assert at + timedelta(seconds=openmeteo.Ahead._until_next(at)) == at.replace(minute=47, second=20)
     late = at.replace(minute=50)
-    assert late + timedelta(seconds=openmeteo.Ahead._until_next(late)) == datetime(2026, 12, 28, 18, openmeteo.AHEAD_MIN, 20, tzinfo=timezone.utc)
+    assert late + timedelta(seconds=openmeteo.Ahead._until_next(late)) == datetime(2026, 12, 28, 18, 17, 20, tzinfo=timezone.utc)
+    assert not any(RUSH(at.replace(minute=minute)) for minute in openmeteo.AHEAD_MIN)
+
+
+def test_a_page_shows_the_run_before_while_the_new_one_loads(busy, monkeypatch):
+    first = _fetch()
+    busy["init"] += timedelta(hours=3)
+    monkeypatch.setattr(openmeteo, "NEW_RUN_WAIT_S", 0)
+    gate, ask = threading.Event(), openmeteo._ask
+    monkeypatch.setattr(openmeteo, "_ask", lambda *a: gate.wait(5) and ask(*a))
+    started = time.monotonic()
+    assert _fetch() is first and _fetch() is first
+    assert time.monotonic() - started < 1
+    gate.set()
+    for _ in range(100):
+        if not openmeteo._loading:
+            break
+        time.sleep(0.02)
+    assert _fetch()["issued"] == busy["init"] and busy["calls"] == 2  # one fetch for both
+
+
+def test_the_newest_run_is_not_asked_for_in_the_busy_minutes(monkeypatch):
+    assert openmeteo.meta_ttl() == openmeteo.META_TTL
+    monkeypatch.setattr(openmeteo, "_rush", lambda now=None: True)
+    assert openmeteo.meta_ttl() == openmeteo.RUSH_META_S
+
+
+def test_a_short_silence_of_the_airport_server_is_no_error(monkeypatch):
+    def silent(url, timeout=None):
+        raise requests.ReadTimeout("no answer")
+
+    monkeypatch.setattr(observing, "fetch_bytes", silent)
+    with pytest.raises(requests.ReadTimeout) as caught:
+        observing._noaa("https://example.org")
+    assert outages.level(caught.value) == logging.WARNING
 
 
 # ---------------------------------------------------------------- Chile

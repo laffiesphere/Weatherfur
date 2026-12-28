@@ -42,6 +42,8 @@ def _own_store(tmp_path, monkeypatch):
     # and none waits for a second try (tests/test_outages.py).
     monkeypatch.setattr(openmeteo, "_rush", lambda now=None: False)
     monkeypatch.setattr(openmeteo, "RETRY_S", 0)
+    # A new run is waited for; what a page does meanwhile: tests/test_outages.py.
+    monkeypatch.setattr(openmeteo, "NEW_RUN_WAIT_S", 5)
     outages.reset()
     yield
     store.use(None)

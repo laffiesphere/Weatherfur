@@ -26,6 +26,7 @@ paid key only changes the URLs and ``api_key`` in ``providers.openmeteo``.
 
 from __future__ import annotations
 
+import contextvars
 import logging
 import math
 import threading
@@ -86,23 +87,29 @@ TURN_WAIT_S = 5
 _turns = threading.BoundedSemaphore(MAX_CONCURRENT)
 
 
-#: The minutes around a full hour in which Open-Meteo is overloaded: of the
-#: four times it answered 503 in our logs (December 2026), three were 0 to 7
-#: minutes past the hour, when everybody's timers go off. Then a forecast that
-#: is at hand is kept a little longer instead of asking for a newer one ...
-RUSH_FROM_MIN, RUSH_TO_MIN = 57, 10
-#: ... if it is no older than this.
+#: The minutes in which Open-Meteo is overloaded: of the six times it answered
+#: 503 in our logs (December 2026), four were 0 to 7 minutes past a full hour
+#: and one a second past a half one, when everybody's timers go off. Then a
+#: forecast that is at hand is kept a little longer instead of asking for a
+#: newer one ...
+RUSH_MIN = frozenset({57, 58, 59, *range(0, 10), 28, 29, *range(30, 35)})
+#: ... and so is the answer which run is the newest, up to this age ...
+RUSH_META_S = 30 * 60
+#: ... if the forecast is no older than this.
 HELD_MAX_AGE = 12 * 3600
-#: And shortly before, at this minute, the forecasts people have looked at are
-#: brought up to date (``Ahead``).
-AHEAD_MIN = 47
+#: And shortly before, at these minutes, the forecasts people have looked at
+#: are brought up to date (``Ahead``).
+AHEAD_MIN = (17, 47)
+#: How long a page waits for a new run while it holds the one before it: not at
+#: all. The list of events took 9 seconds when a run had just come out, one
+#: fetch after the other (2026-12-28).
+NEW_RUN_WAIT_S = 0.0
 #: One second try, this much later, when there is nothing to show at all.
 RETRY_S = 1.5
 
 
 def _rush(now: Optional[datetime] = None) -> bool:
-    minute = (now or datetime.now(timezone.utc)).minute
-    return minute >= RUSH_FROM_MIN or minute < RUSH_TO_MIN
+    return (now or datetime.now(timezone.utc)).minute in RUSH_MIN
 
 
 class ProviderError(RuntimeError):
@@ -250,7 +257,8 @@ def meta_ttl() -> int:
     from app import switches  # noqa: PLC0415 - switches reads the admin database
 
     try:
-        return switches.LOW_SPEC_RUN_CHECK_S if switches.low_spec() else META_TTL
+        ttl = switches.LOW_SPEC_RUN_CHECK_S if switches.low_spec() else META_TTL
+        return max(ttl, RUSH_META_S) if _rush() else ttl
     except Exception:  # noqa: BLE001 - a switch must never stop a forecast
         return META_TTL
 
@@ -340,12 +348,63 @@ def _fetch_or_previous(key: str, ttl: int, fetch) -> Dict[str, Any]:
     so the page names the run it really shows."""
     # om:<kind>:<model>:<lat>:<lon>:<hours>:<run>
     series_key = ":".join(key.split(":")[:6])
-    if _rush() and forecast_cache.peek(key, ttl) is None:
-        # Not now, if there is something to show meanwhile.
+    if forecast_cache.peek(key, ttl) is None and not ahead.running():
+        # Something to show meanwhile?
         for held in (key, _last_run.get(series_key)):
             value = forecast_cache.peek(held, HELD_MAX_AGE) if held else None
-            if value is not None:
+            if value is None:
+                continue
+            if _rush():
+                return value  # not now
+            if held == key:
+                break  # the cache itself renews it behind the page
+            _load_behind(key, lambda: _load(key, series_key, ttl, fetch))
+            if forecast_cache.age(key) is None and _last_run.get(series_key):
                 return value
+            break  # it came meanwhile, or was refused: see below
+    return _load(key, series_key, ttl, fetch)
+
+
+_loading: set = set()
+_loading_lock = threading.Lock()
+#: A new run is new for every place at once: not all of them together, and
+#: leaving a turn for a page that has nothing to show.
+_behind = threading.BoundedSemaphore(max(1, MAX_CONCURRENT - 1))
+
+
+def _load_behind(key: str, load) -> None:
+    """``load()`` in the background, once at a time for each ``key``."""
+    with _loading_lock:
+        if key in _loading:
+            return
+        _loading.add(key)
+    done = threading.Event()
+    context = contextvars.copy_context()
+
+    def run() -> None:
+        try:
+            with _behind:
+                context.run(load)
+        except Exception as exc:  # noqa: BLE001
+            # An answer, not a hiccup: this model has nothing here any more.
+            # Without its last run the next page asks, and hears that itself.
+            logger.warning("New run %s refused: %s", key, exc)
+            _last_run.pop(":".join(key.split(":")[:6]), None)
+        finally:
+            with _loading_lock:
+                _loading.discard(key)
+            done.set()
+
+    try:
+        threading.Thread(target=run, name="furweather-new-run", daemon=True).start()
+    except RuntimeError:  # no more threads
+        with _loading_lock:
+            _loading.discard(key)
+        return
+    done.wait(NEW_RUN_WAIT_S)
+
+
+def _load(key: str, series_key: str, ttl: int, fetch) -> Dict[str, Any]:
 
     def _previous(exc: Exception) -> Optional[Dict[str, Any]]:
         if not isinstance(exc, (Busy, requests.RequestException)):
@@ -574,15 +633,16 @@ def fetch_probability(
 class Ahead:
     """Brings the forecasts in use up to date before the full hour.
 
-    Once an hour, at ``AHEAD_MIN``, everything a page asked for in the last
+    Twice an hour, at ``AHEAD_MIN``, everything a page asked for in the last
     ``USED_S`` is asked for again, one after the other: a new run is fetched
     then, and not by the first visitor after the hour, when Open-Meteo is
     overloaded. What is still the newest run costs no call."""
 
     USED_S = 3 * 3600
-    #: More than this at once would come near the free tier's 600 a minute.
+    #: Slowly, for the free tier's 600 a minute: an ensemble counts for several,
+    #: and some 200 calls within a minute or two were too many (2026-12-28).
     MOST = 80
-    PAUSE_S = 0.5
+    PAUSE_S = 1.0
     #: A forecast whose run is not known is asked again when it is older than
     #: this: it would run out in the busy minutes.
     UNCONFIRMED_S = 15 * 60
@@ -594,9 +654,13 @@ class Ahead:
         self._thread: Optional[threading.Thread] = None
         self._stop = threading.Event()
 
+    def running(self) -> bool:
+        """Whether this thread is the one that works ahead."""
+        return getattr(self._own, "running", False)
+
     def asked(self, key: str, ttl: int, fetcher: Any, args: tuple) -> int:
         """Note that a page uses this. Returns how long the answer holds."""
-        if getattr(self._own, "running", False):
+        if self.running():
             return min(ttl, self.UNCONFIRMED_S) if key.endswith(":unconfirmed") else ttl
         series = ":".join(key.split(":")[:6])
         with self._lock:
@@ -641,10 +705,8 @@ class Ahead:
     @staticmethod
     def _until_next(now: Optional[datetime] = None) -> float:
         now = now or datetime.now(timezone.utc)
-        at = now.replace(minute=AHEAD_MIN, second=20, microsecond=0)
-        if at <= now:
-            at += timedelta(hours=1)
-        return (at - now).total_seconds()
+        times = [now.replace(minute=minute, second=20, microsecond=0) for minute in AHEAD_MIN]
+        return min((at if at > now else at + timedelta(hours=1)) - now for at in times).total_seconds()
 
     def start(self) -> None:
         if self._thread is None or not self._thread.is_alive():
