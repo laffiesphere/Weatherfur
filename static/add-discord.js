@@ -52,8 +52,9 @@
     $('discord-ids').hidden = on;
     if (!on) return;
     $('discord-chosen').hidden = !server;
+    $('discord-remove').hidden = !server;
     $('discord-server').textContent = server;
-    $('discord-add').textContent = T(server ? 'apply.discord.other' : 'apply.discord.add');
+    $('discord-add').textContent = T(server ? 'apply.discord.again' : 'apply.discord.add');
     const pick = $('discord-pick');
     const chosen = pick.value;
     pick.replaceChildren();
@@ -80,7 +81,7 @@
         kept = null;
         draw();
         // One role that is plainly meant: chosen already.
-        const likely = roles.filter((role) => /furcast/i.test(role.name));
+        const likely = roles.filter((role) => /furcast|weather|wetter/i.test(role.name));
         if (likely.length === 1) $('discord-pick').value = likely[0].pick;
         $('discord-pick').focus();
       }

@@ -38,8 +38,8 @@
 .apply-pin.is-set { color: var(--text); }
 .apply-more { margin-top: 1rem; }
 .apply-more summary { cursor: pointer; font-weight: var(--bold); color: var(--text-strong); }
-.apply-server { align-self: end; margin: 0; }
-.apply-server b { color: var(--text-strong); margin-right: 0.4rem; }
+.apply-server { display: grid; align-content: start; gap: 0.3rem; margin: 0; font-size: 0.9rem; color: var(--muted); }
+.apply-server b { padding: 0.5rem 0; color: var(--text-strong); font-size: 0.95rem; overflow-wrap: anywhere; }
 .apply-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 .apply-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1rem; }
 .apply-form > .apply-actions, .apply-form > .apply-message, .apply-form > .apply-turnstile { margin-top: 0; }
