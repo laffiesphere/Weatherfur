@@ -7,8 +7,8 @@
    and closes. The form then shows the roles by name. Each role carries a
    signed "pick", the only thing sent back.
 
-   For static/add-event.js: FW_DISCORD.init(on), .set(sent), .problem() and
-   .body(). Without the connection (or in a browser without BroadcastChannel)
+   For static/add-event.js and my-event.js: FW_DISCORD.init(on), .set(sent),
+   .problem(), .body() and .said(); "fw:discord" says that something changed. Without the connection (or in a browser without BroadcastChannel)
    nothing changes: the two ID fields stay, where the site takes them. ES2018. */
 (function () {
   'use strict';
@@ -67,6 +67,7 @@
     message.hidden = !problem;
     message.textContent = problem ? T(`apply.discord.${problem}`) : '';
     message.className = 'apply-message is-error';
+    document.dispatchEvent(new CustomEvent('fw:discord'));
   }
 
   if (channel) {
@@ -116,6 +117,8 @@
     },
     /** What the application holds, when it is opened again to be changed. */
     set(sent) {
+      $('discord-guild').value = sent.discord_guild || '';
+      $('discord-role').value = sent.discord_role || '';
       const names = sent.discord_names || { server: sent.discord_guild, role: sent.discord_role };
       kept = sent.discord_guild ? { guild: sent.discord_guild, role: sent.discord_role, name: names.role } : null;
       server = kept ? names.server : '';
@@ -126,6 +129,12 @@
     /** The key of a sentence if a role is still to be chosen, or "". */
     problem() {
       return on && roles.length && !$('discord-pick').value ? 'apply.discord.needRole' : '';
+    },
+    /** What is chosen, in words; "" for nothing. */
+    said() {
+      if (!on) return $('discord-guild').value.trim();
+      const role = $('discord-pick').selectedOptions[0];
+      return server ? [server, role && ($('discord-pick').value || kept) ? role.text : ''].filter(Boolean).join(', ') : '';
     },
     /** The fields for the application. */
     body() {

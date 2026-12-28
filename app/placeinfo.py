@@ -36,6 +36,7 @@ TIMEOUT = 12
 _lock = threading.Lock()
 _last_call = 0.0
 _cache: Dict[Tuple[float, float], Dict[str, Any]] = {}
+_cities: "OrderedDict[str, str]" = OrderedDict()
 _searched: "OrderedDict[str, List[Dict[str, Any]]]" = OrderedDict()
 
 
@@ -64,6 +65,21 @@ def _nominatim(lat: float, lon: float) -> Dict[str, str]:
     city = (address.get("city") or address.get("town") or address.get("village")
             or address.get("municipality") or address.get("county") or "")
     return {"city": city, "country": str(address.get("country_code") or "").upper()}
+
+
+def city_at(lat: float, lon: float) -> str:
+    """The city at a point; "" when Nominatim does not know or answer."""
+    key = f"{lat:.3f},{lon:.3f}"
+    with _lock:
+        if key in _cities:
+            return _cities[key]
+    city = _nominatim(lat, lon).get("city", "")[:80]
+    if city:
+        with _lock:
+            _cities[key] = city
+            while len(_cities) > 200:
+                _cities.popitem(last=False)
+    return city
 
 
 def search(words: str) -> Optional[List[Dict[str, Any]]]:

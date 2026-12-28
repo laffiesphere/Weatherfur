@@ -452,7 +452,9 @@ a hidden trap
 field, a signed ticket (at least 4 s, at most a day), 3 a day per address,
 50 open at most, plain text only, no weather fetched before approval. The
 applicant's key stays in the address fragment (the server keeps its hash);
-the email only in the admin, deleted on decision or after 60 days.
+the email only in the admin, encrypted in the database (`app/vault.py`, the key
+comes from `auth.json`), deleted on decision or after 60 days; with the con's
+tick it stays while the event is listed.
 New applications and found proofs go to `DISCORD_WEBHOOK_APPLICATIONS`;
 approving one with a Discord server and role sets up the con's own login.
 
@@ -480,6 +482,18 @@ admin, old beside new, and go online with "Put it online" (`accept_change`),
 which writes only those fields. A pin more than 5 km away drops the stations
 and warning areas picked for the old place; a new website without proof drops
 the Verified tick. The link works until the event is over.
+
+**The con's own pictures and colours (`app/applook.py`, 2026-12-28).** On the
+same page (`static/my-event.js`) a con adds a logo, a banner and colours. An
+upload becomes WebP at once and waits in `pending_images`, readable only with
+the con's link or in the admin; it moves to `images`, and so to its public
+address, when the admin approves. The admin sees the look now and the one asked
+for side by side. At most 12 MB and 50 megapixels a picture, 8 waiting for one
+request and 150 MB in all; unused ones go after a day. The address the con may
+leave for news gets letters, never links (`/contact`).
+
+The search for the venue also takes coordinates in the usual spellings
+(`static/coords.js`); the city then comes from Nominatim.
 
 **The link (`app/applinks.py`, 2026-12-28).** A con has no account: a link
 opens its request. The email address is who it is; a link is a key, and new

@@ -3,7 +3,8 @@
    Cons asking to be listed through /add-event. On top what waits for the
    admin, a card each: a new request (Approve: the event is saved, verified as
    its proof allows, its Discord set up; or Decline) or a change to an event
-   that is online, old beside new (Put it online, or Refuse). Saying no opens
+   that is online, old beside new, its pictures and colours too (Put it online,
+   or Refuse). Saying no opens
    one field for the reason, which the con reads. What is decided is folded
    away below. The applicant's text is always inserted as text. ES2018. */
 (function (A) {
@@ -64,6 +65,47 @@
     } else map.setView([at.latitude, at.longitude], 14);
   }
 
+  /** A page in small, as it would look: banner, logo, name and a button, by day
+      and by night. ``looks``: app/applook.py, with its shades worked out. */
+  function mini(item, looks, name, words) {
+    const box = el('figure', 'ap-mini');
+    const own = (address) => {
+      const id = /^\/uploads\/([0-9a-f]+)\.webp$/.exec(address);
+      return id ? `/admin/api/applications/${item.id}/image/${id[1]}` : address;
+    };
+    const picture = (address, cls) => {
+      const img = el('img', cls);
+      img.src = own(address);
+      img.alt = '';
+      return img;
+    };
+    if (words) box.append(el('figcaption', null, words));
+    if (looks.cover) {
+      const cover = picture(looks.cover, 'ap-mini-cover');
+      cover.style.objectPosition = `50% ${looks.cover_focus}%`;
+      const whole = link(own(looks.cover), '');
+      whole.title = 'The whole picture';
+      whole.append(cover);
+      box.append(whole);
+    } else box.append(el('p', 'ap-mini-none', 'No banner'));
+    const halves = el('div', 'ap-mini-halves');
+    for (const time of ['day', 'night']) {
+      const shade = looks.shades[time];
+      const half = el('div');
+      half.style.background = shade.ground;
+      half.style.color = shade.strong;
+      if (looks.logo) half.append(picture(looks.logo, 'ap-mini-logo'));
+      const go = el('span', null, time === 'day' ? 'Day' : 'Night');
+      go.style.background = shade.button;
+      go.style.color = shade.ink;
+      half.append(el('b', null, name), go);
+      halves.append(half);
+    }
+    box.append(halves);
+    if (looks.cover_credit) box.append(el('small', null, `Photo: ${looks.cover_credit}`));
+    return box;
+  }
+
   /** What the con said about itself. */
   function facts(item, message) {
     const list = el('dl');
@@ -98,6 +140,7 @@
       const to = el('a', null, item.email);
       to.href = `mailto:${encodeURIComponent(item.email).replace('%40', '@')}?subject=${encodeURIComponent(`[Weatherfur] ${item.name}`)}`;
       mail.append(to);
+      if (item.keep) mail.append(el('br'), el('span', 'ap-proof-no', 'We may keep it while the event is listed.'));
       if (item.mail === 'failed') mail.append(el('br'), el('span', 'ap-proof-no', 'Our email to it could not be sent.'));
       pair(list, 'Email', mail);
     } else if (item.mail && (item.status === 'approved' || item.status === 'declined')) {
@@ -173,7 +216,7 @@
       words: 'Approve',
       act: async () => {
         const done = await api(`/applications/${item.id}/approve`, { method: 'POST', body: { slug: slug.value.trim(), rev: item.rev || 0 } });
-        return `${done.name} is online as /e/${done.event}. Add a cover and the rest in Events.`;
+        return `${done.name} is online as /e/${done.event}.${item.looks && item.looks.cover ? '' : ' It has no banner yet: add one in Events.'}`;
       },
     }, {
       words: 'Decline', label: 'Why? The con reads this. You can leave it empty.',
@@ -229,6 +272,12 @@
       page.append(link(`/e/${encodeURIComponent(item.event)}`, 'Its page now'));
       left.append(page, list, buttons);
     } else left.append(el('p', 'note', `Sent ${day(item.created)}`), facts(item, message), decide(item, message));
+    if (item.looks) {
+      const pair_ = el('div', 'ap-minis');
+      if (item.looks_now) pair_.append(mini(item, item.looks_now, item.name, 'Now'), mini(item, item.looks, item.name, 'Asked for'));
+      else pair_.append(mini(item, item.looks, item.name, ''));
+      left.querySelector('.ap-answer').before(pair_);
+    }
     left.append(message);
     body.append(left);
     const at = item.asks ? item.asks_pin : item;

@@ -54,7 +54,9 @@ def mark(address: str) -> str:
 
 
 def owner(item: Dict[str, Any]) -> str:
-    return mark(item["email"]) if item.get("email") else item.get("owner", "")
+    """Whom a lost link goes to. Kept from the approval on, so a contact added
+    later (applications.contact) does not take the event over."""
+    return item.get("owner") or mark(item.get("email") or "")
 
 
 def issue(item: Dict[str, Any], waiting: bool = False) -> str:

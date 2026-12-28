@@ -420,10 +420,9 @@ def test_declining_is_told_by_email_too(catalogue, quick, post):
 
 def test_the_letters_with_a_link_say_keep_this(post):
     item = {"name": "Fluffy Con", "start": "2027-05-13", "end": "2027-05-16"}
-    for lang, word in (("en", "Important: Keep this email"), ("de", "Wichtig: Heb diese E-Mail auf")):
+    for lang, word in (("en", "Keep this email"), ("de", "Heb diese E-Mail auf")):
         assert word in letters.request_link(item, "https://x.org/a", lang, 60, True)["text"]
         assert word in letters.approved(item, "https://x.org/e", "https://x.org/a", lang, True)["text"]
-    assert mail.provider() == "smtp.test"
 
 
 def test_finding_the_venue(catalogue, monkeypatch):
@@ -727,3 +726,198 @@ def test_the_link_lives_as_long_as_the_event(online):
     kept = applications.all_items(end + 86400)
     assert kept and kept[0]["note"] == "" and not applications.editable(kept[0], end + 60)
     assert applications.all_items(end + (applications.KEEP_DAYS + 1) * 86400) == []
+
+
+# ---------------------------------------------------------------- pictures, colours, the kept address
+
+
+def _photo(colour=(20, 120, 160), size=(1600, 600), fmt="PNG") -> bytes:
+    import io
+
+    from PIL import Image
+
+    out = io.BytesIO()
+    Image.new("RGB", size, colour).save(out, fmt)
+    return out.getvalue()
+
+
+def _upload(client, data, kind="cover", picture=None, key=None):
+    return client.post(f"/api/applications/{data['id']}/image?kind={kind}", content=picture or _photo(),
+                       headers={**W, **CF, "X-Application-Key": key or data["key"]})
+
+
+COLOURS = {"style": "tint", "accent": "#336699", "ground": "#114433"}
+
+
+def test_pictures_wait_until_the_admin_says_yes(online):
+    client, data, admin, slug = online
+    assert _upload(client, data, key="wrong").status_code == 404
+    sent = _upload(client, data)
+    assert sent.status_code == 201, sent.text
+    cover = sent.json()["address"]
+    logo = _upload(client, data, "logo", _photo((200, 30, 30), (400, 400))).json()["address"]
+    asked = _edit(client, data, cover=cover, logo=logo, cover_credit="Somebody", **COLOURS)
+    assert asked.status_code == 200, asked.text
+    # Nobody else sees them yet, and the page is as it was.
+    image = cover.split("/")[-1].split(".")[0]
+    assert client.get(cover).status_code == 404 and client.get(logo).status_code == 404
+    assert client.get(f"/api/applications/{data['id']}/image/{image}").status_code == 404
+    assert client.get(f"/admin/api/applications/{data['id']}/image/{image}").status_code in (401, 403)
+    assert client.get(f"/api/applications/{data['id']}/image/{image}", headers={"X-Application-Key": data["key"]}).status_code == 200
+    assert admin.get(f"/admin/api/applications/{data['id']}/image/{image}").status_code == 200
+    assert not events.get(slug).cover_image and not events.get(slug).look
+    view = _admins_view(admin, data)
+    assert view["looks"]["cover"] == cover and view["looks_now"]["cover"] == "" and view["looks"]["shades"]["day"]["button"]
+    assert view["asks"] == [{"field": "Photo credit", "old": "", "new": "Somebody"}]
+    done = _decide(admin, data, "accept", rev=view["rev"])
+    assert done.status_code == 200, done.text
+    event = events.get(slug)
+    assert event.cover_image == cover and event.partner.logo == logo and event.cover_credit == "Somebody"
+    assert dict(event.look)["accent"] == "#336699"
+    assert client.get(cover).status_code == 200 and client.get(logo).status_code == 200
+    from app import content
+
+    assert content.pending_images() == []
+    # Taking them off again is a change like any other.
+    assert _edit(client, data, cover="", logo="", style="").status_code == 200
+    assert events.get(slug).cover_image == cover
+    assert _decide(admin, data, "accept").status_code == 200
+    event = events.get(slug)
+    assert not event.cover_image and not event.partner.logo and not event.look
+
+
+def test_a_request_brings_its_looks_along(catalogue, quick, monkeypatch):
+    from app import placeinfo
+
+    monkeypatch.setattr(placeinfo, "lookup", lambda lat, lon: {"timezone": "Europe/Paris", "country": "FR"})
+    client = TestClient(app)
+    data = _send(client).json()
+    cover = _upload(client, data).json()["address"]
+    assert _edit(client, data, cover=cover, **COLOURS).status_code == 200
+    assert client.get(cover).status_code == 404
+    # A form from before there were looks says nothing about them: they stay.
+    assert _edit(client, data, venue="Hall 3").status_code == 200
+    done = admin_client().post(f"/admin/api/applications/{data['id']}/approve", json={}, headers=W)
+    assert done.status_code == 200, done.text
+    event = events.get(data["application"]["slug"])
+    assert event.cover_image == cover and event.location_name == "Hall 3" and client.get(cover).status_code == 200
+
+
+def test_a_refused_picture_is_forgotten(online, monkeypatch):
+    from app import applook, content
+
+    client, data, admin, _slug = online
+    monkeypatch.setattr(applook, "UNUSED_S", 0)
+    cover = _upload(client, data).json()["address"]
+    assert _edit(client, data, cover=cover).status_code == 200 and len(content.pending_images()) == 1
+    assert _decide(admin, data, "refuse", note="Not yours?").status_code == 200
+    assert content.pending_images() == [] and client.get(cover).status_code == 404
+
+
+def test_only_its_own_pictures_and_real_ones(catalogue, quick, monkeypatch):
+    from app import applook, content
+
+    client = TestClient(app)
+    mine, other = _send(client).json(), _send(client, name="Forest Furwalk").json()
+    cover = _upload(client, mine).json()["address"]
+    for body in ({"cover": cover}, {"cover": "https://example.org/x.png"}, {"logo": "/uploads/../x"}):
+        assert _edit(client, other, **body).status_code == 422
+    assert _edit(client, mine, logo=cover).status_code == 422  # a banner is no logo
+    assert _edit(client, mine, style="tint", accent="red").status_code == 422
+    assert _upload(client, mine, picture=b"<svg xmlns='http://www.w3.org/2000/svg'/>").status_code == 422
+    assert _upload(client, mine, picture=_photo(fmt="TIFF")).status_code == 422
+    assert client.post(f"/api/applications/{mine['id']}/image?kind=cover", content=_photo(),
+                       headers={"X-Application-Key": mine["key"]}).status_code == 403
+    monkeypatch.setattr(applook, "MAX_BYTES", 100)
+    assert _upload(client, mine).status_code == 413
+    monkeypatch.setattr(applook, "MAX_BYTES", 10 ** 7)
+    # Few wait at a time, and never at the cost of the one that is used.
+    assert _edit(client, mine, cover=cover).status_code == 200
+    for n in range(applook.MAX_EACH + 3):
+        assert _upload(client, mine, picture=_photo((n * 9, 0, 90))).status_code == 201
+    waiting = [r["id"] for r in content.pending_images() if r["app"] == mine["id"]]
+    assert len(waiting) == applook.MAX_EACH and cover.split("/")[-1][:24] in waiting
+    monkeypatch.setattr(applications.per_picture, "limit", 1)
+    assert _upload(client, mine).status_code == 429
+    client.post(f"/api/applications/{mine['id']}/withdraw", headers={"X-Application-Key": mine["key"], **W, **CF})
+    assert [r for r in content.pending_images() if r["app"] == mine["id"]] == []
+
+
+def test_the_address_is_never_written_in_plain_text(catalogue, quick):
+    from app import content
+
+    client = TestClient(app)
+    data = _send(client).json()
+    assert "team@fluffycon.org" not in content.get_meta(applications.KEY)
+    assert _admins_view(admin_client(), data)["email"] == "team@fluffycon.org"
+    # One from before is encrypted as soon as somebody looks.
+    raw = json.loads(content.get_meta(applications.KEY))
+    raw[0].pop("email_box")
+    for key in ("keep", "logo", "cover", "cover_focus", "cover_credit", "style", "accent", "ground"):
+        raw[0].pop(key)
+    content.set_meta(applications.KEY, json.dumps([{**raw[0], "email": "old@fluffycon.org"}]))
+    assert applications.all_items()[0]["email"] == "old@fluffycon.org"
+    assert "old@fluffycon.org" not in content.get_meta(applications.KEY)
+    assert _edit(client, data, email="old@fluffycon.org", venue="Hall 3").json()["venue"] == "Hall 3"
+
+
+def test_the_address_stays_only_with_the_tick(catalogue, quick, post, monkeypatch):
+    from app import placeinfo
+
+    monkeypatch.setattr(placeinfo, "lookup", lambda lat, lon: {"timezone": "Europe/Paris", "country": "FR"})
+    client, admin = TestClient(app), admin_client()
+    data = _send(client, keep=True).json()
+    admin.post(f"/admin/api/applications/{data['id']}/approve", json={}, headers=W)
+    assert applications.all_items()[0]["email"] == "team@fluffycon.org"
+    # So it hears what became of a change.
+    _edit(client, data, venue="Hall 3")
+    sent = len(post)
+    _decide(admin, data, "accept")
+    assert len(post) == sent + 1 and post[-1]["To"] == "team@fluffycon.org" and "add-event#" not in _words(post[-1])
+    # Another address gets letters, but whoever sets it does not own the event.
+    url, key = f"/api/applications/{data['id']}/contact", {"X-Application-Key": data["key"], **W}
+    assert client.post(url, json={"email": "x@example.org"}, headers=W).status_code == 404
+    assert client.post(url, json={"email": "nonsense"}, headers=key).status_code == 422
+    assert client.post(url, json={"email": "x@example.org"}, headers=key).json() == {"email": "x@example.org", "keep": True}
+    assert applications.send_links("x@example.org", "en") == 0 and applications.send_links("team@fluffycon.org", "en") == 1
+    # Taken back, or the event over: gone.
+    end = events.get(data["application"]["slug"]).end.timestamp()
+    assert client.post(url, json={"email": ""}, headers=key).json()["keep"] is False
+    assert applications.all_items()[0]["email"] == ""
+    client.post(url, json={"email": "x@example.org"}, headers=key)
+    assert applications.all_items(end + 60)[0]["email"] == ""
+
+
+def test_declined_means_deleted_even_with_the_tick(catalogue, quick, post):
+    client = TestClient(app)
+    data = _send(client, keep=True).json()
+    admin_client().post(f"/admin/api/applications/{data['id']}/decline", json={}, headers=W)
+    assert applications.all_items()[0]["email"] == "" and applications.all_items()[0]["keep"] is False
+
+
+def test_the_colours_as_the_page_will_wear_them(catalogue):
+    client = TestClient(app)
+    url = "/api/applications/colours"
+    fine = client.get(url, params=COLOURS, headers=W)
+    assert fine.status_code == 200 and "--blue" in fine.text
+    assert "x.org" not in client.get(url, params={**COLOURS, "accent": "x.org"}, headers=W).text
+
+
+def test_coordinates_as_people_paste_them():
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("needs node")
+    fine = ["51.3290, 12.3520", "51,3290 12,3520", "51.3290 N 12.3520 E", "N51.3290 E12.3520", "12.3520 E, 51.3290 N",
+            "51°19'44.4\"N 12°21'07.2\"E", "51°19.74' N 12°21.12' E"]
+    other = ["Hotel Fluff", "Main Street 12, 5", "", "51.3"]
+    script = "const c=require(process.argv[1]);console.log(JSON.stringify(JSON.parse(process.argv[2]).map(c)))"
+    path = str(Path(__file__).parent.parent / "static" / "coords.js")
+    out = json.loads(subprocess.run([node, "-e", script, path, json.dumps(fine + other + ["95.1, 12.3"])],
+                                    capture_output=True, text=True, check=True, timeout=30).stdout)
+    for text, got in zip(fine, out):
+        assert got and abs(got["lat"] - 51.329) < 1e-4 and abs(got["lon"] - 12.352) < 1e-4, text
+    assert out[len(fine):-1] == [None] * len(other) and out[-1] == {"bad": True}

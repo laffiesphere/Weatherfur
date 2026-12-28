@@ -212,6 +212,11 @@ def _sky(look: Dict[str, str]) -> List[str]:
     return stops
 
 
+def day_foot(look: Any) -> str:
+    """The foot of the day's sky: the plain ground of an email (app/letters.py)."""
+    return _sky(dict(look))[2]
+
+
 def glow(look: Dict[str, str]) -> Tuple[str, str]:
     """The night's two lights behind the page: dark enough for the quiet text."""
     return tuple(  # type: ignore[return-value]

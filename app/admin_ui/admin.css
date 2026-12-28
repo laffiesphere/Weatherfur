@@ -1191,6 +1191,16 @@ html[data-theme='light'] .admin { --lv-warning: #a86400; --lv-error: #c62f35; --
 .ap-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 20rem); gap: 1rem 1.5rem; align-items: start; }
 .ap-map { height: 15rem; border-radius: var(--radius-small); background: var(--map-bg); isolation: isolate; }
 @media (max-width: 60rem) { .ap-cols { grid-template-columns: minmax(0, 1fr); } .ap-map { height: 11rem; } }
+.ap-minis { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1rem; max-width: 40rem; margin: 0.9rem 0 0.2rem; }
+.ap-mini { min-width: 0; max-width: 20rem; margin: 0; font-size: 0.9rem; color: var(--muted); }
+.ap-mini figcaption { margin-bottom: 0.25rem; color: var(--text-strong); font-weight: var(--bold); }
+.ap-mini-cover { display: block; width: 100%; aspect-ratio: 4 / 1; object-fit: cover; background: var(--surface-2); }
+.ap-mini-none { display: grid; place-items: center; aspect-ratio: 4 / 1; margin: 0; background: var(--surface-2); }
+.ap-mini-halves { display: grid; grid-template-columns: 1fr 1fr; }
+.ap-mini-halves > div { display: grid; justify-items: start; align-content: start; gap: 0.4rem; min-width: 0; padding: 0.6rem; }
+.ap-mini-halves b { max-width: 100%; font-size: 1rem; line-height: 1.2; overflow-wrap: anywhere; }
+.ap-mini-halves span { padding: 0.15rem 0.6rem; border-radius: 3px; font-weight: var(--bold); }
+.ap-mini-logo { width: 2.6rem; height: 2.6rem; object-fit: contain; }
 .ap-link { margin-top: 0.8rem; font-size: 0.9rem; color: var(--muted); }
 .ap-link summary { cursor: pointer; }
 .ap-link[hidden] { display: none; }

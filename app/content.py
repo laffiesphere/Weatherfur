@@ -7,6 +7,8 @@ What the admin and the furcasters write lives here, in the data directory:
   keeps every earlier version of an entry, and the deleted ones.
 * ``images`` -- logos and cover photos uploaded in the admin, already WebP
   (``app/images.py``), served at ``/uploads/<id>.webp``.
+* ``pending_images`` -- pictures a con uploaded for its event, until the admin
+  says yes (``app/applook.py``): not public.
 * ``warnings`` -- the furcasters' warnings (``app/furcasters.py``).
 * ``forecasts`` -- forecasts in a person's own words (``app/forecasts.py``).
 * ``contacts`` -- whom to ask at which event (``app/contacts.py``).
@@ -66,6 +68,11 @@ CREATE TABLE IF NOT EXISTS images (
     id TEXT PRIMARY KEY, kind TEXT NOT NULL, width INTEGER NOT NULL,
     height INTEGER NOT NULL, bytes INTEGER NOT NULL, data BLOB NOT NULL,
     created REAL NOT NULL, name TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS pending_images (
+    app TEXT NOT NULL, id TEXT NOT NULL, kind TEXT NOT NULL,
+    width INTEGER NOT NULL, height INTEGER NOT NULL, data BLOB NOT NULL,
+    created REAL NOT NULL, PRIMARY KEY (app, id)
 );
 CREATE TABLE IF NOT EXISTS warnings (
     id TEXT PRIMARY KEY, event TEXT NOT NULL, start TEXT NOT NULL,
@@ -139,6 +146,9 @@ def _db() -> sqlite3.Connection:
                 connection = sqlite3.connect(str(target), check_same_thread=False, timeout=30)
                 connection.execute("PRAGMA journal_mode=WAL")
                 connection.execute("PRAGMA foreign_keys=ON")
+                # What is deleted is overwritten too, not only let go of: a con's
+                # address, a picture that was refused.
+                connection.execute("PRAGMA secure_delete=ON")
                 connection.executescript(SCHEMA)
                 _add_missing_columns(connection)
             except (OSError, sqlite3.Error) as exc:
@@ -341,6 +351,34 @@ def get_image(image_id: str) -> Optional[Tuple[bytes, float]]:
     with _lock:
         row = _db().execute("SELECT data, created FROM images WHERE id = ?", (image_id,)).fetchone()
     return (bytes(row[0]), row[1]) if row else None
+
+
+def put_pending_image(app: str, image_id: str, kind: str, data: bytes, width: int, height: int) -> None:
+    with _lock:
+        db = _db()
+        with db:
+            db.execute("INSERT OR REPLACE INTO pending_images VALUES (?, ?, ?, ?, ?, ?, ?)",
+                       (app, image_id, kind, width, height, sqlite3.Binary(data), time.time()))
+
+
+def pending_image(app: str, image_id: str) -> Optional[Tuple[str, bytes, int, int]]:
+    """(kind, WebP, width, height)."""
+    with _lock:
+        row = _db().execute("SELECT kind, data, width, height FROM pending_images WHERE app = ? AND id = ?", (app, image_id)).fetchone()
+    return (row[0], bytes(row[1]), row[2], row[3]) if row else None
+
+
+def pending_images() -> List[Dict[str, Any]]:
+    with _lock:
+        rows = _db().execute("SELECT app, id, kind, length(data), created FROM pending_images").fetchall()
+    return [{"app": r[0], "id": r[1], "kind": r[2], "bytes": r[3], "created": r[4]} for r in rows]
+
+
+def drop_pending_image(app: str, image_id: str) -> None:
+    with _lock:
+        db = _db()
+        with db:
+            db.execute("DELETE FROM pending_images WHERE app = ? AND id = ?", (app, image_id))
 
 
 def images() -> List[Dict[str, Any]]:

@@ -120,12 +120,6 @@ def ready() -> bool:
     return all(c[k] for k in ("host", "user", "password", "from")) and settings.site.public_url.startswith("https://")
 
 
-def provider() -> str:
-    """Who carries the letters, to be told to whoever leaves an address:
-    "resend.com" for smtp.resend.com. Empty while nothing is sent."""
-    return ".".join(conf()["host"].lower().split(".")[-2:]) if ready() else ""
-
-
 def _address(text: str) -> Address:
     """One address and nothing else. Raises ValueError for a list of them or
     anything that would end up as a header of its own."""
@@ -139,7 +133,7 @@ def _address(text: str) -> Address:
 
 def compose(to: str, letter: Dict[str, Any]) -> EmailMessage:
     """The message as it goes out: words alone, and the same with the look.
-    ``letter``: subject, text, html, images {content id: PNG bytes}."""
+    ``letter``: subject, text, html, images {content id: PNG or JPEG}."""
     c = conf()
     sender = _address(c["from"])
     message = EmailMessage()
@@ -156,7 +150,8 @@ def compose(to: str, letter: Dict[str, Any]) -> EmailMessage:
     message.set_content(letter["text"])
     message.add_alternative(letter["html"], subtype="html")
     for cid, picture in (letter.get("images") or {}).items():
-        message.get_payload()[1].add_related(picture, "image", "png", cid=f"<{cid}>", disposition="inline", filename=f"{cid}.png")
+        kind = "jpeg" if picture[:2] == b"\xff\xd8" else "png"
+        message.get_payload()[1].add_related(picture, "image", kind, cid=f"<{cid}>", disposition="inline", filename=f"{cid}.{kind}")
     return message
 
 

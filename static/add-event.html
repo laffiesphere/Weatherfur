@@ -50,40 +50,26 @@
   </div>
 </header>
 
-<!-- Everyone whose data, maps or code the site shows (2026-11-29). The list
-     comes from /api/attributions (app/attributions.py): the model catalogue
-     and this instance's own map tiles, so it never drifts from what is used.
-     The pages keep only a short credit line under each map. -->
+<!-- The event's own banner, on its own page (static/my-event.js). -->
+<div class="my-banner" id="my-banner" hidden></div>
 
 <main class="guide-main">
 <article class="guide apply">
-  <header class="site-header">
-    <h1 class="title" id="apply-title" data-i18n="apply.title">Add your event</h1>
-    <p class="ov-tagline" id="apply-tagline" data-i18n="apply.tagline">Your con, furmeet or furwalk on Weatherfur, for free. We look at every request before it goes up.</p>
+  <!-- The form (static/add-event.js, app/applications.py). Nothing here is
+       published by itself: the admin reads every request and decides. Words
+       carry data-i18n (static/i18n.js, apply.*), placeholders data-i18n-ph. -->
+  <header class="site-header" id="apply-head">
+    <h1 class="title" data-i18n="apply.title">Add your event</h1>
+    <p class="apply-lead" data-i18n="apply.tagline">Your con, furmeet or furwalk on Weatherfur, for free. No website needed, and we look at every request ourselves.</p>
   </header>
 
-  <!-- The form (app/applications.py). Nothing here is published by itself:
-       the admin reads every request and decides. Words carry data-i18n
-       (static/i18n.js, apply.*), placeholders data-i18n-ph. -->
-  <!-- The way back in (app/applinks.py): the address is enough. -->
-  <p class="apply-again" id="apply-again" hidden><button type="button" id="lost-open" data-i18n="apply.lost">Already sent a request? Get your link again</button></p>
-  <form class="card" id="lost-form" novalidate hidden>
-    <h2 data-i18n="apply.lostTitle">Get your link again</h2>
-    <div class="apply-find">
-      <label><span data-i18n="apply.lostEmail">The email address you gave us</span> <input type="email" id="lost-email" maxlength="200" autocomplete="email"></label>
-      <button type="submit" class="press is-primary" id="lost-send" data-i18n="apply.lostSend">Send my link</button>
-    </div>
-    <p class="apply-message" id="lost-message" role="status" hidden></p>
-  </form>
-
-  <form class="apply-form" id="apply-form" novalidate>
-    <p class="card apply-note" id="apply-live-note" data-i18n="apply.suggestNote" hidden></p>
-    <section class="card apply-step">
+  <form id="apply-form" novalidate>
+    <section class="part">
       <h2 data-i18n="apply.event">Your event</h2>
-      <div class="row">
-        <label class="wide"><span data-i18n="apply.name">Name</span> <input type="text" name="name" maxlength="80" required placeholder="Furry Meet" autocomplete="off"></label>
-        <label class="wide"><span data-i18n="apply.kind">Kind</span>
-          <select name="kind">
+      <div>
+        <label><span data-i18n="apply.name">Name</span> <input type="text" name="name" maxlength="80" required placeholder="Furry Meet" autocomplete="off"></label>
+        <label><span data-i18n="apply.kind">Kind</span>
+          <select name="kind" id="apply-kind">
             <option value="convention" data-i18n="apply.kind.convention">Convention</option>
             <option value="meet" selected data-i18n="apply.kind.meet">Meet</option>
             <option value="furwalk" data-i18n="apply.kind.furwalk">Furwalk</option>
@@ -92,111 +78,140 @@
             <option value="other" data-i18n="apply.kind.other">Something else</option>
           </select>
         </label>
-        <label><span data-i18n="apply.first">First day</span> <input type="date" name="start" required></label>
-        <label><span data-i18n="apply.last">Last day</span> <input type="date" name="end" required></label>
+        <div class="two">
+          <label><span data-i18n="apply.first">First day</span> <input type="date" name="start" required></label>
+          <label><span data-i18n="apply.last">Last day</span> <input type="date" name="end" required></label>
+        </div>
       </div>
     </section>
 
-    <section class="card apply-step">
+    <section class="part">
       <h2 data-i18n="apply.where">Where is it?</h2>
-      <!-- Asks OpenStreetMap through our own server, on the button only. -->
-      <div class="apply-find">
-        <label><span data-i18n="apply.find">Find the venue</span> <input type="search" id="apply-find" maxlength="120" placeholder="Venue and city, or an address" data-i18n-ph="apply.findPh" autocomplete="off" enterkeyhint="search"></label>
-        <button type="button" class="press" id="apply-find-go" data-i18n="apply.findGo">Find</button>
-      </div>
-      <div class="apply-found" id="apply-found" role="status" hidden></div>
-      <div class="apply-map" id="apply-map"></div>
-      <p class="apply-pin" id="apply-pin" data-i18n="apply.noPin">Or click the map. The forecast is for the very spot of the pin.</p>
-      <div class="row">
-        <label><span data-i18n="apply.venue">Venue</span> <input type="text" name="venue" maxlength="120" placeholder="Hotel, hall or park" data-i18n-ph="apply.venuePh" autocomplete="off"></label>
-        <label><span data-i18n="apply.city">City</span> <input type="text" name="city" maxlength="80" autocomplete="off"></label>
+      <div>
+        <!-- Asks OpenStreetMap through our own server, on the button only;
+             coordinates are read here (static/coords.js). On the event's own
+             page the same picker stands in its row "Place". -->
+        <div class="picker" id="place-picker">
+          <div class="find">
+            <label><span data-i18n="apply.find">Find the venue</span> <input type="text" id="apply-find" maxlength="120" placeholder="Venue, address or coordinates" data-i18n-ph="apply.findPh" autocomplete="off" enterkeyhint="search"></label>
+            <button type="button" class="press" id="apply-find-go" data-i18n="apply.findGo">Find</button>
+          </div>
+          <div class="apply-found" id="apply-found" role="status" hidden></div>
+          <div class="apply-map" id="apply-map"></div>
+          <p class="hint" id="apply-pin" role="status"></p>
+        </div>
+        <div class="two">
+          <label><span data-i18n="apply.venue">Venue</span> <input type="text" name="venue" maxlength="120" placeholder="Hotel, hall or park" data-i18n-ph="apply.venuePh" autocomplete="off"></label>
+          <label><span data-i18n="apply.city">City</span> <input type="text" name="city" maxlength="80" autocomplete="off"></label>
+        </div>
       </div>
     </section>
 
-    <section class="card apply-step" id="apply-email-row">
+    <section class="part">
       <h2 data-i18n="apply.contact">Where can we reach you?</h2>
-      <div class="row">
-        <label class="wide"><span data-i18n="apply.email">Email</span> <input type="email" name="email" maxlength="200" required autocomplete="email"><small id="apply-email-note" data-i18n="apply.emailNote">Only for this request. We delete it once we decide.</small></label>
+      <div>
+        <label><span data-i18n="apply.email">Email</span> <input type="email" name="email" maxlength="200" required autocomplete="email"><small data-i18n="apply.emailNote">We never save your email in plain text.</small></label>
+        <div>
+          <label class="tick"><input type="checkbox" name="keep"><span data-i18n="apply.keepMail">Keep my email for news about my event</span></label>
+          <p class="hint" id="apply-kept"></p>
+        </div>
       </div>
     </section>
 
-    <section class="card apply-step">
-      <h2><span data-i18n="apply.extras">Anything more?</span> <small data-i18n="apply.optional">Optional</small></h2>
-      <div class="row">
-        <label class="wide"><span data-i18n="apply.website">Website</span> <input type="url" name="website" maxlength="300" placeholder="example.org"><small id="apply-website-note" data-i18n="apply.websiteNote">No website? Leave it empty. A group or a social page is fine too.</small></label>
-      </div>
-      <!-- The con's own Discord, for its weather team's login. -->
-      <details class="apply-more" id="apply-more">
-        <summary data-i18n="apply.discord">Your Discord server</summary>
-        <p class="apply-note" data-i18n="apply.discordNote">Your weather team logs in to the furcaster desk with a role on your own Discord server, for your event only.</p>
-        <!-- static/add-discord.js: the button where the site offers it, else the two IDs. -->
-        <div id="discord-connect" hidden>
-          <div class="row" id="discord-chosen" hidden>
-            <p class="apply-server"><span>Server</span> <b id="discord-server"></b></p>
-            <label><span data-i18n="apply.discord.role">Your weather team's role</span> <select id="discord-pick"></select></label>
+    <section class="part">
+      <h2 data-i18n="apply.extras">Anything more?</h2>
+      <div>
+        <label><span data-i18n="apply.website">Website</span> <input type="text" inputmode="url" name="website" maxlength="300" placeholder="example.org" autocomplete="url"><small data-i18n="apply.websiteNote">No website? Leave it empty. A group or a social page is fine too.</small></label>
+        <!-- The con's own Discord, for its weather team's login
+             (static/add-discord.js): the button where the site offers it, else
+             the two IDs. On the event's own page it stands in a row. -->
+        <details id="apply-more">
+          <summary data-i18n="apply.discord">Your Discord server</summary>
+          <div class="discord-box" id="discord-box">
+            <p class="hint" data-i18n="apply.discordNote">Your weather team logs in to the furcaster desk with a role on your own Discord server, for your event only.</p>
+            <div id="discord-connect" hidden>
+              <div class="two" id="discord-chosen" hidden>
+                <p class="apply-server"><span>Server</span> <b id="discord-server"></b></p>
+                <label><span data-i18n="apply.discord.role">Your weather team's role</span> <select id="discord-pick"></select></label>
+              </div>
+              <div class="acts"><button type="button" class="press" id="discord-add">Add to Discord</button> <button type="button" class="press" id="discord-remove" data-i18n="apply.discord.remove" hidden>Remove</button></div>
+              <p class="apply-message" id="discord-message" role="status" hidden></p>
+            </div>
+            <div id="discord-ids">
+              <p class="hint" data-i18n="apply.discordIds">In Discord, turn on Developer Mode (Settings, Advanced), then right-click the server or the role and Copy ID.</p>
+              <div class="two">
+                <label><span data-i18n="apply.server">Server ID</span> <input type="text" id="discord-guild" maxlength="22" inputmode="numeric" autocomplete="off"></label>
+                <label><span data-i18n="apply.role">Furcaster role ID</span> <input type="text" id="discord-role" maxlength="22" inputmode="numeric" autocomplete="off"></label>
+              </div>
+            </div>
           </div>
-          <div class="apply-actions"><button type="button" class="press" id="discord-add">Add to Discord</button> <button type="button" class="press" id="discord-remove" data-i18n="apply.discord.remove" hidden>Remove</button></div>
-          <p class="apply-message" id="discord-message" role="status" hidden></p>
-        </div>
-        <div id="discord-ids">
-          <p class="apply-note" data-i18n="apply.discordIds">In Discord, turn on Developer Mode (Settings, Advanced), then right-click the server or the role and Copy ID.</p>
-          <div class="row">
-            <label><span data-i18n="apply.server">Server ID</span> <input type="text" name="discord_guild" id="discord-guild" maxlength="22" inputmode="numeric" autocomplete="off"></label>
-            <label><span data-i18n="apply.role">Furcaster role ID</span> <input type="text" name="discord_role" id="discord-role" maxlength="22" inputmode="numeric" autocomplete="off"></label>
-          </div>
-        </div>
-      </details>
-      <div class="row">
-        <label class="wide"><span data-i18n="apply.note">A note for us</span> <textarea name="note" maxlength="1000" rows="3"></textarea></label>
+        </details>
+        <label><span data-i18n="apply.note">A note for us</span> <textarea name="note" maxlength="1000" rows="3"></textarea></label>
       </div>
     </section>
     <!-- Left empty by people: only a bot fills this in. -->
     <label class="apply-trap" aria-hidden="true">Fax <input type="text" name="fax" tabindex="-1" autocomplete="off"></label>
-    <!-- Cloudflare Turnstile, when the site has a key (app/applications.py). -->
-    <div class="apply-turnstile" id="apply-turnstile" hidden></div>
-    <p class="apply-message" id="apply-message" role="status" hidden></p>
-    <div class="apply-actions"><button type="submit" class="press is-primary" id="apply-send" data-i18n="apply.send">Send the request</button> <button type="button" class="press" id="apply-cancel" data-i18n="apply.cancel" hidden>Cancel</button></div>
+    <div class="apply-send">
+      <!-- Cloudflare Turnstile, when the site has a key (app/applications.py). -->
+      <div class="apply-turnstile" id="apply-turnstile" hidden></div>
+      <p class="apply-message" id="apply-message" role="status" hidden></p>
+      <button type="submit" class="press is-primary" id="apply-send" data-i18n="apply.send">Send the request</button>
+      <p class="hint" data-i18n="apply.next">Banner, logo and colours come next, on your event's own page.</p>
+    </div>
   </form>
 
-  <!-- After sending, and when coming back with the link: the request and
-       how to prove the website is yours. -->
-  <section class="card apply-status" id="apply-status" hidden>
-    <h2 id="st-title" data-i18n="apply.sent">Request sent</h2>
-    <p id="st-state"></p>
-    <p class="apply-keep" id="st-keep"><b data-i18n="apply.important">Important</b> <span id="st-keep-words" data-i18n="apply.keep">Keep this page's address: it is the only way back to your request.</span> <button type="button" class="press" id="st-copy" data-i18n="apply.copy">Copy the link</button> <button type="button" class="press" id="st-renew" data-i18n="apply.renew">Make a new link</button></p>
-    <!-- What was sent, to be changed until it is decided (2026-12-28). -->
-    <div id="st-yours">
-      <h3 id="st-yours-title" data-i18n="apply.yours">What you sent</h3>
-      <p class="apply-yours" id="st-details"></p>
-      <!-- Approved: the change that waits for the admin. -->
-      <div id="st-asked" hidden>
-        <h3 data-i18n="apply.asked">You asked for</h3>
-        <p class="apply-yours" id="st-asked-details"></p>
-      </div>
-      <p class="apply-message is-ok" id="st-saved" role="status" hidden></p>
-      <div class="apply-actions">
-        <button type="button" class="press" id="st-change" data-i18n="apply.change">Change the details</button>
-        <button type="button" class="press" id="st-withdraw" data-i18n="apply.withdraw">Take the request back</button>
-      </div>
+  <!-- The event's own page, behind its link (static/my-event.js): what the con
+       sent or what is online, each part changed where it stands. -->
+  <section id="mine" hidden>
+    <div class="my-face">
+      <label class="my-pick my-logo" id="my-logo"><input type="file" id="my-logo-file" accept="image/png,image/jpeg,image/webp,image/gif"><span id="my-logo-pic"></span></label>
+      <h1 class="title" id="my-name"></h1>
     </div>
+    <p class="my-state" id="my-state" role="status"></p>
+    <dl class="my-rows" id="my-rows"></dl>
     <!-- Optional, so it stays folded: a con without a website misses nothing. -->
-    <details class="apply-more" id="st-proof">
+    <details class="my-proof" id="my-proof" hidden>
       <summary data-i18n="apply.proofTitle">Get the Verified tick (optional)</summary>
       <p id="st-lead"></p>
-      <h4 data-i18n="apply.fileTitle">A file on the website (best)</h4>
+      <h3 data-i18n="apply.fileTitle">A file on the website (best)</h3>
       <p id="st-file-lead"></p>
       <pre class="apply-code" id="st-file"></pre>
-      <p class="apply-note" data-i18n="apply.fileNote">We look for the file once a day, so leave it there.</p>
-      <h4 data-i18n="apply.dnsTitle">Or a DNS record</h4>
+      <p class="hint" data-i18n="apply.fileNote">We look for the file once a day, so leave it there.</p>
+      <h3 data-i18n="apply.dnsTitle">Or a DNS record</h3>
       <p id="st-dns"></p>
       <p class="apply-message" id="st-message" role="status" hidden></p>
-      <div class="apply-actions">
-        <button type="button" class="press is-primary" id="st-check" data-i18n="apply.check">Check</button>
-      </div>
+      <button type="button" class="press" id="st-check" data-i18n="apply.check">Check</button>
     </details>
+    <div class="my-foot" id="my-foot">
+      <p><b data-i18n="apply.keepLink">Keep your link.</b> <span id="my-link-words"></span></p>
+      <div class="acts">
+        <button type="button" class="apply-link" id="my-copy"></button>
+        <button type="button" class="apply-link" id="my-renew" data-i18n="apply.renew">Make a new link</button>
+        <button type="button" class="apply-link" id="my-withdraw"></button>
+      </div>
+      <p class="hint" id="my-said" role="status"></p>
+    </div>
   </section>
+
+  <!-- The way back in (app/applinks.py): the address is enough. -->
+  <div class="apply-again" id="apply-again" hidden>
+    <button type="button" class="apply-link" id="lost-open" aria-expanded="false" aria-controls="lost-form" data-i18n="apply.lost">Already sent a request? Get your link again</button>
+    <form id="lost-form" novalidate hidden>
+      <label><span data-i18n="apply.lostEmail">The email address you gave us</span> <input type="email" id="lost-email" maxlength="200" autocomplete="email"></label>
+      <button type="submit" class="press" id="lost-send" data-i18n="apply.lostSend">Send my link</button>
+    </form>
+    <p class="hint" id="lost-message" role="status"></p>
+  </div>
 </article>
 </main>
+
+<div class="my-save" id="my-save" hidden>
+  <div>
+    <p id="my-what" role="status"></p>
+    <button type="button" class="apply-link" id="my-undo" data-i18n="apply.undo">Undo</button>
+    <button type="button" class="press" id="my-send"></button>
+  </div>
+</div>
 
 <footer class="site-footer">
   <div class="footer-grid">
@@ -225,7 +240,9 @@
 <script src="/i18n.js"></script>
 <script src="/vendor/leaflet.js"></script>
 <script src="/mapfence.js"></script>
+<script src="/coords.js"></script>
 <script src="/add-discord.js"></script>
+<script src="/my-event.js"></script>
 <script src="/add-event.js"></script>
 </body>
 </html>
