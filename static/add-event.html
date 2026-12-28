@@ -70,11 +70,11 @@
     <section class="card apply-step">
       <h2 data-i18n="apply.event">Your event</h2>
       <div class="row">
-        <label class="wide"><span data-i18n="apply.name">Name</span> <input type="text" name="name" maxlength="80" required placeholder="Fluffy Con 2027" autocomplete="off"></label>
+        <label class="wide"><span data-i18n="apply.name">Name</span> <input type="text" name="name" maxlength="80" required placeholder="Furry Meet" autocomplete="off"></label>
         <label class="wide"><span data-i18n="apply.kind">Kind</span>
           <select name="kind">
             <option value="convention" data-i18n="apply.kind.convention">Convention</option>
-            <option value="meet" data-i18n="apply.kind.meet">Meet</option>
+            <option value="meet" selected data-i18n="apply.kind.meet">Meet</option>
             <option value="furwalk" data-i18n="apply.kind.furwalk">Furwalk</option>
             <option value="dance" data-i18n="apply.kind.dance">Dance</option>
             <option value="party" data-i18n="apply.kind.party">Party</option>
@@ -112,7 +112,7 @@
     <section class="card apply-step">
       <h2><span data-i18n="apply.extras">Anything more?</span> <small data-i18n="apply.optional">Optional</small></h2>
       <div class="row">
-        <label class="wide"><span data-i18n="apply.website">Website</span> <input type="url" name="website" maxlength="300" placeholder="fluffycon.org"><small id="apply-website-note" data-i18n="apply.websiteNote">No website? Leave it empty. A group or a social page is fine too.</small></label>
+        <label class="wide"><span data-i18n="apply.website">Website</span> <input type="url" name="website" maxlength="300" placeholder="example.org"><small id="apply-website-note" data-i18n="apply.websiteNote">No website? Leave it empty. A group or a social page is fine too.</small></label>
       </div>
       <!-- The con's own Discord, for its weather team's login. -->
       <details class="apply-more" id="apply-more">

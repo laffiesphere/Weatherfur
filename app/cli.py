@@ -332,7 +332,7 @@ def mail_cmd(args: argparse.Namespace) -> int:
     print(f"Set up: {c['from']} through {c['host']}:{c['port'] or 587}.")
     if not args.to:
         return 0
-    sample = {"name": "Fluffy Con", "start": "2027-05-13", "end": "2027-05-16"}
+    sample = {"name": "Furry Meet", "start": "2027-05-13", "end": "2027-05-16"}
     letter = letters.request_link(sample, f"{settings.site.public_url.rstrip('/')}/add-event", args.lang, 60, bool(c["reply_to"]))
     mail.run_now = True
     sent = []
