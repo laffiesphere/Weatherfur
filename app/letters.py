@@ -1,8 +1,9 @@
 """What the site's emails say and look like (2026-12-28).
 
-Two letters, both to a con that asked to be listed (app/applications.py): the
-way back to its request, and that its event is online, with the way to change
-it from then on.
+Three letters, all to a con that asked to be listed (app/applications.py): the
+way back to its request; that its event is online, with the way to change it
+from then on; or that it was declined. The two with a link say in a box of
+their own that the email is worth keeping (``KEEP``).
 
 **The look** is the site by day: its sky, one light card, the drawn logo, and
 blue only for the button. Tables and inline styles, because that is what mail
@@ -36,6 +37,8 @@ TEXT = "#2a3340"
 MUTED = "#4f5b6a"
 BLUE = "#2f6fdb"
 RULE = "#c9d9ea"
+AMBER = "#fbe8c4"
+AMBER_EDGE = "#e09a1f"
 FONT = "Signika,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
 
 #: What a mail program might turn into a link, a phone number or a mention.
@@ -52,14 +55,23 @@ WORDS = {
         "subject_plain": "Your request",
         "peek": "Change the details or see our answer on your request's own page.",
         "title": "We have your request",
-        "lead": "Thank you for wanting {name} on {site}. We read every request ourselves. Our answer will be on your request's page.",
+        "lead": "Thank you for wanting {name} on {site}. We read every request ourselves. We will email you our answer.",
         "event": "your event",
         "button": "Open your request",
-        "can": "There you can change the details, show us that the website is yours, or take the request back. This works until we decide.",
-        "keep": "Whoever has this link can change the request, so share it only with your team.",
+        "can": "On your request's page you can change the details or take it back, until we decide.",
+        "keep": "Keep this email. The link in it is your only way back to your request. Share it only with your team: whoever has it can change the request.",
         "reply": "Questions? Just reply to this email.",
         "why": "You get this because someone entered this address at {host}. If that was not you, you can ignore it: nothing goes online without our check, and we delete the address once we decide, or after {days} days at the latest.",
         "imprint": "Impressum",
+        "important": "Important",
+        "no_subject": "Our answer for {name}",
+        "no_subject_plain": "Our answer to your request",
+        "no_peek": "We did not add your event this time.",
+        "no_title": "We did not add your event",
+        "no_lead": "Thank you for asking us to add {name} to {site}. This time we decided not to.",
+        "no_event": "your event",
+        "no_note": "Our note: {note}",
+        "no_button": "Send a new request",
         "on_subject": "{name} is online",
         "on_subject_plain": "Your event is online",
         "on_peek": "Your event has its page. Here is the link to change it later.",
@@ -70,7 +82,7 @@ WORDS = {
         "on_can": "Did the dates, the venue or the website change? Tell us with this link:",
         "on_link": "Change your event",
         "on_after": "We check every change before it goes online. The link works until your event is over.",
-        "on_keep": "Keep this email, and share the link only with your team.",
+        "on_keep": "Keep this email. The link in it is your only way to change your event. Share it only with your team.",
         "on_why": "You get this because this address was entered with the request at {host}. It is now deleted from our site, so this is our last email about it.",
     },
     "de": {
@@ -78,14 +90,23 @@ WORDS = {
         "subject_plain": "Deine Anfrage",
         "peek": "Angaben ändern oder unsere Antwort sehen: auf der Seite deiner Anfrage.",
         "title": "Deine Anfrage ist da",
-        "lead": "Danke, dass du {name} auf {site} haben möchtest. Wir lesen jede Anfrage selbst. Unsere Antwort steht dann auf der Seite deiner Anfrage.",
+        "lead": "Danke, dass du {name} auf {site} haben möchtest. Wir lesen jede Anfrage selbst. Unsere Antwort bekommst du per E-Mail.",
         "event": "dein Event",
         "button": "Anfrage öffnen",
-        "can": "Dort kannst du die Angaben ändern, uns zeigen, dass die Website euch gehört, oder die Anfrage zurückziehen. Das geht, bis wir entschieden haben.",
-        "keep": "Wer diesen Link hat, kann die Anfrage ändern. Gib ihn also nur an dein Team weiter.",
+        "can": "Auf der Seite deiner Anfrage kannst du die Angaben ändern oder sie zurückziehen, bis wir entschieden haben.",
+        "keep": "Heb diese E-Mail auf. Nur über den Link darin kommst du zurück zu deiner Anfrage. Gib ihn nur an dein Team weiter: Wer ihn hat, kann die Anfrage ändern.",
         "reply": "Fragen? Antworte einfach auf diese Mail.",
         "why": "Du bekommst das, weil jemand diese Adresse auf {host} eingetragen hat. Warst du das nicht, kannst du die E-Mail ignorieren: Ohne unsere Prüfung geht nichts online, und wir löschen die Adresse, sobald wir entschieden haben, spätestens nach {days} Tagen.",
         "imprint": "Impressum",
+        "important": "Wichtig",
+        "no_subject": "Unsere Antwort zu {name}",
+        "no_subject_plain": "Unsere Antwort auf deine Anfrage",
+        "no_peek": "Diesmal haben wir dein Event nicht aufgenommen.",
+        "no_title": "Wir haben dein Event nicht aufgenommen",
+        "no_lead": "Danke für deine Anfrage zu {name} auf {site}. Diesmal haben wir uns dagegen entschieden.",
+        "no_event": "deinem Event",
+        "no_note": "Unsere Notiz: {note}",
+        "no_button": "Neue Anfrage senden",
         "on_subject": "{name} ist online",
         "on_subject_plain": "Dein Event ist online",
         "on_peek": "Dein Event hat seine Seite. Hier ist der Link, um es später zu ändern.",
@@ -96,7 +117,7 @@ WORDS = {
         "on_can": "Haben sich die Tage, der Ort oder die Website geändert? Sag es uns über diesen Link:",
         "on_link": "Event ändern",
         "on_after": "Wir sehen uns jede Änderung an, bevor sie online geht. Der Link gilt, bis euer Event vorbei ist.",
-        "on_keep": "Heb diese E-Mail auf und gib den Link nur an dein Team weiter.",
+        "on_keep": "Heb diese E-Mail auf. Nur über den Link darin kannst du euer Event ändern. Gib ihn nur an dein Team weiter.",
         "on_why": "Du bekommst das, weil diese Adresse bei der Anfrage auf {host} eingetragen wurde. Sie ist auf unserer Seite jetzt gelöscht, das ist also unsere letzte E-Mail dazu.",
     },
 }
@@ -126,6 +147,10 @@ def days_text(start: str, end: str, lang: str) -> str:
     return f"{said(a, a.month != b.month or a.year != b.year, a.year != b.year)} {to} {said(b, True, True)}"
 
 
+class KEEP(str):
+    """A paragraph that must not be missed: in a box, under "Important"."""
+
+
 def _letter(lang: str, subject: str, peek: str, title: str, lead: str, event: Tuple[str, str], button: Tuple[str, str],
             after: List[Any], why: str, imprint: str) -> Dict[str, Any]:
     """Words into both versions of a letter. ``event``: name (or nothing) and
@@ -144,7 +169,7 @@ def _letter(lang: str, subject: str, peek: str, title: str, lead: str, event: Tu
         lead,
         f"{name}\n{when}" if name else when,
         f"{button[0]}:\n{button[1]}",
-        *(part if isinstance(part, str) else f"{part[0]}:\n{part[1]}" for part in after),
+        *(f"{w['important']}: {part}" if isinstance(part, KEEP) else part if isinstance(part, str) else f"{part[0]}:\n{part[1]}" for part in after),
         why,
         f"-- \n{site}, {home}" + (f"\n{w['imprint']}: {imprint}" if imprint else ""),
     ])
@@ -156,6 +181,10 @@ def _letter(lang: str, subject: str, peek: str, title: str, lead: str, event: Tu
     e = escape
 
     def shown(part: Any) -> str:
+        if isinstance(part, KEEP):
+            return ('<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 0;"><tr>'
+                    f'<td bgcolor="{AMBER}" style="background:{AMBER};border-left:4px solid {AMBER_EDGE};border-radius:8px;padding:12px 16px;'
+                    f'font-family:{FONT};font-size:16px;line-height:1.5;color:{INK};"><strong>{e(w["important"])}</strong><br>{e(part)}</td></tr></table>')
         if isinstance(part, str):
             return line(e(part))
         return line(f'<a href="{e(part[1])}" style="color:{BLUE};font-weight:700;">{e(part[0])}</a>', above=6)
@@ -214,7 +243,7 @@ def request_link(item: Dict[str, Any], link: str, lang: str, days: int, reply: b
     return _letter(
         lang, w["subject"].format(name=name) if name else w["subject_plain"], w["peek"], w["title"],
         w["lead"].format(name=name or w["event"], site=site), (name, when), (w["button"], link),
-        [w["can"], w["keep"], w["reply"] if reply else ""], w["why"].format(host=_host(), days=days), imprint)
+        [KEEP(w["keep"]), w["can"], w["reply"] if reply else ""], w["why"].format(host=_host(), days=days), imprint)
 
 
 def approved(item: Dict[str, Any], page: str, link: str, lang: str, reply: bool, imprint: str = "") -> Dict[str, Any]:
@@ -226,8 +255,20 @@ def approved(item: Dict[str, Any], page: str, link: str, lang: str, reply: bool,
     return _letter(
         lang, w["on_subject"].format(name=name) if name else w["on_subject_plain"], w["on_peek"], w["on_title"],
         w["on_lead"].format(name=name or w["on_event"], site=site), (name, when), (w["on_button"], page),
-        [w["on_can"], (w["on_link"], link), w["on_after"], w["on_keep"], w["reply"] if reply else ""],
+        [w["on_can"], (w["on_link"], link), KEEP(w["on_keep"]), w["on_after"], w["reply"] if reply else ""],
         w["on_why"].format(host=_host()), imprint)
+
+
+def declined(item: Dict[str, Any], note: str, again: str, lang: str, reply: bool, imprint: str = "") -> Dict[str, Any]:
+    """The letter that says no, with the admin's ``note`` if there is one."""
+    lang = lang if lang in WORDS else "en"
+    w, site = WORDS[lang], settings.site.name
+    name, when = _about(item, lang)
+    note = " ".join(note.split())
+    return _letter(
+        lang, w["no_subject"].format(name=name) if name else w["no_subject_plain"], w["no_peek"], w["no_title"],
+        w["no_lead"].format(name=name or w["no_event"], site=site) + (f" {w['no_note'].format(note=note)}" if note else ""),
+        (name, when), (w["no_button"], again), [w["reply"] if reply else ""], w["on_why"].format(host=_host()), imprint)
 
 
 def _host() -> str:

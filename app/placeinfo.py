@@ -19,6 +19,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
+from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlencode
@@ -28,12 +29,14 @@ from app.dwd.client import get_session
 logger = logging.getLogger(__name__)
 
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/reverse"
+SEARCH_URL = "https://nominatim.openstreetmap.org/search"
 WARNCELL_URL = "https://maps.dwd.de/geoserver/dwd/ows"
 TIMEOUT = 12
 
 _lock = threading.Lock()
 _last_call = 0.0
 _cache: Dict[Tuple[float, float], Dict[str, Any]] = {}
+_searched: "OrderedDict[str, List[Dict[str, Any]]]" = OrderedDict()
 
 
 def _key(lat: float, lon: float) -> Tuple[float, float]:
@@ -61,6 +64,45 @@ def _nominatim(lat: float, lon: float) -> Dict[str, str]:
     city = (address.get("city") or address.get("town") or address.get("village")
             or address.get("municipality") or address.get("county") or "")
     return {"city": city, "country": str(address.get("country_code") or "").upper()}
+
+
+def search(words: str) -> Optional[List[Dict[str, Any]]]:
+    """Up to five places for a venue or an address; None when Nominatim does
+    not answer. For a person who pressed a button, never while they type: its
+    usage policy forbids that. The last 200 answers are kept."""
+    global _last_call
+    key = words.lower()
+    query = urlencode({"format": "jsonv2", "q": words, "limit": 5, "addressdetails": 1, "accept-language": "en"})
+    with _lock:
+        if key in _searched:
+            return _searched[key]
+        wait = 1.05 - (time.monotonic() - _last_call)
+        if wait > 0:
+            time.sleep(wait)
+        _last_call = time.monotonic()
+        try:
+            response = get_session().get(f"{SEARCH_URL}?{query}", timeout=TIMEOUT)
+            response.raise_for_status()
+            rows = response.json()
+            found = []
+            for row in rows:
+                address = row.get("address") or {}
+                city = next((address[k] for k in ("city", "town", "village", "municipality") if address.get(k)), "")
+                name = str(row.get("name") or "")
+                found.append({
+                    "label": str(row["display_name"])[:200], "latitude": float(row["lat"]), "longitude": float(row["lon"]),
+                    # A street or a town is where it is, not the venue's name.
+                    "venue": name[:120] if row.get("category") not in ("place", "boundary", "highway") else "",
+                    "city": str(city)[:80],
+                })
+        except Exception as exc:  # noqa: BLE001 -- the pin can still be put by hand
+            # The class only: the message would hold what the person typed.
+            logger.warning("Nominatim search failed: %s", exc.__class__.__name__)
+            return None
+        _searched[key] = found
+        while len(_searched) > 200:
+            _searched.popitem(last=False)
+    return found
 
 
 def nominatim_details(lat: float, lon: float, zoom: int = 10) -> Optional[Dict[str, Any]]:

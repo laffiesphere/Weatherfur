@@ -58,61 +58,75 @@
 <main class="guide-main">
 <article class="guide apply">
   <header class="site-header">
-    <h1 class="title" data-i18n="apply.title">Add your event</h1>
-    <p class="ov-tagline" data-i18n="apply.tagline">Your con, furmeet or furwalk on Weatherfur, for free. We look at every request before it goes up.</p>
+    <h1 class="title" id="apply-title" data-i18n="apply.title">Add your event</h1>
+    <p class="ov-tagline" id="apply-tagline" data-i18n="apply.tagline">Your con, furmeet or furwalk on Weatherfur, for free. We look at every request before it goes up.</p>
   </header>
 
   <!-- The form (app/applications.py). Nothing here is published by itself:
        the admin reads every request and decides. Words carry data-i18n
        (static/i18n.js, apply.*), placeholders data-i18n-ph. -->
-  <form class="card apply-form" id="apply-form" novalidate>
-    <p class="apply-note" id="apply-live-note" data-i18n="apply.suggestNote" hidden></p>
-    <h2 data-i18n="apply.event">The event</h2>
-    <div class="row">
-      <label class="wide"><span data-i18n="apply.name">Name</span> <input type="text" name="name" maxlength="80" required placeholder="Fluffy Con 2027" autocomplete="off"></label>
-      <label><span data-i18n="apply.kind">Kind</span>
-        <select name="kind">
-          <option value="convention" data-i18n="apply.kind.convention">Convention</option>
-          <option value="meet" data-i18n="apply.kind.meet">Meet</option>
-          <option value="furwalk" data-i18n="apply.kind.furwalk">Furwalk</option>
-          <option value="dance" data-i18n="apply.kind.dance">Dance</option>
-          <option value="party" data-i18n="apply.kind.party">Party</option>
-          <option value="other" data-i18n="apply.kind.other">Something else</option>
-        </select>
-      </label>
-    </div>
-    <div class="row">
-      <label><span data-i18n="apply.first">First day</span> <input type="date" name="start" required></label>
-      <label><span data-i18n="apply.last">Last day</span> <input type="date" name="end" required></label>
-    </div>
-
-    <h2 data-i18n="apply.where">Where</h2>
-    <p class="apply-note" data-i18n="apply.whereNote">Click the map where the venue is. The forecast is for that very spot, so zoom in.</p>
-    <div class="apply-map" id="apply-map"></div>
-    <p class="apply-pin" id="apply-pin" data-i18n="apply.noPin">No pin yet.</p>
-    <div class="row">
-      <label><span data-i18n="apply.venue">Venue</span> <input type="text" name="venue" maxlength="120" placeholder="Hotel or hall" data-i18n-ph="apply.venuePh" autocomplete="off"></label>
-      <label><span data-i18n="apply.city">City</span> <input type="text" name="city" maxlength="80" autocomplete="off"></label>
-    </div>
-
-    <h2 data-i18n="apply.contact">Your contact</h2>
-    <div class="row">
-      <label class="wide"><span data-i18n="apply.website">The event's official website</span> <input type="url" name="website" maxlength="300" required placeholder="https://fluffycon.org"><small id="apply-website-note" data-i18n="apply.websiteNote">Next you show us that you run it, with a small file on it or a DNS record.</small></label>
-    </div>
-    <div class="row" id="apply-email-row">
-      <label class="wide"><span data-i18n="apply.email">Email (optional)</span> <input type="email" name="email" maxlength="200" autocomplete="email"><small id="apply-email-note" data-i18n="apply.emailNote">Only if we should be able to write to you. Only the admin sees it, and it is deleted once we decide.</small></label>
-    </div>
-    <details class="apply-more" id="apply-more">
-      <summary data-i18n="apply.discord">Your Discord server (optional)</summary>
-      <p class="apply-note" data-i18n="apply.discordNote">Your weather team logs in to the furcaster desk with a role on your own Discord server, for your event only.</p>
+  <form class="apply-form" id="apply-form" novalidate>
+    <p class="card apply-note" id="apply-live-note" data-i18n="apply.suggestNote" hidden></p>
+    <section class="card apply-step">
+      <h2 data-i18n="apply.event">Your event</h2>
       <div class="row">
-        <label><span data-i18n="apply.server">Server ID</span> <input type="text" name="discord_guild" maxlength="22" inputmode="numeric" autocomplete="off"></label>
-        <label><span data-i18n="apply.role">Furcaster role ID</span> <input type="text" name="discord_role" maxlength="22" inputmode="numeric" autocomplete="off"></label>
+        <label class="wide"><span data-i18n="apply.name">Name</span> <input type="text" name="name" maxlength="80" required placeholder="Fluffy Con 2027" autocomplete="off"></label>
+        <label class="wide"><span data-i18n="apply.kind">Kind</span>
+          <select name="kind">
+            <option value="convention" data-i18n="apply.kind.convention">Convention</option>
+            <option value="meet" data-i18n="apply.kind.meet">Meet</option>
+            <option value="furwalk" data-i18n="apply.kind.furwalk">Furwalk</option>
+            <option value="dance" data-i18n="apply.kind.dance">Dance</option>
+            <option value="party" data-i18n="apply.kind.party">Party</option>
+            <option value="other" data-i18n="apply.kind.other">Something else</option>
+          </select>
+        </label>
+        <label><span data-i18n="apply.first">First day</span> <input type="date" name="start" required></label>
+        <label><span data-i18n="apply.last">Last day</span> <input type="date" name="end" required></label>
       </div>
-    </details>
-    <div class="row">
-      <label class="wide"><span data-i18n="apply.note">Anything else (optional)</span> <textarea name="note" maxlength="1000" rows="3"></textarea></label>
-    </div>
+    </section>
+
+    <section class="card apply-step">
+      <h2 data-i18n="apply.where">Where is it?</h2>
+      <!-- Asks OpenStreetMap through our own server, on the button only. -->
+      <div class="apply-find">
+        <label><span data-i18n="apply.find">Find the venue</span> <input type="search" id="apply-find" maxlength="120" placeholder="Venue and city, or an address" data-i18n-ph="apply.findPh" autocomplete="off" enterkeyhint="search"></label>
+        <button type="button" class="press" id="apply-find-go" data-i18n="apply.findGo">Find</button>
+      </div>
+      <div class="apply-found" id="apply-found" role="status" hidden></div>
+      <div class="apply-map" id="apply-map"></div>
+      <p class="apply-pin" id="apply-pin" data-i18n="apply.noPin">Or click the map. The forecast is for the very spot of the pin.</p>
+      <div class="row">
+        <label><span data-i18n="apply.venue">Venue</span> <input type="text" name="venue" maxlength="120" placeholder="Hotel, hall or park" data-i18n-ph="apply.venuePh" autocomplete="off"></label>
+        <label><span data-i18n="apply.city">City</span> <input type="text" name="city" maxlength="80" autocomplete="off"></label>
+      </div>
+    </section>
+
+    <section class="card apply-step" id="apply-email-row">
+      <h2 data-i18n="apply.contact">Where can we reach you?</h2>
+      <div class="row">
+        <label class="wide"><span data-i18n="apply.email">Email</span> <input type="email" name="email" maxlength="200" required autocomplete="email"><small id="apply-email-note" data-i18n="apply.emailNote">Only for this request. We delete it once we decide.</small></label>
+      </div>
+    </section>
+
+    <section class="card apply-step">
+      <h2><span data-i18n="apply.extras">Anything more?</span> <small data-i18n="apply.optional">Optional</small></h2>
+      <div class="row">
+        <label class="wide"><span data-i18n="apply.website">Website</span> <input type="url" name="website" maxlength="300" placeholder="fluffycon.org"><small id="apply-website-note" data-i18n="apply.websiteNote">No website? Leave it empty. A group or a social page is fine too.</small></label>
+      </div>
+      <!-- The con's own Discord, for its weather team's login. -->
+      <details class="apply-more" id="apply-more">
+        <summary data-i18n="apply.discord">Your Discord server</summary>
+        <p class="apply-note" data-i18n="apply.discordNote">Your weather team logs in to the furcaster desk with a role on your own Discord server, for your event only.</p>
+        <div class="row">
+          <label><span data-i18n="apply.server">Server ID</span> <input type="text" name="discord_guild" maxlength="22" inputmode="numeric" autocomplete="off"></label>
+          <label><span data-i18n="apply.role">Furcaster role ID</span> <input type="text" name="discord_role" maxlength="22" inputmode="numeric" autocomplete="off"></label>
+        </div>
+      </details>
+      <div class="row">
+        <label class="wide"><span data-i18n="apply.note">A note for us</span> <textarea name="note" maxlength="1000" rows="3"></textarea></label>
+      </div>
+    </section>
     <!-- Left empty by people: only a bot fills this in. -->
     <label class="apply-trap" aria-hidden="true">Fax <input type="text" name="fax" tabindex="-1" autocomplete="off"></label>
     <!-- Cloudflare Turnstile, when the site has a key (app/applications.py). -->
@@ -126,7 +140,7 @@
   <section class="card apply-status" id="apply-status" hidden>
     <h2 id="st-title" data-i18n="apply.sent">Request sent</h2>
     <p id="st-state"></p>
-    <p class="apply-keep" id="st-keep"><span id="st-keep-words" data-i18n="apply.keep">Keep this page's address: it is the only way back to your request.</span> <button type="button" class="press" id="st-copy" data-i18n="apply.copy">Copy the address</button></p>
+    <p class="apply-keep" id="st-keep"><b data-i18n="apply.important">Important</b> <span id="st-keep-words" data-i18n="apply.keep">Keep this page's address: it is the only way back to your request.</span> <button type="button" class="press" id="st-copy" data-i18n="apply.copy">Copy the link</button></p>
     <!-- What was sent, to be changed until it is decided (2026-12-28). -->
     <div id="st-yours">
       <h3 id="st-yours-title" data-i18n="apply.yours">What you sent</h3>
@@ -142,21 +156,21 @@
         <button type="button" class="press" id="st-withdraw" data-i18n="apply.withdraw">Take the request back</button>
       </div>
     </div>
-    <div id="st-proof">
-      <h3 data-i18n="apply.proofTitle">Show us that the website is yours</h3>
+    <!-- Optional, so it stays folded: a con without a website misses nothing. -->
+    <details class="apply-more" id="st-proof">
+      <summary data-i18n="apply.proofTitle">Get the Verified tick (optional)</summary>
       <p id="st-lead"></p>
       <h4 data-i18n="apply.fileTitle">A file on the website (best)</h4>
       <p id="st-file-lead"></p>
       <pre class="apply-code" id="st-file"></pre>
-      <p class="apply-note" data-i18n="apply.fileNote">With the file, your event gets the Verified tick, and we look for the file once a day. Leave it there.</p>
+      <p class="apply-note" data-i18n="apply.fileNote">We look for the file once a day, so leave it there.</p>
       <h4 data-i18n="apply.dnsTitle">Or a DNS record</h4>
       <p id="st-dns"></p>
       <p class="apply-message" id="st-message" role="status" hidden></p>
       <div class="apply-actions">
         <button type="button" class="press is-primary" id="st-check" data-i18n="apply.check">Check</button>
       </div>
-      <p class="apply-note" data-i18n="apply.noSite">No website, or no way to change it? Leave it: we still read your request and may know you anyway.</p>
-    </div>
+    </details>
   </section>
 </article>
 </main>

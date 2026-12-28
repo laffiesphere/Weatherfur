@@ -1,25 +1,47 @@
-/* Add your event (2026-12-22, static/add-event.js, app/applications.py). */
-.apply-form h2, .apply-status h2 { margin-top: 1.4rem; }
-.apply-form h2:first-child, .apply-status h2:first-child { margin-top: 0; }
+/* Add your event (2026-12-22, static/add-event.js, app/applications.py).
+   Four short steps, each its own card with its number (2026-12-28). */
 .apply [hidden] { display: none !important; }
-.apply .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.7rem 1rem; margin-top: 0.7rem; }
+.apply-form { display: grid; gap: 1rem; counter-reset: step; }
+.apply-step h2, .apply-status h2 { margin-top: 0; }
+.apply-step { counter-increment: step; }
+.apply-step h2 { display: flex; align-items: center; gap: 0.6rem; }
+.apply-step h2::before {
+  content: counter(step); display: grid; place-items: center; flex: none; width: 1.9rem; height: 1.9rem;
+  border-radius: 50%; background: var(--accent); color: var(--accent-ink, #fff); font-size: 1rem; line-height: 1;
+}
+.apply-step h2 small { font-size: 0.85rem; font-weight: 400; color: var(--muted); }
+.apply .row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8rem 1rem; margin-top: 0.8rem; }
 .apply .row .wide { grid-column: 1 / -1; }
-.apply label { display: grid; gap: 0.3rem; font-size: 0.9rem; color: var(--muted); }
-.apply label small { font-size: 0.82rem; line-height: 1.35; }
+@media (max-width: 34rem) { .apply .row { grid-template-columns: minmax(0, 1fr); } }
+.apply label { display: grid; align-content: start; gap: 0.3rem; font-size: 0.9rem; color: var(--muted); }
+.apply label small { font-size: 0.85rem; line-height: 1.4; }
 .apply input, .apply select, .apply textarea {
-  width: 100%; min-width: 0; box-sizing: border-box; padding: 0.5rem 0.6rem;
+  width: 100%; min-width: 0; box-sizing: border-box; padding: 0.6rem 0.7rem;
   border: 1px solid var(--glass-edge); border-radius: var(--radius-small);
-  background: var(--inset); color: var(--text-strong); font: inherit; font-size: 0.95rem;
+  background: var(--inset); color: var(--text-strong); font: inherit; font-size: 1rem;
 }
 .apply textarea { resize: vertical; }
+.apply [aria-invalid="true"] { border-color: #e5484d; outline: 1px solid #e5484d; }
+.apply-wrong { color: #b3262b; font-size: 0.88rem; font-weight: var(--bold); }
+:root[data-theme="dark"] .apply-wrong { color: #ff9a9d; }
 .apply-note { font-size: 0.88rem; color: var(--muted); }
-.apply-map { height: 22rem; margin-top: 0.6rem; border-radius: var(--radius-small); }
-.apply-pin { font-size: 0.88rem; color: var(--muted); }
+.apply-find { display: grid; grid-template-columns: 1fr auto; align-items: start; gap: 0.6rem; margin-top: 0.8rem; }
+.apply-find .press { margin-top: 1.65rem; min-height: 2.7rem; }
+.apply-found { display: grid; gap: 0.3rem; margin-top: 0.6rem; font-size: 0.92rem; color: var(--text); }
+.apply-found button {
+  padding: 0.55rem 0.7rem; border: 0; border-radius: var(--radius-small); background: var(--inset);
+  color: var(--text-strong); font: inherit; text-align: left; cursor: pointer;
+}
+.apply-found button:hover, .apply-found button:focus-visible { outline: 2px solid var(--accent); }
+.apply-map { height: 19rem; margin-top: 0.8rem; border-radius: var(--radius-small); }
+.apply-pin { margin: 0.4rem 0 0; font-size: 0.88rem; color: var(--muted); }
 .apply-pin.is-set { color: var(--text); }
 .apply-more { margin-top: 1rem; }
 .apply-more summary { cursor: pointer; font-weight: var(--bold); color: var(--text-strong); }
 .apply-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 .apply-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1rem; }
+.apply-form > .apply-actions, .apply-form > .apply-message, .apply-form > .apply-turnstile { margin-top: 0; }
+.apply-form > .apply-actions .is-primary { padding: 0.75rem 1.4rem; font-size: 1.05rem; }
 .apply-message { margin-top: 0.8rem; padding: 0.5rem 0.7rem; border-radius: var(--radius-small); background: var(--inset); }
 .apply-message.is-error { background: color-mix(in srgb, #e5484d 20%, var(--surface-1)); }
 .apply-message.is-ok { background: color-mix(in srgb, #3fae6a 20%, var(--surface-1)); }
@@ -27,8 +49,9 @@
 .apply-status code { overflow-wrap: anywhere; user-select: all; }
 .apply-status h3 { margin: 1.2rem 0 0.2rem; font-size: 1.1rem; color: var(--text-strong); }
 .apply-status h4 { margin: 0.9rem 0 0.1rem; font-size: 0.98rem; color: var(--text-strong); }
-.apply-keep { padding: 0.5rem 0.7rem; border-radius: var(--radius-small); background: color-mix(in srgb, #f0a830 20%, var(--surface-1)); }
-.apply-keep .press { margin-left: 0.4rem; }
+.apply-keep { padding: 0.7rem 0.9rem; border-left: 4px solid #e09a1f; border-radius: var(--radius-small); background: color-mix(in srgb, #f0a830 20%, var(--surface-1)); }
+.apply-keep b { display: block; color: var(--text-strong); }
+.apply-keep .press { display: block; margin-top: 0.6rem; }
 .apply-yours { margin: 0.3rem 0 0; }
 .apply-yours b { color: var(--text-strong); }
 .apply-yours span { display: block; overflow-wrap: anywhere; }

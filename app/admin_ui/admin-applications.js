@@ -1,15 +1,18 @@
 /* Applications (2026-12-22, app/applications.py).
 
-   Cons asking to be listed through /add-event. Open ones first: what they
-   sent, whether the website is shown to be theirs, and Approve (the event is
-   saved, verified as its proof allows, its Discord set up) or Decline. The
-   applicant's text is always inserted as text. ES2018. */
+   Cons asking to be listed through /add-event. On top what waits for the
+   admin, a card each: a new request (Approve: the event is saved, verified as
+   its proof allows, its Discord set up; or Decline) or a change to an event
+   that is online, old beside new (Put it online, or Refuse). Saying no opens
+   one field for the reason, which the con reads. What is decided is folded
+   away below. The applicant's text is always inserted as text. ES2018. */
 (function (A) {
   'use strict';
 
   const { $, el, api, say, twice } = A;
-  const STATUS = { open: 'Waiting', approved: 'Approved', declined: 'Declined', withdrawn: 'Taken back', expired: 'Expired' };
-  const PROOF = { 'well-known': 'the file on its website (becomes the Verified tick, checked daily)', dns: 'a DNS record (approved: vouched for by you)' };
+  const STATUS = { open: 'New', approved: 'Online', declined: 'Declined', withdrawn: 'Taken back', expired: 'Expired' };
+  const PROOF = { 'well-known': 'by the file on it, checked daily', dns: 'by a DNS record' };
+  const KIND = { convention: 'Convention', meet: 'Meet', furwalk: 'Furwalk', dance: 'Dance', party: 'Party', other: 'Event' };
 
   function day(seconds) {
     return new Date(seconds * 1000).toLocaleString();
@@ -32,33 +35,78 @@
     return a;
   }
 
-  function render(item) {
-    const card = el('article', `card ap-item${item.status === 'open' || item.asks ? '' : ' is-done'}`);
-    const head = el('h2', null, item.name);
-    head.append(el('span', 'adm-count', STATUS[item.status] || item.status));
-    if (item.asks) head.lastChild.textContent = 'Change waiting';
-    card.append(head, el('p', 'note', `Sent ${day(item.created)}${item.decided_at ? `, decided ${day(item.decided_at)}` : ''}`));
+  function button(words, kind, act) {
+    const node = el('button', `press${kind ? ` ${kind}` : ''}`, words);
+    node.type = 'button';
+    node.addEventListener('click', () => act(node));
+    return node;
+  }
+
+  function dates(item) {
+    const said = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+    return item.start === item.end ? said(item.start) : `${said(item.start)} to ${said(item.end)}`;
+  }
+
+  const osm = (at) => `https://www.openstreetmap.org/?mlat=${at.latitude}&mlon=${at.longitude}#map=17/${at.latitude}/${at.longitude}`;
+
+  /** The pin on a small map; of a move also where it was. */
+  function drawMap(box, at, was) {
+    if (!window.L) return;
+    const map = L.map(box, { scrollWheelZoom: false });
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    }).addTo(map);
+    const dot = (p, color, words) => L.circleMarker([p.latitude, p.longitude], { radius: 8, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1 }).bindTooltip(words).addTo(map);
+    dot(at, '#2f6fdb', was ? 'New' : 'The pin');
+    if (was) {
+      dot(was, '#7a8594', 'Now');
+      map.fitBounds([[at.latitude, at.longitude], [was.latitude, was.longitude]], { padding: [30, 30], maxZoom: 15 });
+    } else map.setView([at.latitude, at.longitude], 14);
+  }
+
+  /** What the con said about itself. */
+  function facts(item, message) {
     const list = el('dl');
-    pair(list, 'When', `${item.start} to ${item.end} (${item.kind})`);
+    pair(list, 'When', `${dates(item)} (${KIND[item.kind] || item.kind})`);
     const where = el('span', null, [item.venue, item.city].filter(Boolean).join(', ') || 'Only the pin');
-    where.append(document.createTextNode(' '), link(`https://www.openstreetmap.org/?mlat=${item.latitude}&mlon=${item.longitude}#map=17/${item.latitude}/${item.longitude}`, 'Map'));
+    where.append(document.createTextNode(' '), link(osm(item), 'Map'));
     pair(list, 'Where', where);
-    pair(list, 'Website', /^https:\/\//.test(item.website) ? link(item.website, item.website) : item.website);
+    const site = el('span', null, item.website ? '' : 'None');
+    if (item.website) site.append(/^https:\/\//.test(item.website) ? link(item.website, item.website.replace(/^https:\/\/|\/$/g, '')) : document.createTextNode(item.website));
     const proof = item.proof || {};
-    const proofNode = el('span', proof.ok ? 'ap-proof-ok' : 'ap-proof-no',
-      proof.ok ? `Yes, by ${PROOF[proof.method] || proof.method}` : proof.at ? `Not found: ${proof.detail}` : 'Not checked yet');
-    pair(list, 'Proof', proofNode);
+    if (item.provable) {
+      const words = proof.ok ? `Confirmed ${PROOF[proof.method] || proof.method}` : 'Not confirmed. That is optional.';
+      const node = el('span', proof.ok ? 'ap-proof-ok' : 'ap-proof-no', words);
+      if (!proof.ok && proof.detail) node.title = proof.detail;
+      site.append(el('br'), node);
+      if (item.status === 'open' && !proof.ok) {
+        site.append(document.createTextNode(' '), button('Check again', 'is-small', async (node_) => {
+          node_.disabled = true;
+          try {
+            await api(`/applications/${item.id}/check`, { method: 'POST' });
+            load();
+          } catch (problem) {
+            say(message, problem.message, 'error');
+            node_.disabled = false;
+          }
+        }));
+      }
+    }
+    pair(list, 'Website', site);
     if (item.email) {
-      const mail = { sent: 'Got the link to change the request.', failed: 'The email with the link could not be sent.', sending: 'The email with the link is on its way.' };
-      pair(list, 'Email', [item.email, mail[item.mail]].filter(Boolean).join('. '));
+      const mail = el('span');
+      const to = el('a', null, item.email);
+      to.href = `mailto:${encodeURIComponent(item.email).replace('%40', '@')}?subject=${encodeURIComponent(`[Weatherfur] ${item.name}`)}`;
+      mail.append(to);
+      if (item.mail === 'failed') mail.append(el('br'), el('span', 'ap-proof-no', 'Our email to it could not be sent.'));
+      pair(list, 'Email', mail);
+    } else if (item.mail && (item.status === 'approved' || item.status === 'declined')) {
+      pair(list, 'Email', { sent: 'The con got our answer. Address deleted.', failed: 'Our answer could not be sent. Address deleted.', sending: 'Our answer is on its way.' }[item.mail]);
     }
     if (item.discord_guild) pair(list, 'Own Discord', `Server ${item.discord_guild}, Furcaster role ${item.discord_role}`);
-    if (item.note) {
-      const note = el('span', 'ap-note', item.note);
-      pair(list, 'Note', note);
-    }
-    if (item.event) pair(list, 'Event', link(`/e/${encodeURIComponent(item.event)}`, `/e/${item.event}`));
-    if (item.decided_note) pair(list, item.status === 'approved' ? 'Verification' : 'Your note', item.decided_note);
+    if (item.note) pair(list, 'Note', el('span', 'ap-note', item.note));
+    if (item.event) pair(list, 'Page', link(`/e/${encodeURIComponent(item.event)}`, `/e/${item.event}`));
+    if (item.decided_note) pair(list, item.status === 'approved' ? 'Verified' : 'Your reason', item.decided_note);
     const changes = item.changes || [];
     if (changes.length) {
       // What the con changed since it applied, and what stood there before.
@@ -70,38 +118,70 @@
       }
       pair(list, 'Changed', box);
     }
-    if (!item.email && item.status === 'approved' && item.mail) {
-      pair(list, 'Email', { sent: 'The con was told, with its link to change the event. Address deleted.', failed: 'The email to the con could not be sent. Address deleted.', sending: 'The email to the con is on its way.' }[item.mail]);
-    }
-    card.append(list);
-    const message = el('p', 'message');
-    message.hidden = true;
-    if (item.asks) card.append(asks(item, message));
-    if (item.status === 'open') card.append(decide(item, message));
-    else {
-      const forget = el('button', 'press', 'Remove from the list');
-      forget.type = 'button';
-      if (item.status === 'approved') forget.title = "The event stays. The con's link to change it stops working.";
-      twice(forget, item.status === 'approved' ? "Click again: the con's link goes too" : 'Click again: it goes', async () => {
-        try {
-          await api(`/applications/${item.id}`, { method: 'DELETE' });
-          load();
-        } catch (problem) {
-          say(message, problem.message, 'error');
-        }
-      });
-      const actions = el('div', 'actions');
-      actions.append(forget);
-      card.append(actions);
-    }
-    card.append(message);
-    return card;
+    return list;
   }
 
-  /** The con wants its live event changed: old, new, and one button. */
+  /** Yes in one click; no opens the reason. ``run(path, body, said)``. */
+  function answer(message, yes, no, before) {
+    const box = el('div', 'ap-answer');
+    const row = el('div', 'ap-decide');
+    const why = el('div', 'ap-why');
+    why.hidden = true;
+    const label = el('label', null, no.label);
+    const reason = el('textarea');
+    reason.rows = 2;
+    reason.maxLength = 600;
+    label.append(reason);
+    const run = (act) => async (node) => {
+      for (const b of box.querySelectorAll('button')) b.disabled = true;
+      say(message, 'One moment ...');
+      try {
+        say($('ap-message'), await act(reason.value.trim()), 'ok');
+        load();
+        $('ap-message').scrollIntoView({ block: 'center' });
+      } catch (problem) {
+        say(message, problem.message, 'error');
+        for (const b of box.querySelectorAll('button')) b.disabled = false;
+        node.focus();
+      }
+    };
+    const open = (shown) => { why.hidden = !shown; row.hidden = shown; if (shown) reason.focus(); };
+    row.append(button(yes.words, 'is-primary', run(yes.act)), button(`${no.words} ...`, '', () => open(true)));
+    const last = el('div', 'ap-decide');
+    last.append(button(no.words, 'is-danger', run(no.act)), button('Cancel', '', () => open(false)));
+    why.append(label, last);
+    if (before) box.append(before);
+    box.append(row, why);
+    return box;
+  }
+
+  function decide(item, message) {
+    const more = el('details', 'ap-link');
+    const slug = el('input');
+    slug.type = 'text';
+    slug.value = item.slug;
+    slug.maxLength = 48;
+    slug.setAttribute('aria-label', 'Page address');
+    const summary = el('summary', null, `Its page will be /e/${item.slug}`);
+    slug.addEventListener('input', () => { summary.textContent = `Its page will be /e/${slug.value.trim()}`; });
+    more.append(summary, slug);
+    return answer(message, {
+      words: 'Approve',
+      act: async () => {
+        const done = await api(`/applications/${item.id}/approve`, { method: 'POST', body: { slug: slug.value.trim(), rev: item.rev || 0 } });
+        return `${done.name} is online as /e/${done.event}. Add a cover and the rest in Events.`;
+      },
+    }, {
+      words: 'Decline', label: 'Why? The con reads this. You can leave it empty.',
+      act: async (note) => {
+        await api(`/applications/${item.id}/decline`, { method: 'POST', body: { note } });
+        return `${item.name} was declined.`;
+      },
+    }, more);
+  }
+
+  /** The con wants its live event changed: old and new, and two buttons. */
   function asks(item, message) {
-    const box = el('div', 'ap-asks');
-    box.append(el('h3', null, 'Wants to change'));
     const list = el('dl');
     for (const a of item.asks) {
       const value = el('span');
@@ -112,104 +192,94 @@
     if (item.asks_pin) {
       const p = item.asks_pin;
       const value = el('span', null, `Moves ${p.km} km. `);
-      value.append(link(`https://www.openstreetmap.org/?mlat=${p.latitude}&mlon=${p.longitude}#map=17/${p.latitude}/${p.longitude}`, 'Map'));
+      value.append(link(osm(p), 'Map'));
       if (p.far) value.append(document.createTextNode(' Stations and warning areas picked by hand go back to automatic.'));
       pair(list, 'Pin', value);
     }
     if (item.ask_proof) {
       const p = item.ask_proof;
-      pair(list, 'New website', el('span', p.ok ? 'ap-proof-ok' : 'ap-proof-no', p.ok ? `Proven by ${PROOF[p.method] || p.method}` : 'Not proven: a Verified tick would go.'));
+      pair(list, 'Verified', el('span', p.ok ? 'ap-proof-ok' : 'ap-proof-no', p.ok ? `New website confirmed ${PROOF[p.method] || p.method}` : 'New website not confirmed: a Verified tick would go.'));
     }
     if (item.ask_note) pair(list, 'Note', el('span', 'ap-note', item.ask_note));
-    const noteLabel = el('label', null, 'Note if you refuse (the con sees it)');
-    const note = el('input');
-    note.type = 'text';
-    note.maxLength = 600;
-    noteLabel.append(note);
-    const act = (button, path, body, done) => async () => {
-      button.disabled = true;
-      say(message, 'One moment ...');
-      try {
-        await api(`/applications/${item.id}/change/${path}`, { method: 'POST', body: Object.assign({ rev: item.rev || 0 }, body()) });
-        say($('ap-message'), done, 'ok');
-        load();
-      } catch (problem) {
-        say(message, problem.message, 'error');
-        button.disabled = false;
-      }
+    const act = (path, said) => async (note) => {
+      await api(`/applications/${item.id}/change/${path}`, { method: 'POST', body: { rev: item.rev || 0, note } });
+      return said;
     };
-    const accept = el('button', 'press is-primary', 'Put it online');
-    accept.type = 'button';
-    accept.addEventListener('click', act(accept, 'accept', () => ({}), `${item.name}: the change is online.`));
-    const refuse = el('button', 'press is-danger', 'Refuse');
-    refuse.type = 'button';
-    twice(refuse, 'Click again: refused', act(refuse, 'refuse', () => ({ note: note.value.trim() }), `${item.name}: the page stays as it was.`));
-    const row = el('div', 'ap-decide');
-    row.append(accept, noteLabel, refuse);
-    box.append(list, row);
-    return box;
+    return [list, answer(message,
+      { words: 'Put it online', act: act('accept', `${item.name}: the change is online.`) },
+      { words: 'Refuse', label: 'Why? The con reads this on its page. You can leave it empty.', act: act('refuse', `${item.name}: the page stays as it was.`) })];
   }
 
-  function decide(item, message) {
-    const box = el('div', 'ap-decide');
-    const slugLabel = el('label', null, 'Link (/e/...)');
-    const slug = el('input');
-    slug.type = 'text';
-    slug.value = item.slug;
-    slug.maxLength = 48;
-    slugLabel.append(slug);
-    const noteLabel = el('label', null, 'Note if you decline (the applicant sees it)');
-    const note = el('input');
-    note.type = 'text';
-    note.maxLength = 600;
-    noteLabel.append(note);
-    const check = el('button', 'press', 'Check the proof');
-    check.type = 'button';
-    check.addEventListener('click', async () => {
-      check.disabled = true;
-      try {
-        await api(`/applications/${item.id}/check`, { method: 'POST' });
-        load();
-      } catch (problem) {
-        say(message, problem.message, 'error');
-      }
-      check.disabled = false;
-    });
-    const approve = el('button', 'press is-primary', 'Approve');
-    approve.type = 'button';
-    approve.addEventListener('click', async () => {
-      approve.disabled = true;
-      say(message, 'Saving the event, reading the proof and the place ...');
-      try {
-        const done = await api(`/applications/${item.id}/approve`, { method: 'POST', body: { slug: slug.value.trim(), rev: item.rev || 0 } });
-        say($('ap-message'), `${done.name} is on the site as /e/${done.event}. Add a cover and the rest in Events.`, 'ok');
-        load();
-      } catch (problem) {
-        say(message, problem.message, 'error');
-        approve.disabled = false;
-      }
-    });
-    const decline = el('button', 'press is-danger', 'Decline');
-    decline.type = 'button';
-    twice(decline, 'Click again: declined', async () => {
-      try {
-        await api(`/applications/${item.id}/decline`, { method: 'POST', body: { note: note.value.trim() } });
-        load();
-      } catch (problem) {
-        say(message, problem.message, 'error');
-      }
-    });
-    box.append(slugLabel, check, approve, noteLabel, decline);
-    return box;
+  /** A card for something that waits. */
+  function waiting(item) {
+    const card = el('article', 'card ap-item');
+    const head = el('h2', null, item.name);
+    head.append(el('span', 'adm-count', item.asks ? 'Change to a page that is online' : 'New'));
+    const message = el('p', 'message');
+    message.hidden = true;
+    const body = el('div', 'ap-cols');
+    const left = el('div');
+    if (item.asks) {
+      const [list, buttons] = asks(item, message);
+      const page = el('p', 'note', `Asked ${day(item.asked_at)}. `);
+      page.append(link(`/e/${encodeURIComponent(item.event)}`, 'Its page now'));
+      left.append(page, list, buttons);
+    } else left.append(el('p', 'note', `Sent ${day(item.created)}`), facts(item, message), decide(item, message));
+    left.append(message);
+    body.append(left);
+    const at = item.asks ? item.asks_pin : item;
+    if (at) {
+      const box = el('div', 'ap-map');
+      box.setAttribute('role', 'img');
+      box.setAttribute('aria-label', 'Map with the pin');
+      body.append(box);
+      // Leaflet measures its box: once the card is on the page.
+      setTimeout(() => { if (box.isConnected) drawMap(box, at, item.asks ? item : null); }, 0);
+    }
+    card.append(head, body);
+    return card;
   }
+
+  /** One line for what is decided; the rest unfolds. */
+  function decided(item) {
+    const row = el('details', 'ap-row');
+    const head = el('summary');
+    head.append(el('b', null, item.name), el('span', null, dates(item)), el('span', null, STATUS[item.status] || item.status));
+    const message = el('p', 'message');
+    message.hidden = true;
+    const forget = el('button', 'press is-small', 'Remove from the list');
+    forget.type = 'button';
+    if (item.status === 'approved') forget.title = "The event stays. The con's link to change it stops working.";
+    twice(forget, item.status === 'approved' ? "Click again: the con's link goes too" : 'Click again: it goes', async () => {
+      try {
+        await api(`/applications/${item.id}`, { method: 'DELETE' });
+        load();
+      } catch (problem) {
+        say(message, problem.message, 'error');
+      }
+    });
+    row.append(head, el('p', 'note', `Sent ${day(item.created)}${item.decided_at ? `, decided ${day(item.decided_at)}` : ''}`), facts(item, message), forget, message);
+    return row;
+  }
+
+  let doneOpen = false;
 
   async function load() {
     try {
       const data = await api('/applications');
       const list = $('ap-list');
       list.innerHTML = '';
-      if (!data.applications.length) list.append(el('p', 'note', 'No applications yet.'));
-      for (const item of data.applications) list.append(render(item));
+      const waits = data.applications.filter((i) => i.status === 'open' || i.asks);
+      const done = data.applications.filter((i) => !waits.includes(i));
+      if (!waits.length) list.append(el('p', 'note', 'Nothing waits for you.'));
+      for (const item of waits) list.append(waiting(item));
+      if (done.length) {
+        const fold = el('details', 'card fold ap-done');
+        fold.open = doneOpen;
+        fold.addEventListener('toggle', (event) => { if (event.target === fold) doneOpen = fold.open; });
+        fold.append(el('summary', null, `Decided (${done.length})`), ...done.map(decided));
+        list.append(fold);
+      }
       $('applications-count').textContent = data.open ? String(data.open) : '';
     } catch (problem) {
       say($('ap-message'), problem.message, 'error');

@@ -16,9 +16,10 @@ official website. The con then shows it controls that site, either way:
   ``weatherfur-application=<token>``; approved, the event is vouched for
   (method ``admin``) instead, since the daily check reads only the file.
 
-Without proof an application still reaches the admin, marked as such: a
-small meet has no website, and the admin may know the people. The proof is
-read again when the admin approves; what the applicant last saw counts for
+The website is optional (2026-12-28), and so is the proof: a small meet may
+have neither, and is just as welcome. A group or profile on someone else's
+site (``SOCIAL``) is a fine link, but nothing its owner could prove. The proof
+is read again when the admin approves; what the applicant last saw counts for
 nothing.
 
 **Against abuse.** Cloudflare Turnstile when the site has its keys
@@ -54,8 +55,8 @@ link cannot change a public page. Only the fields the con changed are written:
 what the admin added or edited in between stays. The link lives as long as the
 event and ``KEEP_DAYS`` more.
 
-**The email with the link (2026-12-28).** With app/mail.py set up, whoever
-leaves an address gets the link to that page (app/letters.py); so does a new
+**The email with the link (2026-12-28).** The address is required: it is how
+the con finds back and hears the answer. With app/mail.py set up it gets the link to that page (app/letters.py); so does a new
 address given later. The key is only at hand while its owner sends it, so the
 link can be written into an email then and never again. The address may be a
 stranger's, so: the letter holds nothing the applicant wrote but a plain name;
@@ -63,9 +64,14 @@ stranger's, so: the letter holds nothing the applicant wrote but a plain name;
 one address, ``MAILS_PER_DAY`` in all, on top of the limits on the form. The
 link is built from ``site.public_url``, never from what the browser says.
 The approval sends a second letter, with the event's page and a link of its own
-(another key, since the first is not kept), and then the address goes.
+(another key, since the first is not kept); so does declining, with the admin's
+note. Then the address goes.
 
-**Personal data.** The contact email (optional) is shown only in the admin
+**Finding the venue (2026-12-28).** The form's search asks OpenStreetMap
+through this server (app/placeinfo.py), only when the person presses Find, so
+their address goes nowhere: ``SEARCHES_PER_HOUR`` per address.
+
+**Personal data.** The contact email is shown only in the admin
 and deleted when the application is decided, or after ``OPEN_DAYS`` if it
 never is. Decided applications are kept ``KEEP_DAYS`` for the record, then
 dropped; an approved one stays while its event does, without its note. All of it lives in the admin database's ``meta`` table, under
@@ -108,6 +114,7 @@ KEEP_DAYS = 30
 PER_DAY = 3
 CHECKS_PER_HOUR = 20
 EDITS_PER_HOUR = 10
+SEARCHES_PER_HOUR = 30
 MAILS_PER_REQUEST = 3
 MAILS_PER_ADDRESS = 2
 MAILS_PER_DAY = 100
@@ -130,8 +137,14 @@ EMAIL = re.compile(r"^[^@\s<>\"']{1,64}@[a-z0-9.-]{1,253}\.[a-z]{2,24}$", re.I)
 per_address = ratelimit.SlidingWindowLimiter(limit=PER_DAY, window=86400)
 per_check = ratelimit.SlidingWindowLimiter(limit=CHECKS_PER_HOUR, window=3600)
 per_edit = ratelimit.SlidingWindowLimiter(limit=EDITS_PER_HOUR, window=3600)
+per_search = ratelimit.SlidingWindowLimiter(limit=SEARCHES_PER_HOUR, window=3600)
 per_recipient = ratelimit.SlidingWindowLimiter(limit=MAILS_PER_ADDRESS, window=86400)
 all_mails = ratelimit.SlidingWindowLimiter(limit=MAILS_PER_DAY, window=86400)
+
+#: Sites where a con has a page but not the site: nothing to prove there.
+SOCIAL = ("t.me", "telegram.me", "discord.gg", "discord.com", "bsky.app", "instagram.com", "facebook.com", "fb.me",
+          "x.com", "twitter.com", "furaffinity.net", "meetup.com", "linktr.ee", "vk.com", "tiktok.com", "youtube.com",
+          "reddit.com", "whatsapp.com", "google.com", "forms.gle", "barq.app")
 
 _lock = threading.RLock()
 
@@ -307,10 +320,20 @@ def free_slug(wanted: str, items: List[Dict[str, Any]]) -> str:
     return slug
 
 
+def provable(domain: str) -> bool:
+    """Whether the con could show that this website is its own."""
+    return bool(domain) and not any(domain == d or domain.endswith(f".{d}") for d in SOCIAL)
+
+
 def _website(value: Any) -> Tuple[str, str]:
-    url = str(value or "").strip()
+    """(address, domain); both empty without a website, which is fine."""
+    url = CONTROL.sub("", str(value or "")).strip()
+    if not url:
+        return "", ""
+    if "://" not in url:
+        url = f"https://{url}"  # as people say it: fluffycon.org
     if not url.lower().startswith("https://"):
-        raise ApplicationError("The official website must start with https://.")
+        raise ApplicationError("The website must start with https://.")
     if len(url) > 300:
         raise ApplicationError("The website address is too long.")
     try:
@@ -319,7 +342,7 @@ def _website(value: Any) -> Tuple[str, str]:
         raise ApplicationError(f"The website: {exc}") from exc
     own = verify.clean_domain(settings.site.public_url) if settings.site.public_url else ""
     if own and (domain == own or domain.endswith(f".{own}")):
-        raise ApplicationError("The official website is the con's own, not this site.")
+        raise ApplicationError("The website is the con's own, not this site.")
     return url, domain
 
 
@@ -359,8 +382,9 @@ DETAILS = {
 }
 
 
-def details(body: DetailsIn, now: float) -> Dict[str, Any]:
-    """The con's own fields, checked and cleaned. Raises ApplicationError."""
+def details(body: DetailsIn, now: float, live: bool = False) -> Dict[str, Any]:
+    """The con's own fields, checked and cleaned. ``live``: for an event that
+    is online, whose email address is gone. Raises ApplicationError."""
     name = _text(body.name, "The con's name", 80, required=True)
     if len(name) < 3:
         raise ApplicationError("The con's name: at least 3 characters.")
@@ -378,7 +402,7 @@ def details(body: DetailsIn, now: float) -> Dict[str, Any]:
     if body.latitude is None or body.longitude is None:
         raise ApplicationError("Put the pin on the venue on the map.")
     website, domain = _website(body.website)
-    email = _text(body.email, "The email", 200)
+    email = "" if live else _text(body.email, "The email address", 200, required=True)
     if email and not EMAIL.match(email):
         raise ApplicationError("That email address does not look right.")
     guild, role = body.discord_guild.strip(), body.discord_role.strip()
@@ -506,20 +530,25 @@ def _domain_of(website: str) -> str:
         return ""
 
 
+def _new_site(pending: Dict[str, Any]) -> bool:
+    """Whether a suggestion leaves the website the Verified tick was for."""
+    return pending["domain"] != _domain_of(pending["base"]["website"])
+
+
 def suggest(item: Dict[str, Any], body: DetailsIn, now: float) -> List[str]:
     """The con's changes to its live event, to wait for the admin. The names
     of the changed fields; none takes back what was waiting."""
     live = live_details(item["event"])
     if live is None or not editable(item, now):
         raise ApplicationError("This event is over or no longer on the site.")
-    new = details(body, now)
+    new = details(body, now, live=True)
     old = item.get("pending") or {}
     pending = {key: new[key] for key in LIVE}
     pending.update(base=live, note=new["note"], at=now, id=item["id"], slug=item["event"], domain=new["domain"], proof=None, dns_token="")
     fields = asked(pending)
     if not fields and not old:
         raise ApplicationError("Nothing is different from what your page shows now.")
-    if fields and new["domain"] != _domain_of(live["website"]):
+    if fields and _new_site(pending) and provable(new["domain"]):
         same = old.get("domain") == new["domain"] and old.get("dns_token")
         pending["dns_token"] = old["dns_token"] if same else secrets.token_urlsafe(18)
         pending["proof"] = old.get("proof") if same else None
@@ -628,7 +657,7 @@ def _to_prove(item: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     if item["status"] == "approved":
         pending = item.get("pending")
         return pending if pending and pending.get("dns_token") else None
-    return item
+    return item if provable(item["domain"]) else None
 
 
 def _run_check(app_id: str) -> Dict[str, Any]:
@@ -688,6 +717,17 @@ def _imprint() -> str:
     return f"{settings.site.public_url.rstrip('/')}/impressum" if imprint.published(settings.imprint) else ""
 
 
+def mail_declined(item: Dict[str, Any]) -> None:
+    """The answer nobody likes to get, but better than none. Without a link of
+    its own: there is nothing left to change."""
+    if not mail.ready() or not item.get("email") or not all_mails.check("all")[0]:
+        return
+    base = settings.site.public_url.rstrip("/")
+    letter = letters.declined(item, item["decided_note"], f"{base}/add-event", item.get("lang", "en"),
+                              bool(mail.conf()["reply_to"]), _imprint())
+    _mail_state(item, letter, "the answer")
+
+
 def mail_approved(item: Dict[str, Any]) -> None:
     """The event is online: its page, and the way to change it later. The
     first key is not kept, so this letter brings one of its own. The admin
@@ -731,7 +771,8 @@ def public_view(item: Dict[str, Any]) -> Dict[str, Any]:
     out["proof"] = item.get("proof")
     out["decided_note"] = item.get("decided_note", "") if item["status"] == "declined" else ""
     if item["status"] == "open":
-        out["how"] = instructions(item)
+        if _to_prove(item):
+            out["how"] = instructions(item)
         out["mail"] = item.get("mail", "")
     out["editable"] = editable(item)
     if item["status"] == "approved":
@@ -773,7 +814,29 @@ def ticket() -> JSONResponse:
     if not settings.admin.enabled:
         raise HTTPException(status_code=404, detail="Not found")
     return _no_store({"ticket": auth.sign({"t": int(time.time()), "k": "application"}),
-                      "own": verify.own_base(), "kinds": list(events.KINDS), "turnstile": turnstile_keys()[0], "mail": mail.ready()})
+                      "own": verify.own_base(), "kinds": list(events.KINDS), "turnstile": turnstile_keys()[0], "mail": mail.ready(), "mail_by": mail.provider()})
+
+
+@router.get("/api/applications/places")
+def find_place(request: Request, q: str = "") -> JSONResponse:
+    """Places for what the person typed, for the pin."""
+    from app import placeinfo  # noqa: PLC0415
+
+    if not settings.admin.enabled:
+        raise HTTPException(status_code=404, detail="Not found")
+    if request.headers.get("x-fw-request") != "1":
+        raise HTTPException(status_code=403, detail="Ask from this site's own page")
+    q = " ".join(CONTROL.sub("", q).split())
+    if not 3 <= len(q) <= 120:
+        raise HTTPException(status_code=422, detail="Type the venue and the city.")
+    allowed, _remaining, retry = per_search.check(ratelimit.client_key(request))
+    if not allowed:
+        raise HTTPException(status_code=429, detail="Searched often enough for now. Please put the pin on the map by hand.",
+                            headers={"Retry-After": str(retry)})
+    found = placeinfo.search(q)
+    if found is None:
+        raise HTTPException(status_code=503, detail="The search does not answer right now. Please put the pin on the map by hand.")
+    return _no_store({"places": found})
 
 
 @router.post("/api/applications")
@@ -808,7 +871,7 @@ def apply(body: ApplicationIn, request: Request) -> JSONResponse:
         _store(items)
         if mail_link(item, key, body.lang):
             _store(items)
-    logger.info("New application %s: %s (%s)", item["id"], item["name"], item["domain"])
+    logger.info("New application %s: %s (%s)", item["id"], item["name"], item["domain"] or "no website")
     discord.application_posted(item, "New application")
     return _no_store({"id": item["id"], "key": key, "application": public_view(item)}, status=201)
 
@@ -832,7 +895,7 @@ def my_details(app_id: str, x_application_key: Optional[str] = Header(None)) -> 
         pending = item.get("pending")
         now = {key: pending[key] for key in LIVE} if pending else live_details(item["event"]) or {}
         sent = {**now, "note": pending["note"] if pending else ""}
-    return _no_store({**sent, "live": item["status"] == "approved", "can_mail": mail.ready()})
+    return _no_store({**sent, "live": item["status"] == "approved", "can_mail": mail.ready(), "mail_by": mail.provider()})
 
 
 @router.post("/api/applications/{app_id}/edit")
@@ -923,10 +986,9 @@ def admin_view(item: Dict[str, Any]) -> Dict[str, Any]:
         if "latitude" in fields or "longitude" in fields:
             out["asks_pin"] = {"latitude": pending["latitude"], "longitude": pending["longitude"], "km": round(_km(pending, now), 1),
                                "far": _km(pending, pending["base"]) > MOVED_KM}
-        if _to_prove(item):
+        if _new_site(pending):
             out["ask_proof"] = pending.get("proof") or {}
-    if item["status"] == "open":
-        out["how"] = instructions(item)
+    out["provable"] = provable(item["domain"])
     return out
 
 
@@ -1002,8 +1064,8 @@ def accept_change(app_id: str, rev: Optional[int] = None) -> Dict[str, Any]:
         item = _suggestion(app_id, rev)
     pending, slug = item["pending"], item["event"]
     fields = asked(pending)
-    moved_site = _to_prove(item) is not None
-    proof = check_proof(pending) if moved_site else {}
+    moved_site = _new_site(pending)
+    proof = check_proof(pending) if _to_prove(item) else {"ok": False}
     place: Dict[str, Any] = {}
     if "latitude" in fields or "longitude" in fields:
         place = placeinfo.lookup(pending["latitude"], pending["longitude"])
@@ -1027,7 +1089,7 @@ def accept_change(app_id: str, rev: Optional[int] = None) -> Dict[str, Any]:
             # The tick was for the old website.
             if record["verified"]:
                 verify.revoke(verify.OWN, slug, "the con changed its website without proof for the new one")
-            verify.set_domain(verify.OWN, slug, pending["domain"])
+            verify.set_domain(verify.OWN, slug, pending["domain"] if provable(pending["domain"]) else "")
     now = time.time()
     with _lock:
         items = _load()
@@ -1063,7 +1125,7 @@ def approve(app_id: str, slug: str = "", rev: Optional[int] = None) -> Dict[str,
             raise ApplicationError(f"There is an event with the link {slug} already.")
         item["slug"] = slug
     # The proof as it stands now, for the file has to list this very link.
-    proof = check_proof(item)
+    proof = check_proof(item) if provable(item["domain"]) else None
     place = placeinfo.lookup(item["latitude"], item["longitude"])
     zone = place.get("timezone") or ""
     if not zone:
@@ -1090,7 +1152,7 @@ def approve(app_id: str, slug: str = "", rev: Optional[int] = None) -> Dict[str,
         raise ApplicationError(f"The event would not be valid: {exc.detail}") from exc
     with admin._write_lock:  # noqa: SLF001
         _save_event(raw)
-    verified = _verified_by(slug, item["domain"], proof)
+    verified = _verified_by(slug, item["domain"], proof) if proof else ""
     if item["discord_guild"] and item["discord_role"]:
         try:
             discord.set_event(slug, item["discord_guild"], item["discord_role"], None)
@@ -1150,8 +1212,13 @@ def admin_decline(app_id: str, body: Decision, _role: str = Depends(_admin)) -> 
         item = _get(items, app_id)
         if item["status"] != "open":
             raise HTTPException(status_code=409, detail="This application is decided already.")
-        item.update(status="declined", decided_at=time.time(), email="",
-                    decided_note=_text(body.note, "The note", 600))
+        try:
+            note = _text(body.note, "The note", 600)
+        except ApplicationError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        item.update(status="declined", decided_at=time.time(), decided_note=note)
+        mail_declined(item)
+        item["email"] = ""
         _store(items)
     logger.info("Application %s declined", app_id)
     return _no_store(admin_view(item))

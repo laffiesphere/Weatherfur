@@ -81,11 +81,39 @@
   function words() {
     if (I18N) I18N.apply();
     for (const node of document.querySelectorAll('[data-i18n-ph]')) node.placeholder = T(node.dataset.i18nPh);
-    document.title = `${T('apply.title')} – Weatherfur`;
+    relabel($('apply-title'), mine ? 'apply.titleMine' : 'apply.title');
+    $('apply-tagline').hidden = Boolean(mine);
+    document.title = `${$('apply-title').textContent} – Weatherfur`;
+    if (mailBy) emailNote(true, mailBy);
     if (place) showPin();
     if (shown) show(shown.app, shown.fresh);
   }
   document.addEventListener('fw:lang', words);
+
+  /* ---------- a field that needs another look ---------- */
+
+  function clearWrong() {
+    for (const node of form.querySelectorAll('.apply-wrong')) node.remove();
+    for (const node of form.querySelectorAll('[aria-invalid]')) node.removeAttribute('aria-invalid');
+  }
+
+  /** Say it at the field itself, and go there. */
+  function wrong(input, key) {
+    const text = code(T(key), 'span');
+    text.className = 'apply-wrong';
+    text.setAttribute('role', 'alert');
+    input.setAttribute('aria-invalid', 'true');
+    input.after(text);
+    input.scrollIntoView({ block: 'center' });
+    input.focus({ preventScroll: true });
+  }
+
+  form.addEventListener('input', clearWrong);
+  // Most furwalks and meets are one day: the last day follows the first.
+  form.elements.start.addEventListener('change', () => {
+    const f = form.elements;
+    if (f.start.value && (!f.end.value || f.end.value < f.start.value)) f.end.value = f.start.value;
+  });
 
   /* ---------- the map ---------- */
 
@@ -104,6 +132,7 @@
   function setPin(lat, lon) {
     place = { lat, lon };
     showPin();
+    clearWrong();
     if (!map) return;
     if (!pin) {
       const icon = L.divIcon({ className: 'place-pin', iconSize: [22, 30], iconAnchor: [11, 30], html: '<span></span>' });
@@ -115,9 +144,51 @@
   function showPin() {
     const node = $('apply-pin');
     node.removeAttribute('data-i18n');
-    node.textContent = T('apply.pinAt', { at: `${place.lat.toFixed(4)}, ${place.lon.toFixed(4)}` });
+    node.textContent = T('apply.pinAt');
     node.classList.add('is-set');
   }
+
+  /** The venue by its name or address: asked once, on the button or Enter
+      (OpenStreetMap allows no search while typing). */
+  async function find() {
+    const words = $('apply-find').value.trim();
+    const box = $('apply-found');
+    if (words.length < 3) return $('apply-find').focus();
+    $('apply-find-go').disabled = true;
+    box.hidden = false;
+    box.textContent = T('apply.finding');
+    try {
+      const { places } = await call(`/api/applications/places?q=${encodeURIComponent(words)}`);
+      box.textContent = places.length ? '' : T('apply.findNone');
+      if (places.length === 1) take(places[0]);
+      else box.append(...places.map((found) => {
+        const button = code(found.label, 'button');
+        button.type = 'button';
+        button.addEventListener('click', () => take(found));
+        return button;
+      }));
+    } catch (problem) {
+      box.textContent = problem.message;
+    }
+    $('apply-find-go').disabled = false;
+    return undefined;
+  }
+
+  function take(found) {
+    $('apply-found').hidden = true;
+    form.elements.venue.value = found.venue || form.elements.venue.value;
+    form.elements.city.value = found.city || form.elements.city.value;
+    setPin(found.latitude, found.longitude);
+    clearWrong();
+    if (map) map.setView([found.latitude, found.longitude], 16);
+  }
+
+  $('apply-find-go').addEventListener('click', find);
+  $('apply-find').addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault(); // it would send the form
+    find();
+  });
 
   /* ---------- Turnstile ---------- */
 
@@ -153,10 +224,15 @@
     event.preventDefault();
     const message = $('apply-message');
     const f = form.elements;
-    if (!f.name.value.trim()) return say(message, T('apply.needName'), 'error');
-    if (!f.start.value || !f.end.value) return say(message, T('apply.needDates'), 'error');
-    if (!place) return say(message, T('apply.needPin'), 'error');
-    if (!/^https:\/\//i.test(f.website.value.trim())) return say(message, T('apply.needWebsite'), 'error');
+    clearWrong();
+    say(message, '');
+    if (!f.name.value.trim()) return wrong(f.name, 'apply.needName');
+    if (!f.start.value) return wrong(f.start, 'apply.needDates');
+    if (!f.end.value) return wrong(f.end, 'apply.needDates');
+    if (f.end.value < f.start.value) return wrong(f.end, 'apply.needOrder');
+    if (!place) return wrong($('apply-find'), 'apply.needPin');
+    if (!live && !/^\S+@\S+\.\S+$/.test(f.email.value.trim())) return wrong(f.email, 'apply.needEmail');
+    if (/^(?!https:)[a-z]+:/i.test(f.website.value.trim())) return wrong(f.website, 'apply.needWebsite');
     if (!editing && turnstile.key && !turnstile.token) return say(message, T('apply.needCheck'), 'error');
     const body = {
       lang: I18N ? I18N.getLang() : 'en', name: f.name.value.trim(), kind: f.kind.value,
@@ -185,6 +261,7 @@
       const answer = await call('/api/applications', { method: 'POST', body });
       mine = { id: answer.id, key: answer.key };
       history.replaceState(null, '', `#${answer.id}.${answer.key}`);
+      words();
       form.hidden = true;
       show(answer.application, true);
       window.scrollTo(0, 0);
@@ -201,6 +278,15 @@
   function relabel(node, key) {
     node.dataset.i18n = key;
     node.textContent = T(key);
+  }
+
+  /** What happens to the address, and who carries the letters. */
+  let mailBy = '';
+  function emailNote(can, by) {
+    mailBy = can ? by : '';
+    const node = $('apply-email-note');
+    node.removeAttribute('data-i18n');
+    node.textContent = T(mailBy ? 'apply.emailMail' : 'apply.emailNote', { by: mailBy });
   }
 
   async function startEdit() {
@@ -226,7 +312,7 @@
       say($('apply-message'), '');
       relabel($('apply-send'), live ? 'apply.suggestSend' : 'apply.save');
       relabel($('apply-website-note'), 'apply.websiteChange');
-      relabel($('apply-email-note'), sent.can_mail ? 'apply.emailMail' : 'apply.emailNote');
+      emailNote(sent.can_mail, sent.mail_by);
       form.hidden = false;
       // Leaflet measures its box: only now does it have one.
       if (!map) startMap();
@@ -279,7 +365,8 @@
     const proof = app.proof || {};
     state.textContent = '';
     if (app.status === 'open') {
-      state.textContent = T(proof.ok ? 'apply.waitingProof' : 'apply.waiting');
+      const mailed = app.mail === 'sent' || app.mail === 'sending';
+      state.textContent = T(mailed ? 'apply.waitingMail' : proof.ok ? 'apply.waitingProof' : 'apply.waiting');
     } else {
       state.textContent = STATES[app.status] ? T(STATES[app.status]) : app.status;
       if (app.status === 'approved' && app.pending) state.textContent = T('apply.waitingChange');
@@ -318,6 +405,8 @@
       $('st-file').textContent = app.how.file;
       fill($('st-dns'), 'apply.dnsLead', { name: code(app.how.dns_name), value: code(app.how.dns_value) });
     }
+    // A new website of a live event: its tick goes unless this is done.
+    if (app.how && (proof.at || online)) $('st-proof').open = true;
     if (app.how && proof.at && !proof.ok) say($('st-message'), T('apply.notFound', { detail: proof.detail }), 'error');
     else if (proof.ok && app.how) say($('st-message'), T('apply.found'), 'ok');
     else say($('st-message'), '');
@@ -356,6 +445,7 @@
     if (found) {
       mine = { id: found[1], key: found[2] };
       form.hidden = true;
+      words();
       try {
         show(await call(`/api/applications/${mine.id}`));
       } catch (problem) {
@@ -374,7 +464,7 @@
       const data = await call('/api/applications/ticket');
       ticket = data.ticket;
       if (data.turnstile) startTurnstile(data.turnstile);
-      if (data.mail) relabel($('apply-email-note'), 'apply.emailMail');
+      emailNote(data.mail, data.mail_by);
     } catch (problem) {
       say($('apply-message'), T('apply.cannotSend'), 'error');
       $('apply-send').disabled = true;

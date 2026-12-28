@@ -437,7 +437,10 @@ is an HMAC of a random salt (table `second_factors`) with the instance's secret 
 
 **Applications (2026-12-22).** `app/applications.py`, the form at
 `/add-event` (the front page's "Yes, add my event" and For organisers lead
-there). An application never publishes anything: it waits in the admin's
+there). Four steps (2026-12-28): the event, where it is, an email address, and
+extras. Only the email is a must; a con without a website is as welcome, and
+the search for the venue asks Nominatim through `/api/applications/places`
+(on the button only, 30 an hour per address). An application never publishes anything: it waits in the admin's
 Applications section. Proof that the applicant runs the con: the
 `/.well-known/weatherfur.json` file the Verified tick reads, listing this site
 and the proposed slug (approved: verified, re-checked daily), or a DNS TXT
@@ -449,7 +452,7 @@ a hidden trap
 field, a signed ticket (at least 4 s, at most a day), 3 a day per address,
 50 open at most, plain text only, no weather fetched before approval. The
 applicant's key stays in the address fragment (the server keeps its hash);
-the optional email only in the admin, deleted on decision or after 60 days.
+the email only in the admin, deleted on decision or after 60 days.
 New applications and found proofs go to `DISCORD_WEBHOOK_APPLICATIONS`;
 approving one with a Discord server and role sets up the con's own login.
 
