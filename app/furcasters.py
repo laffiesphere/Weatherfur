@@ -305,6 +305,59 @@ def names() -> List[str]:
     return [who["name"] for who in profiles()]
 
 
+# ---------------------------------------------------------------- who signs (2026-12-28)
+#
+# A Discord login is one person: it signs with its own name and no other,
+# whatever the page sends. The shared password does not say who is there, so
+# a name is typed or picked, but never one that belongs to a Discord account.
+# An admin password at the desk may pick any: it can change the cards as well.
+
+
+def _same(one: str, other: str) -> bool:
+    return " ".join(one.split()).casefold() == " ".join(other.split()).casefold()
+
+
+def login_name(request: Request) -> str:
+    """The name a Discord login signs with: the one on its card, else its
+    Discord name. "" for the passwords, which do not say who is there."""
+    info = permissions.session(request)
+    if not info.get("id"):
+        return ""
+    cards = furcards.cards()
+    own = next((card["name"] for card in cards if card.get("owner") == info["id"]), "")
+    if own:
+        return own
+    name = " ".join(info.get("name", "").split()) or "Furcaster"
+    # A Discord name is changed in a second: it must not become someone's card.
+    if any(card.get("owner") and _same(card["name"], name) for card in cards):
+        name = f"{name[:30]} (Discord)"
+    return name
+
+
+def _taken(request: Request, name: str) -> bool:
+    """Whether this name belongs to a Discord account, for the shared password."""
+    if permissions.session(request).get("via") != "password":
+        return False
+    return any(card.get("owner") and _same(card["name"], name) for card in furcards.cards())
+
+
+def signature(request: Request, typed: str) -> str:
+    """Who signs this write: the login, or for a password the name typed."""
+    name = login_name(request) or " ".join(typed.split())
+    if not name:
+        raise HTTPException(status_code=422, detail="Say who you are: pick or type your name at the top.")
+    if _taken(request, name):
+        raise HTTPException(status_code=403, detail=f"{name} signs in with Discord. Type your own name at the top.")
+    return name
+
+
+def names_for(request: Request) -> List[str]:
+    """The names this login may choose from; none when it has its own."""
+    if login_name(request):
+        return []
+    return [name for name in names() if not _taken(request, name)]
+
+
 # ---------------------------------------------------------------- writing
 
 
@@ -587,8 +640,8 @@ def session(request: Request) -> Response:
     return _no_store(
         {
             "role": role if role == "furcaster" else None,
-            # A Discord login: who it is, for the author field.
-            "name": info.get("name", "") if role == "furcaster" else "",
+            # A Discord login: the one name it signs with. "": to be chosen.
+            "name": login_name(request) if role == "furcaster" else "",
             "via": info.get("via", "") if role == "furcaster" else "",
             # A con's own Discord role: only that con's warnings, no model switch.
             "events": allowed_events(request) if role == "furcaster" else None,
@@ -601,7 +654,7 @@ def session(request: Request) -> Response:
             # (POST /admin/api/desk): elsewhere the page need not ask.
             "admin_near": auth.admin_reachable(request),
             "password_set": auth.has_password("furcaster"),
-            "names": names(),
+            "names": names_for(request) if role == "furcaster" else [],
             "profiles": profiles(),
             "kinds": [{"group": group, "kinds": [{"id": k, "label": label} for k, label in kinds]}
                       for group, kinds in KIND_GROUPS],
@@ -628,6 +681,11 @@ def _may(request: Request, *slugs: str) -> None:
     if allowed is not None and any(slug not in allowed for slug in slugs):
         raise HTTPException(status_code=403, detail="Your Discord role is for another con.")
     second.require(request)
+
+
+def _says_the_same(item: Dict[str, Any], body: WarningIn) -> bool:
+    return (item["event"], item.get("kind", "other"), item["level"], item.get("title", ""), item.get("text", "")) == (
+        body.event, body.kind, level_of(body.level), " ".join(body.title.split()), body.text.strip())
 
 
 def _event_of(warning_id: str) -> str:
@@ -657,12 +715,16 @@ def list_warnings(request: Request, _role: str = Depends(_furcaster)) -> Respons
 @router.post("/warnings")
 def post_warning(body: WarningIn, request: Request, _role: str = Depends(_furcaster)) -> Response:
     _may(request, body.event)
+    body.author = signature(request, body.author)
     return _no_store(create(body), status=201)
 
 
 @router.put("/warnings/{warning_id}")
 def put_warning(warning_id: str, body: WarningIn, request: Request, _role: str = Depends(_furcaster)) -> Response:
-    _may(request, body.event, _event_of(warning_id))
+    item = _find(warning_id, datetime.now(timezone.utc))
+    _may(request, body.event, str(item.get("event", "")))
+    # An hour more leaves it theirs; whoever changes what it says signs it.
+    body.author = item["author"] if item.get("author") and _says_the_same(item, body) else signature(request, body.author)
     return _no_store(update(warning_id, body))
 
 
@@ -684,6 +746,7 @@ def test_notification(body: NoticeTest, request: Request, _role: str = Depends(_
     """Sent like a warning with the tick, marked as a test, gone in minutes.
     Taken down early with DELETE /warnings/{id}."""
     _may(request, body.event)
+    body.author = signature(request, body.author)
     return _no_store(send_test(request, body), status=201)
 
 
@@ -773,9 +836,10 @@ def switch_models(body: ModelSwitch, request: Request, _role: str = Depends(_fur
 
     # The chain is the whole instance's: not for a login that covers one con.
     permissions.require(request, "models")
+    author = signature(request, body.author)
 
     try:
-        instance.switch_chain(body.sources, by=f"furcaster {body.author.strip()}", note=body.note)
+        instance.switch_chain(body.sources, by=f"furcaster {author}", note=body.note)
     except instance.InstanceError as exc:
         raise HTTPException(422, str(exc)) from None
     except Exception as exc:  # noqa: BLE001 - a CatalogueError from a hand-made body

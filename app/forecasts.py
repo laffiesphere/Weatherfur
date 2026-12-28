@@ -209,10 +209,29 @@ def _may_write(request: Request, *slugs: str) -> None:
 
 
 def _login_name(request: Request) -> str:
-    """The Discord name behind a write, kept with it and never shown: the
-    signature is typed, this says who was logged in."""
+    """The Discord name behind a write, kept with it and never shown."""
     info = auth.session_info(request.cookies.get(auth.COOKIES["furcaster"])) or {}
     return str(info.get("name", ""))
+
+
+def _signers(request: Request, body: ForecastIn, item: Optional[Dict[str, Any]] = None) -> List[str]:
+    """Who signs it after this save. A Discord login adds or takes off only
+    itself, and signs whatever it writes; the others sign from their own
+    login. With a password the names are picked (``furcasters.signature``)."""
+    before = furcasters.clean_names(_signed(item)) if item else []
+    picked = furcasters.clean_names(body.authors)
+    me = furcasters.login_name(request)
+    if not me:
+        return [name if name in before else furcasters.signature(request, name) for name in picked]
+    wrote = item is None or (item.get("title"), item.get("text"), item.get("day", "")) != (
+        " ".join(body.title.split()), body.text.strip(), body.day)
+    signs = wrote or me in picked
+    found = [name for name in before if name != me or signs]
+    if signs and me not in found:
+        found.append(me)
+    if len(found) > furcasters.MOST_NAMES:
+        raise HTTPException(status_code=422, detail=f"At most {furcasters.MOST_NAMES} people sign one forecast")
+    return found
 
 
 def _answer(payload: Any, status: int = 200) -> JSONResponse:
@@ -227,12 +246,15 @@ def list_forecasts(request: Request, _role: str = Depends(_furcaster)) -> Respon
 @router.post("")
 def post_forecast(body: ForecastIn, request: Request, _role: str = Depends(_furcaster)) -> Response:
     _may_write(request, body.event)
+    body.authors = _signers(request, body)
     return _answer(create(body, _login_name(request)), status=201)
 
 
 @router.put("/{forecast_id}")
 def put_forecast(forecast_id: str, body: ForecastIn, request: Request, _role: str = Depends(_furcaster)) -> Response:
-    _may_write(request, body.event, _find(forecast_id)["event"])
+    item = _find(forecast_id)
+    _may_write(request, body.event, item["event"])
+    body.authors = _signers(request, body, item)
     return _answer(update(forecast_id, body, _login_name(request)))
 
 

@@ -1,11 +1,14 @@
 /* Editing the furcasters' cards (/furcaster/cards, desk-cards.js). The inputs
    are the desk's (desk.css), the card the pages' (furcards.css). */
 .ce { width: min(66rem, 100% - 2.4rem); margin: 0 auto; padding: 1.8rem 0 3rem; }
-.ce h1 { margin: 0 0 1rem; font-size: clamp(1.6rem, 4vw, 2.2rem); color: var(--text-strong); }
+.ce-back { display: none; align-items: center; gap: 0.2rem; min-height: var(--dk-touch); margin-left: -0.4rem; color: var(--link); font-weight: var(--bold); text-decoration: none; }
+.ce-back svg { width: 1.4rem; height: 1.4rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.ce h1 { margin: 0 0 1rem; font-family: var(--font-display); font-size: clamp(1.7rem, 4vw, 2.2rem); line-height: 1.1; color: var(--text-strong); }
 .ce > .dk-message { margin-bottom: 1rem; }
-.ce-pick { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
-.ce-pick button { min-height: var(--dk-touch); padding: 0.4rem 1rem; border: 0; border-radius: var(--radius-small); background: var(--surface-1, var(--card)); color: var(--text); font: inherit; cursor: pointer; }
-.ce-pick button[aria-pressed="true"] { background: var(--surface-3, var(--surface-2)); color: var(--text-strong); font-weight: var(--bold); }
+.ce-pick { display: flex; flex-wrap: wrap; gap: 0 1.4rem; margin-bottom: 1rem; }
+.ce-pick button { min-height: var(--dk-touch); padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 1.06rem; font-weight: var(--bold); cursor: pointer; }
+.ce-pick button:hover { color: var(--text-strong); }
+.ce-pick button[aria-pressed="true"] { color: var(--text-strong); text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 0.45em; }
 .ce-pick small { margin-left: 0.4rem; color: var(--muted); }
 .ce-add { display: flex; gap: 0.6rem; max-width: 28rem; margin-bottom: 1.2rem; }
 .ce-add .press { flex: none; }
@@ -13,6 +16,8 @@
 .ce-card { --card-w: min(17rem, 78vw); position: sticky; top: 8.5rem; }
 .ce-card .tcg-card { position: relative; left: auto; bottom: auto; margin: 0; --pull-out: 0rem; cursor: default; }
 #ce-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.2rem; }
+#ce-fields h2 { margin: 1rem 0 -0.2rem; font-family: var(--font-display); font-size: 1.3rem; line-height: 1.2; color: var(--text-strong); }
+#ce-fields h2:first-child { margin-top: 0; }
 #ce-fields .is-wide { grid-column: 1 / -1; }
 #ce-fields .dk-check { display: flex; align-items: center; gap: 0.5rem; min-height: var(--dk-touch); }
 .ce-link { display: grid; grid-template-columns: 9rem minmax(0, 1fr) auto; gap: 0.5rem; margin-bottom: 0.5rem; }
@@ -23,6 +28,9 @@
 .ce-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.2rem; }
 #ce-remove { margin-left: auto; }
 @media (max-width: 760px) {
+  /* The top bar's Desk is in the menu there: the way back stands on the page. */
+  .ce { padding-top: 0.4rem; }
+  .ce-back { display: inline-flex; }
   .ce-one { grid-template-columns: minmax(0, 1fr); padding: 1.1rem; }
   .ce-card { position: static; justify-self: center; }
   #ce-fields { grid-template-columns: minmax(0, 1fr); }

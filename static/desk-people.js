@@ -38,16 +38,20 @@
   D.person = (name) => ({ name, icon: ((D.state.session.profiles || []).find((p) => p.name === name) || {}).icon });
 
   /** Pick any number of furcasters: a button for everyone with a card, for
-      whoever is at the desk and for the names already on it. */
+      whoever is at the desk and for the names already on it. A Discord login
+      signs for itself only: the others' names stand there, not to be pressed
+      (app/forecasts.py _signers). */
   D.chooser = (host, changed) => {
     let picked = [];
     const draw = () => {
+      const alone = D.state.session.via === 'discord';
       const all = (D.state.session.names || []).concat(D.me(), picked);
       host.replaceChildren(...all.filter((name, i) => all.indexOf(name) === i).map((name) => {
         const on = picked.indexOf(name) !== -1;
         const b = el('button', on ? 'on' : '', name);
         b.type = 'button';
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        b.disabled = alone && (name !== D.me()[0] || (on && picked.length === 1));
         b.addEventListener('click', () => {
           picked = on ? picked.filter((n) => n !== name) : picked.concat(name);
           draw();

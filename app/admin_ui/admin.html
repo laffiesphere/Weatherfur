@@ -54,8 +54,8 @@
 <main class="login" id="login-view" hidden>
   <div class="card">
     <h1 id="login-title">Admin</h1>
-    <p class="lead" id="login-lead">Log in with this instance's admin password.</p>
-    <p class="login-discord" id="login-discord" hidden><a class="press is-primary" href="/auth/discord/start?role=admin">Log in with Discord</a> <span id="login-or">or with the password:</span></p>
+    <p class="lead" id="login-lead"></p>
+    <p class="login-discord" id="login-discord" hidden><a class="press is-primary" href="/auth/discord/start?role=admin">Log in with Discord</a> <span id="login-or">or</span></p>
     <form class="form" id="login-form" autocomplete="on">
       <input type="text" name="username" value="admin" autocomplete="username" hidden>
       <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
@@ -76,6 +76,10 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4z M4 10h16 M8 3.5v4 M16 3.5v4"/></svg>
       <span class="adm-label">Events</span><span class="adm-count" id="nav-count-events"></span>
     </button>
+    <button type="button" data-tab="applications" id="applications-tab">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h10l4 4v12H5z M15 4v4h4 M9 13h6 M12 10v6"/></svg>
+      <span class="adm-label">Applications</span><span class="adm-count" id="applications-count"></span>
+    </button>
     <p class="adm-group">Weather</p>
     <button type="button" data-tab="models">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 4-9 4-9-4z M3 12l9 4 9-4 M3 16l9 4 9-4"/></svg>
@@ -90,46 +94,44 @@
       <span class="adm-label">Stations</span>
     </button>
     <p class="adm-group">People</p>
-    <button type="button" data-tab="warnings">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3z M12 10v4.5 M12 17.4v.1"/></svg>
-      <span class="adm-label">Warnings</span><span class="adm-count" id="nav-count-warnings"></span>
-    </button>
     <button type="button" data-tab="furcasters">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z M4.5 20c1.4-3.6 4.2-5.5 7.5-5.5s6.1 1.9 7.5 5.5"/></svg>
       <span class="adm-label">Furcasters</span>
+    </button>
+    <!-- Their cards are edited at the desk's own page, which opens with this login (app/furcards.py). -->
+    <a href="/furcaster/cards">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17H6z M12 12a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6Z M8.8 16.6c.6-1.8 1.8-2.7 3.2-2.7s2.6.9 3.2 2.7"/></svg>
+      <span class="adm-label">Profiles</span>
+    </a>
+    <button type="button" data-tab="warnings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3z M12 10v4.5 M12 17.4v.1"/></svg>
+      <span class="adm-label">Warnings</span><span class="adm-count" id="nav-count-warnings"></span>
     </button>
     <button type="button" data-tab="feedback">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Z M8.6 14c.9 1.2 2.1 1.9 3.4 1.9s2.5-.7 3.4-1.9 M9.2 9.8v.1 M14.8 9.8v.1"/></svg>
       <span class="adm-label">Feedback</span>
     </button>
-    <span class="adm-gap" aria-hidden="true"></span>
-    <button type="button" data-tab="health">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.2-5.5 4.2 11 2.2-5.5H21"/></svg>
-      <span class="adm-label">System</span>
-    </button>
-    <button type="button" data-tab="hub" id="hub-tab" hidden>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18Z M3 12h18 M12 3c3 3 3 15 0 18 M12 3c-3 3-3 15 0 18"/></svg>
-      <span class="adm-label">Hub</span>
-    </button>
-    <!-- Verified events (2026-12-21, app/verify.py): on a hub, from home or through Cloudflare Access. -->
-    <button type="button" data-tab="verify" id="verify-tab" hidden>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.8 12.9c1.5 1.2 2.9 2.7 4.1 4.5 2.5-4.4 5.6-8.1 10.1-11.2"/></svg>
-      <span class="adm-label">Verified</span><span class="adm-count" id="verify-count"></span>
-    </button>
-    <!-- The broadcast message (2026-12-21, app/broadcast.py). -->
+    <p class="adm-group">Site</p>
     <button type="button" data-tab="broadcast" id="broadcast-tab">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3.5l5.5 4V6L7.5 10z M16.5 9.2a4 4 0 0 1 0 5.6 M19 7a7.5 7.5 0 0 1 0 10"/></svg>
       <span class="adm-label">Broadcast</span><span class="adm-count" id="broadcast-count"></span>
     </button>
-    <!-- Event applications (2026-12-22, app/applications.py): cons asking to be listed. -->
-    <button type="button" data-tab="applications" id="applications-tab">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h10l4 4v12H5z M15 4v4h4 M9 13h6 M12 10v6"/></svg>
-      <span class="adm-label">Applications</span><span class="adm-count" id="applications-count"></span>
-    </button>
-    <!-- Discord (2026-12-22, app/discord.py): logins by role, webhooks, each con's own server. -->
     <button type="button" data-tab="discord" id="discord-tab">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6.5c2-1.2 4-1.7 4-1.7l.6 1.2a14 14 0 0 1 4.8 0l.6-1.2s2 .5 4 1.7c1.6 3 2.3 6.3 2 10-1.6 1.2-3.3 2-5 2.4l-1-1.7M5 6.5c-1.6 3-2.3 6.3-2 10 1.6 1.2 3.3 2 5 2.4l1-1.7M7 16.2c3.2 1.4 6.8 1.4 10 0"/><circle cx="9.2" cy="12" r="1.2"/><circle cx="14.8" cy="12" r="1.2"/></svg>
       <span class="adm-label">Discord</span><span class="adm-count" id="discord-count"></span>
+    </button>
+    <!-- Verified events (app/verify.py): on a hub, from home or through Cloudflare Access. -->
+    <button type="button" data-tab="hub" id="hub-tab" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18Z M3 12h18 M12 3c3 3 3 15 0 18 M12 3c-3 3-3 15 0 18"/></svg>
+      <span class="adm-label">Hub</span>
+    </button>
+    <button type="button" data-tab="verify" id="verify-tab" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.8 12.9c1.5 1.2 2.9 2.7 4.1 4.5 2.5-4.4 5.6-8.1 10.1-11.2"/></svg>
+      <span class="adm-label">Verified</span><span class="adm-count" id="verify-count"></span>
+    </button>
+    <button type="button" data-tab="health">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.2-5.5 4.2 11 2.2-5.5H21"/></svg>
+      <span class="adm-label">System</span>
     </button>
   </nav>
 
@@ -142,7 +144,7 @@
     <header class="adm-head">
       <div class="adm-title">
         <h1>Events <span class="count" id="event-count"></span></h1>
-        <p id="events-lead">Each event is a page of its own. Its forecast opens <b id="access-days">14</b> days before it starts.</p>
+        <p id="events-lead">A forecast opens <b id="access-days">14</b> days before its event.</p>
       </div>
       <div class="adm-act"><button type="button" class="press is-primary" id="add-event">Add an event</button></div>
     </header>
@@ -459,7 +461,7 @@
     <header class="adm-head">
       <div class="adm-title">
         <h1>Forecast models</h1>
-        <p>Which weather models your event pages show, and for which days.</p>
+        <p>Which models the event pages show, and for which days.</p>
       </div>
     </header>
     <div class="inst-layout">
@@ -694,7 +696,7 @@
     <header class="adm-head">
       <div class="adm-title">
         <h1>Model maps <span class="info" tabindex="0" data-tip="Model maps for any model you allow, read from Open-Meteo's open data and cut to the box around each event: no API calls, only the data read. Never saved, the instance shows clouds, temperature and wind, the radar and pollen.">i</span></h1>
-        <p>Choose the models, then who sees each map: everyone, only the furcaster desk, or nobody.</p>
+        <p>Which maps there are, and who sees them.</p>
       </div>
     </header>
     <div class="inst-layout">
@@ -754,7 +756,7 @@
     <header class="adm-head">
       <div class="adm-title">
         <h1>Stations</h1>
-        <p>Where "Right now" comes from: your own sensors, else the nearest official station.</p>
+        <p>Where "Right now" is measured.</p>
       </div>
       <div class="adm-act"><button type="button" class="press is-primary" id="add-station">Add a station</button></div>
     </header>
@@ -810,7 +812,7 @@
     <header class="adm-head">
       <div class="adm-title">
         <h1>Warnings</h1>
-        <p>What the furcasters posted. Shown on the event page, its kiosk, the widget and the front page, always with their name.</p>
+        <p>What the furcasters posted.</p>
       </div>
     </header>
     <div class="card">
@@ -823,13 +825,13 @@
     <header class="adm-head">
       <div class="adm-title">
         <h1>Furcasters</h1>
-        <p>The con's weather volunteers post warnings from <a href="/furcaster">their desk</a>, from anywhere, with their Discord role or one shared password.</p>
+        <p>They log in with their Discord role, or with one shared password.</p>
       </div>
-      <div class="adm-act"><a class="press" href="/furcaster" target="_blank" rel="noopener">Open their desk</a></div>
+      <div class="adm-act"><a class="press" href="/furcaster">Open the desk</a></div>
     </header>
     <div class="adm-cards is-fill">
     <div class="card">
-      <h2>Their password</h2>
+      <h2>Shared password</h2>
       <form class="form" id="furcaster-password-form" autocomplete="off">
         <p class="note" id="furcaster-password-state"></p>
         <div class="row">
@@ -847,9 +849,9 @@
     <!-- app/second.py -->
     <div class="card">
       <h2>Second factor for advisories</h2>
-      <p class="note">A code from their phone before an advisory is posted, changed or removed. Optional: the desk asks every furcaster to set it up, and they need a setup code from you.</p>
+      <p class="note">A code from their phone before an advisory is posted or changed. They need a setup code from you.</p>
       <label class="check switch-line"><input type="checkbox" id="second-on"> <span>Required for everyone</span></label>
-      <p class="note">Then nobody posts advisories without one, and the shared password no longer posts them.</p>
+      <p class="note">Then the shared password no longer posts advisories.</p>
       <p class="message" id="second-message" hidden></p>
       <div class="second-code" id="second-code" hidden>
         <p id="second-code-for"></p>
@@ -866,7 +868,7 @@
     <header class="adm-head">
       <div class="adm-title">
         <h1>Feedback</h1>
-        <p>How happy people were with each event's forecast, from the slider under it.</p>
+        <p>How happy people were with each forecast.</p>
       </div>
     </header>
     <p class="message" id="feedback-message" hidden></p>
@@ -897,7 +899,7 @@
     <header class="adm-head">
       <div class="adm-title">
         <h1>System</h1>
-        <p>How this instance is doing. Refreshes every 30 seconds.</p>
+        <p>Refreshes every 30 seconds.</p>
       </div>
     </header>
     <div class="card">
@@ -1036,7 +1038,7 @@
     <header class="adm-head">
       <div class="adm-title">
         <h1>Broadcast</h1>
-        <p>One message for everybody: "maintenance tonight, expect reduced availability", or "critical update, please update as soon as possible".</p>
+        <p>One message on every page.</p>
       </div>
     </header>
     <div class="card">
@@ -1099,7 +1101,7 @@
     <header class="adm-head">
       <div class="adm-title">
         <h1>Discord</h1>
-        <p>Log in with a Discord role, and posts to Discord channels: furcaster warnings, the broadcast and errors from the log.</p>
+        <p>Logins by role, and posts to your channels.</p>
       </div>
     </header>
     <p class="message" id="dc-message" hidden></p>
@@ -1117,7 +1119,7 @@
     <!-- app/permissions.py: checked by the server on every write at the desk. -->
     <form class="card" id="dc-perms" autocomplete="off">
       <h2>What each role may change</h2>
-      <p class="note">At the furcaster desk and on <a href="/furcaster/cards" target="_blank" rel="noopener">the cards</a>. A box counts at once; a role given or taken in Discord counts from the next login. Another role of your server also opens the desk once it may do something.</p>
+      <p class="note">A box counts at once, a role given or taken in Discord from the next login.</p>
       <div class="table-wrap"><table class="health-table" id="dc-perm-table"></table></div>
       <p class="message" id="dc-perm-message" hidden></p>
       <div class="actions">

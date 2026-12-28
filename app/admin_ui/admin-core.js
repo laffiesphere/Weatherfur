@@ -372,15 +372,14 @@ window.FW_ADMIN = (function () {
     // Discord (app/discord.py): the Admin role logs in without the password.
     if ('discord' in session) discordLogin = Boolean(session.discord);
     $('login-discord').hidden = !discordLogin;
+    $('login-button').classList.toggle('is-primary', !discordLogin);
     if (!session.password_set && !session.can_setup) {
       $('login-lead').textContent = 'There is no admin password yet. Set one on the server: docker compose exec <service> python -m app.cli password admin';
       $('login-button').disabled = true;
     } else {
       $('login-lead').textContent = setupMode
-        ? `No admin password yet. Choose one, at least ${session.min_length || 10} characters. It is kept as a hash in the data directory, never as it is.`
-        : discordLogin
-          ? "Log in with Discord if you have the Admin role, or with this instance's admin password."
-          : "Log in with this instance's admin password.";
+        ? `Choose an admin password, at least ${session.min_length || 10} characters.`
+        : '';
       $('login-button').disabled = false;
     }
     form.password.focus();

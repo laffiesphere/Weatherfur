@@ -135,11 +135,6 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
 .dk-login-card { box-sizing: border-box; display: grid; gap: var(--space-3); width: min(26rem, 100%); padding: var(--space-6) var(--space-5); border-radius: var(--radius); background: var(--surface-1); }
 .dk-login-card h1 { margin: 0; font-size: 1.6rem; color: var(--text-strong); }
 .dk-login-card p { margin: 0; color: var(--text); }
-.dk-login-light { display: flex; gap: 0.4rem; }
-.dk-login-light i { width: 0.85rem; height: 0.85rem; border-radius: 50%; }
-.dk-login-light .is-red { background: #e5484d; }
-.dk-login-light .is-yellow { background: #f2b705; }
-.dk-login-light .is-green { background: #2fa35a; }
 .dk-login-form { display: grid; gap: var(--space-2); margin-top: var(--space-2); }
 .dk-login-discord { display: grid; gap: var(--space-2); margin-top: var(--space-2); }
 .dk-login-discord .press { text-align: center; text-decoration: none; }
@@ -149,7 +144,7 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
 
 /* ---------- the second factor (desk-second.js) ---------- */
 
-.dk-second-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-3); background: color-mix(in srgb, var(--notice) 22%, var(--surface-2)); }
+.dk-second-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-3); }
 .dk-second-do { display: flex; gap: var(--space-2); }
 .dk-second { box-sizing: border-box; width: min(24rem, 100vw - 1.5rem); max-height: calc(100dvh - 1.5rem); padding: var(--space-5); border: 0; border-radius: var(--radius); background: var(--surface-1); color: var(--text); overflow: auto; overscroll-behavior: contain; }
 .dk-second::backdrop { background: rgb(0 0 0 / 60%); }
@@ -177,11 +172,13 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
   min-width: 0;
   min-height: var(--dk-touch);
   padding: 0.4rem 0.7rem;
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: var(--radius-small);
   background: var(--surface-1);
   color: var(--text-strong);
   font: inherit;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
   font-weight: var(--bold);
   text-overflow: ellipsis;
 }
@@ -192,8 +189,10 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
 
 /* Who is writing: the select lies unseen over the photo and the name. */
 .dk-me { position: relative; }
-.dk-me-pick { position: relative; display: flex; align-items: center; gap: 0.55rem; min-height: var(--dk-touch); padding: 0 0.6rem 0 0.3rem; border-radius: var(--corner); cursor: pointer; }
-.dk-me-pick:hover { background: var(--surface-2); }
+.dk-me-pick, .dk-me-own { position: relative; display: flex; align-items: center; gap: 0.55rem; min-height: var(--dk-touch); padding: 0 0.6rem 0 0.3rem; border-radius: var(--corner); cursor: pointer; }
+.dk-me-own { text-decoration: none; }
+.dk-me-own:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+:is(.dk-me-pick, .dk-me-own):hover { background: var(--surface-2); }
 .dk-me-pick:focus-within { outline: 2px solid var(--focus); outline-offset: 1px; }
 .dk-me-pick select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font: inherit; cursor: pointer; }
 /* The list opens in the page's colours, not in the unseen field's. */
@@ -204,7 +203,7 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
 .dk-me-other { position: absolute; top: calc(100% + 0.4rem); right: 0; z-index: 2; display: grid; gap: 0.3rem; width: 16rem; padding: var(--space-3); border-radius: var(--radius); background: var(--surface-1); box-shadow: 0 10px 30px rgb(0 0 0 / 35%); font-size: 0.82rem; color: var(--muted); }
 @media (max-width: 599px) {
   .dk-me-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .dk-me-pick { padding: 0 0.2rem; }
+  .dk-me-pick, .dk-me-own { padding: 0 0.2rem; }
 }
 
 /* ---------- the parts ---------- */
@@ -213,7 +212,7 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
 .dk-left { display: grid; gap: var(--space-3); align-content: start; min-width: 0; }
 .dk-pane { box-sizing: border-box; min-width: 0; padding: var(--dk-pad); border-radius: var(--radius); background: var(--surface-1); }
 .dk-pane-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.2rem 0.8rem; margin: 0 0 var(--space-3); }
-.dk-pane-head h2 { margin: 0; font-size: 1.15rem; font-weight: var(--bold); color: var(--text-strong); }
+.dk-pane-head h2 { margin: 0; font-family: var(--font-display); font-size: 1.3rem; line-height: 1.2; font-weight: var(--bold); color: var(--text-strong); }
 .dk-tabs { display: none; }
 
 /* The tab buttons, wherever they show. */
@@ -229,13 +228,11 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
   background: none;
   color: var(--muted);
   font: inherit;
-  font-size: 0.92rem;
-  font-weight: var(--plain);
+  font-size: 1.06rem;
+  font-weight: var(--bold);
   cursor: pointer;
 }
-.dk-tabs button:hover { color: var(--text-strong); }
-.dk-tabs button.on { background: var(--accent); color: var(--accent-ink); }
-.dk-tabs button.on .dk-count { background: color-mix(in srgb, var(--accent-ink) 18%, transparent); color: inherit; }
+.dk-tabs button:hover, .dk-tabs button.on { color: var(--text-strong); }
 .dk-tabs svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Wide and middle: the desk is the window's height, each part scrolls. */
@@ -263,7 +260,9 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
   .dk-panes[data-active='maps'] .dk-write,
   .dk-panes:not([data-active='maps']) .dk-maps { display: none; }
   /* Write or Maps: the left column is there anyway. */
-  .dk-tabs { grid-area: tabs; display: flex; gap: 0.25rem; justify-self: start; padding: 0.2rem; border-radius: var(--corner); background: var(--surface-1); }
+  .dk-tabs { grid-area: tabs; display: flex; gap: 1.4rem; justify-self: start; }
+  .dk-tabs button { padding: 0; }
+  .dk-tabs button.on > span { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 0.45em; }
   .dk-tabs [data-pane='weather'], .dk-tabs [data-pane='live'] { display: none; }
 }
 
@@ -285,7 +284,10 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
     background: var(--surface-1);
     box-shadow: 0 -6px 18px rgb(0 0 0 / 22%);
   }
-  .dk-tabs button { flex-direction: column; gap: 0.1rem; min-height: 3.1rem; padding: 0.25rem 0.2rem; border-radius: var(--radius-small); font-size: 0.76rem; }
+  .dk-tabs button { flex-direction: column; gap: 0.1rem; min-height: 3.1rem; padding: 0.25rem 0.2rem; border-radius: var(--radius-small); font-size: 0.8rem; }
+  /* The part on show wears its icon on a bright disc, like the pages of an event. */
+  .dk-tabs svg { box-sizing: content-box; padding: 0.2rem 0.75rem; border-radius: 1rem; }
+  .dk-tabs button.on svg { background: var(--text-strong); color: var(--surface-1); }
   .dk-tabs button > span { display: inline-flex; align-items: center; gap: 0.25rem; }
   .desk-page.is-in { padding-bottom: 4.6rem; }
   /* Only the part chosen (data-active, desk-panes.js) shows. */
@@ -301,15 +303,13 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0.3rem 0.7rem;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-small);
-  background: var(--surface-2);
+  gap: 0.3rem 0.8rem;
+  padding: 0 0 var(--space-2);
 }
 .dk-now-sky { padding: 0.25rem; border-radius: var(--radius-small); background: linear-gradient(#5d7cab, #86a3cb); }
-.dk-now-sky img { display: block; width: 2.5rem; height: 2.5rem; }
+.dk-now-sky img { display: block; width: 3rem; height: 3rem; }
 .dk-now-words { display: grid; min-width: 0; }
-.dk-now-temp { font-size: 1.5rem; line-height: 1.05; color: var(--text-strong); font-variant-numeric: tabular-nums; }
+.dk-now-temp { font-family: var(--font-display); font-size: 2.2rem; line-height: 1; color: var(--text-strong); font-variant-numeric: tabular-nums; }
 .dk-now-text { font-size: 0.92rem; font-weight: var(--bold); color: var(--text); }
 .dk-now-wind { font-size: 0.78rem; color: var(--muted); }
 .dk-now-score { display: grid; justify-items: center; gap: 0.2rem; font-size: 0.74rem; font-weight: var(--plain); color: var(--muted); text-align: center; }
@@ -442,10 +442,12 @@ details.dk-post-sec[open] > summary::after { transform: rotate(-135deg) translat
 
 /* Advisory, forecast or contact (desk-people.js): only the chosen side
    shows. */
-.dk-side { display: flex; gap: 0.25rem; width: fit-content; margin-bottom: var(--space-3); padding: 0.2rem; border-radius: var(--corner); background: var(--surface-2); }
+.dk-side { display: flex; gap: 1.4rem; width: fit-content; margin-bottom: var(--space-3); }
 .dk-side[hidden] { display: none; }
-.dk-side button { min-height: var(--dk-touch); padding: 0.3rem 1.1rem; border: 0; border-radius: var(--corner); background: none; color: var(--muted); font: inherit; font-size: 0.92rem; font-weight: var(--bold); cursor: pointer; }
-.dk-side button.on { background: var(--accent); color: var(--accent-ink); }
+/* Words, the open one underlined, like the tabs of the event page. */
+.dk-side button { min-height: var(--dk-touch); padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 1.06rem; font-weight: var(--bold); cursor: pointer; }
+.dk-side button:hover { color: var(--text-strong); }
+.dk-side button.on { color: var(--text-strong); text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 0.45em; }
 .dk-side button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .dk-write:not(.is-forecast) > #fc-part,
 .dk-write:not(.is-contact) > #co-part,
@@ -462,46 +464,45 @@ details.dk-post-sec[open] > summary::after { transform: rotate(-135deg) translat
 .dk-draft { justify-self: start; margin: 0; color: var(--accent); font-weight: var(--bold); font-size: 0.88rem; }
 :is(#fc-part, #co-part) > .dk-sec-head { margin-top: var(--space-5); }
 
-.dk-write.is-editing .dk-pane-head h2 { color: var(--accent); }
 /* "Write your own", beside the part's title while only templates show. */
 .dk-own {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.4rem;
+  min-width: var(--dk-touch);
   min-height: var(--dk-touch);
-  padding: 0.35rem 1rem;
+  justify-content: flex-end;
+  padding: 0;
   border: 0;
-  border-radius: var(--corner);
-  background: color-mix(in srgb, var(--accent) 18%, var(--surface-2));
-  color: var(--text-strong);
+  background: none;
+  color: var(--link);
   font: inherit;
-  font-size: 0.92rem;
+  font-size: 1rem;
   font-weight: var(--bold);
   cursor: pointer;
 }
-.dk-own:hover { background: color-mix(in srgb, var(--accent) 30%, var(--surface-2)); }
+.dk-own:hover { text-decoration: underline; text-underline-offset: 0.2em; }
 .dk-own:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.dk-own svg { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.dk-own svg { width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .dk-write.is-open .dk-own { display: none; }
 .dk-write > .dk-message { margin-bottom: var(--space-4); }
 
-/* The tab above says "Advisory" already: while only the templates show,
-   "Write your own" stands beside the tabs and the title is for the ear. */
-@media (min-width: 1500px) {
-  .dk-write { position: relative; }
-  .dk-write:not(.is-open) > .dk-side:not([hidden]) ~ .dk-pane-head { margin: 0; }
-  .dk-write:not(.is-open) > .dk-side:not([hidden]) ~ .dk-pane-head h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .dk-write:not(.is-open) > .dk-side:not([hidden]) ~ .dk-pane-head .dk-own { position: absolute; top: calc(var(--dk-pad) + 0.2rem); right: var(--dk-pad); padding: 0.35rem 0.65rem; }
-}
+/* The tab above says "Advisory" already: while only the templates show, the
+   title is for the ear and "Write your own" stands at the end of the tabs. */
+.dk-write { position: relative; }
+.dk-write:not(.is-open) > .dk-side:not([hidden]) ~ .dk-pane-head { margin: 0; }
+.dk-write:not(.is-open) > .dk-side:not([hidden]) ~ .dk-pane-head h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.dk-write:not(.is-open) > .dk-side:not([hidden]) ~ .dk-pane-head .dk-own { position: absolute; top: var(--dk-pad); right: var(--dk-pad); }
+@media (max-width: 479px) { .dk-own span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 
 /* The templates, a section per kind group, Recent last. */
 /* One grid for all: a section spans a column for each of its templates (--n,
    desk-write.js). One under the other left half the desk empty (2026-12-26). */
-.dk-tpls { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr)); gap: var(--space-3) var(--space-2); }
+.dk-tpls { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11.5rem), 1fr)); gap: var(--space-3) var(--space-2); }
 .dk-tpl-sec { grid-column: span var(--n, 1); min-width: 0; }
 .dk-tpl-sec.is-recent { grid-column: 1 / -1; }
-.dk-tpls .dk-sec-head { margin: 0 0 0.25rem; font-size: 0.8rem; font-weight: var(--plain); color: var(--muted); }
-.dk-tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr)); gap: var(--space-2); }
+.dk-tpls .dk-sec-head { margin: 0 0 0.25rem; font-size: 0.875rem; font-weight: var(--plain); color: var(--muted); }
+.dk-tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11.5rem), 1fr)); gap: var(--space-2); }
 .dk-tpl {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -511,22 +512,22 @@ details.dk-post-sec[open] > summary::after { transform: rotate(-135deg) translat
   padding: 0.3rem 0.55rem;
   border: 0;
   border-radius: var(--radius-small);
-  background: color-mix(in srgb, var(--c) 15%, var(--surface-2));
+  background: var(--surface-2);
   color: var(--text-strong);
   font: inherit;
   text-align: left;
   cursor: pointer;
   transition: background-color 120ms ease, transform 120ms ease;
 }
-.dk-tpl:hover { background: color-mix(in srgb, var(--c) 25%, var(--surface-2)); }
+.dk-tpl:hover { background: var(--surface-3); }
 .dk-tpl:active { transform: scale(0.98); }
 .dk-tpl:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.dk-tpl.on { background: color-mix(in srgb, var(--c) 34%, var(--surface-2)); box-shadow: inset 0 0 0 2px var(--c); }
-.dk-tpl .dk-icon { width: 1.8rem; height: 1.8rem; border-radius: 50%; background: color-mix(in srgb, var(--c) 30%, transparent); }
+.dk-tpl.on { box-shadow: inset 0 0 0 2px var(--text-strong); }
+.dk-tpl .dk-icon { width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--c); color: #0e1116; }
 .dk-tpl-words { display: grid; gap: 0; min-width: 0; }
 .dk-tpl .dk-icon svg { width: 1.2rem; height: 1.2rem; }
-.dk-tpl-words b { font-size: 0.86rem; line-height: 1.15; }
-.dk-tpl-words small { font-size: 0.74rem; font-weight: var(--plain); color: var(--muted); }
+.dk-tpl-words b { font-size: 0.92rem; line-height: 1.15; }
+.dk-tpl-words small { font-size: 0.8rem; font-weight: var(--plain); color: var(--muted); }
 
 .dk-fields { display: grid; gap: var(--space-4); margin-top: var(--space-4); }
 .dk-field { min-width: 0; }
@@ -574,7 +575,7 @@ details.dk-post-sec[open] > summary::after { transform: rotate(-135deg) translat
 .dk-kind.is-tile { display: grid; justify-items: center; align-content: center; gap: 0.25rem; min-height: 4rem; padding: 0.45rem 0.3rem; font-size: 0.8rem; line-height: 1.15; text-align: center; }
 .dk-kind:hover { background: var(--surface-3); color: var(--text-strong); }
 .dk-kind:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.dk-kind.on { background: var(--accent); color: var(--accent-ink); font-weight: var(--bold); }
+.dk-kind.on { background: var(--text-strong); color: var(--surface-1); font-weight: var(--bold); }
 .dk-kind-title { margin: 0 0 0.35rem; font-size: 0.82rem; font-weight: var(--plain); color: var(--muted); }
 .dk-kind-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
@@ -595,7 +596,9 @@ details.dk-post-sec[open] > summary::after { transform: rotate(-135deg) translat
 }
 .dk-chiprow button:hover { background: var(--surface-3); color: var(--text-strong); }
 .dk-chiprow button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.dk-chiprow button.on { background: var(--accent); color: var(--accent-ink); }
+.dk-chiprow button.on { background: var(--text-strong); color: var(--surface-1); }
+.dk-chiprow button:disabled { cursor: default; }
+.dk-chiprow button:disabled:not(.on) { color: var(--muted); }
 .dk-exact { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: var(--space-2) var(--space-3); margin: var(--space-2) 0; }
 .dk-exact.is-folded { display: none; }
 .dk-exact label { display: grid; gap: 0.25rem; font-size: 0.82rem; font-weight: var(--plain); color: var(--muted); }

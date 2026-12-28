@@ -68,7 +68,7 @@
     day = f.day;
     form.title.value = f.title;
     form.text.value = f.text;
-    // Whoever works on a draft signs it too, unless they untick themselves.
+    // Whoever works on a draft signs it too.
     const names = f.authors.map((p) => p.name);
     signed.set(f.draft ? names.concat(D.me()) : names);
     $('fc-heading').textContent = f.draft ? 'Work on the draft' : 'Change forecast';

@@ -395,8 +395,8 @@ and the hub broadcast stay straight-from-home only.
 `identify` and `guilds.members.read`, no bot: the member's roles in the one
 server decide. The Furcaster role (or Admin) gives the desk, the Admin role the
 admin; the admin's home-network rule stays in front of it. The session is
-the same signed cookie as a password login, with the member's name (the
-desk fills the author with it), for at most 12 hours, and ends when Discord
+the same signed cookie as a password login, with the member's name and id
+(what they post is signed with it), for at most 12 hours, and ends when Discord
 is switched off. The passwords stay. Register one redirect address per way
 the site is reached: `https://<public>/auth/discord/callback` and, for the
 admin, `http://<home address>:<port>/auth/discord/callback`. *Webhooks:*
@@ -497,9 +497,15 @@ the picture of the weather, a warning sign at yellow and red, the minutes left,
 title, text, and the furcaster with their picture. One that has not begun is a
 pre-warning, at most 6 hours ahead (`FURTHEST`). Who the furcasters are (card,
 own words, links, picture) is in the `cards` table, shown on `/furcasters` and
-edited at `/furcaster/cards` (`app/furcards.py`). `static/furcasters/furcasters.json`
+edited on the desk's Profiles page, `/furcaster/cards` (`app/furcards.py`). `static/furcasters/furcasters.json`
 only fills the table on the first start; the address of the same name is answered
 from the table.
+
+**Whose name is on it** (2026-12-28, `furcasters.signature`): the server decides,
+not the browser. A Discord login signs as itself: the name on the profile linked
+to that account, or else its Discord name. The shared password signs with a typed
+name, but not with one linked to a Discord account; the admin password picks any.
+Correcting an advisory without changing what it says keeps its author.
 
 **What a role may change** (`app/permissions.py`, 2026-12-26) is a table in the
 admin's Discord section: advisories, forecasts, the models, one's own card, everyone's card,
@@ -511,7 +517,8 @@ request, and each write asks `permissions.require(request, key)`.
 
 **Forecasts in a person's own words** (2026-12-26, `app/forecasts.py`): a
 furcaster writes a headline and a text for one day of an event or all of it;
-several can work on a draft at the desk and sign it together (a save that began
+several can work on a draft at the desk and sign it together, each from their own
+login (`_signers`; a save that began
 from an older version is a 409). The event page shows it with their names and
 pictures (`static/forecastcard.js`), several by the same people under one
 mention of them, until that day is over. Never part of a score, never a notification. Where

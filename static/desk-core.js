@@ -163,9 +163,13 @@ window.FW_DESK = (function () {
   const currentEvent = () => state.events.find((e) => e.slug === $('dk-event').value) || null;
   const eventName = (slug) => (state.events.find((e) => e.slug === slug) || {}).name || slug;
 
-  /** Who is writing: the name picked, or the one typed in. */
+  /** A Discord login has its own name, the server signs with no other
+      (app/furcasters.py signature). */
+  const ownName = () => (state.session.via === 'discord' ? state.session.name : '');
+
+  /** Who is writing: the login's name, else the one picked or typed in. */
   function authorName() {
-    return $('dk-author-pick').value || $('dk-author').value.trim();
+    return ownName() || $('dk-author-pick').value || $('dk-author').value.trim();
   }
 
   /** A warning as the pages show it (warncard.js), with its writer's picture. */
@@ -217,13 +221,23 @@ window.FW_DESK = (function () {
   }
 
   function fillNames() {
+    // The chip is a choice for a password, a way to the profile for a login.
+    const own = Boolean(ownName());
+    const chip = own ? $('dk-me-own') : $('dk-author-pick').parentNode;
+    chip.prepend($('dk-me-face'), $('dk-me-name'));
+    $('dk-me-own').hidden = !own;
+    $('dk-author-pick').parentNode.hidden = own;
+    if (own) {
+      drawMe();
+      return;
+    }
     const pick = $('dk-author-pick');
     pick.innerHTML = '';
     for (const name of state.session.names || []) pick.append(new Option(name, name));
     pick.append(new Option('Someone else...', ''));
-    // The name last used here, else the Discord name of this login, else the
-    // first furcaster there is.
-    setAuthor(remember(NAME_KEY) || state.session.name || (state.session.names || [])[0] || '');
+    // The name last used here. Only the admin starts with the first of the
+    // furcasters: the shared password says who it is.
+    setAuthor(remember(NAME_KEY) || (state.session.via === 'admin' && (state.session.names || [])[0]) || '');
   }
 
   /** The chip in the top bar: the writer's photo, or their initial. */
@@ -241,10 +255,10 @@ window.FW_DESK = (function () {
       face.textContent = name ? name.charAt(0).toUpperCase() : '?';
     }
     $('dk-me-name').textContent = name || 'Who are you?';
-    $('author-other').hidden = $('dk-author-pick').value !== '';
+    $('author-other').hidden = Boolean(ownName()) || $('dk-author-pick').value !== '';
   }
 
-  /** Set the writer (editing someone's warning shows their name). */
+  /** Set the writer, where there is a choice. */
   function setAuthor(name) {
     const pick = $('dk-author-pick');
     // A name that is typed joins the list, so the field can close again.
@@ -272,11 +286,10 @@ window.FW_DESK = (function () {
     $('login-discord').hidden = !discord;
     $('login-or').hidden = noPassword;
     $('login-form').hidden = noPassword && discord;
-    $('login-lead').textContent = closed
-      ? 'The desk is closed: the admin has not set a furcaster password yet.'
-      : discord
-        ? 'Give your con weather advice. Log in with Discord if you have the Furcaster role, or with the password from your admin.'
-        : 'Give your con weather advice. Log in with the furcaster password from your admin.';
+    $('login-lead').hidden = !closed;
+    $('login-lead').textContent = 'The desk is closed: the admin has not set a password yet.';
+    // One main button: Discord where there is one.
+    $('login-button').classList.toggle('is-primary', !discord);
     $('login-button').disabled = closed;
     if (!closed && !discord) $('login-password').focus();
   }

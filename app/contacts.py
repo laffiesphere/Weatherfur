@@ -9,7 +9,7 @@ in every country.
 
 Everyone answers for themselves: with a Discord login only one's own name
 goes on or off. The shared password does not say who is there, so it takes
-the name picked at the desk. A role that may edit everyone's card may also
+the name typed at the desk, but never one that belongs to a Discord login. A role that may edit everyone's card may also
 take others off. The permission is ``contacts`` (``app/permissions.py``).
 """
 
@@ -23,7 +23,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app import auth, content, events, furcards, furcasters, permissions
+from app import auth, content, events, furcasters, permissions
 
 logger = logging.getLogger(__name__)
 
@@ -63,15 +63,6 @@ class ContactIn(BaseModel):
     name: str = Field(default="", max_length=40)
 
 
-def _me(request: Request) -> str:
-    """The name of a Discord login, as on their card; "" for the password."""
-    info = permissions.session(request)
-    if not info.get("id"):
-        return ""
-    own = next((card["name"] for card in furcards.cards() if card.get("owner") == info["id"]), "")
-    return own or " ".join(info.get("name", "").split()) or "Furcaster"
-
-
 def _may(request: Request, slug: str) -> None:
     permissions.require(request, "contacts")
     allowed = furcasters.allowed_events(request, "contacts")
@@ -80,7 +71,7 @@ def _may(request: Request, slug: str) -> None:
 
 
 def _answer(request: Request, slug: str) -> JSONResponse:
-    me = _me(request)
+    me = furcasters.login_name(request)
     return JSONResponse(
         {
             "contacts": _listed(content.contact_rows(slug)),
@@ -104,9 +95,7 @@ def put_contact(body: ContactIn, request: Request, _role: str = Depends(_furcast
     event = events.get(body.event)
     if event is None or event.end <= datetime.now(timezone.utc):
         raise HTTPException(status_code=422, detail="There is no such event, or it is over")
-    who = _me(request) or " ".join(body.name.split())
-    if not who:
-        raise HTTPException(status_code=422, detail="Say who you are: pick your name at the top or type it.")
+    who = furcasters.signature(request, body.name)
     rows = content.contact_rows(event.slug)
     if len(rows) >= MOST and all(row["who"] != who for row in rows):
         raise HTTPException(status_code=409, detail="There are too many contacts for this event")
@@ -123,7 +112,7 @@ def delete_contact(
     _role: str = Depends(_furcaster),
 ) -> Response:
     _may(request, event)
-    if _me(request) not in ("", name) and "cards_all" not in permissions.of(request):
+    if furcasters.login_name(request) not in ("", name) and "cards_all" not in permissions.of(request):
         raise HTTPException(status_code=403, detail="Only they can take themselves off.")
     content.delete_contact(event, name)
     return _answer(request, event)

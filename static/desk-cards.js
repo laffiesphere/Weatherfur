@@ -222,7 +222,7 @@
     none.type = 'button';
     none.addEventListener('click', () => put('', ''));
     quick.append(none);
-    host.append(quick, row, el('p', 'dk-note', 'Shown to everyone under "Ask us about it". With no preference, all your links are.'));
+    host.append(quick, row, el('p', 'dk-note', 'Shown to everyone under "Ask us about it". Without one, all your links are.'));
     return wrap('Preferred contact', host, true, 'div');
   }
 
@@ -270,7 +270,7 @@
     }
     showFace();
     const box = wrap('Pictures', host, true, 'div');
-    box.append(el('p', 'dk-note', 'Your own art or photo, or a commission. No AI pictures. The card is upright, about 4 to 5.'));
+    box.append(el('p', 'dk-note', 'Your own art or photo, or a commission. No AI pictures.'));
     return box;
   }
 
@@ -290,7 +290,7 @@
     const box = line('Discord user ID of its furcaster', 'owner', 22);
     if (!data.me || draft.owner || data.cards.some((card) => card.mine)) return box;
     const host = el('div');
-    const mine = el('button', 'dk-textbtn', 'This is my card');
+    const mine = el('button', 'dk-textbtn', 'This is me');
     mine.type = 'button';
     mine.addEventListener('click', () => {
       box.querySelector('input').value = data.me;
@@ -318,16 +318,19 @@
     const host = $('ce-fields');
     host.innerHTML = '';
     const may = (key) => draft.may.indexOf(key) !== -1;
-    if (may('name')) host.append(line('Name', 'name', 40), number());
+    const part = (title) => host.append(el('h2', 'is-wide', title));
     if (may('about')) {
-      host.append(
-        fonts(),
-        line('Knows best', 'specialty', 80, 'Thunderstorms, clouds'), line('Region', 'region', 60, 'Northern Germany'),
-        line('Species', 'species', 40), pictures(), words('About, English', 'en'), words('About, German', 'de'), links(), contact(),
-      );
+      part('About');
+      host.append(pictures(), line('Knows best', 'specialty', 80, 'Thunderstorms, clouds'), line('Region', 'region', 60, 'Northern Germany'),
+        line('Species', 'species', 40), words('In English', 'en'), words('In German', 'de'));
+      part('How to reach you');
+      host.append(links(), contact());
+      part('Lettering');
+      host.append(fonts());
     }
     if (may('name')) {
-      host.append(degree(), owner(),
+      part('For the admin');
+      host.append(line('Name', 'name', 40), number(), degree(), owner(),
         tick('Show on the pages', 'shown'), tick('Lead furcaster, the middle card', 'lead'));
     }
     $('ce-hidden').hidden = Boolean(saved.shown);
@@ -403,9 +406,9 @@
     $('ce-add').hidden = !data.may_add;
     $('ce-ask').hidden = !data.may_ask || data.may_add;
     if (!data.cards.length) {
-      say($('ce-note'), data.may_ask ? 'You have no card yet. A new one stays hidden until an admin shows it.'
-        : data.discord ? 'Your role may not change any card. The admin decides which role may.'
-          : 'Cards need a Discord login: the shared password does not say who you are.');
+      say($('ce-note'), data.may_ask ? 'You have no profile yet. A new one stays hidden until an admin shows it.'
+        : data.discord ? 'Your role may not change profiles. The admin decides which role may.'
+          : 'Log in with Discord for a profile of your own.');
     } else say($('ce-note'), '');
     open(data.cards.find((c) => c.slug === slug) || data.cards.find((c) => c.mine) || data.cards[0]);
   }
@@ -437,13 +440,13 @@
       button.textContent = 'Click again: it is gone for good';
       armed = setTimeout(() => {
         armed = 0;
-        button.textContent = 'Remove this card';
+        button.textContent = 'Remove this profile';
       }, 4000);
       return;
     }
     clearTimeout(armed);
     armed = 0;
-    button.textContent = 'Remove this card';
+    button.textContent = 'Remove this profile';
     try {
       await api(`/cards/${encodeURIComponent(saved.slug)}`, 'DELETE');
       await load();

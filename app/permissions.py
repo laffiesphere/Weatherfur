@@ -44,9 +44,9 @@ LABELS: Dict[str, str] = {
     "forecasts": "Write forecasts",
     "contacts": "Be a contact for an event",
     "models": "Switch the forecast models",
-    "card_own": "Edit their own card",
-    "cards_all": "Edit everyone's card",
-    "card_facts": "Name, degree, number, lead, add and remove cards",
+    "card_own": "Edit their own profile",
+    "cards_all": "Edit everyone's profile",
+    "card_facts": "Name, degree, number, lead, add and remove profiles",
 }
 PASSWORD_MAY = frozenset({"advisories", "forecasts", "contacts", "models"})
 CON_MAY = frozenset({"advisories", "forecasts", "contacts", "card_own"})

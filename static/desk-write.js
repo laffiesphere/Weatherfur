@@ -21,6 +21,7 @@
   let level = 'yellow';
   let kind = 'thunderstorm';
   let editing = null; // the id of the warning being changed
+  let was = null; // and that warning as it was posted
   let kindsOpen = false;
   let titleAuto = true; // the headline is ours until someone types in it
 
@@ -345,6 +346,14 @@
     }
   }
 
+  /** Whose name stands under it: a change of time leaves it theirs, new words
+      are signed by who wrote them (app/furcasters.py put_warning). */
+  function signer() {
+    const same = editing && was.event === (D.currentEvent() || {}).slug && was.kind === kind && was.level === level
+      && was.title === form.title.value.trim() && (was.text || '') === form.text.value.trim();
+    return same ? was.author : D.authorName();
+  }
+
   function preview() {
     const host = $('preview');
     host.innerHTML = '';
@@ -356,7 +365,7 @@
       text: form.text.value.trim(),
       start: start ? start.toISOString() : '',
       end: form.end.value ? D.fromLocal(form.end.value).toISOString() : '',
-      author: D.authorName(),
+      author: signer(),
       active: Boolean(start && start.getTime() <= Date.now()),
     }, { preview: true }));
     summary(start, form.end.value ? D.fromLocal(form.end.value) : null);
@@ -395,7 +404,7 @@
       return;
     }
     if (!author) {
-      D.say(message, 'Say who you are: pick your name at the top or type it.', 'error');
+      D.say(message, 'Say who you are: pick or type your name at the top.', 'error');
       $('dk-author').focus();
       return;
     }
@@ -438,6 +447,7 @@
   /** Fill the form with a posted warning to change it. */
   function edit(w) {
     editing = w.id;
+    was = w;
     D.setEvent(w.event);
     kind = w.kind;
     level = w.level;
@@ -450,7 +460,6 @@
     form.notify.checked = Boolean(w.notify);
     form.start.value = D.local(new Date(w.start));
     form.end.value = D.local(new Date(w.end));
-    D.setAuthor(w.author);
     $('post-title').textContent = 'Change advisory';
     $('post-button').textContent = 'Save change';
     $('post-cancel').hidden = false;
@@ -537,9 +546,6 @@
       const feed = '/api/v1/furcaster-warnings';
       $('notify-rss').href = `${feed}.rss?event=${encodeURIComponent(chosen.slug)}`;
       $('notify-api').href = `${feed}?event=${encodeURIComponent(chosen.slug)}`;
-      $('official-note').textContent = chosen.country === 'DE'
-        ? 'Advice, never a warning: DWD’s official warnings stay beside it.'
-        : 'Advice, never a warning: the national weather service’s official warnings stay beside it.';
     }
     preview();
   });

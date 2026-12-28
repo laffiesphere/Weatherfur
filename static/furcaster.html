@@ -42,18 +42,20 @@
     </a>
     <nav class="site-nav" aria-label="Pages">
       <a href="/">Front page</a>
-      <a href="/furcaster" class="active" aria-current="page">Furcaster desk</a>
-      <a href="/furcaster/cards" id="cards-link" hidden>Cards</a>
+      <a href="/furcaster" id="desk-link" class="active" aria-current="page">Desk</a>
+      <a href="/furcaster/cards" id="cards-link" hidden>Profiles</a>
     </nav>
     <div class="topbar-end">
-      <!-- Who is writing: photo and name, the whole chip opens the choice
-           (desk-core.js). "Someone else" asks for the name under it. -->
+      <!-- Who is writing: photo and name (desk-core.js). A Discord login is
+           one person, and the chip opens their profile; with a password it
+           opens the choice, and "Someone else" asks for the name under it. -->
       <div class="dk-me" id="dk-me" hidden>
         <label class="dk-me-pick">
           <span class="dk-me-face" id="dk-me-face" aria-hidden="true"></span>
           <span class="dk-me-name" id="dk-me-name" aria-hidden="true"></span>
           <select id="dk-author-pick" aria-label="You are"></select>
         </label>
+        <a class="dk-me-own" id="dk-me-own" href="/furcaster/cards" aria-label="Your profile" hidden></a>
         <label class="dk-me-other" id="author-other" hidden>
           <span>Your name</span>
           <input class="dk-input" id="dk-author" type="text" maxlength="40" placeholder="as people know you">
@@ -71,16 +73,15 @@
 <!-- ============================================================ log in -->
 <main class="dk-login" id="login-view" hidden>
   <div class="dk-login-card">
-    <div class="dk-login-light" aria-hidden="true"><i class="is-red"></i><i class="is-yellow"></i><i class="is-green"></i></div>
     <h1>Furcaster desk</h1>
-    <p id="login-lead">Give your con weather advice. Log in with the furcaster password from your admin.</p>
+    <p id="login-lead" hidden></p>
     <div class="dk-login-discord" id="login-discord" hidden>
       <a class="press is-primary dk-big" href="/auth/discord/start?role=furcaster">Log in with Discord</a>
-      <p class="dk-login-or" id="login-or">or with the furcaster password</p>
+      <p class="dk-login-or" id="login-or">or</p>
     </div>
     <form id="login-form" class="dk-login-form">
       <input type="text" name="username" value="furcaster" autocomplete="username" hidden>
-      <label class="dk-field-label" for="login-password">Password</label>
+      <label class="dk-field-label" for="login-password">Furcaster password</label>
       <input class="dk-input" id="login-password" type="password" name="password" autocomplete="current-password" required>
       <p class="dk-message is-error" id="login-error" hidden></p>
       <button type="submit" class="press is-primary dk-big" id="login-button">Log in</button>
@@ -132,7 +133,7 @@
              (desk-notify.js, app/furcasters.py send_test). -->
         <details class="dk-fold dk-test" id="desk-test">
           <summary>Test notification</summary>
-          <p class="dk-note">Goes to apps and feed readers like an advisory, marked as a test. Never on the pages, gone after 5 minutes.</p>
+          <p class="dk-note">To apps and feed readers, marked as a test. Gone after 5 minutes.</p>
           <button type="button" class="press dk-testbtn" id="test-send">Send a test notification</button>
           <p class="dk-message" id="test-message" hidden></p>
           <ul class="dk-channels" id="test-report" hidden></ul>
@@ -179,7 +180,7 @@
             <button type="button" class="press" id="fc-draft">Save as draft</button>
             <button type="button" class="press" id="fc-cancel" hidden>Cancel</button>
           </div>
-          <p class="dk-foot">Published, it shows on the event page until its day is over. A draft shows here only, for the other furcasters to work on.</p>
+          <p class="dk-foot">A draft stays at the desk, for the others to work on and sign.</p>
         </form>
         <p class="dk-message" id="fc-message" hidden></p>
         <h3 class="dk-sec-head" id="fc-list-head" hidden>For this event</h3>
@@ -196,7 +197,7 @@
               <button type="button" data-choice="remote">Yes, but not there</button>
               <button type="button" data-choice="none">No</button>
             </div>
-            <p class="dk-hint">The event page then says to ask you about the weather, until the event is over. How people reach you is on <a href="/furcaster/cards">your card</a>.</p>
+            <p class="dk-hint">The event page then names you. How people reach you is on <a href="/furcaster/cards">your profile</a>.</p>
           </div>
           <p class="dk-message" id="co-message" hidden></p>
           <div id="co-all" hidden>
@@ -208,7 +209,7 @@
       <div class="dk-pane-head">
         <h2 id="post-title">New advisory</h2>
         <!-- Shown while only the templates are: the way to an empty form. -->
-        <button type="button" class="dk-own" id="write-own"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Write your own</button>
+        <button type="button" class="dk-own" id="write-own" title="Write your own"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><span>Write your own</span></button>
       </div>
       <!-- The second factor is still to be set up (desk-second.js). -->
       <p class="dk-message dk-second-notice" id="second-notice" hidden></p>
@@ -292,7 +293,7 @@
           <button type="button" class="press" id="post-cancel" hidden>Cancel</button>
           <span class="dk-keys" aria-hidden="true">Ctrl + Enter</span>
         </div>
-        <p class="dk-foot"><span>Live at once on the event page, kiosk and widget.</span> <span id="official-note">Advice, never a warning: the official warnings stay beside it.</span></p>
+        <p class="dk-foot">Live at once, as advice beside the official warnings.</p>
       </div>
     </section>
 

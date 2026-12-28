@@ -158,7 +158,7 @@
     list.innerHTML = '';
     $('posted-count').textContent = open ? String(open) : '';
     $('tab-count').textContent = open ? String(open) : '';
-    if (!open) list.append(el('p', 'dk-note', 'Nothing on the pages now. What you post shows here, to change or end it.'));
+    if (!open) list.append(el('p', 'dk-note', 'Nothing on the pages now.'));
     for (const where of STAGES) {
       if (by[where].length) list.append(section(where, by[where]));
     }
