@@ -47,6 +47,13 @@ not once the file on the con's website lists it. The admin sees what was
 changed, and an approval names the version the admin read (``rev``): a request
 changed since is refused, so nobody swaps the details under the admin's hand.
 
+**After the approval (2026-12-28).** The same page then suggests changes to
+the live event (``suggest``): they wait in the admin next to what the page
+shows now, and only the admin puts them online (``accept_change``), so a lost
+link cannot change a public page. Only the fields the con changed are written:
+what the admin added or edited in between stays. The link lives as long as the
+event and ``KEEP_DAYS`` more.
+
 **The email with the link (2026-12-28).** With app/mail.py set up, whoever
 leaves an address gets the link to that page (app/letters.py); so does a new
 address given later. The key is only at hand while its owner sends it, so the
@@ -55,11 +62,13 @@ stranger's, so: the letter holds nothing the applicant wrote but a plain name;
 ``MAILS_PER_REQUEST`` letters for one request, ``MAILS_PER_ADDRESS`` a day to
 one address, ``MAILS_PER_DAY`` in all, on top of the limits on the form. The
 link is built from ``site.public_url``, never from what the browser says.
+The approval sends a second letter, with the event's page and a link of its own
+(another key, since the first is not kept), and then the address goes.
 
 **Personal data.** The contact email (optional) is shown only in the admin
 and deleted when the application is decided, or after ``OPEN_DAYS`` if it
 never is. Decided applications are kept ``KEEP_DAYS`` for the record, then
-dropped. All of it lives in the admin database's ``meta`` table, under
+dropped; an approved one stays while its event does, without its note. All of it lives in the admin database's ``meta`` table, under
 ``applications``.
 
 **Discord.** A new application, and a proof found, are posted to
@@ -77,7 +86,7 @@ import secrets
 import threading
 import time
 import unicodedata
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -204,7 +213,18 @@ def _load() -> List[Dict[str, Any]]:
 
 
 def _store(items: List[Dict[str, Any]]) -> None:
-    content.set_meta(KEY, json.dumps(items[-MAX_KEPT:], ensure_ascii=False))
+    if len(items) > MAX_KEPT:
+        # The oldest go first, but never one that still waits or whose link still works.
+        spare = [i for i in items if i["status"] not in ("open", "approved")][: len(items) - MAX_KEPT]
+        items = [i for i in items if not any(i is s for s in spare)]
+    content.set_meta(KEY, json.dumps(items, ensure_ascii=False))
+
+
+def _event(item: Dict[str, Any]) -> Optional[events.Event]:
+    """The event an application became, if it is still there."""
+    if item["status"] != "approved" or not item.get("event"):
+        return None
+    return next((e for e in events.local_catalogue() if e.slug == item["event"]), None)
 
 
 def _tidy(items: List[Dict[str, Any]], now: float) -> bool:
@@ -221,8 +241,13 @@ def _tidy(items: List[Dict[str, Any]], now: float) -> bool:
                 item["email"] = ""
                 changed = True
             if now - (item.get("decided_at") or item["created"]) > KEEP_DAYS * 86400:
-                changed = True
-                continue
+                event = _event(item)
+                if event is None or now - event.end.timestamp() > KEEP_DAYS * 86400:
+                    changed = True
+                    continue
+                if item.get("note"):
+                    item["note"] = ""
+                    changed = True
         keep.append(item)
     items[:] = keep
     return changed
@@ -398,6 +423,7 @@ def make(body: DetailsIn, items: List[Dict[str, Any]], now: float) -> Dict[str, 
         "changes": [],
         "mails": 0,
         "mail": "",
+        "lang": "de" if body.lang == "de" else "en",
     }
 
 
@@ -427,6 +453,121 @@ def change(item: Dict[str, Any], body: DetailsIn, items: List[Dict[str, Any]], n
     item["rev"] = int(item.get("rev") or 0) + 1
     item["changes"] = (list(item.get("changes") or []) + [{"at": now, "fields": said, "before": before}])[-10:]
     return said
+
+
+# ---------------------------------------------------------------- after the approval
+
+#: What the con may suggest for its live event. Not who logs in to the desk
+#: (Discord), and no email: that one is gone.
+LIVE = ("name", "kind", "start", "end", "venue", "city", "latitude", "longitude", "website")
+#: Moved further than this, the stations and warning areas picked for the old
+#: place no longer belong to it.
+MOVED_KM = 5.0
+
+
+def _entry(slug: str) -> Optional[Dict[str, Any]]:
+    return next((e for e in events.raw_entries() if isinstance(e, dict) and e.get("slug") == slug), None)
+
+
+def live_details(slug: str) -> Optional[Dict[str, Any]]:
+    """What the event's page shows now, in the form's own fields."""
+    raw, event = _entry(slug), next((e for e in events.local_catalogue() if e.slug == slug), None)
+    if raw is None or event is None:
+        return None
+    last = event.end.astimezone(event.tz)
+    return {
+        "name": event.name, "kind": event.kind,
+        "start": event.start.astimezone(event.tz).date().isoformat(),
+        "end": (last - timedelta(seconds=1)).date().isoformat(),
+        "venue": event.location_name, "city": event.city,
+        "latitude": round(event.latitude, 5), "longitude": round(event.longitude, 5),
+        "website": event.website,
+    }
+
+
+def editable(item: Dict[str, Any], now: Optional[float] = None) -> bool:
+    """Whether the con may still say something new: until the decision, then
+    until its event is over."""
+    if item["status"] == "open":
+        return True
+    event = _event(item)
+    return event is not None and event.end.timestamp() > (now or time.time())
+
+
+def asked(pending: Dict[str, Any]) -> List[str]:
+    """The fields a suggestion changes, against what the page showed then."""
+    return [key for key in LIVE if pending[key] != pending["base"][key]]
+
+
+def _domain_of(website: str) -> str:
+    try:
+        return verify.clean_domain(website)
+    except verify.VerifyError:
+        return ""
+
+
+def suggest(item: Dict[str, Any], body: DetailsIn, now: float) -> List[str]:
+    """The con's changes to its live event, to wait for the admin. The names
+    of the changed fields; none takes back what was waiting."""
+    live = live_details(item["event"])
+    if live is None or not editable(item, now):
+        raise ApplicationError("This event is over or no longer on the site.")
+    new = details(body, now)
+    old = item.get("pending") or {}
+    pending = {key: new[key] for key in LIVE}
+    pending.update(base=live, note=new["note"], at=now, id=item["id"], slug=item["event"], domain=new["domain"], proof=None, dns_token="")
+    fields = asked(pending)
+    if not fields and not old:
+        raise ApplicationError("Nothing is different from what your page shows now.")
+    if fields and new["domain"] != _domain_of(live["website"]):
+        same = old.get("domain") == new["domain"] and old.get("dns_token")
+        pending["dns_token"] = old["dns_token"] if same else secrets.token_urlsafe(18)
+        pending["proof"] = old.get("proof") if same else None
+    item.update(pending=pending if fields else None, last=None, rev=int(item.get("rev") or 0) + 1)
+    return list(dict.fromkeys(DETAILS[key] for key in fields))
+
+
+def _km(a: Dict[str, Any], b: Dict[str, Any]) -> float:
+    from app.dwd import stations  # noqa: PLC0415
+
+    return stations.distance_km(a["latitude"], a["longitude"], b["latitude"], b["longitude"])
+
+
+def _with_day(old: Any, day: str) -> str:
+    """Another day in an event's start or end, its time of day kept."""
+    old = str(old or "")
+    return day + old[10:] if re.match(r"^\d{4}-\d\d-\d\dT", old) else day
+
+
+def changed_entry(raw: Dict[str, Any], pending: Dict[str, Any], place: Dict[str, Any]) -> Dict[str, Any]:
+    """The event's entry with the suggestion in it, everything else as it is."""
+    raw = json.loads(json.dumps(raw))
+    fields = asked(pending)
+    location = raw.setdefault("location", {})
+    for key in ("name", "kind", "website"):
+        if key in fields:
+            raw[key] = pending[key]
+    if "name" in fields:
+        raw.pop("short_name", None)  # it was short for the old name
+    if "start" in fields:
+        raw["start"] = _with_day(raw.get("start"), pending["start"])
+    if "end" in fields or ("start" in fields and not raw.get("end")):
+        # "Until 00:00" ends the day before: the con means the whole of its last day.
+        midnight = str(raw.get("end") or "")[10:16] == "T00:00"
+        raw["end"] = pending["end"] if midnight else _with_day(raw.get("end"), pending["end"])
+    if "venue" in fields:
+        location["name"] = pending["venue"]
+    if "city" in fields:
+        location["city"] = pending["city"]
+    if "latitude" in fields or "longitude" in fields:
+        location.update(latitude=pending["latitude"], longitude=pending["longitude"])
+        raw["timezone"] = place["timezone"]
+        if place.get("country"):
+            location["country"] = place["country"]
+        if _km(pending, pending["base"]) > MOVED_KM:
+            for key in ("dwd", "warnings", "observed"):
+                raw.pop(key, None)
+    return raw
 
 
 # ---------------------------------------------------------------- the proof
@@ -481,23 +622,36 @@ def check_proof(item: Dict[str, Any]) -> Dict[str, Any]:
     return {"ok": False, "method": "", "detail": "; ".join(tried)[:600], "at": time.time()}
 
 
+def _to_prove(item: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """What holds the website to be proven: the application itself, or after
+    the approval a suggestion with another website."""
+    if item["status"] == "approved":
+        pending = item.get("pending")
+        return pending if pending and pending.get("dns_token") else None
+    return item
+
+
 def _run_check(app_id: str) -> Dict[str, Any]:
     with _lock:
-        item = dict(_get(all_items(), app_id))
+        item = _to_prove(_get(all_items(), app_id))
+        if item is None:
+            raise HTTPException(status_code=409, detail="There is no website to prove.")
+        item = dict(item)
     result = check_proof(item)
     with _lock:
         items = _load()
-        stored = _get(items, app_id)
-        if any(stored[k] != item[k] for k in ("domain", "slug", "dns_token")):
+        whole = _get(items, app_id)
+        stored = _to_prove(whole)
+        if stored is None or any(stored[k] != item[k] for k in ("domain", "slug", "dns_token")):
             # Changed while the website was being read: that was another question.
-            return stored
+            return whole
         was = (stored.get("proof") or {}).get("ok")
         stored["proof"] = result
         _store(items)
     if result["ok"] and not was:
         logger.info("Application %s: proof found (%s)", app_id, result["method"])
-        discord.application_posted(stored, f"Proof found ({'the file' if result['method'] == 'well-known' else 'DNS'})")
-    return stored
+        discord.application_posted({**whole, **stored}, f"Proof found ({'the file' if result['method'] == 'well-known' else 'DNS'})")
+    return whole
 
 
 # ---------------------------------------------------------------- the email
@@ -507,6 +661,45 @@ def _mailbox(address: str) -> str:
     """One mailbox, however it is written: for counting only."""
     local, _, domain = address.lower().rpartition("@")
     return f"{local.split('+', 1)[0]}@{domain}"
+
+
+def _mail_state(item: Dict[str, Any], letter: Dict[str, Any], what: str) -> bool:
+    """Send a letter to the applicant and keep how it went. With ``_lock``
+    held; the caller stores the items."""
+    app_id = item["id"]
+
+    def done(sent: bool) -> None:
+        item["mail"] = "sent" if sent else "failed"  # the caller's copy, still to be stored
+        with _lock:
+            items = _load()
+            for stored in items:
+                if stored.get("id") == app_id:
+                    stored["mail"] = item["mail"]
+                    _store(items)
+
+    item.update(mails=int(item.get("mails") or 0) + 1, mail="sending")
+    if mail.send(item["email"], letter, f"{what} of application {app_id}", done):
+        return True
+    item["mail"] = "failed"
+    return False
+
+
+def _imprint() -> str:
+    return f"{settings.site.public_url.rstrip('/')}/impressum" if imprint.published(settings.imprint) else ""
+
+
+def mail_approved(item: Dict[str, Any]) -> None:
+    """The event is online: its page, and the way to change it later. The
+    first key is not kept, so this letter brings one of its own. The admin
+    causes it, once, so only the day's limit counts."""
+    if not mail.ready() or not item.get("email") or not all_mails.check("all")[0]:
+        return
+    key = secrets.token_urlsafe(24)
+    item["more_keys"] = [hashlib.sha256(key.encode()).hexdigest()]
+    base = settings.site.public_url.rstrip("/")
+    letter = letters.approved(item, f"{base}/e/{item['event']}", f"{base}/add-event#{item['id']}.{key}",
+                              item.get("lang", "en"), bool(mail.conf()["reply_to"]), _imprint())
+    _mail_state(item, letter, "the approval")
 
 
 def mail_link(item: Dict[str, Any], key: str, lang: str) -> bool:
@@ -522,24 +715,8 @@ def mail_link(item: Dict[str, Any], key: str, lang: str) -> bool:
         return False
     base = settings.site.public_url.rstrip("/")
     letter = letters.request_link(
-        item, f"{base}/add-event#{item['id']}.{key}", lang, OPEN_DAYS, bool(mail.conf()["reply_to"]),
-        f"{base}/impressum" if imprint.published(settings.imprint) else "")
-    app_id = item["id"]
-
-    def done(sent: bool) -> None:
-        item["mail"] = "sent" if sent else "failed"  # the caller's copy, still to be stored
-        with _lock:
-            items = _load()
-            for stored in items:
-                if stored.get("id") == app_id and stored["status"] == "open":
-                    stored["mail"] = item["mail"]
-                    _store(items)
-
-    item.update(mails=int(item.get("mails") or 0) + 1, mail="sending")
-    if mail.send(item["email"], letter, f"the link of application {app_id}", done):
-        return True
-    item["mail"] = "failed"
-    return False
+        item, f"{base}/add-event#{item['id']}.{key}", lang, OPEN_DAYS, bool(mail.conf()["reply_to"]), _imprint())
+    return _mail_state(item, letter, "the link")
 
 
 # ---------------------------------------------------------------- the public side
@@ -556,11 +733,22 @@ def public_view(item: Dict[str, Any]) -> Dict[str, Any]:
     if item["status"] == "open":
         out["how"] = instructions(item)
         out["mail"] = item.get("mail", "")
+    out["editable"] = editable(item)
+    if item["status"] == "approved":
+        out["last"] = item.get("last")
+        # The page as it is now, which the admin may have changed since.
+        out.update(live_details(item["event"]) or {})
+        if pending := item.get("pending"):
+            out["pending"] = {key: pending[key] for key in asked(pending)}
+            out["proof"] = None
+            if _to_prove(item):
+                out.update(proof=pending.get("proof"), domain=pending["domain"], how=instructions(pending))
     return out
 
 
 def _owner(item: Dict[str, Any], key: Optional[str]) -> None:
-    if not key or not secrets.compare_digest(hashlib.sha256(key.encode()).hexdigest(), item.get("key_hash", "")):
+    mine = hashlib.sha256((key or "").encode()).hexdigest()
+    if not key or not any(secrets.compare_digest(mine, known) for known in [item.get("key_hash", ""), *(item.get("more_keys") or [])]):
         raise HTTPException(status_code=404, detail="No such application")
 
 
@@ -637,9 +825,14 @@ def my_details(app_id: str, x_application_key: Optional[str] = Header(None)) -> 
     """What the applicant sent, for the form to change it."""
     item = _get(all_items(), app_id)
     _owner(item, x_application_key)
-    if item["status"] != "open":
-        raise HTTPException(status_code=409, detail="This application is decided already.")
-    return _no_store({**{key: item.get(key) for key in DETAILS}, "can_mail": mail.ready()})
+    if not editable(item):
+        raise HTTPException(status_code=409, detail="This can no longer be changed.")
+    sent = {key: item.get(key) for key in DETAILS}
+    if item["status"] == "approved":
+        pending = item.get("pending")
+        now = {key: pending[key] for key in LIVE} if pending else live_details(item["event"]) or {}
+        sent = {**now, "note": pending["note"] if pending else ""}
+    return _no_store({**sent, "live": item["status"] == "approved", "can_mail": mail.ready()})
 
 
 @router.post("/api/applications/{app_id}/edit")
@@ -650,17 +843,20 @@ def edit(app_id: str, body: DetailsIn, request: Request, x_application_key: Opti
         items = all_items()
         item = _get(items, app_id)
         _owner(item, x_application_key)
-        if item["status"] != "open":
-            raise HTTPException(status_code=409, detail="This application is decided already.")
+        if not editable(item):
+            raise HTTPException(status_code=409, detail="This can no longer be changed.")
         allowed, _remaining, retry = per_edit.check(app_id)
         if not allowed:
             raise HTTPException(status_code=429, detail=f"Changed often enough for now. Try again in {retry // 60 + 1} minutes.")
-        had = item["email"]
+        had, live = item["email"], item["status"] == "approved"
         try:
-            changed = change(item, body, items, time.time())
+            changed = suggest(item, body, time.time()) if live else change(item, body, items, time.time())
         except ApplicationError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
-        if changed:
+        if live:
+            _store(items)
+        elif changed:
+            item["lang"] = "de" if body.lang == "de" else "en"
             if item["email"] != had:
                 item["mail"] = ""
             _store(items)
@@ -671,7 +867,9 @@ def edit(app_id: str, body: DetailsIn, request: Request, x_application_key: Opti
     if changed:
         logger.info("Application %s changed: %s", app_id, ", ".join(changed))
         # An address of their own is nothing to tell the channel about.
-        if changed != ["Email"]:
+        if live:
+            discord.application_posted({**item, **item["pending"]}, "Change asked for")
+        elif changed != ["Email"]:
             discord.application_posted(item, "Application changed")
     return _no_store(public_view(item))
 
@@ -682,7 +880,7 @@ def applicant_check(app_id: str, request: Request, x_application_key: Optional[s
     _owner(item, x_application_key)
     if request.headers.get("x-fw-request") != "1":
         raise HTTPException(status_code=403, detail="Send it from this site's own page")
-    if item["status"] != "open":
+    if item["status"] != "open" and _to_prove(item) is None:
         raise HTTPException(status_code=409, detail="This application is decided already.")
     allowed, _remaining, retry = per_check.check(app_id)
     if not allowed:
@@ -701,6 +899,10 @@ def withdraw(app_id: str, request: Request, x_application_key: Optional[str] = H
         if item["status"] == "open":
             item.update(status="withdrawn", decided_at=time.time(), email="")
             _store(items)
+        elif item.get("pending"):
+            # Approved: only the change that waits is taken back.
+            item.update(pending=None, last=None, rev=int(item.get("rev") or 0) + 1)
+            _store(items)
     return _no_store(public_view(item))
 
 
@@ -711,7 +913,18 @@ _admin = auth.require("admin")
 
 
 def admin_view(item: Dict[str, Any]) -> Dict[str, Any]:
-    out = {k: v for k, v in item.items() if k not in ("key_hash",)}
+    out = {k: v for k, v in item.items() if k not in ("key_hash", "more_keys", "pending")}
+    if pending := item.get("pending"):
+        fields = asked(pending)
+        now = live_details(item["event"]) or pending["base"]
+        out["asks"] = [{"field": DETAILS[key], "old": str(now[key]), "new": str(pending[key])}
+                       for key in fields if key not in ("latitude", "longitude")]
+        out["asked_at"], out["ask_note"] = pending["at"], pending["note"]
+        if "latitude" in fields or "longitude" in fields:
+            out["asks_pin"] = {"latitude": pending["latitude"], "longitude": pending["longitude"], "km": round(_km(pending, now), 1),
+                               "far": _km(pending, pending["base"]) > MOVED_KM}
+        if _to_prove(item):
+            out["ask_proof"] = pending.get("proof") or {}
     if item["status"] == "open":
         out["how"] = instructions(item)
     return out
@@ -719,9 +932,12 @@ def admin_view(item: Dict[str, Any]) -> Dict[str, Any]:
 
 @admin_router.get("")
 def admin_list(_role: str = Depends(_admin)) -> JSONResponse:
-    items = sorted(all_items(), key=lambda i: (i["status"] != "open", -i["created"]))
+    def waits(i: Dict[str, Any]) -> bool:
+        return i["status"] == "open" or bool(i.get("pending"))
+
+    items = sorted(all_items(), key=lambda i: (not waits(i), -i["created"]))
     return _no_store({"applications": [admin_view(i) for i in items],
-                      "open": sum(1 for i in items if i["status"] == "open"),
+                      "open": sum(1 for i in items if waits(i)),
                       "hub": bool(settings.hub.enabled)})
 
 
@@ -737,6 +953,97 @@ class Decision(BaseModel):
     note: str = Field("", max_length=600)
 
 
+def _verified_by(slug: str, domain: str, proof: Dict[str, Any]) -> str:
+    """The Verified tick as the proof allows; what to tell the admin."""
+    if not settings.hub.enabled or not proof["ok"]:
+        return ""
+    try:
+        verify.set_domain(verify.OWN, slug, domain)
+        if proof["method"] == "well-known":
+            verify.mark_verified(verify.OWN, slug)
+            return "verified (the file, checked daily)"
+        verify.vouch(verify.OWN, slug)
+        return "verified (DNS, vouched for)"
+    except verify.VerifyError as exc:
+        logger.warning("%s could not be verified: %s", slug, exc)
+        return f"not verified: {exc}"
+
+
+def _save_event(raw: Dict[str, Any], note: str = "saved") -> None:
+    """Like the admin's own save. With the admin's ``_write_lock`` held."""
+    from app import admin  # noqa: PLC0415
+
+    admin._owned()  # noqa: SLF001
+    content.put_event(raw, note)
+    events.clear_cache()
+    try:
+        admin._export()  # noqa: SLF001
+    except OSError as exc:
+        logger.warning("Saved %s, but the events.json copy could not be written: %s", raw["slug"], exc)
+
+
+STALE = "The con changed this application since you opened it. Load the page again and look once more."
+
+
+def _suggestion(app_id: str, rev: Optional[int]) -> Dict[str, Any]:
+    item = _get(all_items(), app_id)
+    if not item.get("pending") or item["status"] != "approved":
+        raise ApplicationError("There is no change to decide.")
+    if rev is not None and rev != int(item.get("rev") or 0):
+        raise ApplicationError(STALE)
+    return item
+
+
+def accept_change(app_id: str, rev: Optional[int] = None) -> Dict[str, Any]:
+    """The con's suggestion onto its page. Raises ApplicationError."""
+    from app import admin, placeinfo  # noqa: PLC0415
+
+    with _lock:
+        item = _suggestion(app_id, rev)
+    pending, slug = item["pending"], item["event"]
+    fields = asked(pending)
+    moved_site = _to_prove(item) is not None
+    proof = check_proof(pending) if moved_site else {}
+    place: Dict[str, Any] = {}
+    if "latitude" in fields or "longitude" in fields:
+        place = placeinfo.lookup(pending["latitude"], pending["longitude"])
+        if not place.get("timezone"):
+            raise ApplicationError("No time zone could be found for the pin. Try again in a minute.")
+    with admin._write_lock:  # noqa: SLF001
+        # Read now: whatever the admin saved during the lookups stays.
+        current = _entry(slug)
+        if current is None:
+            raise ApplicationError("The event is no longer on the site.")
+        raw = changed_entry(current, pending, place)
+        try:
+            admin._checked(raw)  # noqa: SLF001
+        except HTTPException as exc:
+            raise ApplicationError(f"The event would not be valid: {exc.detail}") from exc
+        _save_event(raw, "the con's change")
+    if moved_site and settings.hub.enabled:
+        if proof["ok"]:
+            _verified_by(slug, pending["domain"], proof)
+        elif record := verify.record(verify.OWN, slug):
+            # The tick was for the old website.
+            if record["verified"]:
+                verify.revoke(verify.OWN, slug, "the con changed its website without proof for the new one")
+            verify.set_domain(verify.OWN, slug, pending["domain"])
+    now = time.time()
+    with _lock:
+        items = _load()
+        stored = _get(items, app_id)
+        stored.update({key: pending[key] for key in LIVE}, domain=pending["domain"])
+        before = {DETAILS[key]: str(pending["base"][key]) for key in fields if key not in ("latitude", "longitude")}
+        said = list(dict.fromkeys(DETAILS[key] for key in fields))
+        stored["changes"] = (list(stored.get("changes") or []) + [{"at": now, "fields": said, "before": before}])[-10:]
+        if stored.get("rev") == item.get("rev"):
+            # Else a newer suggestion came in meanwhile: it waits on.
+            stored.update(pending=None, last={"state": "accepted", "at": now, "note": ""})
+        _store(items)
+    logger.info("Application %s: change to %s accepted (%s)", app_id, slug, ", ".join(said))
+    return stored
+
+
 def approve(app_id: str, slug: str = "", rev: Optional[int] = None) -> Dict[str, Any]:
     """The event from the application: saved, verified as its proof allows,
     its Discord set up. Raises ApplicationError."""
@@ -748,7 +1055,7 @@ def approve(app_id: str, slug: str = "", rev: Optional[int] = None) -> Dict[str,
         if item["status"] != "open":
             raise ApplicationError("This application is decided already.")
         if rev is not None and rev != int(item.get("rev") or 0):
-            raise ApplicationError("The con changed this application since you opened it. Load the page again and look once more.")
+            raise ApplicationError(STALE)
         slug = (slug or item["slug"]).strip()
         if not events.SLUG.match(slug):
             raise ApplicationError("The link: small letters, digits and dashes.")
@@ -782,26 +1089,8 @@ def approve(app_id: str, slug: str = "", rev: Optional[int] = None) -> Dict[str,
     except HTTPException as exc:
         raise ApplicationError(f"The event would not be valid: {exc.detail}") from exc
     with admin._write_lock:  # noqa: SLF001
-        admin._owned()  # noqa: SLF001
-        content.put_event(raw)
-        events.clear_cache()
-        try:
-            admin._export()  # noqa: SLF001
-        except OSError as exc:
-            logger.warning("Saved %s, but the events.json copy could not be written: %s", slug, exc)
-    verified = ""
-    if settings.hub.enabled and proof["ok"]:
-        try:
-            verify.set_domain(verify.OWN, slug, item["domain"])
-            if proof["method"] == "well-known":
-                verify.mark_verified(verify.OWN, slug)
-                verified = "verified (the file, checked daily)"
-            else:
-                verify.vouch(verify.OWN, slug)
-                verified = "verified (DNS, vouched for)"
-        except verify.VerifyError as exc:
-            logger.warning("Approved %s, but it could not be verified: %s", slug, exc)
-            verified = f"not verified: {exc}"
+        _save_event(raw)
+    verified = _verified_by(slug, item["domain"], proof)
     if item["discord_guild"] and item["discord_role"]:
         try:
             discord.set_event(slug, item["discord_guild"], item["discord_role"], None)
@@ -812,8 +1101,10 @@ def approve(app_id: str, slug: str = "", rev: Optional[int] = None) -> Dict[str,
         stored = _get(items, app_id)
         # As approved: a change that came in during the lookups above is too late.
         stored.update({key: item.get(key) for key in DETAILS})
-        stored.update(status="approved", decided_at=time.time(), email="", event=slug, slug=slug, proof=proof,
+        stored.update(status="approved", decided_at=time.time(), event=slug, slug=slug, proof=proof,
                       decided_note=verified)
+        mail_approved(stored)
+        stored["email"] = ""
         _store(items)
     logger.info("Application %s approved as %s%s", app_id, slug, f", {verified}" if verified else "")
     return stored
@@ -825,6 +1116,31 @@ def admin_approve(app_id: str, body: Decision, _role: str = Depends(_admin)) -> 
         return _no_store(admin_view(approve(app_id, body.slug, body.rev)))
     except ApplicationError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@admin_router.post("/{app_id}/change/accept")
+def admin_accept_change(app_id: str, body: Decision, _role: str = Depends(_admin)) -> JSONResponse:
+    try:
+        return _no_store(admin_view(accept_change(app_id, body.rev)))
+    except ApplicationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@admin_router.post("/{app_id}/change/refuse")
+def admin_refuse_change(app_id: str, body: Decision, _role: str = Depends(_admin)) -> JSONResponse:
+    """The page stays as it is; the con reads the note."""
+    with _lock:
+        items = all_items()
+        try:
+            _suggestion(app_id, body.rev)
+            note = _text(body.note, "The note", 600)
+        except ApplicationError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        item = _get(items, app_id)
+        item.update(pending=None, last={"state": "refused", "at": time.time(), "note": note})
+        _store(items)
+    logger.info("Application %s: change refused", app_id)
+    return _no_store(admin_view(item))
 
 
 @admin_router.post("/{app_id}/decline")

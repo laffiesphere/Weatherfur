@@ -8,6 +8,7 @@ leave where they belong. Nothing here asks the internet.
 from __future__ import annotations
 
 import json
+import re
 import smtplib
 from datetime import date, timedelta
 
@@ -379,3 +380,150 @@ def test_the_days_as_people_write_them():
     assert letters.days_text("2027-04-30", "2027-05-02", "de") == "30. April bis 2. Mai 2027"
     assert letters.days_text("2027-12-30", "2028-01-01", "en") == "30 December 2027 to 1 January 2028"
     assert letters.days_text("2027-05-13", "2027-05-13", "de") == "13. Mai 2027"
+
+
+# ---------------------------------------------------------------- after the approval
+
+
+@pytest.fixture
+def online(catalogue, quick, monkeypatch):
+    """A con with its event online: (client, its data, the admin, its link)."""
+    from app import placeinfo
+
+    monkeypatch.setattr(settings.hub, "enabled", True)
+    monkeypatch.setattr(placeinfo, "lookup", lambda lat, lon: (
+        {"timezone": "Europe/Berlin", "country": "DE", "city": "Berlin"} if lat > 50
+        else {"timezone": "Europe/Paris", "country": "FR", "city": "Lyon"}))
+    client = TestClient(app)
+    data = _send(client).json()
+    slug = data["application"]["slug"]
+    monkeypatch.setattr(verify, "fetch_url", _file_for(slug))
+    admin = admin_client()
+    done = admin.post(f"/admin/api/applications/{data['id']}/approve", json={"rev": 0}, headers=W)
+    assert done.status_code == 200, done.text
+    return client, data, admin, slug
+
+
+def _admins_view(admin, data):
+    return next(i for i in admin.get("/admin/api/applications").json()["applications"] if i["id"] == data["id"])
+
+
+def _decide(admin, data, what, **body):
+    return admin.post(f"/admin/api/applications/{data['id']}/change/{what}", json=body, headers=W)
+
+
+def test_a_con_suggests_a_change_and_the_admin_puts_it_online(online):
+    client, data, admin, slug = online
+    # Something the admin added meanwhile, which the con does not touch.
+    from app import content
+
+    raw = {**applications._entry(slug), "attendance": 900, "partner": {"tagline": "Fluff!"}}
+    content.put_event(raw)
+    events.clear_cache()
+    asked = _edit(client, data, venue="Hall 3", note="We moved next door")
+    assert asked.status_code == 200, asked.text
+    assert asked.json()["pending"] == {"venue": "Hall 3"} and asked.json()["venue"] == "Hotel Fluff"
+    assert events.get(slug).location_name == "Hotel Fluff"  # nothing is online yet
+    view = _admins_view(admin, data)
+    assert view["asks"] == [{"field": "Venue", "old": "Hotel Fluff", "new": "Hall 3"}] and view["ask_note"] == "We moved next door"
+    assert admin.get("/admin/api/applications").json()["open"] == 1
+    # Not a version the admin has not read.
+    assert _decide(admin, data, "accept", rev=view["rev"] - 1).status_code == 422
+    done = _decide(admin, data, "accept", rev=view["rev"])
+    assert done.status_code == 200, done.text
+    event, entry = events.get(slug), applications._entry(slug)
+    assert event.location_name == "Hall 3" and event.name == "Fluffy Con"
+    assert entry["attendance"] == 900 and entry["partner"] == {"tagline": "Fluff!"}
+    mine = client.get(f"/api/applications/{data['id']}", headers={"X-Application-Key": data["key"]}).json()
+    assert mine["last"]["state"] == "accepted" and "pending" not in mine and mine["venue"] == "Hall 3"
+    assert "team@fluffycon.org" not in json.dumps(applications.all_items())
+
+
+def test_a_refused_change_leaves_the_page_and_says_why(online):
+    client, data, admin, slug = online
+    _edit(client, data, name="Best Con Ever")
+    assert _decide(admin, data, "refuse", note="Is that the name now?").status_code == 200
+    mine = client.get(f"/api/applications/{data['id']}", headers={"X-Application-Key": data["key"]}).json()
+    assert mine["last"] == {**mine["last"], "state": "refused", "note": "Is that the name now?"}
+    assert events.get(slug).name == "Fluffy Con" and mine["name"] == "Fluffy Con"
+    assert _decide(admin, data, "accept").status_code == 422
+
+
+def test_a_change_can_be_taken_back_and_needs_to_be_one(online):
+    client, data, admin, slug = online
+    assert _edit(client, data).status_code == 422  # the same as the page
+    _edit(client, data, venue="Hall 3")
+    key = {"X-Application-Key": data["key"], **W, **CF}
+    taken = client.post(f"/api/applications/{data['id']}/withdraw", headers=key).json()
+    assert taken["status"] == "approved" and "pending" not in taken
+    assert events.get(slug) is not None
+
+
+def test_a_new_place_brings_its_time_zone_and_drops_the_old_stations(online):
+    client, data, admin, slug = online
+    from app import content
+
+    content.put_event({**applications._entry(slug), "dwd": {"station_id": "10384"}})
+    events.clear_cache()
+    _edit(client, data, latitude=52.52, longitude=13.4, city="Berlin")
+    view = _admins_view(admin, data)
+    assert view["asks_pin"]["far"] and view["asks_pin"]["km"] > 500
+    assert _decide(admin, data, "accept", rev=view["rev"]).status_code == 200
+    entry = applications._entry(slug)
+    assert entry["timezone"] == "Europe/Berlin" and entry["location"]["country"] == "DE" and "dwd" not in entry
+
+
+def test_the_times_of_day_the_admin_set_stay(online):
+    _client, data, _admin, slug = online
+    base = applications.live_details(slug)
+    pending = {**base, "base": base, "end": "2027-08-09", "start": "2027-08-05"}
+    raw = {"slug": slug, "start": "2027-08-04T14:00", "end": "2027-08-08T18:00", "location": {}}
+    new = applications.changed_entry(raw, pending, {})
+    assert (new["start"], new["end"]) == ("2027-08-05T14:00", "2027-08-09T18:00")
+    # Until midnight is the day before: the last day is meant whole.
+    assert applications.changed_entry({**raw, "end": "2027-08-08T00:00"}, pending, {})["end"] == "2027-08-09"
+
+
+def test_another_website_without_proof_takes_the_tick(online, monkeypatch):
+    client, data, admin, slug = online
+    assert verify.record(verify.OWN, slug)["verified"]
+    asked = _edit(client, data, website="https://eurofurence.org").json()
+    assert asked["domain"] == "eurofurence.org" and asked["how"]["file_url"].startswith("https://eurofurence.org/")
+    monkeypatch.setattr(verify, "fetch_url", lambda *a: (_ for _ in ()).throw(verify.VerifyError("no file")))
+    assert _decide(admin, data, "accept").status_code == 200
+    record = verify.record(verify.OWN, slug)
+    assert not record["verified"] and record["domain"] == "eurofurence.org"
+    # With the file there, a website keeps it.
+    monkeypatch.setattr(verify, "fetch_url", _file_for(slug))
+    _edit(client, data, website="https://fluffycon.org")
+    key = {"X-Application-Key": data["key"], **W, **CF}
+    assert client.post(f"/api/applications/{data['id']}/check", headers=key).json()["proof"]["ok"]
+    _decide(admin, data, "accept")
+    assert verify.record(verify.OWN, slug)["verified"]
+
+
+def test_the_approval_brings_a_link_that_works(catalogue, quick, post, monkeypatch):
+    from app import placeinfo
+
+    monkeypatch.setattr(placeinfo, "lookup", lambda lat, lon: {"timezone": "Europe/Paris", "country": "FR"})
+    client = TestClient(app)
+    data = _send(client, lang="de").json()
+    admin_client().post(f"/admin/api/applications/{data['id']}/approve", json={}, headers=W)
+    assert len(post) == 2 and post[1]["Subject"] == "[Weatherfur] Fluffy Con ist online"
+    slug = data["application"]["slug"]
+    said = post[1].get_body(("plain",)).get_content()
+    assert f"https://weatherfur.org/e/{slug}\n" in said
+    key = re.search(rf"add-event#{data['id']}\.([\w-]+)", said).group(1)
+    assert key != data["key"] and key not in json.dumps(applications.all_items())
+    for mine in (key, data["key"]):  # the first link still works too
+        assert client.get(f"/api/applications/{data['id']}/details", headers={"X-Application-Key": mine}).json()["live"] is True
+    assert applications.all_items()[0]["email"] == ""
+
+
+def test_the_link_lives_as_long_as_the_event(online):
+    client, data, _admin, slug = online
+    end = events.get(slug).end.timestamp()
+    applications.all_items(end - 60)
+    kept = applications.all_items(end + 86400)
+    assert kept and kept[0]["note"] == "" and not applications.editable(kept[0], end + 60)
+    assert applications.all_items(end + (applications.KEEP_DAYS + 1) * 86400) == []

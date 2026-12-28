@@ -1,6 +1,7 @@
 /* Add your event (2026-12-22, static/add-event.js, app/applications.py). */
 .apply-form h2, .apply-status h2 { margin-top: 1.4rem; }
 .apply-form h2:first-child, .apply-status h2:first-child { margin-top: 0; }
+.apply [hidden] { display: none !important; }
 .apply .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.7rem 1rem; margin-top: 0.7rem; }
 .apply .row .wide { grid-column: 1 / -1; }
 .apply label { display: grid; gap: 0.3rem; font-size: 0.9rem; color: var(--muted); }

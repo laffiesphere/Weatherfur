@@ -33,9 +33,10 @@
   }
 
   function render(item) {
-    const card = el('article', `card ap-item${item.status === 'open' ? '' : ' is-done'}`);
+    const card = el('article', `card ap-item${item.status === 'open' || item.asks ? '' : ' is-done'}`);
     const head = el('h2', null, item.name);
     head.append(el('span', 'adm-count', STATUS[item.status] || item.status));
+    if (item.asks) head.lastChild.textContent = 'Change waiting';
     card.append(head, el('p', 'note', `Sent ${day(item.created)}${item.decided_at ? `, decided ${day(item.decided_at)}` : ''}`));
     const list = el('dl');
     pair(list, 'When', `${item.start} to ${item.end} (${item.kind})`);
@@ -69,14 +70,19 @@
       }
       pair(list, 'Changed', box);
     }
+    if (!item.email && item.status === 'approved' && item.mail) {
+      pair(list, 'Email', { sent: 'The con was told, with its link to change the event. Address deleted.', failed: 'The email to the con could not be sent. Address deleted.', sending: 'The email to the con is on its way.' }[item.mail]);
+    }
     card.append(list);
     const message = el('p', 'message');
     message.hidden = true;
+    if (item.asks) card.append(asks(item, message));
     if (item.status === 'open') card.append(decide(item, message));
     else {
       const forget = el('button', 'press', 'Remove from the list');
       forget.type = 'button';
-      twice(forget, 'Click again: it goes', async () => {
+      if (item.status === 'approved') forget.title = "The event stays. The con's link to change it stops working.";
+      twice(forget, item.status === 'approved' ? "Click again: the con's link goes too" : 'Click again: it goes', async () => {
         try {
           await api(`/applications/${item.id}`, { method: 'DELETE' });
           load();
@@ -90,6 +96,58 @@
     }
     card.append(message);
     return card;
+  }
+
+  /** The con wants its live event changed: old, new, and one button. */
+  function asks(item, message) {
+    const box = el('div', 'ap-asks');
+    box.append(el('h3', null, 'Wants to change'));
+    const list = el('dl');
+    for (const a of item.asks) {
+      const value = el('span');
+      if (a.old) value.append(el('s', null, a.old), document.createTextNode(' '));
+      value.append(el('b', null, a.new || 'empty'));
+      pair(list, a.field, value);
+    }
+    if (item.asks_pin) {
+      const p = item.asks_pin;
+      const value = el('span', null, `Moves ${p.km} km. `);
+      value.append(link(`https://www.openstreetmap.org/?mlat=${p.latitude}&mlon=${p.longitude}#map=17/${p.latitude}/${p.longitude}`, 'Map'));
+      if (p.far) value.append(document.createTextNode(' Stations and warning areas picked by hand go back to automatic.'));
+      pair(list, 'Pin', value);
+    }
+    if (item.ask_proof) {
+      const p = item.ask_proof;
+      pair(list, 'New website', el('span', p.ok ? 'ap-proof-ok' : 'ap-proof-no', p.ok ? `Proven by ${PROOF[p.method] || p.method}` : 'Not proven: a Verified tick would go.'));
+    }
+    if (item.ask_note) pair(list, 'Note', el('span', 'ap-note', item.ask_note));
+    const noteLabel = el('label', null, 'Note if you refuse (the con sees it)');
+    const note = el('input');
+    note.type = 'text';
+    note.maxLength = 600;
+    noteLabel.append(note);
+    const act = (button, path, body, done) => async () => {
+      button.disabled = true;
+      say(message, 'One moment ...');
+      try {
+        await api(`/applications/${item.id}/change/${path}`, { method: 'POST', body: Object.assign({ rev: item.rev || 0 }, body()) });
+        say($('ap-message'), done, 'ok');
+        load();
+      } catch (problem) {
+        say(message, problem.message, 'error');
+        button.disabled = false;
+      }
+    };
+    const accept = el('button', 'press is-primary', 'Put it online');
+    accept.type = 'button';
+    accept.addEventListener('click', act(accept, 'accept', () => ({}), `${item.name}: the change is online.`));
+    const refuse = el('button', 'press is-danger', 'Refuse');
+    refuse.type = 'button';
+    twice(refuse, 'Click again: refused', act(refuse, 'refuse', () => ({ note: note.value.trim() }), `${item.name}: the page stays as it was.`));
+    const row = el('div', 'ap-decide');
+    row.append(accept, noteLabel, refuse);
+    box.append(list, row);
+    return box;
   }
 
   function decide(item, message) {

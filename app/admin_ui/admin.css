@@ -1187,6 +1187,9 @@ html[data-theme='light'] .admin { --lv-warning: #a86400; --lv-error: #c62f35; --
 .ap-item dd { margin: 0; overflow-wrap: anywhere; }
 .ap-item .ap-note { white-space: pre-wrap; }
 .ap-changes { display: grid; gap: 0.2rem; }
+.ap-asks { margin-top: 0.8rem; padding: 0.8rem 1rem; border-radius: var(--radius-small); background: var(--surface-2); }
+.card .ap-asks h3 { margin: 0; font-size: 1rem; }
+.ap-asks s { color: var(--muted); }
 .ap-item.is-done { opacity: 0.75; }
 .ap-proof-ok { color: #2f8a55; font-weight: var(--bold); }
 .ap-proof-no { color: var(--muted); }

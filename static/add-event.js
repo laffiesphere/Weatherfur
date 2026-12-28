@@ -29,6 +29,7 @@
   let shown = null; // the request on show, redrawn in the other language
   let map = null;
   let editing = false; // the form changes the request instead of sending one
+  let live = false; // ... of an event that is online already: a suggestion
   let turnstile = { key: '', widget: null, token: '' };
 
   function say(node, text, kind) {
@@ -171,7 +172,7 @@
         const app = await call(`/api/applications/${mine.id}/edit`, { method: 'POST', body });
         stopEdit();
         show(app);
-        say($('st-saved'), T('apply.saved'), 'ok');
+        if (!live) say($('st-saved'), T('apply.saved'), 'ok');
         window.scrollTo(0, 0);
       } catch (problem) {
         say(message, problem.message, 'error');
@@ -211,13 +212,19 @@
       const f = form.elements;
       for (const name of ['name', 'kind', 'start', 'end', 'venue', 'city', 'website', 'email', 'discord_guild', 'discord_role', 'note']) f[name].value = sent[name] || '';
       editing = true;
+      live = Boolean(sent.live);
+      // An event online: no address is kept, and who logs in to the desk is
+      // not changed from here.
+      $('apply-live-note').hidden = !live;
+      $('apply-email-row').hidden = live;
+      $('apply-more').hidden = live;
       $('apply-status').hidden = true;
       $('apply-turnstile').hidden = true;
       $('apply-cancel').hidden = false;
       $('apply-send').disabled = false;
       $('apply-more').open = Boolean(sent.discord_guild);
       say($('apply-message'), '');
-      relabel($('apply-send'), 'apply.save');
+      relabel($('apply-send'), live ? 'apply.suggestSend' : 'apply.save');
       relabel($('apply-website-note'), 'apply.websiteChange');
       relabel($('apply-email-note'), sent.can_mail ? 'apply.emailMail' : 'apply.emailNote');
       form.hidden = false;
@@ -245,13 +252,17 @@
   $('st-change').addEventListener('click', startEdit);
   $('apply-cancel').addEventListener('click', () => { stopEdit(); window.scrollTo(0, 0); });
 
-  /** What they sent, in three lines. */
-  function details(app) {
-    const node = $('st-details');
+  /** What they sent, in three lines; of a change only what is new. */
+  function details(node, app) {
     const day = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(I18N ? I18N.locale() : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-    const when = app.start === app.end ? day(app.start) : `${day(app.start)} – ${day(app.end)}`;
+    const when = !app.start ? '' : app.start === app.end ? day(app.start) : `${day(app.start)} – ${day(app.end)}`;
     const where = [app.venue, app.city].filter(Boolean).join(', ');
-    node.replaceChildren(...[code(app.name, 'b'), ...[when, where, app.website].filter(Boolean).map((text) => code(text, 'span'))]);
+    const kind = app.asks && app.kind ? T(`apply.kind.${app.kind}`) : '';
+    const pinned = app.asks && app.latitude !== undefined ? T('apply.pinMoved') : '';
+    node.replaceChildren(...[
+      ...(app.name ? [code(app.name, 'b')] : []),
+      ...[kind, when, where, pinned, app.website].filter(Boolean).map((text) => code(text, 'span')),
+    ]);
   }
 
   /* ---------- the request's own page ---------- */
@@ -271,6 +282,10 @@
       state.textContent = T(proof.ok ? 'apply.waitingProof' : 'apply.waiting');
     } else {
       state.textContent = STATES[app.status] ? T(STATES[app.status]) : app.status;
+      if (app.status === 'approved' && app.pending) state.textContent = T('apply.waitingChange');
+      else if (app.last && app.last.state === 'accepted') state.textContent = T('apply.accepted');
+      else if (app.last && app.last.state === 'refused') state.textContent = `${T('apply.refused')}${app.last.note ? ` ${app.last.note}` : ''}`;
+      else if (app.status === 'approved' && !app.editable) state.textContent = T('apply.over');
       if (app.status === 'approved' && app.event) {
         const link = document.createElement('a');
         link.href = `/e/${encodeURIComponent(app.event)}`;
@@ -279,21 +294,32 @@
       }
       if (app.status === 'declined' && app.decided_note) state.append(document.createTextNode(` ${app.decided_note}`));
     }
-    $('st-keep').hidden = app.status !== 'open';
+    const online = app.status === 'approved';
+    $('st-keep').hidden = !app.editable;
     const mailed = app.mail === 'sent' || app.mail === 'sending';
-    relabel($('st-keep-words'), mailed ? 'apply.mailed' : 'apply.keep');
+    relabel($('st-keep-words'), online ? 'apply.keepLive' : mailed ? 'apply.mailed' : 'apply.keep');
     if (app.mail === 'failed') $('st-keep-words').prepend(`${T('apply.mailFailed')} `);
-    $('st-yours').hidden = app.status !== 'open';
-    details(app);
-    $('st-proof').hidden = app.status !== 'open' || !app.how;
+    $('st-yours').hidden = !app.editable;
+    relabel($('st-yours-title'), online ? 'apply.yourPage' : 'apply.yours');
+    relabel($('st-change'), online ? 'apply.changeEvent' : 'apply.change');
+    relabel($('st-withdraw'), online ? 'apply.takeBack' : 'apply.withdraw');
+    $('st-withdraw').hidden = online && !app.pending;
+    details($('st-details'), app);
+    $('st-asked').hidden = !app.pending;
+    if (app.pending) {
+      // A new first day alone still reads as a span of days.
+      const days = app.pending.start || app.pending.end ? { start: app.pending.start || app.start, end: app.pending.end || app.end } : {};
+      details($('st-asked-details'), Object.assign({ asks: true }, app.pending, days));
+    }
+    $('st-proof').hidden = !app.how;
     if (app.how) {
       fill($('st-lead'), 'apply.proofLead', { domain: code(app.domain, 'b') });
       fill($('st-file-lead'), 'apply.fileLead', { url: code(app.how.file_url) });
       $('st-file').textContent = app.how.file;
       fill($('st-dns'), 'apply.dnsLead', { name: code(app.how.dns_name), value: code(app.how.dns_value) });
     }
-    if (app.status === 'open' && proof.at && !proof.ok) say($('st-message'), T('apply.notFound', { detail: proof.detail }), 'error');
-    else if (proof.ok && app.status === 'open') say($('st-message'), T('apply.found'), 'ok');
+    if (app.how && proof.at && !proof.ok) say($('st-message'), T('apply.notFound', { detail: proof.detail }), 'error');
+    else if (proof.ok && app.how) say($('st-message'), T('apply.found'), 'ok');
     else say($('st-message'), '');
   }
 
@@ -310,7 +336,7 @@
   });
 
   $('st-withdraw').addEventListener('click', async () => {
-    if (!window.confirm(T('apply.withdrawAsk'))) return;
+    if (!window.confirm(T(shown && shown.app.status === 'approved' ? 'apply.takeBackAsk' : 'apply.withdrawAsk'))) return;
     try {
       show(await call(`/api/applications/${mine.id}/withdraw`, { method: 'POST' }));
     } catch (problem) {

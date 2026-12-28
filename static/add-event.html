@@ -66,6 +66,7 @@
        the admin reads every request and decides. Words carry data-i18n
        (static/i18n.js, apply.*), placeholders data-i18n-ph. -->
   <form class="card apply-form" id="apply-form" novalidate>
+    <p class="apply-note" id="apply-live-note" data-i18n="apply.suggestNote" hidden></p>
     <h2 data-i18n="apply.event">The event</h2>
     <div class="row">
       <label class="wide"><span data-i18n="apply.name">Name</span> <input type="text" name="name" maxlength="80" required placeholder="Fluffy Con 2027" autocomplete="off"></label>
@@ -98,7 +99,7 @@
     <div class="row">
       <label class="wide"><span data-i18n="apply.website">The event's official website</span> <input type="url" name="website" maxlength="300" required placeholder="https://fluffycon.org"><small id="apply-website-note" data-i18n="apply.websiteNote">Next you show us that you run it, with a small file on it or a DNS record.</small></label>
     </div>
-    <div class="row">
+    <div class="row" id="apply-email-row">
       <label class="wide"><span data-i18n="apply.email">Email (optional)</span> <input type="email" name="email" maxlength="200" autocomplete="email"><small id="apply-email-note" data-i18n="apply.emailNote">Only if we should be able to write to you. Only the admin sees it, and it is deleted once we decide.</small></label>
     </div>
     <details class="apply-more" id="apply-more">
@@ -128,8 +129,13 @@
     <p class="apply-keep" id="st-keep"><span id="st-keep-words" data-i18n="apply.keep">Keep this page's address: it is the only way back to your request.</span> <button type="button" class="press" id="st-copy" data-i18n="apply.copy">Copy the address</button></p>
     <!-- What was sent, to be changed until it is decided (2026-12-28). -->
     <div id="st-yours">
-      <h3 data-i18n="apply.yours">What you sent</h3>
+      <h3 id="st-yours-title" data-i18n="apply.yours">What you sent</h3>
       <p class="apply-yours" id="st-details"></p>
+      <!-- Approved: the change that waits for the admin. -->
+      <div id="st-asked" hidden>
+        <h3 data-i18n="apply.asked">You asked for</h3>
+        <p class="apply-yours" id="st-asked-details"></p>
+      </div>
       <p class="apply-message is-ok" id="st-saved" role="status" hidden></p>
       <div class="apply-actions">
         <button type="button" class="press" id="st-change" data-i18n="apply.change">Change the details</button>

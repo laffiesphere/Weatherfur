@@ -458,12 +458,20 @@ page (`/edit`, 2026-12-28). Another website drops the proof and its code; the
 admin sees what stood there before, and approving names the version that was
 read (`rev`), so a request changed in between is refused.
 
+After the approval the same page suggests changes to the live event
+(`suggest`, 2026-12-28): name, kind, dates, place, website. They wait in the
+admin, old beside new, and go online with "Put it online" (`accept_change`),
+which writes only those fields. A pin more than 5 km away drops the stations
+and warning areas picked for the old place; a new website without proof drops
+the Verified tick. The link works until the event is over.
+
 **Email (2026-12-28).** `app/mail.py` sends over SMTP, through any provider,
 and is off until `mail.env` in the data directory holds `MAIL_HOST`,
 `MAIL_USER`, `MAIL_PASSWORD` and `MAIL_FROM` (optional `MAIL_PORT`, 587, and
 `MAIL_REPLY_TO`) and `site.public_url` is an https address. `python -m app.cli
-mail` says what is missing; `--to you@example.org` sends a test. The one letter
-there is (`app/letters.py`) brings an applicant back to their request. Its link
+mail` says what is missing; `--to you@example.org` sends a test. The letters
+(`app/letters.py`) bring an applicant back to their request and tell them their
+event is online, the second with a key of its own. The first one's link
 holds the applicant's key, so it is written while they send it and cannot be
 sent again later; turn the provider's click and open tracking off, or the link
 passes through its redirect. The address may be a stranger's: the letter
