@@ -36,6 +36,7 @@ from typing import Any, Dict, List, Optional
 
 import requests
 
+from app import outages
 from app.config import settings
 from app.dwd.client import TTLCache, cache, get_session
 from app.meteo import relative_humidity
@@ -83,6 +84,25 @@ PREVIOUS_RUN_MAX_AGE = 24 * 3600
 MAX_CONCURRENT = 4
 TURN_WAIT_S = 5
 _turns = threading.BoundedSemaphore(MAX_CONCURRENT)
+
+
+#: The minutes around a full hour in which Open-Meteo is overloaded: of the
+#: four times it answered 503 in our logs (December 2026), three were 0 to 7
+#: minutes past the hour, when everybody's timers go off. Then a forecast that
+#: is at hand is kept a little longer instead of asking for a newer one ...
+RUSH_FROM_MIN, RUSH_TO_MIN = 57, 10
+#: ... if it is no older than this.
+HELD_MAX_AGE = 12 * 3600
+#: And shortly before, at this minute, the forecasts people have looked at are
+#: brought up to date (``Ahead``).
+AHEAD_MIN = 47
+#: One second try, this much later, when there is nothing to show at all.
+RETRY_S = 1.5
+
+
+def _rush(now: Optional[datetime] = None) -> bool:
+    minute = (now or datetime.now(timezone.utc)).minute
+    return minute >= RUSH_FROM_MIN or minute < RUSH_TO_MIN
 
 
 class ProviderError(RuntimeError):
@@ -185,6 +205,17 @@ def _get(url: str, params: Dict[str, Any]) -> Dict[str, Any]:
     key = _options().get("api_key")
     if key:
         params = {**params, "apikey": key}
+    source = f"{url} {params.get('models', '')}"
+    try:
+        payload = _ask(url, params)
+    except (Busy, requests.RequestException) as exc:
+        outages.failed(source, exc)
+        raise
+    outages.worked(source)
+    return payload
+
+
+def _ask(url: str, params: Dict[str, Any]) -> Dict[str, Any]:
     _count_call()
     my_turn = _turns.acquire(timeout=TURN_WAIT_S)
     try:
@@ -309,6 +340,12 @@ def _fetch_or_previous(key: str, ttl: int, fetch) -> Dict[str, Any]:
     so the page names the run it really shows."""
     # om:<kind>:<model>:<lat>:<lon>:<hours>:<run>
     series_key = ":".join(key.split(":")[:6])
+    if _rush() and forecast_cache.peek(key, ttl) is None:
+        # Not now, if there is something to show meanwhile.
+        for held in (key, _last_run.get(series_key)):
+            value = forecast_cache.peek(held, HELD_MAX_AGE) if held else None
+            if value is not None:
+                return value
 
     def _previous(exc: Exception) -> Optional[Dict[str, Any]]:
         if not isinstance(exc, (Busy, requests.RequestException)):
@@ -316,7 +353,16 @@ def _fetch_or_previous(key: str, ttl: int, fetch) -> Dict[str, Any]:
         before = _last_run.get(series_key)
         return forecast_cache.peek(before, PREVIOUS_RUN_MAX_AGE) if before else None
 
-    value = forecast_cache.get_or_fetch(key, ttl, fetch, _previous)
+    def _twice() -> Dict[str, Any]:
+        try:
+            return fetch()
+        except Busy:
+            if forecast_cache.age(key) is not None or _last_run.get(series_key):
+                raise  # an older answer is at hand
+            time.sleep(RETRY_S)
+            return fetch()
+
+    value = forecast_cache.get_or_fetch(key, ttl, _twice, _previous)
     if forecast_cache.age(key) is not None:
         _last_run[series_key] = key
         while len(_last_run) > 512:
@@ -388,6 +434,7 @@ def parse_forecast(payload: Dict[str, Any], model: Model, hours: int) -> List[We
 def fetch(model: Model, latitude: float, longitude: float, hours: int) -> Dict[str, Any]:
     run = run_info(model)
     key, ttl = _cache_key("fc", model, latitude, longitude, hours, run)
+    ttl = ahead.asked(key, ttl, fetch, (model, latitude, longitude, hours))
 
     def _fetch() -> Dict[str, Any]:
         params = _common(model, latitude, longitude, hours)
@@ -497,6 +544,7 @@ def fetch_probability(
     # "w": the answer carries the members' weather codes too (2026-12-21), so
     # answers cached before that are not taken for ones without thunder.
     key, ttl = _cache_key(f"ens{threshold:g}w", model, latitude, longitude, hours, run)
+    ttl = ahead.asked(key, ttl, fetch_probability, (model, latitude, longitude, hours, threshold))
 
     def _fetch() -> Dict[str, Any]:
         params = _common(model, latitude, longitude, hours)
@@ -518,3 +566,94 @@ def fetch_probability(
         }
 
     return _fetch_or_previous(key, ttl, _fetch)
+
+
+# ---------------------------------------------------------------- ahead of the hour
+
+
+class Ahead:
+    """Brings the forecasts in use up to date before the full hour.
+
+    Once an hour, at ``AHEAD_MIN``, everything a page asked for in the last
+    ``USED_S`` is asked for again, one after the other: a new run is fetched
+    then, and not by the first visitor after the hour, when Open-Meteo is
+    overloaded. What is still the newest run costs no call."""
+
+    USED_S = 3 * 3600
+    #: More than this at once would come near the free tier's 600 a minute.
+    MOST = 80
+    PAUSE_S = 0.5
+    #: A forecast whose run is not known is asked again when it is older than
+    #: this: it would run out in the busy minutes.
+    UNCONFIRMED_S = 15 * 60
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._used: Dict[str, tuple] = {}
+        self._own = threading.local()
+        self._thread: Optional[threading.Thread] = None
+        self._stop = threading.Event()
+
+    def asked(self, key: str, ttl: int, fetcher: Any, args: tuple) -> int:
+        """Note that a page uses this. Returns how long the answer holds."""
+        if getattr(self._own, "running", False):
+            return min(ttl, self.UNCONFIRMED_S) if key.endswith(":unconfirmed") else ttl
+        series = ":".join(key.split(":")[:6])
+        with self._lock:
+            self._used.pop(series, None)
+            self._used[series] = (time.monotonic(), fetcher, args)
+            while len(self._used) > self.MOST:
+                self._used.pop(next(iter(self._used)))
+        return ttl
+
+    def cycle(self) -> int:
+        """One round; how many forecasts it went through."""
+        with self._lock:
+            now = time.monotonic()
+            self._used = {k: v for k, v in self._used.items() if now - v[0] < self.USED_S}
+            jobs = list(self._used.values())
+        self._own.running = True
+        try:
+            for _at, fetcher, args in jobs:
+                if self._stop.is_set() or _rush():
+                    break
+                before = calls_today()
+                try:
+                    fetcher(*args)
+                except Exception as exc:  # noqa: BLE001 - the page's own fetch says so if it lasts
+                    logger.info("Ahead of the hour: %s not updated: %s", args[0].id, exc)
+                if calls_today() != before:
+                    self._stop.wait(self.PAUSE_S)
+        finally:
+            self._own.running = False
+        return len(jobs)
+
+    def _loop(self) -> None:
+        while not self._stop.wait(self._until_next()):
+            try:
+                from app import switches  # noqa: PLC0415
+
+                if not switches.low_spec():
+                    self.cycle()
+            except Exception:  # noqa: BLE001 - it must outlive a bad round
+                logger.exception("Updating the forecasts ahead of the hour failed")
+
+    @staticmethod
+    def _until_next(now: Optional[datetime] = None) -> float:
+        now = now or datetime.now(timezone.utc)
+        at = now.replace(minute=AHEAD_MIN, second=20, microsecond=0)
+        if at <= now:
+            at += timedelta(hours=1)
+        return (at - now).total_seconds()
+
+    def start(self) -> None:
+        if self._thread is None or not self._thread.is_alive():
+            self._stop.clear()
+            self._thread = threading.Thread(target=self._loop, name="furweather-ahead", daemon=True)
+            self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+
+
+ahead = Ahead()

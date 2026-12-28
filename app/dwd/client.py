@@ -7,6 +7,7 @@ a threadpool.
 
 from __future__ import annotations
 
+import contextvars
 import logging
 import threading
 import time
@@ -14,7 +15,7 @@ from typing import Any, Callable, Dict, Optional, Tuple
 
 import requests
 
-from app import net
+from app import net, outages
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -35,6 +36,11 @@ def get_session() -> requests.Session:
         return _session
 
 
+#: How long a request waits for a refresh while it holds an older value.
+PATIENCE_S = 1.0
+LONG_STALE_S = 3600
+
+
 class TTLCache:
     """Cache that also keeps the last good value as a fallback.
 
@@ -48,6 +54,13 @@ class TTLCache:
     turned into a hundred identical downloads. Callers that already hold a stale
     value get it back immediately rather than queueing behind the refresh; only
     a cold key waits.
+
+    Nor does the one who starts the refresh wait for long: after ``PATIENCE_S``
+    it goes on with the old value, and the refresh ends in the background. DWD
+    and aviationweather.gov once took 20 seconds each to not answer, and every
+    page that hit that said "Unable to fetch services" (static/sw.js gives the
+    network 3.5 seconds; 2026-12-28). Only a value that is ``LONG_STALE_S``
+    past its time is worth the whole wait.
 
     ``max_entries`` bounds the store for caches of large values (the decoded
     model fields are megabytes each and are keyed per run and forecast hour, so
@@ -79,7 +92,42 @@ class TTLCache:
             return entry[1]  # someone else is already fetching it
         if entry is None:
             refresh.acquire()
+        elif time.time() - entry[0] < ttl + LONG_STALE_S:
+            return self._refresh_behind(key, ttl, fetch, refresh, entry[1])
+        return self._refresh(key, ttl, fetch, fallback, refresh)
 
+    def _refresh_behind(self, key: str, ttl: int, fetch: Callable[[], Any], refresh: threading.Lock, old: Any) -> Any:
+        """The new value if it comes soon, else ``old``. Holds ``refresh``,
+        which the thread lets go of."""
+        done = threading.Event()
+        context = contextvars.copy_context()
+
+        def run() -> None:
+            try:
+                context.run(self._refresh, key, ttl, fetch, None, refresh)
+            except Exception as exc:  # noqa: BLE001 - emptied meanwhile: nobody waits for it
+                logger.debug("Background refresh of %s: %s", key, exc)
+            finally:
+                done.set()
+
+        try:
+            threading.Thread(target=run, name="cache-refresh", daemon=True).start()
+        except RuntimeError:  # no more threads
+            refresh.release()
+            return old
+        done.wait(PATIENCE_S)
+        entry = self._get(key)
+        return old if entry is None else entry[1]
+
+    def _refresh(
+        self,
+        key: str,
+        ttl: int,
+        fetch: Callable[[], Any],
+        fallback: Optional[Callable[[Exception], Optional[Any]]],
+        refresh: threading.Lock,
+    ) -> Any:
+        """Fetch and keep ``key``; ``refresh``, its lock, is held and let go."""
         try:
             # Whoever waited for the lock may have been given what they wanted.
             entry = self._get(key)
@@ -102,7 +150,8 @@ class TTLCache:
                     return stand_in
                 # A plain LookupError is an answer: the source was reached and
                 # has nothing (a station that sends no reports). Not an outage.
-                level = logging.WARNING if type(exc) is LookupError else logging.ERROR
+                # Nor is a source that has only just stopped answering.
+                level = logging.WARNING if type(exc) is LookupError else outages.level(exc)
                 logger.log(level, "Fetch of %s failed with no cached fallback: %s", key, exc)
                 raise
 

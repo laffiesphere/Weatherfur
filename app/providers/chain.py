@@ -34,6 +34,7 @@ from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
+from app import outages
 from app.config import settings
 from app.dwd import mosmix
 from app.providers import catalogue, dwd_icon, dwd_mosmix, health, openmeteo, recommend
@@ -118,6 +119,8 @@ class _Fetcher:
         self.results: Dict[str, Optional[Dict[str, Any]]] = {}
         self.skipped: List[Dict[str, str]] = []
         self.problems: List[str] = []
+        #: Whether every failure so far is a short one (app/outages.py).
+        self.hiccups = True
 
     def _covers(self, model: Model) -> Tuple[bool, str]:
         if model.is_retired():
@@ -140,7 +143,8 @@ class _Fetcher:
                 result = self._fetch(model)
                 health.record(model.id, True)
             except Exception as exc:  # noqa: BLE001 - the next model takes over
-                logger.error("%s for %s unavailable: %s", model.name, self.place.name, exc)
+                logger.log(outages.level(exc), "%s for %s unavailable: %s", model.name, self.place.name, exc)
+                self.hiccups = self.hiccups and outages.hiccup(exc)
                 self.problems.append(f"{model.name} unavailable")
                 health.record(model.id, False, str(exc), getattr(self.place, "name", ""))
         self.results[model_id] = result
@@ -382,7 +386,9 @@ def forecast(place: Any, hours: int, sources: Optional[Sources] = None) -> Dict[
 
     if not chosen:
         reasons = fetcher.problems + [f"{s['name']}: {s['reason']}" for s in fetcher.skipped]
-        raise RuntimeError("no model in the chain covers this place: " + "; ".join(reasons))
+        nothing = RuntimeError("no model in the chain covers this place: " + "; ".join(reasons))
+        nothing.hiccup = bool(fetcher.problems) and fetcher.hiccups  # type: ignore[attr-defined]
+        raise nothing
 
     # 2. fill, 3. probability. A MOSMIX station with blanks and nothing set
     # to fill them gets the stand-ins (STATION_GAPS).

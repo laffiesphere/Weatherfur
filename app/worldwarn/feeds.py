@@ -25,6 +25,8 @@ from email.utils import parsedate_to_datetime
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from xml.etree import ElementTree as ET
 
+import requests
+
 from app.dwd.client import get_session
 from app.worldwarn import cap, meteoalarm
 from app.worldwarn.policy import Country
@@ -42,8 +44,30 @@ FILES_KEPT = 5000
 FAILED_RETRY_S = 1800
 
 
+#: Before the next try of a server that could not be reached (``_patient``).
+RETRY_S = 2.0
+
+
 class FeedError(RuntimeError):
     pass
+
+
+def _patient(tries: int) -> Callable[[str, int], bytes]:
+    """``_get``, tried again when the server cannot be reached at all. One of
+    the two name servers of Chile's meteochile.gob.cl does not answer, so about
+    every other look-up of its address runs out of time; the next one mostly
+    works (2026-12-28)."""
+    def get(url: str, max_bytes: int) -> bytes:
+        for left in range(max(1, tries) - 1, -1, -1):
+            try:
+                return _get(url, max_bytes)
+            except requests.ConnectionError:
+                if not left:
+                    raise
+                time.sleep(RETRY_S)
+        raise FeedError("not tried")
+
+    return get
 
 
 def _get(url: str, max_bytes: int) -> bytes:
@@ -279,7 +303,7 @@ def _refresh(country: Country, done: threading.Event) -> None:
                 entry["alerts"].extend(result.pop("alerts"))
                 entry["feeds"].append({"ok": True, **result})
                 continue
-            result = read_feed(feed, keep=country.extra.get("keep", ""),
+            result = read_feed(feed, fetch=_patient(int(country.extra.get("tries", 1) or 1)), keep=country.extra.get("keep", ""),
                                pace_s=float(country.extra.get("pace_s", 0) or 0))
             entry["alerts"].extend(result.pop("alerts"))
             entry["feeds"].append({"url": feed, "ok": True, **result})

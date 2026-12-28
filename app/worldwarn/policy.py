@@ -93,7 +93,8 @@ COUNTRIES: Dict[str, Country] = {c.code: c for c in (
     Country("AR", "Servicio Meteorológico Nacional", feeds=("https://ssl.smn.gob.ar/CAP/AR.php",),
             home="https://www.smn.gob.ar/alertas"),
     Country("CL", "Dirección Meteorológica de Chile", feeds=("https://archivos.meteochile.gob.cl/portaldmc/rss/rss.php",),
-            home="https://www.meteochile.gob.cl"),
+            # Its address often cannot be looked up at the first try (feeds._patient).
+            home="https://www.meteochile.gob.cl", extra={"tries": "4"}),
     Country("ZA", "South African Weather Service", feeds=("https://caps.weathersa.co.za/Home/RssFeed",),
             home="https://www.weathersa.co.za/warnings"),
     Country("KE", "Kenya Meteorological Department", feeds=("https://meteo.go.ke/api/cap/rss.xml",),

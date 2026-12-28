@@ -38,6 +38,7 @@ from app.climate import data as climate_data
 from app.config import settings
 from app.dwd import icon, pollen, radar, raincast, ruc
 from app import geomet, logbuffer, opera, operacast
+from app.providers import openmeteo
 from app import applications, broadcast, compress, discord, imprint, verify
 from app.dwd.client import cache
 
@@ -75,10 +76,12 @@ async def lifespan(_app: FastAPI):
     # (2026-11-30). Not in the tests, which switch the worker off too.
     if os.environ.get("EFW_WORKER") != "0":
         threading.Thread(target=events.warm, name="furweather-warm", daemon=True).start()
+        openmeteo.ahead.start()
     longrange_state.refresher.start()
     climate_data.refresher.start()
     federation.reader.start()
     yield
+    openmeteo.ahead.stop()
     worker.stop()
     longrange_state.refresher.stop()
     climate_data.refresher.stop()

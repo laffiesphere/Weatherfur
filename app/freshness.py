@@ -151,7 +151,9 @@ def check_warnings(get_bytes: Callable[[str, int], bytes] = warn_feeds._get,  # 
         for feed in country.feeds:
             row: Dict[str, Any] = {"country": code, "feed": feed, "problems": []}
             try:
-                items = warn_feeds.parse_index(get_bytes(feed, warn_feeds.MAX_FEED_BYTES))
+                # As the site itself reads it (feeds._patient).
+                ask = warn_feeds._patient(int(country.extra.get("tries", 1) or 1)) if get_bytes is warn_feeds._get else get_bytes  # noqa: SLF001
+                items = warn_feeds.parse_index(ask(feed, warn_feeds.MAX_FEED_BYTES))
                 keep = country.extra.get("keep", "")
                 if keep:
                     items = [(l, d) for l, d in items if re.search(keep, l)]
@@ -166,7 +168,7 @@ def check_warnings(get_bytes: Callable[[str, int], bytes] = warn_feeds._get,  # 
                 # The list can be fine while the files it links are gone
                 # (SAWS, 2026-12-22): read the newest few.
                 newest_links = [l for l, _d in sorted(items, key=lambda i: i[1] or now, reverse=True)][:3]
-                read = sum(1 for link in newest_links if (time.sleep(pace) if pace else None) or _readable(link, get_bytes))
+                read = sum(1 for link in newest_links if (time.sleep(pace) if pace else None) or _readable(link, ask))
                 row["newest_files_read"] = f"{read} of {len(newest_links)}"
                 if newest_links and not read:
                     row["problems"].append(f"none of the {len(newest_links)} newest CAP files could be read")

@@ -19,7 +19,7 @@ from zoneinfo import ZoneInfo
 from app import allergy, fsi, measurements, profiles, verdict
 from app.config import settings
 from app.dwd import mosmix, observations, pollen, radar
-from app import observing
+from app import observing, outages
 from app.dwd import warnings as dwd_warnings
 from app import worldwarn
 from app.worldwarn import meteoalarm
@@ -548,7 +548,7 @@ def _collect(fetch, label: str, default):
         # No station reports here: "now" is the forecast then, which is not an
         # error. Anything else, and any other source without data, is.
         quiet = label == "observations" and type(exc) is LookupError
-        logger.log(logging.WARNING if quiet else logging.ERROR, "Source %s unavailable: %s", label, exc)
+        logger.log(logging.WARNING if quiet else outages.level(exc), "Source %s unavailable: %s", label, exc)
         return default, f"{label} unavailable"
 
 

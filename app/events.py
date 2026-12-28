@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from zoneinfo import ZoneInfo
 
-from app import allergy, content, fsi, geo, longrange, look, profiles, service, verdict
+from app import allergy, content, fsi, geo, longrange, look, outages, profiles, service, verdict
 from app.config import resolve_file, settings
 from app.dwd import stations
 from app.models import OBSERVED_SOURCES as MEASURED_SOURCES
@@ -870,7 +870,7 @@ def outlook(event: Event, lang: str, profile: SuitProfile, now: Optional[datetim
         place = event.place()
         raw = service.place_forecast(place)
     except Exception as exc:  # noqa: BLE001 - one event's DWD trouble, not the list's
-        logger.error("Forecast for %s unavailable: %s", event.slug, exc)
+        logger.log(outages.level(exc), "Forecast for %s unavailable: %s", event.slug, exc)
         info["status"] = "unavailable"
         return info
 
@@ -1192,7 +1192,7 @@ def featured(
         place = event.place()
         summary = service.build_summary(lang, place, profile)
     except Exception as exc:  # noqa: BLE001 - the front page stands without it
-        logger.error("Featured weather for %s unavailable: %s", event.slug, exc)
+        logger.log(outages.level(exc), "Featured weather for %s unavailable: %s", event.slug, exc)
         return out
 
     now = service.hour_now()

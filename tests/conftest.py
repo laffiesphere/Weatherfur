@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from app import auth, content, discord, events, furcasters, observing, ratelimit, store
+from app import auth, content, discord, events, furcasters, observing, outages, ratelimit, store
 from app.config import settings
-from app.providers import recommend, spread
+from app.providers import openmeteo, recommend, spread
 
 
 @pytest.fixture(autouse=True)
@@ -38,6 +38,11 @@ def _own_store(tmp_path, monkeypatch):
     # unless a test is about that (tests/test_recommend.py).
     monkeypatch.setattr(settings, "sources", {"forecast": ["mosmix"]})
     recommend.clear_cache()
+    # Whatever the time is: no test runs in the busy minutes round the hour,
+    # and none waits for a second try (tests/test_outages.py).
+    monkeypatch.setattr(openmeteo, "_rush", lambda now=None: False)
+    monkeypatch.setattr(openmeteo, "RETRY_S", 0)
+    outages.reset()
     yield
     store.use(None)
     content.use(None)
