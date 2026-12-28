@@ -319,7 +319,7 @@ def test_the_email_brings_the_applicant_back(catalogue, quick, post):
     data = _send(client).json()
     assert data["application"]["mail"] == "sent" and len(post) == 1
     message = post[0]
-    assert message["To"] == "team@fluffycon.org" and "Fluffy Con" in message["Subject"]
+    assert message["To"] == "team@fluffycon.org" and message["Subject"] == "[Weatherfur] Your request for Fluffy Con"
     assert _words(message).count(f"https://weatherfur.org/add-event#{data['id']}.{data['key']}") == 2
     # Nothing is loaded from anywhere: the logo is inside.
     page = message.get_body(("html",)).get_content()

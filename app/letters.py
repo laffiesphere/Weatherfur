@@ -47,7 +47,7 @@ MONTHS = {
 WORDS = {
     "en": {
         "subject": "Your request for {name}",
-        "subject_plain": "Your request to {site}",
+        "subject_plain": "Your request",
         "peek": "Change the details or see our answer on your request's own page.",
         "title": "We have your request",
         "lead": "Thank you for wanting {name} on {site}. We read every request ourselves. Our answer will be on your request's page.",
@@ -61,7 +61,7 @@ WORDS = {
     },
     "de": {
         "subject": "Deine Anfrage für {name}",
-        "subject_plain": "Deine Anfrage an {site}",
+        "subject_plain": "Deine Anfrage",
         "peek": "Angaben ändern oder unsere Antwort sehen: auf der Seite deiner Anfrage.",
         "title": "Deine Anfrage ist da",
         "lead": "Danke, dass du {name} auf {site} haben möchtest. Wir lesen jede Anfrage selbst. Unsere Antwort steht dann auf der Seite deiner Anfrage.",
@@ -108,7 +108,9 @@ def request_link(item: Dict[str, Any], link: str, lang: str, days: int, reply: b
     name = safe_name(item["name"])
     site = settings.site.name
     host = settings.site.public_url.split("://", 1)[-1].strip("/")
-    subject = w["subject"].format(name=name) if name else w["subject_plain"].format(site=site)
+    # The site's name in brackets, so answers ("Re: [Weatherfur] ...") are easy to
+    # tell apart in the operator's own inbox (the owner, 2026-12-28).
+    subject = f"[{site}] " + (w["subject"].format(name=name) if name else w["subject_plain"])
     lead = w["lead"].format(name=name or w["event"], site=site)
     when = days_text(item["start"], item["end"], lang)
     why = w["why"].format(host=host, days=days)
