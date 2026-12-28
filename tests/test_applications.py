@@ -87,6 +87,7 @@ def test_three_a_day_from_one_address(catalogue, quick):
 
 @pytest.mark.parametrize("change, fragment", [
     ({"website": "http://fluffycon.org"}, "https://"),
+    ({"email": ""}, "email"),
     ({"website": "https://weatherfur.org/x"}, "not this site"),
     ({"end": "2020-01-01", "start": "2020-01-01"}, "over"),
     ({"latitude": None}, "pin"),
@@ -382,6 +383,78 @@ def test_the_days_as_people_write_them():
     assert letters.days_text("2027-05-13", "2027-05-13", "de") == "13. Mai 2027"
 
 
+def test_a_meet_without_a_website_is_welcome(catalogue, quick, post, monkeypatch):
+    from app import placeinfo
+
+    def nothing_to_read(*_):
+        raise AssertionError("there is no website to read")
+
+    monkeypatch.setattr(settings.hub, "enabled", True)
+    monkeypatch.setattr(verify, "fetch_url", nothing_to_read)
+    monkeypatch.setattr(applications, "dns_txt", nothing_to_read)
+    monkeypatch.setattr(placeinfo, "lookup", lambda lat, lon: {"timezone": "Europe/Paris", "country": "FR"})
+    client, admin = TestClient(app), admin_client()
+    for name, website in (("Forest Furwalk", ""), ("Telegram Meet", "https://t.me/furmeet")):
+        data = _send(client, name=name, website=website).json()
+        assert "how" not in data["application"]
+        key = {"X-Application-Key": data["key"], **W, **CF}
+        assert client.post(f"/api/applications/{data['id']}/check", headers=key).status_code == 409
+        assert _admins_view(admin, data)["provable"] is False
+        done = admin.post(f"/admin/api/applications/{data['id']}/approve", json={"rev": 0}, headers=W)
+        assert done.status_code == 200, done.text
+        assert events.get(done.json()["event"]).website == website
+
+
+def test_a_website_as_people_say_it(catalogue, quick):
+    assert _send(TestClient(app), website="fluffycon.org").json()["application"]["website"] == "https://fluffycon.org"
+
+
+def test_declining_is_told_by_email_too(catalogue, quick, post):
+    data = _send(TestClient(app)).json()
+    admin_client().post(f"/admin/api/applications/{data['id']}/decline", json={"note": "We could not <find> it."}, headers=W)
+    assert len(post) == 2 and post[1]["To"] == "team@fluffycon.org" and "Our answer" in post[1]["Subject"]
+    assert "We could not <find> it." in post[1].get_body(("plain",)).get_content()
+    assert "&lt;find&gt;" in post[1].get_body(("html",)).get_content()
+    assert applications.all_items()[0]["email"] == ""
+
+
+def test_the_letters_with_a_link_say_keep_this(post):
+    item = {"name": "Fluffy Con", "start": "2027-05-13", "end": "2027-05-16"}
+    for lang, word in (("en", "Important: Keep this email"), ("de", "Wichtig: Heb diese E-Mail auf")):
+        assert word in letters.request_link(item, "https://x.org/a", lang, 60, True)["text"]
+        assert word in letters.approved(item, "https://x.org/e", "https://x.org/a", lang, True)["text"]
+    assert mail.provider() == "smtp.test"
+
+
+def test_finding_the_venue(catalogue, monkeypatch):
+    from app import placeinfo
+
+    asked = []
+
+    class Answer:
+        def raise_for_status(self): pass
+        def json(self):
+            return [{"display_name": "CCH, Hamburg", "name": "CCH", "category": "building", "lat": "53.56", "lon": "9.98", "address": {"city": "Hamburg"}},
+                    {"display_name": "Hamburg", "name": "Hamburg", "category": "boundary", "lat": "53.55", "lon": "9.99", "address": {"city": "Hamburg"}}]
+
+    class Session:
+        def get(self, url, timeout):
+            asked.append(url)
+            return Answer()
+
+    monkeypatch.setattr(placeinfo, "get_session", Session)
+    monkeypatch.setattr(placeinfo, "_last_call", -10.0)
+    placeinfo._searched.clear()
+    client = TestClient(app)
+    url = "/api/applications/places?q=CCH%20Hamburg"
+    assert client.get(url).status_code == 403
+    found = client.get(url, headers=W).json()["places"]
+    assert [f["venue"] for f in found] == ["CCH", ""] and found[0]["city"] == "Hamburg"
+    client.get(url, headers=W)
+    assert len(asked) == 1  # kept
+    assert client.get("/api/applications/places?q=ab", headers=W).status_code == 422
+
+
 # ---------------------------------------------------------------- after the approval
 
 
@@ -500,6 +573,16 @@ def test_another_website_without_proof_takes_the_tick(online, monkeypatch):
     assert client.post(f"/api/applications/{data['id']}/check", headers=key).json()["proof"]["ok"]
     _decide(admin, data, "accept")
     assert verify.record(verify.OWN, slug)["verified"]
+
+
+def test_taking_the_website_off_takes_the_tick(online):
+    client, data, admin, slug = online
+    assert verify.record(verify.OWN, slug)["verified"]
+    asked = _edit(client, data, website="").json()
+    assert asked["pending"] == {"website": ""} and "how" not in asked
+    assert _admins_view(admin, data)["ask_proof"] == {}
+    assert _decide(admin, data, "accept").status_code == 200
+    assert events.get(slug).website == "" and not verify.record(verify.OWN, slug)["verified"]
 
 
 def test_the_approval_brings_a_link_that_works(catalogue, quick, post, monkeypatch):

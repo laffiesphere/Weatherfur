@@ -790,8 +790,8 @@ def application_message(item: Dict[str, Any], what: str) -> Dict[str, Any]:
     fields = [
         {"name": "When", "value": f"{item.get('start')} to {item.get('end')}", "inline": True},
         {"name": "Where", "value": (", ".join(p for p in (item.get("venue"), item.get("city")) if p) or "On the map")[:1024], "inline": True},
-        {"name": "Website", "value": str(item.get("website", ""))[:1024] or "?", "inline": False},
-        {"name": "Proof", "value": f"Yes, by {proved}" if proof.get("ok") else "Not yet", "inline": True},
+        {"name": "Website", "value": str(item.get("website", ""))[:1024] or "None", "inline": False},
+        {"name": "Proof", "value": f"Yes, by {proved}" if proof.get("ok") else "Not yet" if item.get("website") else "No website", "inline": True},
         {"name": "Own Discord", "value": "Yes" if item.get("discord_guild") else "No", "inline": True},
     ]
     embed = {

@@ -120,6 +120,12 @@ def ready() -> bool:
     return all(c[k] for k in ("host", "user", "password", "from")) and settings.site.public_url.startswith("https://")
 
 
+def provider() -> str:
+    """Who carries the letters, to be told to whoever leaves an address:
+    "resend.com" for smtp.resend.com. Empty while nothing is sent."""
+    return ".".join(conf()["host"].lower().split(".")[-2:]) if ready() else ""
+
+
 def _address(text: str) -> Address:
     """One address and nothing else. Raises ValueError for a list of them or
     anything that would end up as a header of its own."""
