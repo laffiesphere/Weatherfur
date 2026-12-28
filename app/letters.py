@@ -1,8 +1,9 @@
 """What the site's emails say and look like (2026-12-28).
 
-Three letters, all to a con that asked to be listed (app/applications.py): the
+Four letters, all to a con that asked to be listed (app/applications.py): the
 way back to its request; that its event is online, with the way to change it
-from then on; or that it was declined. The two with a link say in a box of
+from then on; that it was declined; and a new link when the old one is lost
+(app/applinks.py). Those with a link say in a box of
 their own that the email is worth keeping (``KEEP``).
 
 **The look** is the site by day: its sky, one light card, the drawn logo, and
@@ -59,7 +60,7 @@ WORDS = {
         "event": "your event",
         "button": "Open your request",
         "can": "On your request's page you can change the details or take it back, until we decide.",
-        "keep": "Keep this email. The link in it is your only way back to your request. Share it only with your team: whoever has it can change the request.",
+        "keep": "Keep this email. Its link opens your request, so share it only with your team. Lost it? Get a new one at {host}/add-event.",
         "reply": "Questions? Just reply to this email.",
         "why": "You get this because someone entered this address at {host}. If that was not you, you can ignore it: nothing goes online without our check, and we delete the address once we decide, or after {days} days at the latest.",
         "imprint": "Impressum",
@@ -82,8 +83,18 @@ WORDS = {
         "on_can": "Did the dates, the venue or the website change? Tell us with this link:",
         "on_link": "Change your event",
         "on_after": "We check every change before it goes online. The link works until your event is over.",
-        "on_keep": "Keep this email. The link in it is your only way to change your event. Share it only with your team.",
-        "on_why": "You get this because this address was entered with the request at {host}. It is now deleted from our site, so this is our last email about it.",
+        "on_keep": "Keep this email. With its link you can change your event, so share it only with your team. Lost it? Get a new one at {host}/add-event.",
+        "on_why": "You get this because this address was entered with the request at {host}. It is now deleted from our site. We only write again if you ask for a new link.",
+        "no_why": "You get this because this address was entered with the request at {host}. It is now deleted from our site, so this is our last email about it.",
+        "new_subject": "Your new link",
+        "new_peek": "It opens what you sent us, so you can change it.",
+        "new_title": "Your new link",
+        "new_lead": "With it you can see and change what you sent to {site}.",
+        "new_event": "your event",
+        "new_button": "Open it",
+        "new_open": "Open {name}",
+        "new_keep": "Keep this email, and share the link only with your team. You can get a new one at {host}/add-event at any time.",
+        "new_why": "You get this because someone asked for it with this address at {host}. If that was not you, you can ignore it: nobody else got the link.",
     },
     "de": {
         "subject": "Deine Anfrage für {name}",
@@ -94,7 +105,7 @@ WORDS = {
         "event": "dein Event",
         "button": "Anfrage öffnen",
         "can": "Auf der Seite deiner Anfrage kannst du die Angaben ändern oder sie zurückziehen, bis wir entschieden haben.",
-        "keep": "Heb diese E-Mail auf. Nur über den Link darin kommst du zurück zu deiner Anfrage. Gib ihn nur an dein Team weiter: Wer ihn hat, kann die Anfrage ändern.",
+        "keep": "Heb diese E-Mail auf. Der Link darin öffnet deine Anfrage, gib ihn also nur an dein Team weiter. Verloren? Einen neuen bekommst du auf {host}/add-event.",
         "reply": "Fragen? Antworte einfach auf diese Mail.",
         "why": "Du bekommst das, weil jemand diese Adresse auf {host} eingetragen hat. Warst du das nicht, kannst du die E-Mail ignorieren: Ohne unsere Prüfung geht nichts online, und wir löschen die Adresse, sobald wir entschieden haben, spätestens nach {days} Tagen.",
         "imprint": "Impressum",
@@ -117,8 +128,18 @@ WORDS = {
         "on_can": "Haben sich die Tage, der Ort oder die Website geändert? Sag es uns über diesen Link:",
         "on_link": "Event ändern",
         "on_after": "Wir sehen uns jede Änderung an, bevor sie online geht. Der Link gilt, bis euer Event vorbei ist.",
-        "on_keep": "Heb diese E-Mail auf. Nur über den Link darin kannst du euer Event ändern. Gib ihn nur an dein Team weiter.",
-        "on_why": "Du bekommst das, weil diese Adresse bei der Anfrage auf {host} eingetragen wurde. Sie ist auf unserer Seite jetzt gelöscht, das ist also unsere letzte E-Mail dazu.",
+        "on_keep": "Heb diese E-Mail auf. Mit dem Link darin lässt sich euer Event ändern, gib ihn also nur an dein Team weiter. Verloren? Einen neuen bekommst du auf {host}/add-event.",
+        "on_why": "Du bekommst das, weil diese Adresse bei der Anfrage auf {host} eingetragen wurde. Sie ist auf unserer Seite jetzt gelöscht. Wir schreiben nur noch, wenn du einen neuen Link anforderst.",
+        "no_why": "Du bekommst das, weil diese Adresse bei der Anfrage auf {host} eingetragen wurde. Sie ist auf unserer Seite jetzt gelöscht, das ist also unsere letzte E-Mail dazu.",
+        "new_subject": "Dein neuer Link",
+        "new_peek": "Er öffnet deine Angaben, damit du sie ändern kannst.",
+        "new_title": "Dein neuer Link",
+        "new_lead": "Damit kannst du deine Angaben auf {site} ansehen und ändern.",
+        "new_event": "dein Event",
+        "new_button": "Öffnen",
+        "new_open": "{name} öffnen",
+        "new_keep": "Heb diese E-Mail auf und gib den Link nur an dein Team weiter. Einen neuen bekommst du jederzeit auf {host}/add-event.",
+        "new_why": "Du bekommst das, weil jemand ihn mit dieser Adresse auf {host} angefordert hat. Warst du das nicht, kannst du die E-Mail ignorieren: Niemand sonst hat den Link bekommen.",
     },
 }
 
@@ -243,7 +264,7 @@ def request_link(item: Dict[str, Any], link: str, lang: str, days: int, reply: b
     return _letter(
         lang, w["subject"].format(name=name) if name else w["subject_plain"], w["peek"], w["title"],
         w["lead"].format(name=name or w["event"], site=site), (name, when), (w["button"], link),
-        [KEEP(w["keep"]), w["can"], w["reply"] if reply else ""], w["why"].format(host=_host(), days=days), imprint)
+        [KEEP(w["keep"].format(host=_host())), w["can"], w["reply"] if reply else ""], w["why"].format(host=_host(), days=days), imprint)
 
 
 def approved(item: Dict[str, Any], page: str, link: str, lang: str, reply: bool, imprint: str = "") -> Dict[str, Any]:
@@ -255,7 +276,7 @@ def approved(item: Dict[str, Any], page: str, link: str, lang: str, reply: bool,
     return _letter(
         lang, w["on_subject"].format(name=name) if name else w["on_subject_plain"], w["on_peek"], w["on_title"],
         w["on_lead"].format(name=name or w["on_event"], site=site), (name, when), (w["on_button"], page),
-        [w["on_can"], (w["on_link"], link), KEEP(w["on_keep"]), w["on_after"], w["reply"] if reply else ""],
+        [w["on_can"], (w["on_link"], link), KEEP(w["on_keep"].format(host=_host())), w["on_after"], w["reply"] if reply else ""],
         w["on_why"].format(host=_host()), imprint)
 
 
@@ -268,7 +289,22 @@ def declined(item: Dict[str, Any], note: str, again: str, lang: str, reply: bool
     return _letter(
         lang, w["no_subject"].format(name=name) if name else w["no_subject_plain"], w["no_peek"], w["no_title"],
         w["no_lead"].format(name=name or w["no_event"], site=site) + (f" {w['no_note'].format(note=note)}" if note else ""),
-        (name, when), (w["no_button"], again), [w["reply"] if reply else ""], w["on_why"].format(host=_host()), imprint)
+        (name, when), (w["no_button"], again), [w["reply"] if reply else ""], w["no_why"].format(host=_host()), imprint)
+
+
+def new_links(links: List[Tuple[Dict[str, Any], str]], lang: str, reply: bool, imprint: str = "") -> Dict[str, Any]:
+    """The letter for a lost link: one request or event, or all of an address."""
+    lang = lang if lang in WORDS else "en"
+    w = WORDS[lang]
+    (first, link), others = links[0], links[1:]
+    more: List[Any] = []
+    for item, address in others:
+        name, when = _about(item, lang)
+        more += [", ".join(part for part in (name, when) if part), (w["new_open"].format(name=name or w["new_event"]), address)]
+    return _letter(
+        lang, w["new_subject"], w["new_peek"], w["new_title"], w["new_lead"].format(site=settings.site.name),
+        _about(first, lang), (w["new_button"], link), [*more, KEEP(w["new_keep"].format(host=_host())), w["reply"] if reply else ""],
+        w["new_why"].format(host=_host()), imprint)
 
 
 def _host() -> str:

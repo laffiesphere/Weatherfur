@@ -603,6 +603,123 @@ def test_the_approval_brings_a_link_that_works(catalogue, quick, post, monkeypat
     assert applications.all_items()[0]["email"] == ""
 
 
+def _key_of(message, data) -> str:
+    return re.search(rf"add-event#{data['id']}\.([\w-]+)", message.get_body(("plain",)).get_content()).group(1)
+
+
+def _open(client, data, key) -> int:
+    return client.get(f"/api/applications/{data['id']}", headers={"X-Application-Key": key}).status_code
+
+
+def _lost(client, email, **over):
+    return client.post("/api/applications/link", json={"email": email, **over}, headers={**W, **CF})
+
+
+def test_a_lost_link_comes_again_by_email(catalogue, quick, post):
+    client = TestClient(app)
+    data = _send(client).json()
+    known = _lost(client, " Team@FluffyCon.org ", lang="de")
+    assert known.status_code == 202 and len(post) == 2
+    assert "Dein neuer Link" in post[1]["Subject"]
+    key = _key_of(post[1], data)
+    assert key != data["key"] and key not in json.dumps(applications.all_items())
+    assert _open(client, data, key) == 200 and _open(client, data, data["key"]) == 200
+    # A stranger learns nothing, and nothing is sent.
+    unknown = _lost(client, "stranger@fluffycon.org")
+    assert (unknown.status_code, unknown.json()) == (known.status_code, known.json()) and len(post) == 2
+    assert _lost(client, "no address").status_code == 422
+
+
+def test_all_events_of_an_address_in_one_letter(catalogue, quick, post):
+    client = TestClient(app)
+    both = [_send(client, name=name).json() for name in ("Forest Furwalk", "Furry Meet")]
+    before = len(post)
+    assert applications.send_links("team@fluffycon.org", "en") == 2 and len(post) == before + 1
+    for data in both:
+        assert _open(client, data, _key_of(post[-1], data)) == 200
+
+
+def test_after_the_approval_a_fingerprint_is_enough(catalogue, quick, post, monkeypatch):
+    from app import placeinfo
+
+    monkeypatch.setattr(placeinfo, "lookup", lambda lat, lon: {"timezone": "Europe/Paris", "country": "FR"})
+    client, admin = TestClient(app), admin_client()
+    data = _send(client).json()
+    admin.post(f"/admin/api/applications/{data['id']}/approve", json={}, headers=W)
+    kept = json.dumps(applications.all_items())
+    assert "team@fluffycon.org" not in kept and applications.all_items()[0]["owner"]
+    assert "owner" not in _admins_view(admin, data) and "links" not in _admins_view(admin, data)
+    assert _lost(client, "team@fluffycon.org").status_code == 202
+    assert _open(client, data, _key_of(post[-1], data)) == 200
+    # The event over, the fingerprint goes too.
+    end = events.get(data["application"]["slug"]).end.timestamp()
+    assert applications.all_items(end + 60)[0]["owner"] == ""
+
+
+def test_a_declined_request_leaves_no_fingerprint(catalogue, quick, post):
+    client = TestClient(app)
+    data = _send(client).json()
+    admin_client().post(f"/admin/api/applications/{data['id']}/decline", json={}, headers=W)
+    sent = len(post)
+    assert _lost(client, "team@fluffycon.org").status_code == 202 and len(post) == sent
+    assert not applications.all_items()[0].get("owner")
+
+
+def test_a_stranger_asking_pushes_no_link_out(catalogue, quick, post, monkeypatch):
+    monkeypatch.setattr(applications.per_lost_address, "limit", 100)
+    client = TestClient(app)
+    data = _send(client).json()
+    for _ in range(12):
+        applications.send_links("team@fluffycon.org", "en")
+    assert _open(client, data, data["key"]) == 200
+    assert _open(client, data, _key_of(post[-1], data)) == 200
+    assert _open(client, data, _key_of(post[1], data)) == 404  # of those never opened, the newest few
+
+
+def test_one_address_gets_few_letters_a_day(catalogue, quick, post):
+    client = TestClient(app)
+    _send(client)
+    for _ in range(applications.LOST_PER_HOUR):
+        assert _lost(client, "team@fluffycon.org").status_code == 202
+    assert len(post) == 1 + applications.LOST_PER_ADDRESS
+    assert _lost(client, "team@fluffycon.org").status_code == 429
+
+
+def test_a_new_link_stops_the_old_ones(catalogue, quick, post):
+    client = TestClient(app)
+    data = _send(client).json()
+    url = f"/api/applications/{data['id']}/renew"
+    assert client.post(url, headers={**W, "X-Application-Key": "wrong"}).status_code == 404
+    key = client.post(url, headers={**W, "X-Application-Key": data["key"]}).json()["key"]
+    assert _open(client, data, key) == 200 and _open(client, data, data["key"]) == 404
+
+
+def test_the_first_versions_links_go_on_working(catalogue, quick):
+    import hashlib
+
+    client = TestClient(app)
+    data = _send(client).json()
+    with applications._lock:
+        items = applications._load()
+        items[0].pop("links")
+        items[0]["key_hash"] = hashlib.sha256(b"from-before-12345").hexdigest()
+        applications._store(items)
+    assert _open(client, data, "from-before-12345") == 200 and _open(client, data, data["key"]) == 404
+
+
+def test_the_admin_hands_over_to_another_address(online, post):
+    client, data, admin, _slug = online
+    url = f"/admin/api/applications/{data['id']}/link"
+    assert client.post(url, json={"email": "new@fluffycon.org"}, headers=W).status_code in (401, 403)
+    assert admin.post(url, json={"email": "nonsense"}, headers=W).status_code == 422
+    assert admin.post(url, json={"email": "new@fluffycon.org"}, headers=W).status_code == 200
+    assert post[-1]["To"] == "new@fluffycon.org"
+    assert _open(client, data, _key_of(post[-1], data)) == 200 and _open(client, data, data["key"]) == 404
+    sent = len(post)
+    assert applications.send_links("team@fluffycon.org", "en") == 0 and len(post) == sent
+    assert applications.send_links("new@fluffycon.org", "en") == 1
+
+
 def test_the_link_lives_as_long_as_the_event(online):
     client, data, _admin, slug = online
     end = events.get(slug).end.timestamp()

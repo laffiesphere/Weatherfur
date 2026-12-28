@@ -244,6 +244,35 @@
     return card;
   }
 
+  let canMail = false;
+
+  /** The con lost its link and its mailbox, or somebody else took over. */
+  function relink(item, message) {
+    const box = el('details', 'ap-link');
+    box.hidden = !item.editable || !canMail;
+    const label = el('label', null, 'Its email address. All older links stop working.');
+    const address = el('input');
+    address.type = 'text'; // the admin's look is for text fields
+    address.inputMode = 'email';
+    address.maxLength = 200;
+    label.append(address);
+    const row = el('div', 'ap-decide');
+    row.append(button('Send a new link', 'is-small', async (node) => {
+      node.disabled = true;
+      try {
+        await api(`/applications/${item.id}/link`, { method: 'POST', body: { email: address.value.trim() } });
+        say(message, 'A new link is on its way.', 'ok');
+        box.open = false;
+        address.value = '';
+      } catch (problem) {
+        say(message, problem.message, 'error');
+      }
+      node.disabled = false;
+    }));
+    box.append(el('summary', null, 'The con has a new contact'), label, row);
+    return box;
+  }
+
   /** One line for what is decided; the rest unfolds. */
   function decided(item) {
     const row = el('details', 'ap-row');
@@ -262,7 +291,7 @@
         say(message, problem.message, 'error');
       }
     });
-    row.append(head, el('p', 'note', `Sent ${day(item.created)}${item.decided_at ? `, decided ${day(item.decided_at)}` : ''}`), facts(item, message), forget, message);
+    row.append(head, el('p', 'note', `Sent ${day(item.created)}${item.decided_at ? `, decided ${day(item.decided_at)}` : ''}`), facts(item, message), relink(item, message), forget, message);
     return row;
   }
 
@@ -271,6 +300,7 @@
   async function load() {
     try {
       const data = await api('/applications');
+      canMail = data.mail;
       const list = $('ap-list');
       list.innerHTML = '';
       const waits = data.applications.filter((i) => i.status === 'open' || i.asks);

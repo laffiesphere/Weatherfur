@@ -481,6 +481,16 @@ which writes only those fields. A pin more than 5 km away drops the stations
 and warning areas picked for the old place; a new website without proof drops
 the Verified tick. The link works until the event is over.
 
+**The link (`app/applinks.py`, 2026-12-28).** A con has no account: a link
+opens its request. The email address is who it is; a link is a key, and new
+ones can always be made. Lost: the con types its address
+(`POST /api/applications/link`, the same answer whether it is known or not) and
+gets a new link. Leaked: "Make a new link" (`/renew`) stops all others. The
+mailbox gone too: the admin sends a link to another address. After the
+decision only an HMAC of the address stays, until the event is over. Links
+sent on request count only once opened, so a stranger who types the address
+cannot push out the team's links.
+
 **Email (2026-12-28).** `app/mail.py` sends over SMTP, through any provider,
 and is off until `mail.env` in the data directory holds `MAIL_HOST`,
 `MAIL_USER`, `MAIL_PASSWORD` and `MAIL_FROM` (optional `MAIL_PORT`, 587, and

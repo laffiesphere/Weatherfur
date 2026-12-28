@@ -358,12 +358,52 @@
     ]);
   }
 
+  /* ---------- a lost link ---------- */
+
+  function askForLink(shownNow) {
+    $('lost-form').hidden = !shownNow;
+    $('apply-again').hidden = shownNow;
+  }
+
+  $('lost-open').addEventListener('click', () => { askForLink(true); $('lost-email').focus(); });
+
+  $('lost-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const email = $('lost-email').value.trim();
+    if (!/^\S+@\S+\.\S+$/.test(email)) return say($('lost-message'), T('apply.lostNeed'), 'error');
+    $('lost-send').disabled = true;
+    try {
+      await call('/api/applications/link', { method: 'POST', body: { email, lang: I18N ? I18N.getLang() : 'en' } });
+      say($('lost-message'), T('apply.lostSent'), 'ok');
+    } catch (problem) {
+      say($('lost-message'), problem.message, 'error');
+    }
+    $('lost-send').disabled = false;
+    return undefined;
+  });
+
+  $('st-renew').addEventListener('click', async () => {
+    if (!window.confirm(T('apply.renewAsk'))) return;
+    try {
+      const answer = await call(`/api/applications/${mine.id}/renew`, { method: 'POST' });
+      mine.key = answer.key;
+      history.replaceState(null, '', `#${mine.id}.${mine.key}`);
+      relabel($('st-copy'), 'apply.copy');
+      show(answer.application);
+      say($('st-saved'), T('apply.renewed'), 'ok');
+    } catch (problem) {
+      say($('st-saved'), problem.message, 'error');
+    }
+  });
+
   /* ---------- the request's own page ---------- */
 
   const STATES = { approved: 'apply.approved', declined: 'apply.declined', withdrawn: 'apply.withdrawn', expired: 'apply.expired' };
 
   function show(app, fresh) {
     shown = { app, fresh };
+    $('apply-again').hidden = true;
+    $('lost-form').hidden = true;
     $('apply-status').hidden = editing; // another language while the form is open
     const title = $('st-title');
     title.removeAttribute('data-i18n');
@@ -392,6 +432,7 @@
     $('st-keep').hidden = !app.editable;
     const mailed = app.mail === 'sent' || app.mail === 'sending';
     relabel($('st-keep-words'), online ? 'apply.keepLive' : mailed ? 'apply.mailed' : 'apply.keep');
+    if (app.again) $('st-keep-words').append(` ${T('apply.again')}`);
     if (app.mail === 'failed') $('st-keep-words').prepend(`${T('apply.mailFailed')} `);
     $('st-yours').hidden = !app.editable;
     relabel($('st-yours-title'), online ? 'apply.yourPage' : 'apply.yours');
@@ -463,6 +504,12 @@
         $('st-keep').hidden = true;
         $('st-yours').hidden = true;
         $('st-proof').hidden = true;
+        // Not a dead end: the address brings a new link.
+        call('/api/applications/ticket').then((data) => {
+          if (!data.mail) return;
+          $('apply-status').after($('lost-form'));
+          askForLink(true);
+        }, () => {});
       }
       return;
     }
@@ -473,6 +520,7 @@
       if (data.turnstile) startTurnstile(data.turnstile);
       FW_DISCORD.init(data.discord);
       emailNote(data.mail, data.mail_by);
+      $('apply-again').hidden = !data.mail;
     } catch (problem) {
       say($('apply-message'), T('apply.cannotSend'), 'error');
       $('apply-send').disabled = true;

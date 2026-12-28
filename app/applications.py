@@ -36,10 +36,12 @@ no pictures, no links but the official website. A proof is read at most
 fetcher (public addresses only, no redirects, size and time limits). No
 weather is fetched for an application: only an approved event costs data.
 
-**The applicant's key.** Sending the form answers with the application's id
+**The applicant's link.** Sending the form answers with the application's id
 and a random key; the status page keeps both in the address's fragment (never
-sent to the server, so never in a log) and sends the key as a header. The
-server keeps only the key's SHA-256.
+sent to the server, so never in a log) and sends the key as a header. A lost
+link is no lost request: the email address brings a new one (``lost_link``), a
+working link makes a new one and stops the old (``renew``), and the admin can
+send one to another address. How and why: app/applinks.py.
 
 **Changing it (2026-12-28).** Until the request is decided, its page also
 changes what was sent (``edit``). Another website is another proof: the one
@@ -64,7 +66,7 @@ stranger's, so: the letter holds nothing the applicant wrote but a plain name;
 one address, ``MAILS_PER_DAY`` in all, on top of the limits on the form. The
 link is built from ``site.public_url``, never from what the browser says.
 The approval sends a second letter, with the event's page and a link of its own
-(another key, since the first is not kept); so does declining, with the admin's
+(another key, since the first is kept nowhere); so does declining, with the admin's
 note. Then the address goes.
 
 **Finding the venue (2026-12-28).** The form's search asks OpenStreetMap
@@ -86,7 +88,6 @@ not switched on, it types the two IDs.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import logging
 import re
@@ -99,11 +100,11 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import requests
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app import assets, auth, config, content, discord, discord_connect, events, imprint, letters, mail, ratelimit, verify
+from app import applinks, assets, auth, config, content, discord, discord_connect, events, imprint, letters, mail, ratelimit, verify
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -117,6 +118,9 @@ PER_DAY = 3
 CHECKS_PER_HOUR = 20
 EDITS_PER_HOUR = 10
 SEARCHES_PER_HOUR = 30
+#: "Lost your link?": from one visitor an hour, and letters to one address a day.
+LOST_PER_HOUR = 6
+LOST_PER_ADDRESS = 3
 MAILS_PER_REQUEST = 3
 MAILS_PER_ADDRESS = 2
 MAILS_PER_DAY = 100
@@ -140,6 +144,8 @@ per_address = ratelimit.SlidingWindowLimiter(limit=PER_DAY, window=86400)
 per_check = ratelimit.SlidingWindowLimiter(limit=CHECKS_PER_HOUR, window=3600)
 per_edit = ratelimit.SlidingWindowLimiter(limit=EDITS_PER_HOUR, window=3600)
 per_search = ratelimit.SlidingWindowLimiter(limit=SEARCHES_PER_HOUR, window=3600)
+per_lost = ratelimit.SlidingWindowLimiter(limit=LOST_PER_HOUR, window=3600)
+per_lost_address = ratelimit.SlidingWindowLimiter(limit=LOST_PER_ADDRESS, window=86400)
 per_recipient = ratelimit.SlidingWindowLimiter(limit=MAILS_PER_ADDRESS, window=86400)
 all_mails = ratelimit.SlidingWindowLimiter(limit=MAILS_PER_DAY, window=86400)
 
@@ -242,6 +248,13 @@ def _event(item: Dict[str, Any]) -> Optional[events.Event]:
     return next((e for e in events.local_catalogue() if e.slug == item["event"]), None)
 
 
+def _comes_back(item: Dict[str, Any], now: float) -> bool:
+    """Whether a decided application may still be opened to change something.
+    An event that cannot be found just now counts as still there."""
+    event = _event(item)
+    return item["status"] == "approved" and (event is None or event.end.timestamp() > now)
+
+
 def _tidy(items: List[Dict[str, Any]], now: float) -> bool:
     """Expire what waited too long, forget what was decided long ago, and
     never keep an email past a decision. True if anything changed."""
@@ -254,6 +267,9 @@ def _tidy(items: List[Dict[str, Any]], now: float) -> bool:
         if item["status"] != "open":
             if item.get("email"):
                 item["email"] = ""
+                changed = True
+            if item.get("owner") and not _comes_back(item, now):
+                item["owner"] = ""  # nothing left to open: no fingerprint either
                 changed = True
             if now - (item.get("decided_at") or item["created"]) > KEEP_DAYS * 86400:
                 event = _event(item)
@@ -738,6 +754,10 @@ def _imprint() -> str:
     return f"{settings.site.public_url.rstrip('/')}/impressum" if imprint.published(settings.imprint) else ""
 
 
+def _link(item: Dict[str, Any], key: str) -> str:
+    return f"{settings.site.public_url.rstrip('/')}/add-event#{item['id']}.{key}"
+
+
 def mail_declined(item: Dict[str, Any]) -> None:
     """The answer nobody likes to get, but better than none. Without a link of
     its own: there is nothing left to change."""
@@ -755,10 +775,9 @@ def mail_approved(item: Dict[str, Any]) -> None:
     causes it, once, so only the day's limit counts."""
     if not mail.ready() or not item.get("email") or not all_mails.check("all")[0]:
         return
-    key = secrets.token_urlsafe(24)
-    item["more_keys"] = [hashlib.sha256(key.encode()).hexdigest()]
+    key = applinks.issue(item)
     base = settings.site.public_url.rstrip("/")
-    letter = letters.approved(item, f"{base}/e/{item['event']}", f"{base}/add-event#{item['id']}.{key}",
+    letter = letters.approved(item, f"{base}/e/{item['event']}", _link(item, key),
                               item.get("lang", "en"), bool(mail.conf()["reply_to"]), _imprint())
     _mail_state(item, letter, "the approval")
 
@@ -774,9 +793,8 @@ def mail_link(item: Dict[str, Any], key: str, lang: str) -> bool:
     if not per_recipient.check(ratelimit.anonymised(_mailbox(item["email"])))[0] or not all_mails.check("all")[0]:
         logger.info("Application %s: no email, enough were sent today", item["id"])
         return False
-    base = settings.site.public_url.rstrip("/")
     letter = letters.request_link(
-        item, f"{base}/add-event#{item['id']}.{key}", lang, OPEN_DAYS, bool(mail.conf()["reply_to"]), _imprint())
+        item, _link(item, key), lang, OPEN_DAYS, bool(mail.conf()["reply_to"]), _imprint())
     return _mail_state(item, letter, "the link")
 
 
@@ -796,6 +814,8 @@ def public_view(item: Dict[str, Any]) -> Dict[str, Any]:
             out["how"] = instructions(item)
         out["mail"] = item.get("mail", "")
     out["editable"] = editable(item)
+    # Whether a lost link can be had again by email.
+    out["again"] = bool(out["editable"] and mail.ready() and applinks.owner(item))
     if item["status"] == "approved":
         out["last"] = item.get("last")
         # The page as it is now, which the admin may have changed since.
@@ -809,9 +829,15 @@ def public_view(item: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _owner(item: Dict[str, Any], key: Optional[str]) -> None:
-    mine = hashlib.sha256((key or "").encode()).hexdigest()
-    if not key or not any(secrets.compare_digest(mine, known) for known in [item.get("key_hash", ""), *(item.get("more_keys") or [])]):
+    waited = item.get("waiting")
+    if not applinks.opens(item, key):
         raise HTTPException(status_code=404, detail="No such application")
+    if item.get("waiting") != waited:
+        # Its first use: kept, whatever the caller does with its own copy.
+        with _lock:
+            items = _load()
+            if applinks.opens(_get(items, item["id"]), key):
+                _store(items)
 
 
 def _no_store(payload: Any, status: int = 200) -> JSONResponse:
@@ -879,7 +905,6 @@ def apply(body: ApplicationIn, request: Request) -> JSONResponse:
     if not allowed:
         raise HTTPException(status_code=429, detail=f"Enough for today from here. Try again in {retry // 3600 + 1} hours.",
                             headers={"Retry-After": str(retry)})
-    key = secrets.token_urlsafe(24)
     with _lock:
         items = all_items(now)
         if sum(1 for i in items if i["status"] == "open") >= MAX_OPEN:
@@ -888,7 +913,7 @@ def apply(body: ApplicationIn, request: Request) -> JSONResponse:
             item = make(body, items, now)
         except ApplicationError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
-        item["key_hash"] = hashlib.sha256(key.encode()).hexdigest()
+        key = applinks.issue(item)
         items.append(item)
         _store(items)
         if mail_link(item, key, body.lang):
@@ -896,6 +921,53 @@ def apply(body: ApplicationIn, request: Request) -> JSONResponse:
     logger.info("New application %s: %s (%s)", item["id"], item["name"], item["domain"] or "no website")
     discord.application_posted(item, "New application")
     return _no_store({"id": item["id"], "key": key, "application": public_view(item)}, status=201)
+
+
+class LostIn(BaseModel):
+    email: str = Field("", max_length=300)
+    lang: str = Field("en", max_length=5)
+
+
+@router.post("/api/applications/link")
+def lost_link(body: LostIn, request: Request, later: BackgroundTasks) -> JSONResponse:
+    """New links to an address, for all that was sent with it. The answer is
+    the same whether there is anything or not, and comes before anyone looks:
+    nobody can find out here who organises what."""
+    if not settings.admin.enabled:
+        raise HTTPException(status_code=404, detail="Not found")
+    if request.headers.get("x-fw-request") != "1":
+        raise HTTPException(status_code=403, detail="Send it from this site's own page")
+    if not mail.ready():
+        raise HTTPException(status_code=503, detail="This site sends no email.")
+    address = body.email.strip()
+    if not EMAIL.match(address):
+        raise HTTPException(status_code=422, detail="That email address does not look right.")
+    allowed, _remaining, retry = per_lost.check(ratelimit.client_key(request))
+    if not allowed:
+        raise HTTPException(status_code=429, detail=f"Asked often enough for now. Try again in {retry // 60 + 1} minutes.",
+                            headers={"Retry-After": str(retry)})
+    later.add_task(send_links, address, body.lang)
+    return _no_store({"ok": True}, status=202)
+
+
+def send_links(address: str, lang: str) -> int:
+    """A fresh link for each of this address's requests and events, in one
+    letter. How many."""
+    owner = applinks.mark(address)
+    with _lock:
+        items = all_items()
+        mine = sorted((i for i in items if applinks.owner(i) == owner and editable(i)), key=lambda i: -i["created"])[:5]
+        if not mine:
+            logger.info("A lost link was asked for: nothing under that address")
+            return 0
+        if not per_lost_address.check(ratelimit.anonymised(owner))[0] or not all_mails.check("all")[0]:
+            logger.info("A lost link was asked for: enough were sent today")
+            return 0
+        links = [(item, _link(item, applinks.issue(item, waiting=True))) for item in mine]
+        _store(items)
+    letter = letters.new_links(links, lang, bool(mail.conf()["reply_to"]), _imprint())
+    mail.send(address, letter, f"new links for {', '.join(i['id'] for i in mine)}")
+    return len(mine)
 
 
 @router.get("/api/applications/{app_id}")
@@ -974,6 +1046,25 @@ def applicant_check(app_id: str, request: Request, x_application_key: Optional[s
     return _no_store(public_view(_run_check(app_id)))
 
 
+@router.post("/api/applications/{app_id}/renew")
+def renew(app_id: str, request: Request, x_application_key: Optional[str] = Header(None)) -> JSONResponse:
+    """A new link for whoever has a working one; all others stop."""
+    if request.headers.get("x-fw-request") != "1":
+        raise HTTPException(status_code=403, detail="Send it from this site's own page")
+    with _lock:
+        items = all_items()
+        item = _get(items, app_id)
+        _owner(item, x_application_key)
+        if not editable(item):
+            raise HTTPException(status_code=409, detail="This can no longer be changed.")
+        if not per_edit.check(app_id)[0]:
+            raise HTTPException(status_code=429, detail="Changed often enough for now. Try again in an hour.")
+        key = applinks.reset(item)
+        _store(items)
+    logger.info("Application %s: a new link, the old ones stopped", app_id)
+    return _no_store({"key": key, "application": public_view(item)})
+
+
 @router.post("/api/applications/{app_id}/withdraw")
 def withdraw(app_id: str, request: Request, x_application_key: Optional[str] = Header(None)) -> JSONResponse:
     if request.headers.get("x-fw-request") != "1":
@@ -999,7 +1090,8 @@ _admin = auth.require("admin")
 
 
 def admin_view(item: Dict[str, Any]) -> Dict[str, Any]:
-    out = {k: v for k, v in item.items() if k not in ("key_hash", "more_keys", "pending")}
+    out = {k: v for k, v in item.items() if k not in (*applinks.FIELDS, "pending")}
+    out["editable"] = editable(item)
     if pending := item.get("pending"):
         fields = asked(pending)
         now = live_details(item["event"]) or pending["base"]
@@ -1023,7 +1115,7 @@ def admin_list(_role: str = Depends(_admin)) -> JSONResponse:
     items = sorted(all_items(), key=lambda i: (not waits(i), -i["created"]))
     return _no_store({"applications": [admin_view(i) for i in items],
                       "open": sum(1 for i in items if waits(i)),
-                      "hub": bool(settings.hub.enabled)})
+                      "hub": bool(settings.hub.enabled), "mail": mail.ready()})
 
 
 @admin_router.post("/{app_id}/check")
@@ -1189,7 +1281,7 @@ def approve(app_id: str, slug: str = "", rev: Optional[int] = None) -> Dict[str,
         stored.update(status="approved", decided_at=time.time(), event=slug, slug=slug, proof=proof,
                       decided_note=verified)
         mail_approved(stored)
-        stored["email"] = ""
+        stored.update(owner=applinks.owner(stored), email="")
         _store(items)
     logger.info("Application %s approved as %s%s", app_id, slug, f", {verified}" if verified else "")
     return stored
@@ -1244,6 +1336,36 @@ def admin_decline(app_id: str, body: Decision, _role: str = Depends(_admin)) -> 
         item["email"] = ""
         _store(items)
     logger.info("Application %s declined", app_id)
+    return _no_store(admin_view(item))
+
+
+class NewOwner(BaseModel):
+    email: str = Field("", max_length=300)
+
+
+@admin_router.post("/{app_id}/link")
+def admin_link(app_id: str, body: NewOwner, _role: str = Depends(_admin)) -> JSONResponse:
+    """The con's contact changed, or its mailbox is gone: another address
+    takes over. The old links and the old address open nothing any more."""
+    address = body.email.strip()
+    if not mail.ready():
+        raise HTTPException(status_code=409, detail="Email is not set up on this site.")
+    if not EMAIL.match(address):
+        raise HTTPException(status_code=422, detail="That email address does not look right.")
+    with _lock:
+        items = all_items()
+        item = _get(items, app_id)
+        if not editable(item):
+            raise HTTPException(status_code=409, detail="This can no longer be changed.")
+        link = _link(item, applinks.reset(item))
+        item["owner"] = applinks.mark(address)
+        if item["status"] == "open":
+            item["email"] = address
+        _store(items)
+    letter = letters.new_links([(item, link)], item.get("lang", "en"), bool(mail.conf()["reply_to"]), _imprint())
+    if not mail.send(address, letter, f"a new link of application {app_id}"):
+        raise HTTPException(status_code=502, detail="The email could not be sent. Please try again.")
+    logger.info("Application %s: a new link to another address, by the admin", app_id)
     return _no_store(admin_view(item))
 
 

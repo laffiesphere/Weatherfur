@@ -1193,10 +1193,13 @@ html[data-theme='light'] .admin { --lv-warning: #a86400; --lv-error: #c62f35; --
 @media (max-width: 60rem) { .ap-cols { grid-template-columns: minmax(0, 1fr); } .ap-map { height: 11rem; } }
 .ap-link { margin-top: 0.8rem; font-size: 0.9rem; color: var(--muted); }
 .ap-link summary { cursor: pointer; }
+.ap-link[hidden] { display: none; }
+.ap-link label { display: grid; gap: 0.3rem; margin-top: 0.4rem; }
 .ap-link input { max-width: 22rem; margin-top: 0.4rem; }
 .ap-why label { display: grid; gap: 0.3rem; margin-top: 0.8rem; font-size: 0.9rem; color: var(--muted); }
 .ap-row { padding: 0.5rem 0; border-top: 1px solid var(--rule, color-mix(in srgb, var(--muted) 30%, transparent)); }
 .ap-row > summary { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) minmax(5rem, 1fr); gap: 0.2rem 1rem; cursor: pointer; }
+.ap-row > .ap-link { margin: 0 0 0.8rem; }
 .ap-row dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 1rem; margin: 0.6rem 0; font-size: 0.9rem; }
 .ap-row dt { color: var(--muted); }
 .ap-row dd { margin: 0; overflow-wrap: anywhere; }

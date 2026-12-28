@@ -53,7 +53,13 @@
 .apply-status h4 { margin: 0.9rem 0 0.1rem; font-size: 0.98rem; color: var(--text-strong); }
 .apply-keep { padding: 0.7rem 0.9rem; border-left: 4px solid #e09a1f; border-radius: var(--radius-small); background: color-mix(in srgb, #f0a830 20%, var(--surface-1)); }
 .apply-keep b { display: block; color: var(--text-strong); }
-.apply-keep .press { display: block; margin-top: 0.6rem; }
+.apply-keep .press { margin: 0.6rem 0.4rem 0 0; }
+.apply-keep span { display: block; }
+.apply-again { margin: 0 0 1rem; }
+.apply-again button { padding: 0.3rem 0; border: 0; background: none; color: var(--link, var(--accent)); font: inherit; text-decoration: underline; cursor: pointer; }
+#lost-form { margin: 0 0 1rem; }
+.apply-status + #lost-form { margin-top: 1rem; }
+#lost-form h2 { margin-top: 0; }
 .apply-yours { margin: 0.3rem 0 0; }
 .apply-yours b { color: var(--text-strong); }
 .apply-yours span { display: block; overflow-wrap: anywhere; }
