@@ -130,12 +130,12 @@
   }
 
   function drawSecond(data) {
-    $('second-on').checked = data.on;
+    $('second-on').checked = data.required;
     const list = $('second-people');
     list.replaceChildren(...data.people.map((p) => secondRow(p, data.hours)));
     if (!data.people.length) list.append(el('li', 'note', 'Nobody yet. A furcaster shows up here after logging in to the desk with Discord.'));
     const ready = data.people.filter((p) => p.state === 'ready').length;
-    say($('second-message'), data.on && !ready ? 'Nobody is ready yet: only you can post advisories, from the admin.' : '', 'warn');
+    say($('second-message'), data.required && !ready ? 'Nobody is ready yet: only you can post advisories, from the admin.' : '', 'warn');
   }
 
   async function loadSecond() {
@@ -150,7 +150,7 @@
   $('second-on').addEventListener('change', async (event) => {
     const box = event.currentTarget;
     try {
-      drawSecond(await api('/furcasters/second', { method: 'PUT', body: { on: box.checked } }));
+      drawSecond(await api('/furcasters/second', { method: 'PUT', body: { required: box.checked } }));
     } catch (problem) {
       box.checked = !box.checked;
       say($('second-message'), problem.message, 'error');

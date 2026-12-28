@@ -417,10 +417,11 @@ login opens no admin. Logging out of the admin ends both. Both pages must be on
 the same host, as cookies are per host: on the admin's own address the desk is
 `/furcaster` there.
 
-**A second factor for advisories (2026-12-28).** `app/second.py`, off until the
-admin switches it on (Furcasters section). Posting, changing, ending or deleting
-an advisory, and the test notification, then also need a six-digit code from the
-furcaster's authenticator app (TOTP, RFC 6238, written out with the standard
+**A second factor for advisories (2026-12-28).** `app/second.py`. Optional
+per furcaster: the desk asks each Discord login to set it up, and the admin can
+make it a must for everyone (Furcasters section). Posting, changing, ending or
+deleting an advisory, and the test notification, then also need a six-digit code
+from the furcaster's authenticator app (TOTP, RFC 6238, written out with the standard
 library). The check is in `furcasters._may`, in front of each of those routes;
 the desk only asks when the server refuses (header `X-FW-Second`: `code`, `setup`
 or `discord`) and then repeats the change by itself. One code unlocks that
@@ -428,7 +429,7 @@ browser for 30 minutes (cookie `fw_second`, tied to the Discord account and the
 phone). Setting up needs a setup code from the admin (once, 48 hours, one
 Discord account), so a stolen Discord login cannot add a phone; a new setup code
 is also the way back after a lost phone, and stops the old one at once. The
-shared password cannot post advisories while this is on, as it names nobody. A
+shared password names nobody, so it cannot post advisories once it is a must. A
 desk opened from the admin needs no code: the admin's own checks are in front
 of it. With `admin.lan_only` off that is the admin login alone. The shared key
 is an HMAC of a random salt (table `second_factors`) with the instance's secret in

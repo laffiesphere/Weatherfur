@@ -2,10 +2,14 @@
 
 An advisory shows at once on every page of a con and goes out to apps, feeds
 and Discord. A Discord login alone should not be enough for that: whoever
-steals the account could call off a storm. So, once the admin switches it on,
-posting, changing, ending or deleting one (and the test notification) also
-needs the six digits from an authenticator app on the furcaster's own phone
-(TOTP, RFC 6238). Reading the desk, forecasts and cards need none.
+steals the account could call off a storm. So posting, changing, ending or
+deleting one (and the test notification) can also need the six digits from an
+authenticator app on the furcaster's own phone (TOTP, RFC 6238). Reading the
+desk, forecasts and cards need none.
+
+*Optional for now:* the desk asks every furcaster to set it up. Whoever has is
+asked for the code from then on; whoever has not posts as before. The admin
+can make it a must for everyone (``is_required``).
 
 *Setting it up* takes a setup code from the admin: good once, for
 ``INVITE_H`` hours, for that one Discord account only. A stolen Discord login
@@ -19,8 +23,8 @@ change, and a furcaster can unlock before it arrives.
 *A lost phone:* a new setup code from the admin stops the old phone, and
 everything it unlocked, at once.
 
-Who needs one: everybody whose login says who they are. The shared password
-says nobody's name, so it cannot post advisories while this is on. A desk
+The shared password says nobody's name: it has no second factor, and cannot
+post advisories once one is a must. A desk
 opened from the admin (``auth.desk_from_admin``) needs none: the admin has its
 own checks in front of it (home network or Cloudflare Access), and could make
 itself a setup code anyway. The Admin role through a plain Discord login at
@@ -50,7 +54,7 @@ from app import auth, content, discord, permissions, ratelimit
 
 logger = logging.getLogger(__name__)
 
-META = "second.on"
+META = "second.required"
 COOKIE = "fw_second"
 #: What a refused write says it needs, for the page (static/desk-second.js).
 HEADER = "X-FW-Second"
@@ -114,7 +118,8 @@ def _invite_hash(who: str, code: str) -> str:
 # ---------------------------------------------------------------- who needs one
 
 
-def is_on() -> bool:
+def is_required() -> bool:
+    """Whether nobody posts without one. Off until the admin says so."""
     return content.get_meta(META) == "1"
 
 
@@ -150,25 +155,25 @@ def state(request: Request) -> str:
     """What this login still needs to change advisories: "" nothing, "code" a
     code, "setup" to set up first, "discord" a login that says who it is."""
     info = permissions.session(request)
-    if not info or info.get("from_admin") or not is_on():
+    if not info or info.get("from_admin"):
         return ""
     who = info.get("id", "")
     if not who:
-        return "discord"
+        return "discord" if is_required() else ""
     row = content.second_factor(who)
     if row is None or not _ready(row):
-        return "setup"
+        return "setup" if is_required() else ""
     return "" if _unlocked_until(request, who, row) else "code"
 
 
 def view(request: Request) -> Dict[str, Any]:
-    """For the desk (``/furcaster/api/session``). ``invited``: a setup code
-    waits for them, also while the switch is still off, so everyone can be
-    ready before it goes on."""
-    who = permissions.session(request).get("id", "")
+    """For the desk (``/furcaster/api/session``). ``suggest``: they have not
+    set one up, so the desk asks them to, a must or not."""
+    info = permissions.session(request)
+    who = "" if info.get("from_admin") else info.get("id", "")
     return {
         "needs": state(request),
-        "invited": bool(who) and _invited(content.second_factor(who)),
+        "suggest": bool(who) and not _ready(content.second_factor(who)),
         "minutes": UNLOCK_S // 60,
     }
 
@@ -244,7 +249,7 @@ def _use(info: Dict[str, Any], row: Dict[str, Any], typed: str, first: bool) -> 
 
 def _unlock(request: Request, info: Dict[str, Any], row: Dict[str, Any]) -> Response:
     until = int(time.time()) + UNLOCK_S
-    response = _no_store({"needs": "", "invited": False, "minutes": UNLOCK_S // 60})
+    response = _no_store({"needs": "", "suggest": False, "minutes": UNLOCK_S // 60})
     response.set_cookie(
         COOKIE,
         auth.sign({"k": "second", "d": info["id"], "s": row["salt"], "e": until}),
@@ -302,7 +307,7 @@ _admin = auth.require("admin")
 
 
 class Switch(BaseModel):
-    on: bool
+    required: bool
 
 
 def admin_view() -> Dict[str, Any]:
@@ -314,7 +319,7 @@ def admin_view() -> Dict[str, Any]:
             "state": "ready" if _ready(row) else "waiting" if waiting else "none",
             "since": row["since"], "until": row["invite_until"] if waiting else None,
         })
-    return {"on": is_on(), "people": people, "discord": discord.login_available("furcaster"),
+    return {"required": is_required(), "people": people, "discord": discord.login_available("furcaster"),
             "hours": INVITE_H, "minutes": UNLOCK_S // 60}
 
 
@@ -325,10 +330,10 @@ def admin_get(_role: str = Depends(_admin)) -> Response:
 
 @admin_router.put("")
 def admin_switch(body: Switch, _role: str = Depends(_admin)) -> Response:
-    if body.on and not discord.login_available("furcaster"):
+    if body.required and not discord.login_available("furcaster"):
         raise HTTPException(status_code=409, detail="Set up the Discord login first: without it no furcaster could post advisories.")
-    content.set_meta(META, "1" if body.on else "0")
-    logger.info("Second factor for advisories switched %s", "on" if body.on else "off")
+    content.set_meta(META, "1" if body.required else "0")
+    logger.info("Second factor for advisories: %s", "a must" if body.required else "optional")
     return _no_store(admin_view())
 
 

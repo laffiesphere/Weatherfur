@@ -30,7 +30,7 @@ def clock(monkeypatch):
 @pytest.fixture
 def boss(catalogue, on):  # noqa: F811
     client = admin_client()
-    assert client.put(ADMIN, json={"on": True}, headers=W).status_code == 200
+    assert client.put(ADMIN, json={"required": True}, headers=W).status_code == 200
     return client
 
 
@@ -67,10 +67,26 @@ def test_the_codes_are_the_standards():
         assert second.matching_step(key, code, now=at + 90) is None
 
 
-def test_off_nothing_changes(desk):  # noqa: F811
+def test_optional_until_someone_sets_it_up(catalogue, desk, clock):  # noqa: F811
     client = desk("333")
-    assert client.get("/furcaster/api/session", headers=CF).json()["second"]["needs"] == ""
+
+    def state():
+        return client.get("/furcaster/api/session", headers=CF).json()["second"]
+
+    assert state()["needs"] == "" and state()["suggest"] is True
     assert client.post(WARNINGS, json=_warning(), headers=H).status_code == 201
+    boss = admin_client()
+    assert boss.get(ADMIN).json()["required"] is False
+    key = set_up(client, boss, clock)
+    assert state()["suggest"] is False
+    # From now on the Discord login alone is not enough for this account.
+    thief = desk("333")
+    assert needs(thief.post(WARNINGS, json=_warning(), headers=H)) == "code"
+    assert thief.post("/furcaster/api/second/setup", json={"invite": "AAAA-AAAA"}, headers=H).status_code == 422
+    # Others, and the shared password, post as before.
+    assert desk("333", user="900100000000000002").post(WARNINGS, json=_warning(), headers=H).status_code == 201
+    assert furcaster_client().post(WARNINGS, json=_warning(), headers=H).status_code == 201
+    assert key
 
 
 def test_every_change_to_an_advisory_needs_it(boss, desk, clock):  # noqa: F811
@@ -128,7 +144,7 @@ def test_a_stolen_discord_login_cannot_set_up_a_phone(boss, desk, clock):  # noq
 def test_a_setup_code_runs_out(boss, desk, clock):  # noqa: F811
     client = desk("333")
     setup_code = invite(boss)
-    assert client.get("/furcaster/api/session", headers=CF).json()["second"]["invited"] is True
+    assert client.get("/furcaster/api/session", headers=CF).json()["second"]["suggest"] is True
     content.invite_second_factor(ME, "salt", second._invite_hash(ME, setup_code), clock["now"] - 1)
     assert client.post("/furcaster/api/second/setup", json={"invite": setup_code}, headers=H).status_code == 422
 
@@ -191,12 +207,12 @@ def test_only_the_admin_switches_and_invites(catalogue, desk):  # noqa: F811
     client = desk("444")
     assert client.get(ADMIN, headers=CF).status_code == 404
     assert client.post(f"{ADMIN}/{ME}/invite", headers=H).status_code == 404
-    assert TestClient(app).put(ADMIN, json={"on": False}, headers=W).status_code == 401
+    assert TestClient(app).put(ADMIN, json={"required": False}, headers=W).status_code == 401
 
 
 def test_it_is_not_switched_on_without_discord(catalogue):  # noqa: F811
     client = admin_client()
-    assert client.put(ADMIN, json={"on": True}, headers=W).status_code == 409
+    assert client.put(ADMIN, json={"required": True}, headers=W).status_code == 409
     assert client.post(f"{ADMIN}/{ME}/invite", headers=W).status_code == 404
 
 

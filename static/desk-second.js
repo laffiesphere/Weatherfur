@@ -4,8 +4,9 @@
    Nothing shows until it is needed. When the server refuses a change because
    it wants a code, desk-core.js calls D.second(needs): a dialog asks for the
    six digits, and the change goes on by itself. Nothing typed is lost.
-   Someone who has not set it up sees a line over the templates, so they find
-   out on a quiet day and not in a storm. ES2018. */
+   Someone who has not set it up is asked to, in a line over the templates.
+   It is optional unless the admin made it a must: "Later" puts the line away
+   for a week. ES2018. */
 (function () {
   'use strict';
 
@@ -18,6 +19,9 @@
   let asking = null; // the one question open now
   let invite = ''; // the setup code, between the two steps
   let passed = false;
+
+  const LATER_KEY = 'fw.furcaster.second.later';
+  const WEEK_MS = 7 * 86400000;
 
   const info = () => D.state.session.second || {};
 
@@ -99,11 +103,11 @@
   }
 
   function askInvite() {
-    const { box, input } = field('Setup code from your admin', {
+    const { box, input } = field('Setup code', {
       type: 'text', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', maxlength: '12', required: '', placeholder: 'XXXX-XXXX', class: 'dk-input dk-second-code',
     });
     step('Set up your second factor', [
-      el('p', null, 'Advisories go out to everyone at once, so they need a code from your own phone as well. You set this up once.'),
+      el('p', null, 'From then on your advisories also need a code from your phone, so nobody can post them with your Discord login alone. Ask your admin for a setup code.'),
       box,
     ], 'Next', async () => {
       const key = await D.api('/second/setup', { method: 'POST', body: { invite: input.value } });
@@ -177,17 +181,31 @@
   function drawNotice() {
     const now = info();
     const can = (D.state.session.can || []).indexOf('advisories') !== -1;
-    const setup = now.needs === 'setup' || now.invited;
-    notice.hidden = !can || !(setup || now.needs === 'discord');
+    const must = now.needs === 'setup' || now.needs === 'discord';
+    const later = Date.now() - Number(D.remember(LATER_KEY) || 0) < WEEK_MS;
+    notice.hidden = !can || !(must || (now.suggest && !later));
     if (notice.hidden) return;
-    notice.replaceChildren(el('span', null, setup
-      ? 'Advisories need a second factor: a code from your phone.'
-      : 'Advisories need a login that says who you are. Log out, then log in with Discord.'));
-    if (!setup) return;
+    notice.replaceChildren(el('span', null, now.needs === 'discord'
+      ? 'Advisories need a login that says who you are. Log out, then log in with Discord.'
+      : must
+        ? 'Advisories need a code from your phone. Set it up first.'
+        : 'Protect your advisories with a code from your phone.'));
+    if (now.needs === 'discord') return;
     const go = el('button', 'press is-small is-primary', 'Set it up');
     go.type = 'button';
     go.addEventListener('click', () => D.second('setup'));
-    notice.append(go);
+    const buttons = el('span', 'dk-second-do');
+    buttons.append(go);
+    if (!must) {
+      const wait = el('button', 'press is-small', 'Later');
+      wait.type = 'button';
+      wait.addEventListener('click', () => {
+        D.remember(LATER_KEY, String(Date.now()));
+        notice.hidden = true;
+      });
+      buttons.append(wait);
+    }
+    notice.append(buttons);
   }
 
   D.on('start', drawNotice);
