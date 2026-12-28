@@ -23,6 +23,9 @@
              set the admin's or the furcasters' password (asked twice, never
              shown); stored as a hash in auth.json in the data directory.
              --off closes the furcasters' page until a new one is set.
+    mail     say whether the site can send email (mail.env, app/mail.py).
+             --to ADDRESS sends the letter to a con there, with made-up
+             details, to see that it arrives and how it looks.
 
 In the container: ``docker compose exec <service> python -m app.cli check``.
 """
@@ -315,6 +318,29 @@ def freshness_cmd(args: argparse.Namespace) -> int:
     return 1 if report["problems"] else 0
 
 
+def mail_cmd(args: argparse.Namespace) -> int:
+    from app import letters, mail  # noqa: PLC0415
+    from app.config import settings  # noqa: PLC0415
+
+    c = mail.conf()
+    if not mail.ready():
+        lacking = [f"MAIL_{key.upper()}" for key in ("host", "user", "password", "from") if not c[key]]
+        if not settings.site.public_url.startswith("https://"):
+            lacking.append("site.public_url (https://...)")
+        print(f"No email is sent. Missing: {', '.join(lacking)}.")
+        return 1
+    print(f"Set up: {c['from']} through {c['host']}:{c['port'] or 587}.")
+    if not args.to:
+        return 0
+    sample = {"name": "Fluffy Con", "start": "2027-05-13", "end": "2027-05-16"}
+    letter = letters.request_link(sample, f"{settings.site.public_url.rstrip('/')}/add-event", args.lang, 60, bool(c["reply_to"]))
+    mail.run_now = True
+    sent = []
+    mail.send(args.to, letter, "a test", sent.append)
+    print("Sent." if sent == [True] else "Not sent: the reason is above.")
+    return 0 if sent == [True] else 1
+
+
 def main(argv: List[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description=__doc__.split("\n\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
@@ -351,6 +377,11 @@ def main(argv: List[str] | None = None) -> int:
     p_pass.add_argument("--off", action="store_true", help="furcaster only: no password, page closed")
     p_pass.add_argument("--stdin", action="store_true", help="read it from one line of stdin (scripts)")
     p_pass.set_defaults(run=password_cmd)
+
+    p_mail = commands.add_parser("mail", help="whether the site can send email; --to sends a test")
+    p_mail.add_argument("--to", help="your own address, for a test letter")
+    p_mail.add_argument("--lang", choices=["en", "de"], default="en")
+    p_mail.set_defaults(run=mail_cmd)
 
     args = parser.parse_args(argv)
     return args.run(args)

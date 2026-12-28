@@ -96,12 +96,12 @@
 
     <h2 data-i18n="apply.contact">Your contact</h2>
     <div class="row">
-      <label class="wide"><span data-i18n="apply.website">The event's official website</span> <input type="url" name="website" maxlength="300" required placeholder="https://fluffycon.org"><small data-i18n="apply.websiteNote">Next you show us that you run it, with a small file on it or a DNS record.</small></label>
+      <label class="wide"><span data-i18n="apply.website">The event's official website</span> <input type="url" name="website" maxlength="300" required placeholder="https://fluffycon.org"><small id="apply-website-note" data-i18n="apply.websiteNote">Next you show us that you run it, with a small file on it or a DNS record.</small></label>
     </div>
     <div class="row">
-      <label class="wide"><span data-i18n="apply.email">Email (optional)</span> <input type="email" name="email" maxlength="200" autocomplete="email"><small data-i18n="apply.emailNote">Only if we should be able to write to you. Only the admin sees it, and it is deleted once we decide.</small></label>
+      <label class="wide"><span data-i18n="apply.email">Email (optional)</span> <input type="email" name="email" maxlength="200" autocomplete="email"><small id="apply-email-note" data-i18n="apply.emailNote">Only if we should be able to write to you. Only the admin sees it, and it is deleted once we decide.</small></label>
     </div>
-    <details class="apply-more">
+    <details class="apply-more" id="apply-more">
       <summary data-i18n="apply.discord">Your Discord server (optional)</summary>
       <p class="apply-note" data-i18n="apply.discordNote">Your weather team logs in to the furcaster desk with a role on your own Discord server, for your event only.</p>
       <div class="row">
@@ -117,7 +117,7 @@
     <!-- Cloudflare Turnstile, when the site has a key (app/applications.py). -->
     <div class="apply-turnstile" id="apply-turnstile" hidden></div>
     <p class="apply-message" id="apply-message" role="status" hidden></p>
-    <div class="apply-actions"><button type="submit" class="press is-primary" id="apply-send" data-i18n="apply.send">Send the request</button></div>
+    <div class="apply-actions"><button type="submit" class="press is-primary" id="apply-send" data-i18n="apply.send">Send the request</button> <button type="button" class="press" id="apply-cancel" data-i18n="apply.cancel" hidden>Cancel</button></div>
   </form>
 
   <!-- After sending, and when coming back with the link: the request and
@@ -125,7 +125,17 @@
   <section class="card apply-status" id="apply-status" hidden>
     <h2 id="st-title" data-i18n="apply.sent">Request sent</h2>
     <p id="st-state"></p>
-    <p class="apply-keep" id="st-keep"><span data-i18n="apply.keep">Keep this page's address: it is the only way back to your request.</span> <button type="button" class="press" id="st-copy" data-i18n="apply.copy">Copy the address</button></p>
+    <p class="apply-keep" id="st-keep"><span id="st-keep-words" data-i18n="apply.keep">Keep this page's address: it is the only way back to your request.</span> <button type="button" class="press" id="st-copy" data-i18n="apply.copy">Copy the address</button></p>
+    <!-- What was sent, to be changed until it is decided (2026-12-28). -->
+    <div id="st-yours">
+      <h3 data-i18n="apply.yours">What you sent</h3>
+      <p class="apply-yours" id="st-details"></p>
+      <p class="apply-message is-ok" id="st-saved" role="status" hidden></p>
+      <div class="apply-actions">
+        <button type="button" class="press" id="st-change" data-i18n="apply.change">Change the details</button>
+        <button type="button" class="press" id="st-withdraw" data-i18n="apply.withdraw">Take the request back</button>
+      </div>
+    </div>
     <div id="st-proof">
       <h3 data-i18n="apply.proofTitle">Show us that the website is yours</h3>
       <p id="st-lead"></p>
@@ -138,7 +148,6 @@
       <p class="apply-message" id="st-message" role="status" hidden></p>
       <div class="apply-actions">
         <button type="button" class="press is-primary" id="st-check" data-i18n="apply.check">Check</button>
-        <button type="button" class="press" id="st-withdraw" data-i18n="apply.withdraw">Take the request back</button>
       </div>
       <p class="apply-note" data-i18n="apply.noSite">No website, or no way to change it? Leave it: we still read your request and may know you anyway.</p>
     </div>

@@ -3,8 +3,10 @@
    The form, then the request's own page: after sending, the address gets
    "#<id>.<key>". The fragment never goes to the server, so the key is in no
    log; it is sent as the X-Application-Key header. The same address brings
-   the applicant back to their request: its state, and how to show that the
-   website is theirs (a file or a DNS record), with a Check button.
+   the applicant back to their request: its state, what they sent, and how to
+   show that the website is theirs (a file or a DNS record), with a Check
+   button. Until the request is decided the same form changes it (edit,
+   2026-12-28). The link in the email (app/letters.py) is this address.
 
    Words: static/i18n.js (apply.*), English and German; the flag in the top
    bar switches (nav.js, data-plain) and "fw:lang" tells this file. What the
@@ -25,6 +27,8 @@
   let place = null;
   let mine = null; // { id, key }
   let shown = null; // the request on show, redrawn in the other language
+  let map = null;
+  let editing = false; // the form changes the request instead of sending one
   let turnstile = { key: '', widget: null, token: '' };
 
   function say(node, text, kind) {
@@ -86,22 +90,25 @@
 
   function startMap() {
     if (!window.L) return;
-    const map = L.map('apply-map', { worldCopyJump: true });
+    map = L.map('apply-map', { worldCopyJump: true });
     FW_MAPFENCE.world(map);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     }).addTo(map);
     map.setView([50, 10], 4);
-    const icon = L.divIcon({ className: 'place-pin', iconSize: [22, 30], iconAnchor: [11, 30], html: '<span></span>' });
-    map.on('click', (event) => {
-      place = { lat: event.latlng.lat, lon: event.latlng.lng };
-      if (!pin) {
-        pin = L.marker(event.latlng, { draggable: true, icon }).addTo(map);
-        pin.on('dragend', () => { const at = pin.getLatLng(); place = { lat: at.lat, lon: at.lng }; showPin(); });
-      } else pin.setLatLng(event.latlng);
-      showPin();
-    });
+    map.on('click', (event) => setPin(event.latlng.lat, event.latlng.lng));
+  }
+
+  function setPin(lat, lon) {
+    place = { lat, lon };
+    showPin();
+    if (!map) return;
+    if (!pin) {
+      const icon = L.divIcon({ className: 'place-pin', iconSize: [22, 30], iconAnchor: [11, 30], html: '<span></span>' });
+      pin = L.marker([lat, lon], { draggable: true, icon }).addTo(map);
+      pin.on('dragend', () => { const at = pin.getLatLng(); place = { lat: at.lat, lon: at.lng }; showPin(); });
+    } else pin.setLatLng([lat, lon]);
   }
 
   function showPin() {
@@ -149,16 +156,30 @@
     if (!f.start.value || !f.end.value) return say(message, T('apply.needDates'), 'error');
     if (!place) return say(message, T('apply.needPin'), 'error');
     if (!/^https:\/\//i.test(f.website.value.trim())) return say(message, T('apply.needWebsite'), 'error');
-    if (turnstile.key && !turnstile.token) return say(message, T('apply.needCheck'), 'error');
+    if (!editing && turnstile.key && !turnstile.token) return say(message, T('apply.needCheck'), 'error');
     const body = {
-      ticket, fax: f.fax.value, turnstile: turnstile.token, name: f.name.value.trim(), kind: f.kind.value,
+      lang: I18N ? I18N.getLang() : 'en', name: f.name.value.trim(), kind: f.kind.value,
       start: f.start.value, end: f.end.value, venue: f.venue.value.trim(), city: f.city.value.trim(),
       latitude: Number(place.lat.toFixed(5)), longitude: Number(place.lon.toFixed(5)),
       website: f.website.value.trim(), email: f.email.value.trim(),
       discord_guild: f.discord_guild.value.trim(), discord_role: f.discord_role.value.trim(), note: f.note.value.trim(),
     };
     $('apply-send').disabled = true;
-    say(message, T('apply.sending'));
+    say(message, T(editing ? 'apply.saving' : 'apply.sending'));
+    if (editing) {
+      try {
+        const app = await call(`/api/applications/${mine.id}/edit`, { method: 'POST', body });
+        stopEdit();
+        show(app);
+        say($('st-saved'), T('apply.saved'), 'ok');
+        window.scrollTo(0, 0);
+      } catch (problem) {
+        say(message, problem.message, 'error');
+      }
+      $('apply-send').disabled = false;
+      return undefined;
+    }
+    Object.assign(body, { ticket, fax: f.fax.value, turnstile: turnstile.token });
     try {
       const answer = await call('/api/applications', { method: 'POST', body });
       mine = { id: answer.id, key: answer.key };
@@ -174,13 +195,72 @@
     return undefined;
   });
 
+  /* ---------- changing it ---------- */
+
+  function relabel(node, key) {
+    node.dataset.i18n = key;
+    node.textContent = T(key);
+  }
+
+  async function startEdit() {
+    const button = $('st-change');
+    button.disabled = true;
+    say($('st-saved'), '');
+    try {
+      const sent = await call(`/api/applications/${mine.id}/details`);
+      const f = form.elements;
+      for (const name of ['name', 'kind', 'start', 'end', 'venue', 'city', 'website', 'email', 'discord_guild', 'discord_role', 'note']) f[name].value = sent[name] || '';
+      editing = true;
+      $('apply-status').hidden = true;
+      $('apply-turnstile').hidden = true;
+      $('apply-cancel').hidden = false;
+      $('apply-send').disabled = false;
+      $('apply-more').open = Boolean(sent.discord_guild);
+      say($('apply-message'), '');
+      relabel($('apply-send'), 'apply.save');
+      relabel($('apply-website-note'), 'apply.websiteChange');
+      relabel($('apply-email-note'), sent.can_mail ? 'apply.emailMail' : 'apply.emailNote');
+      form.hidden = false;
+      // Leaflet measures its box: only now does it have one.
+      if (!map) startMap();
+      if (map) {
+        map.invalidateSize();
+        map.setView([sent.latitude, sent.longitude], 15);
+      }
+      setPin(sent.latitude, sent.longitude);
+      window.scrollTo(0, 0);
+      f.name.focus({ preventScroll: true });
+    } catch (problem) {
+      say($('st-saved'), problem.message, 'error');
+    }
+    button.disabled = false;
+  }
+
+  function stopEdit() {
+    editing = false;
+    form.hidden = true;
+    $('apply-status').hidden = false;
+  }
+
+  $('st-change').addEventListener('click', startEdit);
+  $('apply-cancel').addEventListener('click', () => { stopEdit(); window.scrollTo(0, 0); });
+
+  /** What they sent, in three lines. */
+  function details(app) {
+    const node = $('st-details');
+    const day = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(I18N ? I18N.locale() : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+    const when = app.start === app.end ? day(app.start) : `${day(app.start)} – ${day(app.end)}`;
+    const where = [app.venue, app.city].filter(Boolean).join(', ');
+    node.replaceChildren(...[code(app.name, 'b'), ...[when, where, app.website].filter(Boolean).map((text) => code(text, 'span'))]);
+  }
+
   /* ---------- the request's own page ---------- */
 
   const STATES = { approved: 'apply.approved', declined: 'apply.declined', withdrawn: 'apply.withdrawn', expired: 'apply.expired' };
 
   function show(app, fresh) {
     shown = { app, fresh };
-    $('apply-status').hidden = false;
+    $('apply-status').hidden = editing; // another language while the form is open
     const title = $('st-title');
     title.removeAttribute('data-i18n');
     title.textContent = fresh ? T('apply.sent') : app.name;
@@ -200,6 +280,11 @@
       if (app.status === 'declined' && app.decided_note) state.append(document.createTextNode(` ${app.decided_note}`));
     }
     $('st-keep').hidden = app.status !== 'open';
+    const mailed = app.mail === 'sent' || app.mail === 'sending';
+    relabel($('st-keep-words'), mailed ? 'apply.mailed' : 'apply.keep');
+    if (app.mail === 'failed') $('st-keep-words').prepend(`${T('apply.mailFailed')} `);
+    $('st-yours').hidden = app.status !== 'open';
+    details(app);
     $('st-proof').hidden = app.status !== 'open' || !app.how;
     if (app.how) {
       fill($('st-lead'), 'apply.proofLead', { domain: code(app.domain, 'b') });
@@ -209,6 +294,7 @@
     }
     if (app.status === 'open' && proof.at && !proof.ok) say($('st-message'), T('apply.notFound', { detail: proof.detail }), 'error');
     else if (proof.ok && app.status === 'open') say($('st-message'), T('apply.found'), 'ok');
+    else say($('st-message'), '');
   }
 
   $('st-check').addEventListener('click', async () => {
@@ -228,7 +314,7 @@
     try {
       show(await call(`/api/applications/${mine.id}/withdraw`, { method: 'POST' }));
     } catch (problem) {
-      say($('st-message'), problem.message, 'error');
+      say($('st-saved'), problem.message, 'error');
     }
   });
 
@@ -252,6 +338,7 @@
         $('st-title').textContent = T('apply.notFoundTitle');
         $('st-state').textContent = T('apply.notFoundText');
         $('st-keep').hidden = true;
+        $('st-yours').hidden = true;
         $('st-proof').hidden = true;
       }
       return;
@@ -261,11 +348,15 @@
       const data = await call('/api/applications/ticket');
       ticket = data.ticket;
       if (data.turnstile) startTurnstile(data.turnstile);
+      if (data.mail) relabel($('apply-email-note'), 'apply.emailMail');
     } catch (problem) {
       say($('apply-message'), T('apply.cannotSend'), 'error');
       $('apply-send').disabled = true;
     }
   }
+  // The link from the email, opened over this very page: only the fragment
+  // changes, and the browser would not load anything.
+  window.addEventListener('hashchange', () => location.reload());
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
 })();

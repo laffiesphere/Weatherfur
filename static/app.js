@@ -1367,7 +1367,7 @@ function onAllergyPick() {
   if (modelInfo && page === 'maps') {
     if (isPollen() && !pollenSpecies()) modelParam = modelParams()[0] || 'clouds';
     buildModelTabs();
-    buildModelHours();
+    syncModelHours();
     updateModel();
   }
 }
@@ -1587,7 +1587,7 @@ function pickMapKind(key) {
   }
   realignStep(before);
   buildModelTabs();
-  buildModelHours();
+  syncModelHours();
   updateModel();
 }
 
@@ -1604,7 +1604,7 @@ function pickMapModel(id) {
   realignStep(before);
   legendParam = null;
   buildModelTabs();
-  buildModelHours();
+  syncModelHours();
   updateModel();
 }
 
@@ -1673,7 +1673,7 @@ function setUpModel() {
   // The picker's look is still an A/B question (round 11, 2026-11-28).
 
   if (ensureModelControls()) {
-    buildModelHours();
+    syncModelHours();
     $('model-play').addEventListener('click', toggleModelPlay);
     addModelSpeed();
     // Nobody is watching a hidden tab, and every frame is a GRIB file the
@@ -1690,18 +1690,7 @@ function setUpModel() {
    label and the tooltip have to follow the tab rather than be fixed. */
 function stepLabel(step) {
   if (isPollen()) return step === 0 ? T('model.today') : `+${step} d`;
-  // "now" is the hour we are in, and the others count from it (2026-12-04):
-  // counted from the clock, after half past the hour before and the hour
-  // after both rounded to 0 and both said "now".
-  const times = mapTimes();
-  if (!times[step]) return T('model.now');
-  let current = 0;
-  times.forEach((t, i) => {
-    if (t.getTime() <= Date.now()) current = i;
-  });
-  const hours = Math.round((times[step].getTime() - times[current].getTime()) / 3600000);
-  if (hours === 0) return T('model.now');
-  return hours < 0 ? `\u2212${-hours}` : `+${hours}`;
+  return FW_MAPPICK.lead(mapTimes(), step, T('model.now'));
 }
 
 function stepTitle(step) {
@@ -1710,51 +1699,24 @@ function stepTitle(step) {
   return when ? EFW_I18N.dateTime(when, { weekday: 'short' }) : '';
 }
 
-/** One button per forecast step: "now" and then +1, +2, +3 … */
-function buildModelHours() {
-  const host = $('model-hours');
-  if (!host) return;
-  host.innerHTML = '';
-  host.setAttribute('aria-label', T(isPollen() ? 'model.stepDay' : 'model.step'));
-  for (let step = 0; step <= modelMaxStep(); step++) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.dataset.step = String(step);
-    button.textContent = stepLabel(step);
-    button.title = stepTitle(step);
-    button.addEventListener('click', () => {
-      stopModelPlay(); // picking a step by hand means you want to stay on it
-      modelStep = step;
-      updateModel();
-    });
-    host.append(button);
-  }
-}
-
-/** Mark the selected step. Every one is on screen, so nothing has to scroll. */
+/** One button per forecast step, "now" and then +1, +2, +3 … (mappick.js,
+    shared with the furcaster desk), the one on show marked. */
 function syncModelHours() {
   const host = $('model-hours');
   if (!host) return;
-  // The list is rebuilt when the tab changes, so a stale one here means the
-  // steps belong to the other kind of tab and the labels would lie.
-  if (host.children.length !== modelMaxStep() + 1) buildModelHours();
-  for (const button of host.children) {
-    const step = Number(button.dataset.step);
-    const on = step === modelStep;
-    const state = modelStepState(step);
-    // Relabelled here rather than only at build time, so a language switch
-    // reaches "now" without tearing the grid down and rebuilding it.
-    button.textContent = stepLabel(step);
-    button.title = state === 'failed' ? `${stepTitle(step)}: ${T('model.stepFailed')}` : stepTitle(step);
-    button.classList.toggle('active', on);
-    button.setAttribute('aria-pressed', String(on));
-    // Grey, and not to be picked, until its field is in (2026-12-13); one
-    // that did not load can be clicked to try again.
-    const waiting = !on && (state === 'waiting' || state === 'loading');
-    button.disabled = waiting;
-    button.classList.toggle('is-waiting', waiting);
-    button.classList.toggle('is-failed', state === 'failed');
-  }
+  host.setAttribute('aria-label', T(isPollen() ? 'model.stepDay' : 'model.step'));
+  FW_MAPPICK.hours(host, {
+    count: modelMaxStep() + 1,
+    step: modelStep,
+    label: stepLabel,
+    title: stepTitle,
+    stateOf: modelStepState,
+    failed: T('model.stepFailed'),
+  }, (step) => {
+    stopModelPlay(); // picking a step by hand means you want to stay on it
+    modelStep = step;
+    updateModel();
+  });
 }
 
 /** Where a step's field is: 'waiting', 'loading', 'ready' or 'failed'.

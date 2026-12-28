@@ -1186,6 +1186,7 @@ html[data-theme='light'] .admin { --lv-warning: #a86400; --lv-error: #c62f35; --
 .ap-item dt { color: var(--muted); }
 .ap-item dd { margin: 0; overflow-wrap: anywhere; }
 .ap-item .ap-note { white-space: pre-wrap; }
+.ap-changes { display: grid; gap: 0.2rem; }
 .ap-item.is-done { opacity: 0.75; }
 .ap-proof-ok { color: #2f8a55; font-weight: var(--bold); }
 .ap-proof-no { color: var(--muted); }

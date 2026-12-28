@@ -719,7 +719,19 @@ details.dk-post-sec[open] > summary::after { transform: rotate(-135deg) translat
 @media (max-width: 959.98px) { .dm-panel { max-height: 70svh; } }
 .dk .mp-item.is-desk-only::after { content: 'desk'; margin-left: 0.3rem; font-size: 0.68rem; font-weight: var(--bold); opacity: 0.75; }
 .dk .dm-step { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: var(--space-2); }
-.dm-step input[type='range'] { flex: 1; accent-color: var(--accent); }
+/* The hours: the event page's buttons (style.css .model-step .hours). Beside
+   the form they are its small ones, so the map keeps its height; on a phone a
+   row of their own, a finger high. */
+@media (min-width: 960px) {
+  .dk .dm-step { flex-wrap: nowrap; }
+  .dk .dm-step .hours { grid-template-columns: repeat(auto-fill, minmax(1.75rem, 1fr)); gap: 2px; }
+  .dk .dm-step .hours button { padding: 0.12rem 0.1rem; border-radius: 3px; line-height: 1.2; }
+}
+@media (max-width: 959.98px) {
+  .dk .dm-step .hours { order: 1; flex: 1 0 100%; grid-template-columns: repeat(auto-fill, minmax(3rem, 1fr)); gap: 2px; }
+  .dk .dm-step .hours button { min-height: 2.5rem; }
+  .dk .dm-step .dm-when { flex: 1; }
+}
 .dm-step .press { min-width: 2.5rem; min-height: 2.5rem; }
 .dm-when { min-width: 8.2rem; font-size: 0.88rem; font-weight: var(--bold); text-align: right; }
 .dm-lines { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.5rem; font-size: 0.86rem; color: var(--muted); cursor: pointer; }

@@ -420,9 +420,9 @@
 
   /* The hours load in the background (2026-12-13), as on the event page
      (app.js loadModelSteps): the hour on show first, then the others nearest
-     to it, two at a time. The slider only goes to hours that are in, the
-     strip under it shows which, and playing waits at the edge of them. A new
-     model, parameter or run starts the queue afresh. */
+     to it, two at a time. An hour's button is grey until it is in, and playing
+     waits at the edge of them. A new model, parameter or run starts the
+     queue afresh. */
   function loadSteps() {
     const urls = times().map((t, i) => fieldUrl(i));
     const key = urls.join(' ');
@@ -431,15 +431,15 @@
       return;
     }
     if (steps) steps.cancel();
-    steps = FW_FIELD.steps(urls, { first: step, fetchOptions: HEADERS, onChange: showLoaded });
+    steps = FW_FIELD.steps(urls, { first: step, fetchOptions: HEADERS, onChange: syncHours });
     steps.key = key;
-    showLoaded();
+    syncHours();
   }
 
   function stopSteps() {
     if (steps) steps.cancel();
     steps = null;
-    showLoaded();
+    syncHours();
   }
 
   /** 'waiting', 'loading', 'ready' or 'failed'; the server's picture loads as asked. */
@@ -447,34 +447,21 @@
     return steps && field && drawsField() ? steps.state(at) : 'ready';
   }
 
-  /** The loaded hour nearest to the one asked for. */
-  function nearestReady(want) {
-    const count = times().length;
-    for (let d = 0; d < count; d++) {
-      for (const at of d ? [want + d, want - d] : [want]) {
-        if (at >= 0 && at < count && stateOf(at) === 'ready') return at;
-      }
-    }
-    return want;
-  }
-
-  /** The strip under the slider: the hours in, in the accent colour. */
-  function showLoaded() {
-    const strip = $('dm-loaded');
-    if (!strip) return;
-    const count = times().length;
-    if (!steps || count < 2) {
-      strip.style.background = '';
-      return;
-    }
-    // Hour i sits at i / (count - 1) along the slider: its cell is centred there.
-    const at = (x) => `${(Math.max(0, Math.min(1, x / (count - 1))) * 100).toFixed(2)}%`;
-    const stops = [];
-    for (let i = 0; i < count; i++) {
-      const colour = stateOf(i) === 'ready' ? 'var(--accent)' : 'transparent';
-      stops.push(`${colour} ${at(i - 0.5)} ${at(i + 0.5)}`);
-    }
-    strip.style.background = `linear-gradient(to right, ${stops.join(', ')}), var(--glass-edge)`;
+  /** The event page's buttons: "now", then +1, +2, +3 ... (mappick.js). */
+  function syncHours() {
+    const list = times();
+    FW_MAPPICK.hours($('dm-hours'), {
+      count: list.length,
+      step,
+      label: (at) => FW_MAPPICK.lead(list, at, 'now'),
+      title: (at) => when.format(list[at]),
+      stateOf,
+      failed: 'did not load, click to try again',
+    }, (at) => {
+      play(false);
+      step = at;
+      draw();
+    });
   }
 
   function url() {
@@ -485,9 +472,6 @@
   function draw() {
     ensureMap();
     const list = times();
-    const range = $('dm-hour');
-    range.max = String(Math.max(0, list.length - 1));
-    range.value = String(step);
     const b = box();
     const bounds = [[b.min_lat, b.min_lon], [b.max_lat, b.max_lon]];
     if (map) {
@@ -537,8 +521,8 @@
       }
     }
     const at = list[step];
-    const ahead = at ? Math.round((at.getTime() - Date.now()) / 3600000) : 0;
-    $('dm-when').textContent = at ? `${when.format(at)}${ahead > 0 ? `, +${ahead} h` : ', now'}` : '';
+    // The time alone: how far ahead it is stands on its button.
+    $('dm-when').textContent = at ? when.format(at) : '';
     const m = current();
     // The button names the parameter and the model, the line beside it the
     // run: "12Z 28 Nov run, T+5", in UTC, the lead from it.
@@ -555,6 +539,7 @@
       document.title = about ? `${name}: ${about.name}` : name;
       if (about) $('dm-status').textContent = [about.name, $('dm-status').textContent].filter(Boolean).join(', ');
     }
+    syncHours();
     drawTabs();
     saveTabs();
     $('dm-lines').checked = lines;
@@ -689,20 +674,8 @@
     fence.home();
   }
 
-  /** The slider in a box with the loaded strip under it, and 1× / 2×
-      beside play: built here, so the desk's markup stays as it is. */
+  /** 1× / 2× beside play. */
   function addControls() {
-    const range = $('dm-hour');
-    if (!$('dm-loaded')) {
-      const track = document.createElement('span');
-      track.className = 'dm-track';
-      range.before(track);
-      const strip = document.createElement('span');
-      strip.className = 'dm-loaded';
-      strip.id = 'dm-loaded';
-      strip.setAttribute('aria-hidden', 'true');
-      track.append(range, strip);
-    }
     if (!$('dm-speed')) {
       const button = document.createElement('button');
       button.type = 'button';
@@ -727,12 +700,6 @@
     addControls();
     restoreTabs();
     if (SOLO) FW_DESK.show('maps');
-    $('dm-hour').addEventListener('input', () => {
-      play(false);
-      // Only to an hour that has loaded: the nearest one to where it was put.
-      step = nearestReady(Number($('dm-hour').value) || 0);
-      draw();
-    });
     $('dm-play').addEventListener('click', () => play(!playing));
     $('dm-open').addEventListener('click', () => openPicker($('dm-panel').hidden));
     document.addEventListener('click', (event) => {

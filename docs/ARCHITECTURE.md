@@ -453,6 +453,23 @@ the optional email only in the admin, deleted on decision or after 60 days.
 New applications and found proofs go to `DISCORD_WEBHOOK_APPLICATIONS`;
 approving one with a Discord server and role sets up the con's own login.
 
+Until it is decided, the applicant changes the details on the request's own
+page (`/edit`, 2026-12-28). Another website drops the proof and its code; the
+admin sees what stood there before, and approving names the version that was
+read (`rev`), so a request changed in between is refused.
+
+**Email (2026-12-28).** `app/mail.py` sends over SMTP, through any provider,
+and is off until `mail.env` in the data directory holds `MAIL_HOST`,
+`MAIL_USER`, `MAIL_PASSWORD` and `MAIL_FROM` (optional `MAIL_PORT`, 587, and
+`MAIL_REPLY_TO`) and `site.public_url` is an https address. `python -m app.cli
+mail` says what is missing; `--to you@example.org` sends a test. The one letter
+there is (`app/letters.py`) brings an applicant back to their request. Its link
+holds the applicant's key, so it is written while they send it and cannot be
+sent again later; turn the provider's click and open tracking off, or the link
+passes through its redirect. The address may be a stranger's: the letter
+carries no text of the applicant's but a plain name, and at most 3 letters go
+out for one request, 2 a day to one mailbox and 100 a day in all.
+
 **The database.** What the admin and the furcasters write lives in
 `admin.sqlite` in the data directory, apart from `furweather.sqlite`, which is
 a cache of model output and may be deleted. Tables: `events` (each entry as

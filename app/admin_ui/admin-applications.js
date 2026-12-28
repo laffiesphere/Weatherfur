@@ -47,7 +47,10 @@
     const proofNode = el('span', proof.ok ? 'ap-proof-ok' : 'ap-proof-no',
       proof.ok ? `Yes, by ${PROOF[proof.method] || proof.method}` : proof.at ? `Not found: ${proof.detail}` : 'Not checked yet');
     pair(list, 'Proof', proofNode);
-    pair(list, 'Email', item.email);
+    if (item.email) {
+      const mail = { sent: 'Got the link to change the request.', failed: 'The email with the link could not be sent.', sending: 'The email with the link is on its way.' };
+      pair(list, 'Email', [item.email, mail[item.mail]].filter(Boolean).join('. '));
+    }
     if (item.discord_guild) pair(list, 'Own Discord', `Server ${item.discord_guild}, Furcaster role ${item.discord_role}`);
     if (item.note) {
       const note = el('span', 'ap-note', item.note);
@@ -55,6 +58,17 @@
     }
     if (item.event) pair(list, 'Event', link(`/e/${encodeURIComponent(item.event)}`, `/e/${item.event}`));
     if (item.decided_note) pair(list, item.status === 'approved' ? 'Verification' : 'Your note', item.decided_note);
+    const changes = item.changes || [];
+    if (changes.length) {
+      // What the con changed since it applied, and what stood there before.
+      const box = el('span', 'ap-changes');
+      for (const c of changes.slice().reverse()) {
+        const was = Object.keys(c.before || {}).map((k) => `${k} was ${c.before[k] ? `“${c.before[k]}”` : 'empty'}`);
+        const others = (c.fields || []).filter((f) => !(f in (c.before || {})));
+        box.append(el('span', null, `${day(c.at)}: ${was.concat(others.map((f) => `${f} changed`)).join(', ')}`));
+      }
+      pair(list, 'Changed', box);
+    }
     card.append(list);
     const message = el('p', 'message');
     message.hidden = true;
@@ -109,7 +123,7 @@
       approve.disabled = true;
       say(message, 'Saving the event, reading the proof and the place ...');
       try {
-        const done = await api(`/applications/${item.id}/approve`, { method: 'POST', body: { slug: slug.value.trim() } });
+        const done = await api(`/applications/${item.id}/approve`, { method: 'POST', body: { slug: slug.value.trim(), rev: item.rev || 0 } });
         say($('ap-message'), `${done.name} is on the site as /e/${done.event}. Add a cover and the rest in Events.`, 'ok');
         load();
       } catch (problem) {

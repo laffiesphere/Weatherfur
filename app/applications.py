@@ -40,6 +40,22 @@ and a random key; the status page keeps both in the address's fragment (never
 sent to the server, so never in a log) and sends the key as a header. The
 server keeps only the key's SHA-256.
 
+**Changing it (2026-12-28).** Until the request is decided, its page also
+changes what was sent (``edit``). Another website is another proof: the one
+found goes, with its code. The proposed link follows a new name or year, but
+not once the file on the con's website lists it. The admin sees what was
+changed, and an approval names the version the admin read (``rev``): a request
+changed since is refused, so nobody swaps the details under the admin's hand.
+
+**The email with the link (2026-12-28).** With app/mail.py set up, whoever
+leaves an address gets the link to that page (app/letters.py); so does a new
+address given later. The key is only at hand while its owner sends it, so the
+link can be written into an email then and never again. The address may be a
+stranger's, so: the letter holds nothing the applicant wrote but a plain name;
+``MAILS_PER_REQUEST`` letters for one request, ``MAILS_PER_ADDRESS`` a day to
+one address, ``MAILS_PER_DAY`` in all, on top of the limits on the form. The
+link is built from ``site.public_url``, never from what the browser says.
+
 **Personal data.** The contact email (optional) is shown only in the admin
 and deleted when the application is decided, or after ``OPEN_DAYS`` if it
 never is. Decided applications are kept ``KEEP_DAYS`` for the record, then
@@ -70,7 +86,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app import assets, auth, config, content, discord, events, ratelimit, verify
+from app import assets, auth, config, content, discord, events, imprint, letters, mail, ratelimit, verify
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -82,6 +98,10 @@ OPEN_DAYS = 60
 KEEP_DAYS = 30
 PER_DAY = 3
 CHECKS_PER_HOUR = 20
+EDITS_PER_HOUR = 10
+MAILS_PER_REQUEST = 3
+MAILS_PER_ADDRESS = 2
+MAILS_PER_DAY = 100
 FORM_MIN_S = 4
 FORM_MAX_S = 86400
 LONGEST_DAYS = 14
@@ -100,6 +120,9 @@ EMAIL = re.compile(r"^[^@\s<>\"']{1,64}@[a-z0-9.-]{1,253}\.[a-z]{2,24}$", re.I)
 
 per_address = ratelimit.SlidingWindowLimiter(limit=PER_DAY, window=86400)
 per_check = ratelimit.SlidingWindowLimiter(limit=CHECKS_PER_HOUR, window=3600)
+per_edit = ratelimit.SlidingWindowLimiter(limit=EDITS_PER_HOUR, window=3600)
+per_recipient = ratelimit.SlidingWindowLimiter(limit=MAILS_PER_ADDRESS, window=86400)
+all_mails = ratelimit.SlidingWindowLimiter(limit=MAILS_PER_DAY, window=86400)
 
 _lock = threading.RLock()
 
@@ -275,12 +298,11 @@ def _website(value: Any) -> Tuple[str, str]:
     return url, domain
 
 
-class ApplicationIn(BaseModel):
-    ticket: str = Field("", max_length=400)
-    #: The Cloudflare Turnstile token, when the site uses Turnstile.
-    turnstile: str = Field("", max_length=2048)
-    #: Hidden in the page: only a bot fills it in.
-    fax: str = Field("", max_length=200)
+class DetailsIn(BaseModel):
+    """What the con says about itself: sent once, changed as often as it likes."""
+
+    #: The language of the page, for the email.
+    lang: str = Field("en", max_length=5)
     name: str = Field("", max_length=400)
     kind: str = Field("convention", max_length=20)
     start: str = Field("", max_length=20)
@@ -296,7 +318,24 @@ class ApplicationIn(BaseModel):
     note: str = Field("", max_length=3000)
 
 
-def make(body: ApplicationIn, items: List[Dict[str, Any]], now: float) -> Dict[str, Any]:
+class ApplicationIn(DetailsIn):
+    ticket: str = Field("", max_length=400)
+    #: The Cloudflare Turnstile token, when the site uses Turnstile.
+    turnstile: str = Field("", max_length=2048)
+    #: Hidden in the page: only a bot fills it in.
+    fax: str = Field("", max_length=200)
+
+
+#: The fields a con may change, and what the admin reads when it did.
+DETAILS = {
+    "name": "Name", "kind": "Kind", "start": "First day", "end": "Last day", "venue": "Venue", "city": "City",
+    "latitude": "Pin", "longitude": "Pin", "website": "Website", "email": "Email",
+    "discord_guild": "Discord server", "discord_role": "Furcaster role", "note": "Note",
+}
+
+
+def details(body: DetailsIn, now: float) -> Dict[str, Any]:
+    """The con's own fields, checked and cleaned. Raises ApplicationError."""
     name = _text(body.name, "The con's name", 80, required=True)
     if len(name) < 3:
         raise ApplicationError("The con's name: at least 3 characters.")
@@ -324,9 +363,6 @@ def make(body: ApplicationIn, items: List[Dict[str, Any]], now: float) -> Dict[s
     if bool(guild) != bool(role):
         raise ApplicationError("For the Discord login, give both: the server ID and the role ID.")
     return {
-        "id": f"a{secrets.token_hex(6)}",
-        "created": now,
-        "status": "open",
         "name": name,
         "kind": kind,
         "start": start.isoformat(),
@@ -341,13 +377,56 @@ def make(body: ApplicationIn, items: List[Dict[str, Any]], now: float) -> Dict[s
         "discord_guild": guild,
         "discord_role": role,
         "note": _text(body.note, "The note", 1000),
-        "slug": free_slug(slugify(name, start.year), items),
+    }
+
+
+def make(body: DetailsIn, items: List[Dict[str, Any]], now: float) -> Dict[str, Any]:
+    fields = details(body, now)
+    return {
+        "id": f"a{secrets.token_hex(6)}",
+        "created": now,
+        "status": "open",
+        **fields,
+        "slug": free_slug(_wanted_slug(fields), items),
         "dns_token": secrets.token_urlsafe(18),
         "proof": None,
         "decided_at": None,
         "decided_note": "",
         "event": "",
+        # Counted up by every change; what was changed, newest last.
+        "rev": 0,
+        "changes": [],
+        "mails": 0,
+        "mail": "",
     }
+
+
+def _wanted_slug(item: Dict[str, Any]) -> str:
+    return slugify(item["name"], int(item["start"][:4]))
+
+
+def change(item: Dict[str, Any], body: DetailsIn, items: List[Dict[str, Any]], now: float) -> List[str]:
+    """The applicant's new details into ``item``; the names of the fields that
+    changed. Raises ApplicationError."""
+    new = details(body, now)
+    changed = [key for key in DETAILS if new[key] != item.get(key)]
+    if not changed:
+        return []
+    said = list(dict.fromkeys(DETAILS[key] for key in changed))
+    # What it was before, for the admin: not the email, which is theirs to take back.
+    before = {DETAILS[key]: str(item.get(key) or "") for key in changed if key not in ("email", "latitude", "longitude")}
+    by_file = (item.get("proof") or {}).get("ok") and item["proof"].get("method") == "well-known"
+    old_slug, old_domain = _wanted_slug(item), item["domain"]
+    item.update(new)
+    if item["domain"] != old_domain:
+        # Another website: what was shown for the old one says nothing about it.
+        item.update(proof=None, dns_token=secrets.token_urlsafe(18))
+        by_file = False
+    if _wanted_slug(item) != old_slug and not by_file:
+        item["slug"] = free_slug(_wanted_slug(item), [i for i in items if i is not item])
+    item["rev"] = int(item.get("rev") or 0) + 1
+    item["changes"] = (list(item.get("changes") or []) + [{"at": now, "fields": said, "before": before}])[-10:]
+    return said
 
 
 # ---------------------------------------------------------------- the proof
@@ -409,6 +488,9 @@ def _run_check(app_id: str) -> Dict[str, Any]:
     with _lock:
         items = _load()
         stored = _get(items, app_id)
+        if any(stored[k] != item[k] for k in ("domain", "slug", "dns_token")):
+            # Changed while the website was being read: that was another question.
+            return stored
         was = (stored.get("proof") or {}).get("ok")
         stored["proof"] = result
         _store(items)
@@ -416,6 +498,48 @@ def _run_check(app_id: str) -> Dict[str, Any]:
         logger.info("Application %s: proof found (%s)", app_id, result["method"])
         discord.application_posted(stored, f"Proof found ({'the file' if result['method'] == 'well-known' else 'DNS'})")
     return stored
+
+
+# ---------------------------------------------------------------- the email
+
+
+def _mailbox(address: str) -> str:
+    """One mailbox, however it is written: for counting only."""
+    local, _, domain = address.lower().rpartition("@")
+    return f"{local.split('+', 1)[0]}@{domain}"
+
+
+def mail_link(item: Dict[str, Any], key: str, lang: str) -> bool:
+    """Send the applicant the way back to their request, if that may be. Call
+    it with ``_lock`` held and store the items afterwards: it counts."""
+    if not mail.ready() or not item.get("email"):
+        return False
+    if int(item.get("mails") or 0) >= MAILS_PER_REQUEST:
+        return False
+    # The recipient first: one mailbox asked for again must not use up the day.
+    if not per_recipient.check(ratelimit.anonymised(_mailbox(item["email"])))[0] or not all_mails.check("all")[0]:
+        logger.info("Application %s: no email, enough were sent today", item["id"])
+        return False
+    base = settings.site.public_url.rstrip("/")
+    letter = letters.request_link(
+        item, f"{base}/add-event#{item['id']}.{key}", lang, OPEN_DAYS, bool(mail.conf()["reply_to"]),
+        f"{base}/impressum" if imprint.published(settings.imprint) else "")
+    app_id = item["id"]
+
+    def done(sent: bool) -> None:
+        item["mail"] = "sent" if sent else "failed"  # the caller's copy, still to be stored
+        with _lock:
+            items = _load()
+            for stored in items:
+                if stored.get("id") == app_id and stored["status"] == "open":
+                    stored["mail"] = item["mail"]
+                    _store(items)
+
+    item.update(mails=int(item.get("mails") or 0) + 1, mail="sending")
+    if mail.send(item["email"], letter, f"the link of application {app_id}", done):
+        return True
+    item["mail"] = "failed"
+    return False
 
 
 # ---------------------------------------------------------------- the public side
@@ -431,6 +555,7 @@ def public_view(item: Dict[str, Any]) -> Dict[str, Any]:
     out["decided_note"] = item.get("decided_note", "") if item["status"] == "declined" else ""
     if item["status"] == "open":
         out["how"] = instructions(item)
+        out["mail"] = item.get("mail", "")
     return out
 
 
@@ -460,7 +585,7 @@ def ticket() -> JSONResponse:
     if not settings.admin.enabled:
         raise HTTPException(status_code=404, detail="Not found")
     return _no_store({"ticket": auth.sign({"t": int(time.time()), "k": "application"}),
-                      "own": verify.own_base(), "kinds": list(events.KINDS), "turnstile": turnstile_keys()[0]})
+                      "own": verify.own_base(), "kinds": list(events.KINDS), "turnstile": turnstile_keys()[0], "mail": mail.ready()})
 
 
 @router.post("/api/applications")
@@ -493,6 +618,8 @@ def apply(body: ApplicationIn, request: Request) -> JSONResponse:
         item["key_hash"] = hashlib.sha256(key.encode()).hexdigest()
         items.append(item)
         _store(items)
+        if mail_link(item, key, body.lang):
+            _store(items)
     logger.info("New application %s: %s (%s)", item["id"], item["name"], item["domain"])
     discord.application_posted(item, "New application")
     return _no_store({"id": item["id"], "key": key, "application": public_view(item)}, status=201)
@@ -502,6 +629,50 @@ def apply(body: ApplicationIn, request: Request) -> JSONResponse:
 def status(app_id: str, x_application_key: Optional[str] = Header(None)) -> JSONResponse:
     item = _get(all_items(), app_id)
     _owner(item, x_application_key)
+    return _no_store(public_view(item))
+
+
+@router.get("/api/applications/{app_id}/details")
+def my_details(app_id: str, x_application_key: Optional[str] = Header(None)) -> JSONResponse:
+    """What the applicant sent, for the form to change it."""
+    item = _get(all_items(), app_id)
+    _owner(item, x_application_key)
+    if item["status"] != "open":
+        raise HTTPException(status_code=409, detail="This application is decided already.")
+    return _no_store({**{key: item.get(key) for key in DETAILS}, "can_mail": mail.ready()})
+
+
+@router.post("/api/applications/{app_id}/edit")
+def edit(app_id: str, body: DetailsIn, request: Request, x_application_key: Optional[str] = Header(None)) -> JSONResponse:
+    if request.headers.get("x-fw-request") != "1":
+        raise HTTPException(status_code=403, detail="Send it from this site's own page")
+    with _lock:
+        items = all_items()
+        item = _get(items, app_id)
+        _owner(item, x_application_key)
+        if item["status"] != "open":
+            raise HTTPException(status_code=409, detail="This application is decided already.")
+        allowed, _remaining, retry = per_edit.check(app_id)
+        if not allowed:
+            raise HTTPException(status_code=429, detail=f"Changed often enough for now. Try again in {retry // 60 + 1} minutes.")
+        had = item["email"]
+        try:
+            changed = change(item, body, items, time.time())
+        except ApplicationError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        if changed:
+            if item["email"] != had:
+                item["mail"] = ""
+            _store(items)
+            if item["email"] and item["email"] != had:
+                mail_link(item, x_application_key or "", body.lang)
+                _store(items)
+        item = dict(item)
+    if changed:
+        logger.info("Application %s changed: %s", app_id, ", ".join(changed))
+        # An address of their own is nothing to tell the channel about.
+        if changed != ["Email"]:
+            discord.application_posted(item, "Application changed")
     return _no_store(public_view(item))
 
 
@@ -560,11 +731,13 @@ def admin_check(app_id: str, _role: str = Depends(_admin)) -> JSONResponse:
 
 
 class Decision(BaseModel):
+    #: The version the admin has read: another one is not approved.
+    rev: Optional[int] = Field(None, ge=0)
     slug: str = Field("", max_length=60)
     note: str = Field("", max_length=600)
 
 
-def approve(app_id: str, slug: str = "") -> Dict[str, Any]:
+def approve(app_id: str, slug: str = "", rev: Optional[int] = None) -> Dict[str, Any]:
     """The event from the application: saved, verified as its proof allows,
     its Discord set up. Raises ApplicationError."""
     from app import admin, placeinfo  # noqa: PLC0415  (admin imports a lot)
@@ -574,6 +747,8 @@ def approve(app_id: str, slug: str = "") -> Dict[str, Any]:
         item = _get(items, app_id)
         if item["status"] != "open":
             raise ApplicationError("This application is decided already.")
+        if rev is not None and rev != int(item.get("rev") or 0):
+            raise ApplicationError("The con changed this application since you opened it. Load the page again and look once more.")
         slug = (slug or item["slug"]).strip()
         if not events.SLUG.match(slug):
             raise ApplicationError("The link: small letters, digits and dashes.")
@@ -635,6 +810,8 @@ def approve(app_id: str, slug: str = "") -> Dict[str, Any]:
     with _lock:
         items = _load()
         stored = _get(items, app_id)
+        # As approved: a change that came in during the lookups above is too late.
+        stored.update({key: item.get(key) for key in DETAILS})
         stored.update(status="approved", decided_at=time.time(), email="", event=slug, slug=slug, proof=proof,
                       decided_note=verified)
         _store(items)
@@ -645,7 +822,7 @@ def approve(app_id: str, slug: str = "") -> Dict[str, Any]:
 @admin_router.post("/{app_id}/approve")
 def admin_approve(app_id: str, body: Decision, _role: str = Depends(_admin)) -> JSONResponse:
     try:
-        return _no_store(admin_view(approve(app_id, body.slug)))
+        return _no_store(admin_view(approve(app_id, body.slug, body.rev)))
     except ApplicationError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 

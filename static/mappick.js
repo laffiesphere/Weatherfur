@@ -325,5 +325,62 @@
     return (order || []).find((k) => hasKind(model, k)) || (model.kinds || [])[0] || kind;
   }
 
-  window.FW_MAPPICK = { render, easy, modelsFor, kindsOf, shortName, km, kindFor, usable };
+  /* ------------------------------------------------------ the hours
+
+     One button per hour, all on screen at once: "now", then +1, +2, +3 ...
+     The event page and the desk share it (2026-12-28, the owner: "the same
+     buttons for the leading times"). */
+
+  /** "now" is the hour we are in, and the others count from it (2026-12-04):
+      counted from the clock, after half past the hour before and the hour
+      after both rounded to 0 and both said "now". */
+  function lead(times, step, now) {
+    if (!times[step]) return now;
+    let current = 0;
+    times.forEach((t, i) => {
+      if (t.getTime() <= Date.now()) current = i;
+    });
+    const hours = Math.round((times[step].getTime() - times[current].getTime()) / 3600000);
+    if (hours === 0) return now;
+    return hours < 0 ? `\u2212${-hours}` : `+${hours}`;
+  }
+
+  /**
+   * Draw the buttons into host, or bring them up to date.
+   * state: { count, step, label(i), title(i), stateOf(i), failed: what the
+   *          title of an hour that did not load adds }
+   * pick(i): an hour was chosen.
+   */
+  function hours(host, state, pick) {
+    if (!host) return;
+    host.onpick = pick;
+    // Only rebuilt when their number changes: the button in use keeps the focus.
+    if (host.children.length !== state.count) {
+      host.innerHTML = '';
+      for (let i = 0; i < state.count; i++) {
+        const node = el('button');
+        node.type = 'button';
+        node.dataset.step = String(i);
+        node.addEventListener('click', () => host.onpick(i));
+        host.append(node);
+      }
+    }
+    for (let i = 0; i < state.count; i++) {
+      const node = host.children[i];
+      const on = i === state.step;
+      const at = state.stateOf(i);
+      node.textContent = state.label(i);
+      node.title = at === 'failed' ? `${state.title(i)}: ${state.failed}` : state.title(i);
+      node.classList.toggle('active', on);
+      node.setAttribute('aria-pressed', String(on));
+      // Grey, and not to be picked, until its field is in (2026-12-13); one
+      // that did not load can be clicked to try again.
+      const waiting = !on && (at === 'waiting' || at === 'loading');
+      node.disabled = waiting;
+      node.classList.toggle('is-waiting', waiting);
+      node.classList.toggle('is-failed', at === 'failed');
+    }
+  }
+
+  window.FW_MAPPICK = { render, easy, modelsFor, kindsOf, shortName, km, kindFor, usable, lead, hours };
 })();

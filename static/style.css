@@ -1475,10 +1475,6 @@ a { color: var(--link); }
   cursor: pointer;
 }
 .model-step .speed:hover { border-color: var(--accent); }
-/* The desk's hour slider: which hours have loaded, a strip under it. */
-.dm-step .dm-track { flex: 1; min-width: 8rem; position: relative; display: flex; flex-direction: column; }
-.dm-step .dm-track input[type="range"] { width: 100%; accent-color: var(--accent); }
-.dm-step .dm-loaded { height: 3px; margin: 0 8px; border-radius: 2px; background: var(--glass-edge); }
 
 /* ---------- Model: the key ---------- */
 

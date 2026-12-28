@@ -8,12 +8,13 @@ leave where they belong. Nothing here asks the internet.
 from __future__ import annotations
 
 import json
+import smtplib
 from datetime import date, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app import applications, discord, events, verify
+from app import applications, discord, events, letters, mail, ratelimit, verify
 from app import federation
 from app.config import settings
 from app.main import app
@@ -211,3 +212,170 @@ def test_the_applicant_reads_no_address_of_this_network(monkeypatch):
     assert not result["ok"]
     assert "printer.example.org could not be reached" in result["detail"]
     assert "192.168" not in result["detail"] and "resolve" not in result["detail"]
+
+
+# ---------------------------------------------------------------- changing it, and the email (2026-12-28)
+
+MAIL = {"host": "smtp.test", "user": "u", "password": "p", "from": "Weatherfur <events@weatherfur.org>"}
+
+
+@pytest.fixture
+def post(monkeypatch):
+    """A mail account that keeps what it was given."""
+    out = []
+    monkeypatch.setattr(settings.site, "public_url", "https://weatherfur.org")
+    monkeypatch.setattr(mail, "run_now", True)
+    monkeypatch.setattr(mail, "deliver", out.append)
+    mail.use(MAIL)
+    return out
+
+
+def _edit(client: TestClient, data, key=None, **over):
+    body = {k: v for k, v in _body(client).items() if k != "ticket"}
+    body.update(over)
+    return client.post(f"/api/applications/{data['id']}/edit", json=body,
+                       headers={"X-Application-Key": key or data["key"], **W, **CF})
+
+
+def _words(message) -> str:
+    return message.get_body(("plain",)).get_content() + message.get_body(("html",)).get_content()
+
+
+def test_the_applicant_changes_the_details_until_the_decision(catalogue, quick):
+    client = TestClient(app)
+    data = _send(client).json()
+    assert _edit(client, data, key="not-the-key").status_code == 404
+    mine = {"X-Application-Key": data["key"]}
+    assert client.get(f"/api/applications/{data['id']}/details").status_code == 404
+    assert client.get(f"/api/applications/{data['id']}/details", headers=mine).json()["email"] == "team@fluffycon.org"
+    changed = _edit(client, data, venue="Hall 3")
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["venue"] == "Hall 3" and changed.json()["slug"] == data["application"]["slug"]
+    # The admin sees what it was before, and no email in there.
+    admin = admin_client()
+    item = admin.get("/admin/api/applications").json()["applications"][0]
+    assert item["rev"] == 1 and item["changes"][0]["before"] == {"Venue": "Hotel Fluff"}
+    # The same rules as at first, and nothing is half saved.
+    assert _edit(client, data, venue="Hall 4", end="2020-01-01").status_code == 422
+    assert client.get(f"/api/applications/{data['id']}", headers=mine).json()["venue"] == "Hall 3"
+    admin.post(f"/admin/api/applications/{data['id']}/decline", json={}, headers=W)
+    assert _edit(client, data, venue="Hall 5").status_code == 409
+    assert client.get(f"/api/applications/{data['id']}/details", headers=mine).status_code == 409
+
+
+def test_another_website_needs_its_own_proof(catalogue, quick, monkeypatch):
+    client = TestClient(app)
+    data = _send(client).json()
+    key = {"X-Application-Key": data["key"], **W, **CF}
+    slug = data["application"]["slug"]
+    monkeypatch.setattr(verify, "fetch_url", _file_for(slug))
+    assert client.post(f"/api/applications/{data['id']}/check", headers=key).json()["proof"]["ok"]
+    # Another name: the file lists the old link, so the link stays, and the proof.
+    renamed = _edit(client, data, name="Fluffier Con").json()
+    assert renamed["proof"]["ok"] and renamed["slug"] == slug
+    moved = _edit(client, data, name="Fluffier Con", website="https://eurofurence.org").json()
+    assert moved["proof"] is None and moved["domain"] == "eurofurence.org"
+    assert moved["how"]["dns_value"] != data["application"]["how"]["dns_value"]
+
+
+def test_a_proof_read_for_the_old_website_does_not_count_for_the_new(catalogue, quick, monkeypatch):
+    client = TestClient(app)
+    data = _send(client).json()
+
+    def slow(item):
+        assert _edit(client, data, website="https://eurofurence.org").status_code == 200
+        return {"ok": True, "method": "well-known", "detail": "", "at": 1.0}
+
+    monkeypatch.setattr(applications, "check_proof", slow)
+    key = {"X-Application-Key": data["key"], **W, **CF}
+    assert client.post(f"/api/applications/{data['id']}/check", headers=key).json()["proof"] is None
+
+
+def test_the_link_follows_a_new_year_without_a_number(catalogue, quick):
+    client = TestClient(app)
+    data = _send(client).json()
+    first = date.today() + timedelta(days=60 + 365)
+    changed = _edit(client, data, start=first.isoformat(), end=first.isoformat()).json()
+    assert changed["slug"] == f"fluffy-con-{first.year}"
+
+
+def test_what_the_admin_did_not_read_is_not_approved(catalogue, quick):
+    client = TestClient(app)
+    data = _send(client).json()
+    _edit(client, data, name="Something else")
+    done = admin_client().post(f"/admin/api/applications/{data['id']}/approve", json={"rev": 0}, headers=W)
+    assert done.status_code == 422 and "changed" in done.json()["detail"]
+
+
+def test_without_a_mail_account_nothing_is_sent(catalogue, quick, monkeypatch):
+    monkeypatch.setattr(mail, "deliver", lambda message: pytest.fail("sent"))
+    client = TestClient(app)
+    assert client.get("/api/applications/ticket").json()["mail"] is False
+    assert _send(client).json()["application"]["mail"] == ""
+
+
+def test_the_email_brings_the_applicant_back(catalogue, quick, post):
+    client = TestClient(app)
+    data = _send(client).json()
+    assert data["application"]["mail"] == "sent" and len(post) == 1
+    message = post[0]
+    assert message["To"] == "team@fluffycon.org" and "Fluffy Con" in message["Subject"]
+    assert _words(message).count(f"https://weatherfur.org/add-event#{data['id']}.{data['key']}") == 2
+    # Nothing is loaded from anywhere: the logo is inside.
+    page = message.get_body(("html",)).get_content()
+    assert 'src="cid:logo"' in page and page.count("src=") == 1
+    # The same address again: no second letter. A new one: the link goes there.
+    _edit(client, data, venue="Hall 3")
+    assert len(post) == 1
+    _edit(client, data, email="other@fluffycon.org", lang="de")
+    assert len(post) == 2 and post[1]["To"] == "other@fluffycon.org" and "Deine Anfrage" in post[1]["Subject"]
+    # The key is still kept nowhere.
+    assert data["key"] not in json.dumps(applications.all_items())
+
+
+def test_the_email_carries_nobodys_advertising(catalogue, quick, post):
+    client = TestClient(app)
+    for name in ("Win at evil.example", "Call 0900123456", "<b>Free</b> tokens"):
+        ratelimit.reset_all()
+        assert _send(client, name=name, note="buy now", venue="Buy Hall").status_code == 201
+        said = _words(post[-1]) + post[-1]["Subject"]
+        assert name not in said and "buy" not in said.lower() and "evil" not in said
+    assert letters.safe_name("Fluffy & Friends 2027") == "Fluffy & Friends 2027"
+
+
+def test_one_mailbox_is_not_flooded(catalogue, quick, post):
+    client = TestClient(app)
+    for tag in ("", "+a", "+b"):
+        applications.per_address.reset()
+        assert _send(client, email=f"Stranger{tag}@example.org").status_code == 201
+    assert len(post) == applications.MAILS_PER_ADDRESS
+    # Nor by changing the address of one request over and over.
+    applications.per_address.reset()
+    data = _send(client, email="a0@example.org").json()
+    for n in range(1, 6):
+        assert _edit(client, data, email=f"a{n}@example.org").status_code == 200
+    assert len(post) == applications.MAILS_PER_ADDRESS + applications.MAILS_PER_REQUEST
+
+
+def test_a_letter_that_cannot_go_is_said_and_names_nobody(catalogue, quick, post, monkeypatch, caplog):
+    def refuse(message):
+        raise smtplib.SMTPRecipientsRefused({"team@fluffycon.org": (550, b"no team@fluffycon.org here")})
+
+    monkeypatch.setattr(mail, "deliver", refuse)
+    with caplog.at_level("INFO"):
+        answer = _send(TestClient(app))
+    assert answer.status_code == 201 and answer.json()["application"]["mail"] == "failed"
+    assert "team@fluffycon.org" not in caplog.text
+
+
+@pytest.mark.parametrize("address", ["a@b.org, c@d.org", "a@b.org\nBcc: c@d.org", "x,y@b.org", ""])
+def test_a_letter_has_one_recipient(post, address):
+    with pytest.raises((ValueError, IndexError)):
+        mail.compose(address, {"subject": "s", "text": "t", "html": "h"})
+
+
+def test_the_days_as_people_write_them():
+    assert letters.days_text("2027-05-13", "2027-05-16", "en") == "13 to 16 May 2027"
+    assert letters.days_text("2027-04-30", "2027-05-02", "de") == "30. April bis 2. Mai 2027"
+    assert letters.days_text("2027-12-30", "2028-01-01", "en") == "30 December 2027 to 1 January 2028"
+    assert letters.days_text("2027-05-13", "2027-05-13", "de") == "13. Mai 2027"
