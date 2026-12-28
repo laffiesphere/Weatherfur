@@ -195,6 +195,11 @@ def _secret() -> bytes:
         return _unb64(data["secret"])
 
 
+def instance_secret() -> bytes:
+    """The secret of this instance, for what is worked out from it (app/second.py)."""
+    return _secret()
+
+
 def _hours(role: str) -> int:
     return max(1, settings.admin.admin_hours if role == "admin" else settings.admin.furcaster_hours)
 
@@ -273,7 +278,7 @@ def desk_from_admin(token: Optional[str], now: Optional[float] = None) -> Option
     admin = unsign(token) or {}
     data = {"r": "furcaster", "e": admin["e"], "v": admin["v"], "s": "admin"}
     if info["via"] == "discord":
-        data.update(s="discord", n=info["name"], d=info["id"], ro=["admin"])
+        data.update(s="discord", n=info["name"], d=info["id"], ro=["admin"], a=1)
     return sign(data), int(admin["e"] - (now or time.time()))
 
 
@@ -283,7 +288,9 @@ def session_info(token: Optional[str], now: Optional[float] = None) -> Optional[
     unsigned, expired, or issued before the role's password last changed (a
     password login) or before Discord logins were ended or switched off (a
     Discord login). ``via`` "admin": a desk session that came from an admin
-    password login (``desk_from_admin``), tied to the admin's password."""
+    password login (``desk_from_admin``), tied to the admin's password.
+    ``from_admin``: any desk session that came from the admin, which needs no
+    second factor (app/second.py)."""
     data = unsign(token)
     if data is None:
         return None
@@ -300,14 +307,16 @@ def session_info(token: Optional[str], now: Optional[float] = None) -> Optional[
         roles = data["ro"] if isinstance(data.get("ro"), list) else ["con" if isinstance(events, list) else "furcaster"]
         return {"role": role, "via": "discord", "name": str(data.get("n", "")),
                 "events": [str(e) for e in events] if isinstance(events, list) else None,
-                "id": str(data.get("d", "")), "roles": [str(r) for r in roles]}
+                "id": str(data.get("d", "")), "roles": [str(r) for r in roles],
+                "from_admin": role == "furcaster" and data.get("a") == 1}
     from_admin = role == "furcaster" and data.get("s") == "admin"
     with _lock:
         entry = _load().get("admin" if from_admin else role) or {}
     if not entry.get("hash") or data.get("v") != entry.get("version"):
         return None
     if from_admin:
-        return {"role": role, "via": "admin", "name": "", "events": None, "id": "", "roles": ["admin"]}
+        return {"role": role, "via": "admin", "name": "", "events": None, "id": "", "roles": ["admin"],
+                "from_admin": True}
     return {"role": role, "via": "password", "name": "", "events": None}
 
 

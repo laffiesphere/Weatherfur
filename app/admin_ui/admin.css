@@ -328,6 +328,14 @@ details.fold-card[open] > summary { margin-bottom: 0.7rem; }
 .fc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .fc-head b { color: var(--text-strong); font-size: 1rem; }
 
+/* A furcaster's setup code, to read out loud (admin-people.js). */
+.second-code { display: grid; gap: 0.3rem; margin: 0.8rem 0; padding: 0.9rem 1rem; border-radius: var(--radius-small); background: var(--inset); }
+.second-code[hidden] { display: none; }
+.second-code p { margin: 0; }
+#second-message { margin-top: 0.8rem; }
+#second-people { margin-top: 0.8rem; }
+.second-code output { font-family: var(--font-mono); font-size: 1.8rem; font-weight: var(--bold); letter-spacing: 0.08em; color: var(--text-strong); user-select: all; }
+
 .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.4rem 1.2rem; margin: 0; font-size: 0.9rem; }
 .facts dt { color: var(--muted); }
 .facts dd { margin: 0; color: var(--text-strong); overflow-wrap: anywhere; }

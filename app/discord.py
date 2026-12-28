@@ -412,6 +412,10 @@ def callback(request: Request, code: str = "", state: str = "", error: str = "")
         return done(_refuse(role, f"You are in the server, {name}, but you do not have the {wanted} role."))
     page = _page("Logged in", f"Hello {name}. Taking you on.", HOME[role], "Go on", move_on=True)
     auth.set_session(page, request, role, who={"name": name, "id": user_id, "events": found["events"], "roles": found["roles"]})
+    if role == "furcaster":
+        from app import second  # noqa: PLC0415  (app.second imports this module)
+
+        second.seen(user_id, name)
     through = getattr(request.state, "access_email", "")
     logger.info("Discord login as %s: %s (%s)%s", role, name,
                 "every event" if found["events"] is None else ", ".join(found["events"]),

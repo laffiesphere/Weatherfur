@@ -823,7 +823,7 @@
     <header class="adm-head">
       <div class="adm-title">
         <h1>Furcasters</h1>
-        <p>The con's weather volunteers post warnings from <a href="/furcaster">their desk</a>, from anywhere, with one shared password.</p>
+        <p>The con's weather volunteers post warnings from <a href="/furcaster">their desk</a>, from anywhere, with their Discord role or one shared password.</p>
       </div>
       <div class="adm-act"><a class="press" href="/furcaster" target="_blank" rel="noopener">Open their desk</a></div>
     </header>
@@ -843,6 +843,19 @@
         </div>
         <p class="note">A new password logs out every furcaster who is logged in.</p>
       </form>
+    </div>
+    <!-- app/second.py -->
+    <div class="card">
+      <h2>Second factor for advisories</h2>
+      <label class="check switch-line"><input type="checkbox" id="second-on"> <span>Ask for a code from their phone before an advisory is posted, changed or removed</span></label>
+      <p class="note">Everyone needs their own Discord login then: the shared password no longer posts advisories. Get everyone ready first, then switch it on.</p>
+      <p class="message" id="second-message" hidden></p>
+      <div class="second-code" id="second-code" hidden>
+        <p id="second-code-for"></p>
+        <output id="second-code-text"></output>
+        <p class="note" id="second-code-note"></p>
+      </div>
+      <ul class="rows" id="second-people"></ul>
     </div>
     </div>
   </section>

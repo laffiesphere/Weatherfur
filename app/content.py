@@ -79,6 +79,11 @@ CREATE TABLE IF NOT EXISTS contacts (
     event TEXT NOT NULL, who TEXT NOT NULL, onsite INTEGER NOT NULL,
     since REAL NOT NULL, PRIMARY KEY (event, who)
 );
+CREATE TABLE IF NOT EXISTS second_factors (
+    who TEXT PRIMARY KEY, name TEXT NOT NULL, seen REAL NOT NULL,
+    salt TEXT NOT NULL DEFAULT '', since REAL, last_step INTEGER NOT NULL DEFAULT 0,
+    invite TEXT NOT NULL DEFAULT '', invite_until REAL
+);
 CREATE TABLE IF NOT EXISTS cards (
     slug TEXT PRIMARY KEY, entry TEXT NOT NULL, updated REAL NOT NULL
 );
@@ -477,6 +482,72 @@ def delete_contact(event: str, who: str) -> bool:
         db = _db()
         with db:
             cursor = db.execute("DELETE FROM contacts WHERE event = ? AND who = ?", (event, who))
+    return cursor.rowcount > 0
+
+
+# ---------------------------------------------------------------- second factors (app/second.py)
+
+#: Someone who never set one up and has not logged in for this long is forgotten.
+SECOND_FACTOR_IDLE_S = 90 * 86400
+_SECOND = ("who", "name", "seen", "salt", "since", "last_step", "invite", "invite_until")
+
+
+def second_factors() -> List[Dict[str, Any]]:
+    """Everyone who logged in to the desk with Discord, by name."""
+    with _lock:
+        rows = _db().execute(f"SELECT {', '.join(_SECOND)} FROM second_factors ORDER BY name COLLATE NOCASE").fetchall()  # noqa: S608
+    return [dict(zip(_SECOND, row)) for row in rows]
+
+
+def second_factor(who: str) -> Optional[Dict[str, Any]]:
+    with _lock:
+        row = _db().execute(f"SELECT {', '.join(_SECOND)} FROM second_factors WHERE who = ?", (who,)).fetchone()  # noqa: S608
+    return dict(zip(_SECOND, row)) if row else None
+
+
+def note_second_factor(who: str, name: str) -> None:
+    now = time.time()
+    with _lock:
+        db = _db()
+        with db:
+            db.execute(
+                "INSERT INTO second_factors (who, name, seen) VALUES (?, ?, ?) "
+                "ON CONFLICT (who) DO UPDATE SET name = excluded.name, seen = excluded.seen",
+                (who, name, now),
+            )
+            db.execute("DELETE FROM second_factors WHERE since IS NULL AND seen < ?", (now - SECOND_FACTOR_IDLE_S,))
+
+
+def invite_second_factor(who: str, salt: str, invite: str, until: float) -> bool:
+    """Start again for one person: a new salt, so whatever was set up stops."""
+    with _lock:
+        db = _db()
+        with db:
+            cursor = db.execute(
+                "UPDATE second_factors SET salt = ?, since = NULL, last_step = 0, invite = ?, invite_until = ? WHERE who = ?",
+                (salt, invite, until, who),
+            )
+    return cursor.rowcount > 0
+
+
+def use_second_factor(who: str, salt: str, step: int, first: bool) -> bool:
+    """Take the code of ``step``, in one statement: False if it or a later one
+    was taken before, or the phone was replaced meanwhile. ``first`` sets the
+    phone up and uses up the setup code."""
+    with _lock:
+        db = _db()
+        with db:
+            if first:
+                cursor = db.execute(
+                    "UPDATE second_factors SET last_step = ?, since = ?, invite = '', invite_until = NULL "
+                    "WHERE who = ? AND salt = ? AND last_step < ? AND invite != ''",
+                    (step, time.time(), who, salt, step),
+                )
+            else:
+                cursor = db.execute(
+                    "UPDATE second_factors SET last_step = ? WHERE who = ? AND salt = ? AND last_step < ? AND since IS NOT NULL",
+                    (step, who, salt, step),
+                )
     return cursor.rowcount > 0
 
 

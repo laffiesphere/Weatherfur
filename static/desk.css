@@ -147,6 +147,24 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
 .dk-login-form .dk-field-label { margin: 0; }
 .press.dk-big { min-height: 3rem; margin-top: var(--space-2); font-size: 1rem; }
 
+/* ---------- the second factor (desk-second.js) ---------- */
+
+.dk-second-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-3); background: color-mix(in srgb, var(--notice) 22%, var(--surface-2)); }
+.dk-second { box-sizing: border-box; width: min(24rem, 100vw - 1.5rem); max-height: calc(100dvh - 1.5rem); padding: var(--space-5); border: 0; border-radius: var(--radius); background: var(--surface-1); color: var(--text); overflow: auto; overscroll-behavior: contain; }
+.dk-second::backdrop { background: rgb(0 0 0 / 60%); }
+/* On a phone at the top: the keyboard takes the lower half. */
+@media (max-width: 600px) { .dk-second { margin-top: 0.75rem; } }
+.dk-second-step { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+.dk-second-step h2 { margin: 0; font-size: 1.4rem; color: var(--text-strong); }
+.dk-second-step p { margin: 0; line-height: 1.4; }
+.dk-second-code { font-size: 1.5rem; font-variant-numeric: tabular-nums; letter-spacing: 0.12em; text-align: center; }
+.dk-second-qr { justify-self: center; width: min(13rem, 100%); border-radius: var(--radius-small); background: #fff; overflow: hidden; }
+/* A phone cannot scan its own screen: the button does it there. */
+@media (max-width: 600px) and (pointer: coarse) { .dk-second-qr { display: none; } }
+.dk-second-qr svg { display: block; width: 100%; height: auto; }
+.dk-second-open { text-align: center; text-decoration: none; }
+.dk-second-key { display: block; padding: 0.5rem 0.75rem; border-radius: var(--radius-small); background: var(--surface-2); color: var(--text-strong); font-family: var(--font-mono); overflow-wrap: anywhere; user-select: all; }
+
 /* ---------- the desk, its event and its writer ---------- */
 
 .dk { box-sizing: border-box; width: 100%; max-width: 2200px; margin: 0 auto; padding: var(--space-2) 0; }

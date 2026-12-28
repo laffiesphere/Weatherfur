@@ -30,7 +30,7 @@ from fastapi.exception_handlers import http_exception_handler
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app import admin, api_v1, assets, auth, config, contacts, content, events, federation, feedback, howdemo, look, maps, fsi, forecasts, furcards, furcasters, measurements, observing, point, presence, profiles, ratelimit, schemas, service, switches
+from app import admin, api_v1, assets, auth, config, contacts, content, events, federation, feedback, howdemo, look, maps, fsi, forecasts, furcards, furcasters, measurements, observing, point, presence, profiles, ratelimit, schemas, second, service, switches
 from app.worker import worker
 from app.longrange import state as longrange_state
 from app import allergy, climate, worldwarn
@@ -180,6 +180,9 @@ if settings.admin.enabled:
 if settings.admin.enabled:
     app.include_router(admin.router)
     app.include_router(furcasters.router)
+    # The second factor for their advisories (app/second.py).
+    app.include_router(second.router)
+    app.include_router(second.admin_router)
     app.include_router(furcards.router)
     app.include_router(forecasts.router)
     app.include_router(contacts.router)

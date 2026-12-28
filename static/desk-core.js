@@ -7,6 +7,7 @@
      desk-weather.js  the weather at the event now and the next hours
      desk-write.js    writing a warning: templates, light, kind, words, time
      desk-live.js     what is posted: +1 h, edit, end, delete
+     desk-second.js   the second factor for advisories: asking for the code
      desk-models.js   which forecast models lead, and switching them
      desk-panes.js    one part at a time on a narrow screen
      deskmaps.js      the model maps
@@ -61,7 +62,8 @@ window.FW_DESK = (function () {
     return `The server answered ${status}`;
   }
 
-  /** GET or write /furcaster/api<path>; a 401 shows the login again. */
+  /** GET or write /furcaster/api<path>; a 401 shows the login again. A change
+      that needs a second factor asks for it, then goes on (desk-second.js). */
   async function api(path, options) {
     const opts = options || {};
     const init = { method: opts.method || 'GET', credentials: 'same-origin', headers: { 'X-FW-Request': '1' } };
@@ -79,6 +81,10 @@ window.FW_DESK = (function () {
     if (!response.ok) {
       const error = new Error(detail(data, response.status));
       error.status = response.status;
+      const needs = response.headers.get('X-FW-Second');
+      if ((needs === 'code' || needs === 'setup') && !opts.asked && window.FW_DESK.second && !/^\/second/.test(path)) {
+        if (await window.FW_DESK.second(needs)) return api(path, Object.assign({}, opts, { asked: true }));
+      }
       if (response.status === 401 && path !== '/login') showLogin(state.session);
       throw error;
     }

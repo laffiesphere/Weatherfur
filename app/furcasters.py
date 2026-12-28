@@ -38,7 +38,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app import auth, config, content, discord, events, furcards, permissions
+from app import auth, config, content, discord, events, furcards, permissions, second
 
 logger = logging.getLogger(__name__)
 
@@ -576,6 +576,7 @@ def login(body: Login, request: Request) -> Response:
 def logout() -> Response:
     response = _no_store({"role": None})
     auth.end_session(response, "furcaster")
+    second.lock(response)
     return response
 
 
@@ -593,6 +594,8 @@ def session(request: Request) -> Response:
             "events": allowed_events(request) if role == "furcaster" else None,
             # What this login may change (app/permissions.py).
             "can": sorted(permissions.of(request)),
+            # Whether changing an advisory still needs a code (app/second.py).
+            "second": second.view(request) if role == "furcaster" else None,
             "discord": discord.login_available("furcaster"),
             # Whether an admin login in this browser could open the desk
             # (POST /admin/api/desk): elsewhere the page need not ask.
@@ -618,10 +621,13 @@ def allowed_events(request: Request, key: str = "advisories") -> Optional[List[s
 
 
 def _may(request: Request, *slugs: str) -> None:
+    """In front of every change to an advisory: the role, the con, and the
+    second factor where the admin asks for one."""
     permissions.require(request, "advisories")
     allowed = allowed_events(request)
     if allowed is not None and any(slug not in allowed for slug in slugs):
         raise HTTPException(status_code=403, detail="Your Discord role is for another con.")
+    second.require(request)
 
 
 def _event_of(warning_id: str) -> str:

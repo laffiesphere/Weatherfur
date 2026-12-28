@@ -3,7 +3,9 @@
 
      Warnings    what the furcasters posted: end one now, or delete it
                  (/admin/api/furcasters, app/furcasters.py).
-     Furcasters  their shared password: set it, or close their desk.
+     Furcasters  their shared password: set it, or close their desk. And the
+                 second factor for advisories: who is ready, a setup code for
+                 whoever is not or has a new phone (app/second.py).
      Feedback    how happy people were with each event's forecast (1 to 5),
                  and what they wrote (/admin/api/feedback, app/feedback.py).
 
@@ -88,8 +90,80 @@
     loadFurcasters();
   });
 
+  /* ------------------------------------------------------------ furcasters: the second factor */
+
+  const SECOND = {
+    ready: ['Ready', 'is-ok', (p) => `Since ${when.format(new Date(p.since * 1000))}`],
+    waiting: ['Has a setup code', 'is-late', (p) => `Good until ${whenTime.format(new Date(p.until * 1000))}`],
+    none: ['Not set up', 'is-quiet', (p) => `Last at the desk ${when.format(new Date(p.seen * 1000))}`],
+  };
+
+  function secondRow(person, hours) {
+    const [word, look, more] = SECOND[person.state];
+    const row = el('li');
+    const what = el('div', 'what');
+    const head = el('div', 'fc-head');
+    head.append(el('b', null, person.name), tag(word, look));
+    what.append(head, el('p', null, more(person)));
+    const actions = el('div', 'do');
+    const give = el('button', 'press is-small', { ready: 'New phone', waiting: 'New setup code', none: 'Give a setup code' }[person.state]);
+    give.type = 'button';
+    const run = async () => {
+      try {
+        const data = await api(`/furcasters/second/${encodeURIComponent(person.id)}/invite`, { method: 'POST' });
+        drawSecond(data);
+        $('second-code-for').textContent = `Setup code for ${person.name}`;
+        $('second-code-text').textContent = data.code;
+        $('second-code-note').textContent = `Tell them in person or by phone, not through Discord: whoever has their Discord account could read it there. Good once, for ${hours} hours, and shown only now.`;
+        $('second-code').hidden = false;
+        $('second-code').scrollIntoView({ block: 'nearest' });
+      } catch (problem) {
+        say($('second-message'), problem.message, 'error');
+      }
+    };
+    // Someone's working phone stops with it: that asks twice.
+    if (person.state === 'ready') twice(give, 'Click again: the old phone stops', run);
+    else give.addEventListener('click', run);
+    actions.append(give);
+    row.append(what, actions);
+    return row;
+  }
+
+  function drawSecond(data) {
+    $('second-on').checked = data.on;
+    const list = $('second-people');
+    list.replaceChildren(...data.people.map((p) => secondRow(p, data.hours)));
+    if (!data.people.length) list.append(el('li', 'note', 'Nobody yet. A furcaster shows up here after logging in to the desk with Discord.'));
+    const ready = data.people.filter((p) => p.state === 'ready').length;
+    say($('second-message'), data.on && !ready ? 'Nobody is ready yet: only you can post advisories, from the admin.' : '', 'warn');
+  }
+
+  async function loadSecond() {
+    $('second-code').hidden = true;
+    try {
+      drawSecond(await api('/furcasters/second'));
+    } catch (problem) {
+      say($('second-message'), problem.message, 'error');
+    }
+  }
+
+  $('second-on').addEventListener('change', async (event) => {
+    const box = event.currentTarget;
+    try {
+      drawSecond(await api('/furcasters/second', { method: 'PUT', body: { on: box.checked } }));
+    } catch (problem) {
+      box.checked = !box.checked;
+      say($('second-message'), problem.message, 'error');
+    }
+  });
+
   A.section('warnings', { show: loadFurcasters, counts: loadFurcasters });
-  A.section('furcasters', { show: loadFurcasters });
+  A.section('furcasters', {
+    show: () => {
+      loadFurcasters();
+      loadSecond();
+    },
+  });
 
   /* ------------------------------------------------------------ feedback (2026-12-13: the slider) */
 

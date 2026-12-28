@@ -210,6 +210,8 @@
         <!-- Shown while only the templates are: the way to an empty form. -->
         <button type="button" class="dk-own" id="write-own"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Write your own</button>
       </div>
+      <!-- The second factor is still to be set up (desk-second.js). -->
+      <p class="dk-message dk-second-notice" id="second-notice" hidden></p>
       <p class="dk-message" id="post-done" hidden></p>
       <!-- Templates in sections by what they are about (desk-write.js). -->
       <div class="dk-tpls" id="templates"></div>
@@ -347,6 +349,9 @@
   </div>
 </main>
 
+<!-- Asks for the second factor, when a change needs it (desk-second.js). -->
+<dialog class="dk-second" id="second-dialog" aria-labelledby="second-title"></dialog>
+
 <footer class="dk-foot" data-imprint-wrap hidden><a href="/impressum">Impressum</a></footer>
 
 <script src="/vendor/leaflet.js"></script>
@@ -360,6 +365,7 @@
 <script src="/forecastcard.js"></script>
 <!-- The desk, part by part: desk-core.js first, the others plug into it. -->
 <script src="/desk-core.js"></script>
+<script src="/desk-second.js"></script>
 <script src="/desk-weather.js"></script>
 <script src="/desk-write.js"></script>
 <script src="/desk-people.js"></script>
