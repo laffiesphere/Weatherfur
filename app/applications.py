@@ -333,7 +333,7 @@ def _website(value: Any) -> Tuple[str, str]:
     if not url:
         return "", ""
     if "://" not in url:
-        url = f"https://{url}"  # as people say it: fluffycon.org
+        url = f"https://{url}"  # as people say it: example.org
     if not url.lower().startswith("https://"):
         raise ApplicationError("The website must start with https://.")
     if len(url) > 300:
