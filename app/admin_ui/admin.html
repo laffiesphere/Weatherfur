@@ -111,7 +111,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18Z M3 12h18 M12 3c3 3 3 15 0 18 M12 3c-3 3-3 15 0 18"/></svg>
       <span class="adm-label">Hub</span>
     </button>
-    <!-- Verified events (2026-12-21, app/verify.py): on a hub, from home only. -->
+    <!-- Verified events (2026-12-21, app/verify.py): on a hub, from home or through Cloudflare Access. -->
     <button type="button" data-tab="verify" id="verify-tab" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.8 12.9c1.5 1.2 2.9 2.7 4.1 4.5 2.5-4.4 5.6-8.1 10.1-11.2"/></svg>
       <span class="adm-label">Verified</span><span class="adm-count" id="verify-count"></span>
@@ -1011,7 +1011,7 @@
       </div>
     </header>
     <div class="card">
-      <p class="lead">Enter the con's official domain, then Check now. The con proves it with a file <code>/.well-known/weatherfur.json</code> on that domain, or a link to the instance on its page. A passed check is not a tick yet: Verify gives it, Revoke takes it away. Every verified event is checked again each day; after <span id="verify-grace">3</span> failed days in a row the tick goes, and the log says why. This page only ever answers on the home network.</p>
+      <p class="lead">Enter the con's official domain, then Check now. The con proves it with a file <code>/.well-known/weatherfur.json</code> on that domain, or a link to the instance on its page. A passed check is not a tick yet: Verify gives it, Revoke takes it away. Every verified event is checked again each day; after <span id="verify-grace">3</span> failed days in a row the tick goes, and the log says why.</p>
       <p class="message" id="verify-message" hidden></p>
       <ul class="rows vf-rows" id="verify-list"></ul>
     </div>

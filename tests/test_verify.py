@@ -4,7 +4,8 @@ The hub checks that a con's official website points at the Weatherfur
 instance its event comes from, and shows a tick when its admin says yes.
 What the con's site sends is hostile; the fetch is the hub's guarded one,
 replaced here by a fake (a test cannot own a public HTTPS address), never
-loosened. The managing side answers only straight from the home network.
+loosened. The managing side answers only from the home network or through
+Cloudflare Access on the admin's own address.
 """
 
 from __future__ import annotations
@@ -17,9 +18,10 @@ from typing import Any, Dict, List, Tuple
 import pytest
 from fastapi.testclient import TestClient
 
-from app import content, events, federation, verify
+from app import auth, content, events, federation, verify
 from app.config import settings
 from app.main import app
+from tests.test_access import behind_access, through, token  # noqa: F401 - fixture
 from tests.test_admin import CF, W, admin_client, catalogue  # noqa: F401 - fixture
 from tests.test_federation import event as manifest_event
 
@@ -382,7 +384,7 @@ def test_the_proof_may_move_from_the_file_to_the_link(hub, web):
     assert rec["verified"] and rec["method"] == "link"
 
 
-# ---------------------------------------------------------------- the admin's API: home network only
+# ---------------------------------------------------------------- the admin's API: home network or Cloudflare Access
 
 
 def _routes():
@@ -428,6 +430,30 @@ def test_the_admin_side_stays_closed_even_with_lan_only_off(hub, web, monkeypatc
     public.cookies.update(client.cookies)
     assert public.get("/admin/api/verify").status_code == 404
     assert public.post(f"/admin/api/verify/_own/test-meet/verify", headers=W).status_code == 404
+
+
+def test_through_access_it_needs_the_token_the_address_and_the_admin_login(hub, web, behind_access, monkeypatch):
+    client = admin_client()
+    web.well_known(good_file())
+    good = {**W, **through(token())}
+    assert client.get("/admin/api/verify", headers=good).status_code == 200
+    for method, path, body in _routes():
+        response = client.request(method, path, json=body, headers=good)
+        assert response.status_code == 200, (method, path, response.text)
+    # Access alone is not the admin login, and neither is a furcaster's.
+    assert TestClient(app).get("/admin/api/verify", headers=good).status_code == 401
+    desk = TestClient(app)
+    auth.set_password("furcaster", "a furcaster password")
+    desk.cookies.set("fw_admin", auth.issue("furcaster")[0])
+    assert desk.get("/admin/api/verify", headers=good).status_code == 401
+    # Without a good token, or on the public address, it is not there; also
+    # with the rest of the admin opened up.
+    for lan_only in (True, False):
+        monkeypatch.setattr(settings.admin, "lan_only", lan_only)
+        for headers in (through(), through("a.b.c"), through(token(kid="k2")), through(token(), "weatherfur.test")):
+            for method, path, body in _routes():
+                response = client.request(method, path, json=body, headers={**W, **headers})
+                assert response.status_code == 404, (lan_only, method, path, response.text)
 
 
 def test_from_home_it_needs_the_admin_login_and_a_hub(hub, web, monkeypatch):

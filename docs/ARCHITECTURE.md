@@ -801,12 +801,14 @@ public record is withheld when the event is not shown on the hub (pending,
 rejected, its instance withdrawn or stale) or when the instance's address on
 the hub's list is no longer the one verified.
 
-**Only from home.** Every verify endpoint for the admin
-(`/admin/api/verify...`) uses `verify._guard`: `auth.from_home` (a private or
-loopback address *and* none of CF-Connecting-IP, CF-Ray, X-Forwarded-For,
-X-Real-IP, Forwarded), then the admin login, then `hub.enabled`. Unlike the
-rest of /admin it ignores `admin.lan_only`: turning that off does not open
-verification to the tunnel. Public: `/api/v1/verify/<slug>` (the record,
+**From home or through Access.** Every verify endpoint for the admin
+(`/admin/api/verify...`) uses `verify._guard`: `hub.enabled`, then either
+`auth.from_home` (a private or loopback address *and* none of
+CF-Connecting-IP, CF-Ray, X-Forwarded-For, X-Real-IP, Forwarded) or, since
+2026-12-28, Cloudflare Access on the admin's own address
+(`access.admin_through_access`), then the admin login. Unlike the rest of
+/admin it ignores `admin.lan_only`: turning that off does not open
+verification on the public address. Public: `/api/v1/verify/<slug>` (the record,
 nothing the admin typed before the tick, no log), `/api/v1/verified` (the
 ticks of the listed events), `/verify/<slug>` (the record as a page). Both API
 paths stay up with the WeatherFur API switched off (`switches.API_EXEMPT`).
@@ -838,8 +840,8 @@ reads it with the guarded fetch, cached 6 hours (retry after 1 hour, last good
 answer kept 3 days, as for the tick), re-checks every field, and shows it only
 at the top of its own LAN-only admin, never to its visitors. Managing it is
 `/admin/api/broadcast`: on a hub only straight from the home network
-(whatever `admin.lan_only` says, as Verification), elsewhere like the rest of
-the admin.
+(whatever `admin.lan_only` says; unlike Verification, not through Access
+either), elsewhere like the rest of the admin.
 
 ## Phases
 

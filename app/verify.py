@@ -30,8 +30,9 @@ reader, federation.Reader). One failed day does not take the tick away: after
 ``GRACE_FAILURES`` failed days in a row it goes, and the admin's log says why.
 
 **Who sees what.** Everything about managing it (the list, the buttons, the
-check results, the log) is under /admin/api/verify, which answers only
-straight from the home network, whatever ``admin.lan_only`` says
+check results, the log) is under /admin/api/verify, which answers only from
+the home network or through Cloudflare Access on the admin's own address, and
+then asks for the admin login. ``admin.lan_only`` off does not open it
 (``_guard``). The public sees the tick and a read-only record:
 ``/api/v1/verify/<slug>`` and the page ``/verify/<slug>``.
 
@@ -61,7 +62,7 @@ from fastapi import Path as PathParam
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
-from app import assets, auth, content, events, hublink
+from app import access, assets, auth, content, events, hublink
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -839,11 +840,13 @@ def verify_page(slug: str = SlugPath) -> Response:
 
 
 def _guard(request: Request) -> str:
-    """Straight from the home network (auth.from_home: a private address and
-    no proxy header such as CF-Connecting-IP or X-Forwarded-For), on a hub,
-    and logged in as the admin. Stricter than the rest of /admin on purpose:
-    admin.lan_only off does not open this."""
-    if not settings.admin.enabled or not auth.from_home(request) or not settings.hub.enabled:
+    """On a hub, logged in as the admin, and either straight from the home
+    network (auth.from_home) or, since 2026-12-28, through Cloudflare Access
+    on the admin's own address (app/access.py). Not auth.admin_reachable:
+    admin.lan_only off opens the rest of /admin anywhere, but not this."""
+    if not settings.admin.enabled or not settings.hub.enabled:
+        raise HTTPException(status_code=404, detail="Not found")
+    if not auth.from_home(request) and not access.admin_through_access(request):
         raise HTTPException(status_code=404, detail="Not found")
     return auth.require("admin")(request)
 

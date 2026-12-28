@@ -164,7 +164,7 @@ if settings.measurements.enabled:
 app.include_router(feedback.router)
 
 # Verified events (app/verify.py, 2026-12-21): the public tick's record, and
-# on a hub its admin side, which answers only straight from the home network.
+# on a hub its admin side: from home or through Cloudflare Access only.
 app.include_router(verify.router)
 if settings.admin.enabled:
     app.include_router(verify.admin_router)

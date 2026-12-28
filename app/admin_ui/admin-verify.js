@@ -1,8 +1,9 @@
 /* Verified events (2026-12-21): the hub's tick beside a con's name.
 
-   Only on a hub, and only straight from the home network: /admin/api/verify
-   answers 404 through the Cloudflare tunnel even when the rest of /admin is
-   opened up (app/verify.py, _guard), so this section stays hidden there.
+   Only on a hub, and only from the home network or through Cloudflare Access
+   on the admin's own address: anywhere else /admin/api/verify answers 404,
+   even when the rest of /admin is opened up (app/verify.py, _guard), and this
+   section stays hidden.
 
    Per event: the con's official domain (and, if the link is not on its front
    page, the page it is on), "Check now" (reads the con's
@@ -191,7 +192,7 @@
   A.section('verify', { show: load });
 
   // The entry in the sidebar only where /admin/api/verify answers: a hub,
-  // straight from the home network, logged in.
+  // from home or through Cloudflare Access, logged in.
   function probe() {
     fetch('/admin/api/verify', { credentials: 'same-origin' }).then((r) => {
       $('verify-tab').hidden = !r.ok;
