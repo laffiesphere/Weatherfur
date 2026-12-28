@@ -453,6 +453,19 @@ the optional email only in the admin, deleted on decision or after 60 days.
 New applications and found proofs go to `DISCORD_WEBHOOK_APPLICATIONS`;
 approving one with a Discord server and role sets up the con's own login.
 
+**A con connects its Discord (2026-12-28).** `app/discord_connect.py`,
+`static/add-discord.js`, on with `DISCORD_CONNECT=on` in `discord.env`. "Add to
+Discord" in the form opens Discord's window; the con picks its server there, and
+its Furcaster role by name in the form. Discord names a server's roles only to an
+application that is in it, so the site's application is added as a bot with no
+permissions; Discord's answer to the code then holds the server and its roles.
+No bot runs and there is no bot token, and the con may remove the bot again. Only
+somebody with "Manage Server" can add it, and the server is read from Discord's
+answer, not from the address. The chosen role comes back with the application as
+a signed pick, so typed IDs are refused while this is on. In the developer portal
+the login's application needs "Public Bot" and "Requires OAuth2 Code Grant"; the
+redirect address is the login's. Off: the form asks for the two IDs.
+
 Until it is decided, the applicant changes the details on the request's own
 page (`/edit`, 2026-12-28). Another website drops the proof and its code; the
 admin sees what stood there before, and approving names the version that was

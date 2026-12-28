@@ -74,6 +74,8 @@ dropped; an approved one stays while its event does, without its note. All of it
 **Discord.** A new application, and a proof found, are posted to
 ``DISCORD_WEBHOOK_APPLICATIONS`` (app/discord.py). Approving one with the
 con's Discord server and Furcaster role sets up that con's own Discord login.
+The con connects its server with a button (app/discord_connect.py); where that is
+not switched on, it types the two IDs.
 """
 
 from __future__ import annotations
@@ -95,7 +97,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app import assets, auth, config, content, discord, events, imprint, letters, mail, ratelimit, verify
+from app import assets, auth, config, content, discord, discord_connect, events, imprint, letters, mail, ratelimit, verify
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -340,6 +342,8 @@ class DetailsIn(BaseModel):
     email: str = Field("", max_length=300)
     discord_guild: str = Field("", max_length=30)
     discord_role: str = Field("", max_length=30)
+    #: A role of a server just connected (app/discord_connect.py), instead of the IDs.
+    discord_pick: str = Field("", max_length=4000)
     note: str = Field("", max_length=3000)
 
 
@@ -359,7 +363,29 @@ DETAILS = {
 }
 
 
-def details(body: DetailsIn, now: float) -> Dict[str, Any]:
+def _discord(body: DetailsIn, now: float, old: Dict[str, Any]) -> Dict[str, Any]:
+    """The con's server and Furcaster role, with their names if it was
+    connected rather than typed. ``old``: the application as it stands."""
+    if body.discord_pick:
+        pick = discord_connect.read_pick(body.discord_pick, now)
+        if pick is None:
+            raise ApplicationError("Please connect your Discord server once more.")
+        return {"discord_guild": pick["guild"], "discord_role": pick["role"],
+                "discord_names": {"server": pick["server"], "role": pick["role_name"]}}
+    guild, role = body.discord_guild.strip(), body.discord_role.strip()
+    if guild and (guild, role) == (old.get("discord_guild"), old.get("discord_role")):
+        return {"discord_guild": guild, "discord_role": role, "discord_names": old.get("discord_names")}
+    if (guild or role) and discord_connect.available():
+        raise ApplicationError("Please connect your Discord server with the button.")
+    for value, what in ((guild, "The Discord server ID"), (role, "The Furcaster role ID")):
+        if value and not discord.SNOWFLAKE.match(value):
+            raise ApplicationError(f"{what} is a long number: in Discord, right-click and Copy ID.")
+    if bool(guild) != bool(role):
+        raise ApplicationError("For the Discord login, give both: the server ID and the role ID.")
+    return {"discord_guild": guild, "discord_role": role, "discord_names": None}
+
+
+def details(body: DetailsIn, now: float, old: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """The con's own fields, checked and cleaned. Raises ApplicationError."""
     name = _text(body.name, "The con's name", 80, required=True)
     if len(name) < 3:
@@ -381,12 +407,6 @@ def details(body: DetailsIn, now: float) -> Dict[str, Any]:
     email = _text(body.email, "The email", 200)
     if email and not EMAIL.match(email):
         raise ApplicationError("That email address does not look right.")
-    guild, role = body.discord_guild.strip(), body.discord_role.strip()
-    for value, what in ((guild, "The Discord server ID"), (role, "The Furcaster role ID")):
-        if value and not discord.SNOWFLAKE.match(value):
-            raise ApplicationError(f"{what} is a long number: in Discord, right-click and Copy ID.")
-    if bool(guild) != bool(role):
-        raise ApplicationError("For the Discord login, give both: the server ID and the role ID.")
     return {
         "name": name,
         "kind": kind,
@@ -399,8 +419,7 @@ def details(body: DetailsIn, now: float) -> Dict[str, Any]:
         "website": website,
         "domain": domain,
         "email": email,
-        "discord_guild": guild,
-        "discord_role": role,
+        **_discord(body, now, old or {}),
         "note": _text(body.note, "The note", 1000),
     }
 
@@ -434,7 +453,7 @@ def _wanted_slug(item: Dict[str, Any]) -> str:
 def change(item: Dict[str, Any], body: DetailsIn, items: List[Dict[str, Any]], now: float) -> List[str]:
     """The applicant's new details into ``item``; the names of the fields that
     changed. Raises ApplicationError."""
-    new = details(body, now)
+    new = details(body, now, item)
     changed = [key for key in DETAILS if new[key] != item.get(key)]
     if not changed:
         return []
@@ -773,7 +792,8 @@ def ticket() -> JSONResponse:
     if not settings.admin.enabled:
         raise HTTPException(status_code=404, detail="Not found")
     return _no_store({"ticket": auth.sign({"t": int(time.time()), "k": "application"}),
-                      "own": verify.own_base(), "kinds": list(events.KINDS), "turnstile": turnstile_keys()[0], "mail": mail.ready()})
+                      "own": verify.own_base(), "kinds": list(events.KINDS), "turnstile": turnstile_keys()[0], "mail": mail.ready(),
+                      "discord": discord_connect.available()})
 
 
 @router.post("/api/applications")
@@ -827,12 +847,13 @@ def my_details(app_id: str, x_application_key: Optional[str] = Header(None)) -> 
     _owner(item, x_application_key)
     if not editable(item):
         raise HTTPException(status_code=409, detail="This can no longer be changed.")
-    sent = {key: item.get(key) for key in DETAILS}
+    sent = {key: item.get(key) for key in (*DETAILS, "discord_names")}
     if item["status"] == "approved":
         pending = item.get("pending")
         now = {key: pending[key] for key in LIVE} if pending else live_details(item["event"]) or {}
         sent = {**now, "note": pending["note"] if pending else ""}
-    return _no_store({**sent, "live": item["status"] == "approved", "can_mail": mail.ready()})
+    return _no_store({**sent, "live": item["status"] == "approved", "can_mail": mail.ready(),
+                      "discord_connect": discord_connect.available()})
 
 
 @router.post("/api/applications/{app_id}/edit")
@@ -1100,7 +1121,7 @@ def approve(app_id: str, slug: str = "", rev: Optional[int] = None) -> Dict[str,
         items = _load()
         stored = _get(items, app_id)
         # As approved: a change that came in during the lookups above is too late.
-        stored.update({key: item.get(key) for key in DETAILS})
+        stored.update({key: item.get(key) for key in (*DETAILS, "discord_names")})
         stored.update(status="approved", decided_at=time.time(), event=slug, slug=slug, proof=proof,
                       decided_note=verified)
         mail_approved(stored)

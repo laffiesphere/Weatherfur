@@ -157,14 +157,16 @@
     if (!f.start.value || !f.end.value) return say(message, T('apply.needDates'), 'error');
     if (!place) return say(message, T('apply.needPin'), 'error');
     if (!/^https:\/\//i.test(f.website.value.trim())) return say(message, T('apply.needWebsite'), 'error');
+    if (FW_DISCORD.problem()) return say(message, T(FW_DISCORD.problem()), 'error');
     if (!editing && turnstile.key && !turnstile.token) return say(message, T('apply.needCheck'), 'error');
     const body = {
       lang: I18N ? I18N.getLang() : 'en', name: f.name.value.trim(), kind: f.kind.value,
       start: f.start.value, end: f.end.value, venue: f.venue.value.trim(), city: f.city.value.trim(),
       latitude: Number(place.lat.toFixed(5)), longitude: Number(place.lon.toFixed(5)),
       website: f.website.value.trim(), email: f.email.value.trim(),
-      discord_guild: f.discord_guild.value.trim(), discord_role: f.discord_role.value.trim(), note: f.note.value.trim(),
+      note: f.note.value.trim(),
     };
+    Object.assign(body, FW_DISCORD.body());
     $('apply-send').disabled = true;
     say(message, T(editing ? 'apply.saving' : 'apply.sending'));
     if (editing) {
@@ -211,6 +213,8 @@
       const sent = await call(`/api/applications/${mine.id}/details`);
       const f = form.elements;
       for (const name of ['name', 'kind', 'start', 'end', 'venue', 'city', 'website', 'email', 'discord_guild', 'discord_role', 'note']) f[name].value = sent[name] || '';
+      FW_DISCORD.init(sent.discord_connect);
+      FW_DISCORD.set(sent);
       editing = true;
       live = Boolean(sent.live);
       // An event online: no address is kept, and who logs in to the desk is
@@ -374,6 +378,7 @@
       const data = await call('/api/applications/ticket');
       ticket = data.ticket;
       if (data.turnstile) startTurnstile(data.turnstile);
+      FW_DISCORD.init(data.discord);
       if (data.mail) relabel($('apply-email-note'), 'apply.emailMail');
     } catch (problem) {
       say($('apply-message'), T('apply.cannotSend'), 'error');

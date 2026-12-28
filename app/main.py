@@ -39,7 +39,7 @@ from app.config import settings
 from app.dwd import icon, pollen, radar, raincast, ruc
 from app import geomet, logbuffer, opera, operacast
 from app.providers import openmeteo
-from app import applications, broadcast, compress, discord, imprint, verify
+from app import applications, broadcast, compress, discord, discord_connect, imprint, verify
 from app.dwd.client import cache
 
 logging.basicConfig(
@@ -191,6 +191,7 @@ if settings.admin.enabled:
     app.include_router(contacts.router)
     # Log in with Discord (app/discord.py): the same two roles.
     app.include_router(discord.router)
+    app.include_router(discord_connect.router)
     app.include_router(discord.admin_router)
     # A con asks to be listed (app/applications.py): the form, and the admin's queue.
     app.include_router(applications.router)

@@ -52,7 +52,11 @@
       const mail = { sent: 'Got the link to change the request.', failed: 'The email with the link could not be sent.', sending: 'The email with the link is on its way.' };
       pair(list, 'Email', [item.email, mail[item.mail]].filter(Boolean).join('. '));
     }
-    if (item.discord_guild) pair(list, 'Own Discord', `Server ${item.discord_guild}, Furcaster role ${item.discord_role}`);
+    if (item.discord_guild) {
+      const named = item.discord_names;
+      pair(list, 'Own Discord', named ? `${named.server}, role ${named.role}. Connected by somebody who manages that server.`
+        : `Server ${item.discord_guild}, Furcaster role ${item.discord_role}. IDs typed by hand.`);
+    }
     if (item.note) {
       const note = el('span', 'ap-note', item.note);
       pair(list, 'Note', note);

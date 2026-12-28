@@ -105,9 +105,21 @@
     <details class="apply-more" id="apply-more">
       <summary data-i18n="apply.discord">Your Discord server (optional)</summary>
       <p class="apply-note" data-i18n="apply.discordNote">Your weather team logs in to the furcaster desk with a role on your own Discord server, for your event only.</p>
-      <div class="row">
-        <label><span data-i18n="apply.server">Server ID</span> <input type="text" name="discord_guild" maxlength="22" inputmode="numeric" autocomplete="off"></label>
-        <label><span data-i18n="apply.role">Furcaster role ID</span> <input type="text" name="discord_role" maxlength="22" inputmode="numeric" autocomplete="off"></label>
+      <!-- static/add-discord.js: the button where the site offers it, else the two IDs. -->
+      <div id="discord-connect" hidden>
+        <div class="row" id="discord-chosen" hidden>
+          <p class="apply-server"><b id="discord-server"></b> <button type="button" class="press" id="discord-remove" data-i18n="apply.discord.remove">Remove</button></p>
+          <label><span data-i18n="apply.discord.role">Your weather team's role</span> <select id="discord-pick"></select></label>
+        </div>
+        <div class="apply-actions"><button type="button" class="press" id="discord-add">Add to Discord</button></div>
+        <p class="apply-message" id="discord-message" role="status" hidden></p>
+      </div>
+      <div id="discord-ids">
+        <p class="apply-note" data-i18n="apply.discordIds">In Discord, turn on Developer Mode (Settings, Advanced), then right-click the server or the role and Copy ID.</p>
+        <div class="row">
+          <label><span data-i18n="apply.server">Server ID</span> <input type="text" name="discord_guild" id="discord-guild" maxlength="22" inputmode="numeric" autocomplete="off"></label>
+          <label><span data-i18n="apply.role">Furcaster role ID</span> <input type="text" name="discord_role" id="discord-role" maxlength="22" inputmode="numeric" autocomplete="off"></label>
+        </div>
       </div>
     </details>
     <div class="row">
@@ -188,6 +200,7 @@
 <script src="/i18n.js"></script>
 <script src="/vendor/leaflet.js"></script>
 <script src="/mapfence.js"></script>
+<script src="/add-discord.js"></script>
 <script src="/add-event.js"></script>
 </body>
 </html>

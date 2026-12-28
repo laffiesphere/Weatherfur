@@ -18,6 +18,8 @@
 .apply-pin.is-set { color: var(--text); }
 .apply-more { margin-top: 1rem; }
 .apply-more summary { cursor: pointer; font-weight: var(--bold); color: var(--text-strong); }
+.apply-server { align-self: end; margin: 0; }
+.apply-server b { color: var(--text-strong); margin-right: 0.4rem; }
 .apply-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 .apply-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1rem; }
 .apply-message { margin-top: 0.8rem; padding: 0.5rem 0.7rem; border-radius: var(--radius-small); background: var(--inset); }

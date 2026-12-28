@@ -13,6 +13,8 @@ Nothing set: no Discord button, no posts, the site works as before.
     DISCORD_WEBHOOK_LOGS                       errors and critical lines
     DISCORD_WEBHOOK_APPLICATIONS               new event applications
     DISCORD_LOG_LEVEL                          error (default) or critical
+    DISCORD_CONNECT                            on: a con adds its own server from the
+                                               form (app/discord_connect.py)
     DISCORD_INSTANCE                           a name in every post's footer
                                                (default: the public address)
 
@@ -95,7 +97,7 @@ STATE_S = 600
 TIMEOUT_S = 10
 
 KEYS = ("client_id", "client_secret", "guild_id", "role_furcaster", "role_admin",
-        "webhook_warnings", "webhook_broadcast", "webhook_logs", "webhook_applications", "log_level", "instance")
+        "webhook_warnings", "webhook_broadcast", "webhook_logs", "webhook_applications", "log_level", "instance", "connect")
 
 #: Where a login goes once it is done.
 HOME = {"furcaster": "/furcaster", "admin": "/admin"}
@@ -378,6 +380,10 @@ def member_name(member: Dict[str, Any]) -> str:
 
 @router.get("/callback")
 def callback(request: Request, code: str = "", state: str = "", error: str = "") -> HTMLResponse:
+    from app import discord_connect  # noqa: PLC0415  (it imports this module)
+
+    if state.startswith(discord_connect.MARK):
+        return discord_connect.finish(request, code, state, error)
     kept = auth.unsign(request.cookies.get(STATE_COOKIE)) or {}
     role = kept.get("r") if kept.get("r") in auth.ROLES else "furcaster"
     _reachable(request, role)
