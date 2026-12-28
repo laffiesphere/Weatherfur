@@ -247,8 +247,9 @@ def _load() -> List[Dict[str, Any]]:
         return []
     items = [a for a in data if isinstance(a, dict)] if isinstance(data, list) else []
     for item in items:
-        if "email_box" in item:
-            item["email"] = vault.unseal(item.pop("email_box"))
+        # A plain one is newer: the version before the encryption wrote it after a rollback.
+        if box := item.pop("email_box", ""):
+            item["email"] = item.get("email") or vault.unseal(box)
     return items
 
 
@@ -263,7 +264,8 @@ def _store(items: List[Dict[str, Any]]) -> None:
         spare = [i for i in items if i["status"] not in ("open", "approved")][: len(items) - MAX_KEPT]
         items = [i for i in items if not any(i is s for s in spare)]
     content.set_meta(KEY, json.dumps(
-        [{**{k: v for k, v in i.items() if k != "email"}, "email_box": vault.seal(i.get("email") or "")} for i in items],
+        # An empty "email" stays for the version before the encryption, after a rollback.
+        [{**i, "email": "", "email_box": vault.seal(i.get("email") or "")} for i in items],
         ensure_ascii=False))
     applook.sweep(items)
 

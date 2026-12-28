@@ -861,6 +861,19 @@ def test_the_address_is_never_written_in_plain_text(catalogue, quick):
     assert _edit(client, data, email="old@fluffycon.org", venue="Hall 3").json()["venue"] == "Hall 3"
 
 
+def test_a_rollback_and_back_again_loses_no_address(catalogue, quick):
+    from app import content
+
+    client = TestClient(app)
+    data = _send(client).json()
+    raw = json.loads(content.get_meta(applications.KEY))
+    assert raw[0]["email"] == "" and raw[0]["email_box"]  # the older version reads "email"
+    content.set_meta(applications.KEY, json.dumps([{**raw[0], "email": "newer@fluffycon.org"}]))
+    assert applications.all_items()[0]["email"] == "newer@fluffycon.org"
+    assert "newer@" not in content.get_meta(applications.KEY)
+    assert _edit(client, data, email="newer@fluffycon.org", venue="Hall 3").status_code == 200
+
+
 def test_the_address_stays_only_with_the_tick(catalogue, quick, post, monkeypatch):
     from app import placeinfo
 

@@ -455,6 +455,9 @@ applicant's key stays in the address fragment (the server keeps its hash);
 the email only in the admin, encrypted in the database (`app/vault.py`, the key
 comes from `auth.json`), deleted on decision or after 60 days; with the con's
 tick it stays while the event is listed.
+Without that `auth.json` the saved addresses cannot be read, so back it up; a
+backup that holds both files opens them. The version before the encryption can
+still run on the data: it sees those addresses as empty.
 New applications and found proofs go to `DISCORD_WEBHOOK_APPLICATIONS`;
 approving one with a Discord server and role sets up the con's own login.
 
