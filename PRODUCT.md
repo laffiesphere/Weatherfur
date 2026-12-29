@@ -3,7 +3,7 @@
 <!-- impeccable:product-schema 1 -->
 
 <!-- Draft. Every line comes from README.md, CONTRIBUTING.md, docs/ARCHITECTURE.md
-     or docs/AI-TELLS.md, unless it says "inferred". The maintainer confirms or corrects it
+     or docs/AI-TELLS.md, unless it says "proposed" or "open". The maintainer confirms or corrects it
      in the review of the pull request that adds this file. -->
 
 ## Platform
@@ -12,9 +12,10 @@ web
 
 ## Users
 
-- **Con-goers, in suit or out.** They look at a phone and want one answer: can I
-  go outside in suit now, and later today? (Primary user: inferred.)
-- **Con staff.** They run an info kiosk, a widget on their website, or their own
+- **Con-goers, in suit or out: the primary user.** They see the display at the
+  con, scan its QR code and open the forecast on their own phone. The display and
+  the phone are the two most important screens, and they belong together.
+- **Con staff.** They put up the display, a widget on their website, or their own
   instance. They are not developers.
 - **Furcasters.** Weather volunteers who post advisories from their phones.
 - **Weather people.** They want the model maps and the details.
@@ -23,8 +24,10 @@ web
 
 Weatherfur turns a forecast into one number from 0 to 10, the Fursuiting Score
 (FSI), for a fullsuit, a partial or no suit. Conventions get weather for their
-own venue, free, on weatherfur.org or on their own server. It works when a
-visitor decides without having to study a chart (inferred).
+own venue, free, on weatherfur.org or on their own server.
+
+Open: what a visit must achieve. "Decide without a chart" is not the goal (the
+maintainer, 2026-12-29).
 
 ## Positioning
 
@@ -35,7 +38,8 @@ wears. Open source, and a convention can host it with one Docker container.
 
 - Outdoors, on a phone, often with bad con wifi. The last forecast stays on the
   phone and shows its age.
-- On a kiosk screen in a lobby, landscape or portrait, with nothing to click.
+- On a display in a lobby, landscape or portrait, with nothing to click. Its QR
+  code takes people to the event page on their phone.
 - As a widget inside a con's own website.
 
 ## Capabilities and Constraints
@@ -71,4 +75,12 @@ wears. Open source, and a convention can host it with one Docker container.
 
 ## Accessibility & Inclusion
 
-No standard is set yet. Open question for the maintainer: WCAG 2.2 AA?
+Proposed standard: **WCAG 2.2, level AA**, for all public pages and the display.
+
+- It has clear limits that we can test: contrast, text size, touch targets,
+  keyboard use.
+- Contrast helps most where the site is used: outdoors on a phone, and on a
+  display that people read from a distance.
+- Colour must not be the only sign: the score also needs its number or its word.
+
+This is a goal. Nobody has checked the full site against it yet.
