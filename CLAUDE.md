@@ -68,8 +68,9 @@ flowchart LR
 - Never push to `main`. Never merge or deploy without a clear yes from the maintainer.
 - A yes is for the pull requests that the maintainer named. "Merge" does not include
   "deploy".
-- Before you ask for the review: read your own diff and make sure that CI is
-  green.
+- Before you ask for the review: run the `deslop` skill on your diff against the
+  base branch, read the diff yourself, and make sure that CI is green. Keep the
+  comments that say why; that is the style here.
 - Tell the maintainer what to look at, how to try it, and what can go wrong. If a test
   failed or you did not do a check, say so.
 
