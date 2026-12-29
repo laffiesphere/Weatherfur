@@ -78,7 +78,8 @@ note. Then the address goes.
 through this server (app/placeinfo.py), only when the person presses Find, so
 their address goes nowhere: ``SEARCHES_PER_HOUR`` per address.
 
-**Personal data.** The contact email is shown only in the admin. It is written
+**Personal data.** The form says what happens to it and is not taken without
+the con's tick; when it was set stays with the request (``agreed_at``). The contact email is shown only in the admin. It is written
 to the database encrypted (app/vault.py), as ``email_box``; ``_load`` and
 ``_store`` are the only ones who see that. It is deleted when the application
 is decided, or after ``OPEN_DAYS`` if it never is, unless the con ticked that
@@ -431,6 +432,8 @@ class ApplicationIn(DetailsIn):
     ticket: str = Field("", max_length=400)
     #: The Cloudflare Turnstile token, when the site uses Turnstile.
     turnstile: str = Field("", max_length=2048)
+    #: The tick under "Your data".
+    agree: bool = False
     #: Hidden in the page: only a bot fills it in.
     fax: str = Field("", max_length=200)
 
@@ -546,6 +549,7 @@ def make(body: DetailsIn, items: List[Dict[str, Any]], now: float) -> Dict[str, 
         "changes": [],
         "mails": 0,
         "mail": "",
+        "agreed_at": now,
         "lang": "de" if body.lang == "de" else "en",
     }
 
@@ -997,6 +1001,8 @@ def apply(body: ApplicationIn, request: Request) -> JSONResponse:
         raise HTTPException(status_code=400, detail="Please load the page again and send the form once more.")
     if not turnstile_ok(body.turnstile, request):
         raise HTTPException(status_code=400, detail="The check that you are a person did not pass. Please try it again.")
+    if not body.agree:
+        raise HTTPException(status_code=422, detail="Please agree to how we use your data: the tick above the button. No tick there? Load the page again.")
     allowed, _remaining, retry = per_address.check(ratelimit.client_key(request))
     if not allowed:
         raise HTTPException(status_code=429, detail=f"Enough for today from here. Try again in {retry // 3600 + 1} hours.",

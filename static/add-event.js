@@ -89,7 +89,7 @@
     text.className = 'apply-wrong';
     text.setAttribute('role', 'alert');
     input.setAttribute('aria-invalid', 'true');
-    input.after(text);
+    (input.type === 'checkbox' ? input.closest('label') : input).after(text);
     input.scrollIntoView({ block: 'center' });
     input.focus({ preventScroll: true });
   }
@@ -262,12 +262,13 @@
       $('apply-more').open = true;
       return wrong($('discord-pick'), FW_DISCORD.problem());
     }
+    if (!f.agree.checked) return wrong(f.agree, 'apply.needAgree');
     if (turnstile.key && !turnstile.token) return say(message, T('apply.needCheck'), 'error');
     const body = {
       lang: I18N ? I18N.getLang() : 'en', name: f.name.value.trim(), kind: f.kind.value,
       start: f.start.value, end: f.end.value, venue: f.venue.value.trim(), city: f.city.value.trim(),
       latitude: place.lat, longitude: place.lon,
-      website: f.website.value.trim(), email: f.email.value.trim(), keep: f.keep.checked,
+      website: f.website.value.trim(), email: f.email.value.trim(), keep: f.keep.checked, agree: f.agree.checked,
       note: f.note.value.trim(), ticket, fax: f.fax.value, turnstile: turnstile.token,
     };
     Object.assign(body, FW_DISCORD.body());

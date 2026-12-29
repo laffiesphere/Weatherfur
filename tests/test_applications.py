@@ -37,7 +37,7 @@ def _body(client: TestClient, **over):
         "name": "Fluffy Con", "kind": "convention",
         "start": first.isoformat(), "end": (first + timedelta(days=3)).isoformat(),
         "venue": "Hotel Fluff", "city": "Lyon", "latitude": 45.76, "longitude": 4.84,
-        "website": "https://fluffycon.org", "email": "team@fluffycon.org", "note": "Hello!",
+        "website": "https://fluffycon.org", "email": "team@fluffycon.org", "note": "Hello!", "agree": True,
     }
     body.update(over)
     return body
@@ -76,6 +76,16 @@ def test_bots_and_hurry_are_refused(catalogue, monkeypatch):
     assert _send(client, fax="buy now").status_code == 400
     assert _send(client, ticket="forged.ticket").status_code == 400
     assert client.post("/api/applications", json=_body(client), headers=CF).status_code == 403  # no own header
+
+
+def test_nothing_is_taken_without_the_consent(catalogue, quick):
+    client = TestClient(app)
+    refused = _send(client, agree=False)
+    assert refused.status_code == 422 and "agree" in refused.json()["detail"]
+    assert applications.all_items() == []
+    data = _send(client).json()
+    item = applications.all_items()[0]
+    assert item["agreed_at"] == item["created"] and "agreed_at" not in data["application"]
 
 
 def test_three_a_day_from_one_address(catalogue, quick):
