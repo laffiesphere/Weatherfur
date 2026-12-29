@@ -57,6 +57,9 @@ flowchart LR
 - CI must stay below 2 minutes. If a new test needs more than 2 seconds, make it
   faster.
 - Write the position in the title: `[2/4] Run the tests in parallel`.
+- Only the lowest pull request is ready for review. Keep the ones above it as
+  drafts until their base is `main`. GitHub merges a pull request into its base, so
+  a merge from the middle of the stack does not reach `main`.
 - After a change in a lower branch, merge that branch into the one above it. Do
   not force-push a branch that the maintainer has started to review.
 - Merge from the bottom, with a merge commit. Before you delete a merged branch,
