@@ -26,9 +26,9 @@ the approach before you spend time on it. Look at [ROADMAP.md](ROADMAP.md) and
 ```bash
 git clone https://github.com/laffiesphere/Weatherfur.git && cd Weatherfur
 python3 -m venv .venv && . .venv/bin/activate
-pip install -r requirements-dev.txt esprima
+pip install -r requirements-dev.txt
 python -m app                 # http://localhost:8000
-python -m pytest -q           # the tests
+tools/check.sh                # the tests, like CI
 ```
 
 ## Rules of the house

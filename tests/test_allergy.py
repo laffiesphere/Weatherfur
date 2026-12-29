@@ -5,7 +5,7 @@ tests' world (two stations, an event in Munich)."""
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
@@ -15,7 +15,7 @@ from app.dwd import pollen as dwd_pollen
 from app.main import app
 from app.models import WeatherPoint
 from app.providers import cams, openmeteo
-from tests.test_event_api import world  # noqa: F401 - the fixture
+from tests.test_event_api import _day, world  # noqa: F401 - the fixture
 
 client = TestClient(app)
 
@@ -152,7 +152,8 @@ def _forecast(body):
 
 def test_the_event_page_scores_with_the_allergy(world, monkeypatch):  # noqa: F811
     # A high birch day on the event's own day, nothing known about the others.
-    flying = datetime.now(timezone.utc).date() + timedelta(days=2)
+    # The day is Berlin's, like the event's: UTC is still on the day before at 00:30.
+    flying = date.fromisoformat(_day(2))
     monkeypatch.setattr(dwd_pollen, "in_season", lambda key, when=None: True)
     monkeypatch.setattr(allergy, "daily", lambda place, source: {flying.isoformat(): {"birch": 120.0}})
 
