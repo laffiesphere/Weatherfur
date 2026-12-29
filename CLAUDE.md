@@ -91,7 +91,15 @@ screenshot of each changed page. Draw only the parts that change.
 The words on the site follow `docs/LINGO.md` and `docs/AI-TELLS.md`, not this
 section.
 
-## 6. This repository is public
+## 6. Design work
+
+- Use the `impeccable` skill when you make, change or review a page.
+- The maintainer's taste goes before the skill: `docs/AI-TELLS.md` and the A/B choices in
+  `docs/CLEAN-ROUND.md`.
+- The design checks report on each edit. Repair what your change caused. Old
+  findings in the same file get their own pull request.
+
+## 7. This repository is public
 
 Do not commit a server address, a private email address, a password or a key.
 Read the diff for these before each push.
