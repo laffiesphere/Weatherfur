@@ -26,9 +26,6 @@ Weatherfur turns a forecast into one number from 0 to 10, the Fursuiting Score
 (FSI), for a fullsuit, a partial or no suit. Conventions get weather for their
 own venue, free, on weatherfur.org or on their own server.
 
-Open: what a visit must achieve. "Decide without a chart" is not the goal (the
-maintainer, 2026-12-29).
-
 ## Positioning
 
 Weather for the exact venue and days of a con, scored for what the visitor
@@ -70,8 +67,11 @@ wears. Open source, and a convention can host it with one Docker container.
 
 1. One answer first, the detail behind one control.
 2. The page explains itself. Less text is better.
-3. Be honest: say how old a forecast is and how sure it is.
-4. A con can run it without a developer.
+3. Show weather data in the form that people understand fastest. Sometimes that is
+   a chart. A chart can become complex and bloated, so keep it simple and review
+   it with care.
+4. Be honest: say how old a forecast is and how sure it is.
+5. A con can run it without a developer.
 
 ## Accessibility & Inclusion
 
