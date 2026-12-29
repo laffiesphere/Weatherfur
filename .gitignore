@@ -11,3 +11,5 @@ media/cat_lick.gif
 # Claude Code: the worktrees of parallel agents, and one person's own settings.
 .claude/worktrees/
 .claude/settings.local.json
+.impeccable/config.local.json
+.impeccable/hook.*.json
