@@ -1,0 +1,35 @@
+name: pr-size
+
+# A pull request that the maintainer can review has at most 500 changed lines (CLAUDE.md).
+# Third-party files in .claude/ do not count. The maintainer can allow a larger one with
+# the label "large-ok".
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+
+permissions:
+  pull-requests: read
+
+concurrency:
+  group: pr-size-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  size:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      GH_TOKEN: ${{ github.token }}
+      FILES: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files
+      ALLOWED: ${{ contains(github.event.pull_request.labels.*.name, 'large-ok') }}
+      LIMIT: 500
+    steps:
+      - run: |
+          lines=$(gh api --paginate "$FILES" --jq '.[]
+            | select(.filename | test("^\\.claude/(skills|agents)/") | not) | .changes' \
+            | awk '{ sum += $1 } END { print sum + 0 }')
+          echo "$lines changed lines, limit $LIMIT" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$lines" -gt "$LIMIT" ] && [ "$ALLOWED" != true ]; then
+            echo "::error::$lines changed lines. Divide this into a stack, or ask the maintainer for the label large-ok."
+            exit 1
+          fi

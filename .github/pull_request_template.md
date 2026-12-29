@@ -17,7 +17,7 @@
 
 ## Checklist
 
-- [ ] Tests pass (`python -m pytest -q`) and new behaviour has tests
+- [ ] Tests pass (`tools/check.sh`) and new behaviour has tests
 - [ ] Less than 500 changed lines, or the reason why not
 - [ ] No address, email, password or key in the diff
 - [ ] Browser code stays ES2018, no third-party requests from the browser

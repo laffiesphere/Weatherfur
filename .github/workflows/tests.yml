@@ -1,15 +1,24 @@
 name: tests
 
+# Pull requests, also those on top of another one, and main. A branch without a
+# pull request does not run: open one as a draft to test it.
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
   contents: read
 
+# A new push to a pull request stops the run of the push before it.
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       # libaec: CCSDS decoding of DWD's native ICON output.
@@ -17,7 +26,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r requirements-dev.txt esprima
-      - run: python -m pytest -q
-      # The bundled config.json and events.json, read the way the site reads them.
-      - run: python -m app.cli check
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - run: tools/check.sh

@@ -41,6 +41,8 @@ flowchart LR
   the other.
 - Do not run more than 3 agents at the same time on the maintainer's machine. It has 7 GB
   of memory, and 5 were too many.
+- Run the tests with `tools/check.sh`. It uses the `.venv` of the main folder, and
+  only one run at a time, because of the memory.
 - Do not change the worktree of a different session.
 - Remove your worktree when its branch is merged. First make sure that it has no
   changes that are not committed.
@@ -51,6 +53,9 @@ flowchart LR
   the limit.
 - For larger work, make a stack. Each pull request has the branch below it as its
   base, and each one passes CI alone.
+- The check `pr-size` stops a larger one. Only the maintainer gives the label `large-ok`.
+- CI must stay below 2 minutes. If a new test needs more than 2 seconds, make it
+  faster.
 - Write the position in the title: `[2/4] Run the tests in parallel`.
 - After a change in a lower branch, merge that branch into the one above it. Do
   not force-push a branch that the maintainer has started to review.
