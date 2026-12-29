@@ -8,3 +8,6 @@ data/*
 !data/README.md
 # Source of the cat video (8.5 MB, kept locally; the site uses cat_lick.mp4/.webm).
 media/cat_lick.gif
+# Claude Code: the worktrees of parallel agents, and one person's own settings.
+.claude/worktrees/
+.claude/settings.local.json
