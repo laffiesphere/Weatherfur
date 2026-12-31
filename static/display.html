@@ -93,7 +93,7 @@
 
     <!-- Conditions. Shows now, or the hour of whichever bar was tapped: the
          weather and the temperature large on the left, the rest in a grid. -->
-    <section class="tile conditions-tile">
+    <section class="tile conditions-tile" id="conditions-tile">
       <div class="tile-head">
         <h2 id="conditions-head" data-k="now.heading">Right now</h2>
         <span class="tile-note" id="conditions-note"></span>
@@ -103,7 +103,7 @@
           <span class="cond-icon" id="cond-icon" aria-hidden="true"></span>
           <span class="cond-temp" id="cond-temp"></span>
           <span class="cond-text" id="cond-text"></span>
-          <!-- The simple board only: the hour's chance of rain. -->
+          <!-- The large "Right now" only: the hour's chance of rain. -->
           <span class="cond-rain" id="cond-rain"></span>
         </div>
         <dl class="cond-grid" id="conditions"></dl>
@@ -130,13 +130,13 @@
     <!-- Hourly outlook, with the best and worst stretches marked on the bars
          themselves. No "tap a bar" here: the board is a monitor unless it was
          opened with ?touch. -->
-    <section class="tile chart-tile">
+    <section class="tile chart-tile" id="chart-tile">
       <div class="tile-head">
         <h2 id="chart-head" data-k="chart.head">Forecast, next 24 hours</h2>
         <span class="tile-note suit-note" id="chart-suit"></span>
       </div>
       <div class="timeline" id="timeline" role="group" aria-label="Hourly fursuiting index" data-k-label="chart.label"></div>
-      <!-- The simple board's hours, in place of the chart. -->
+      <!-- The next hours side by side, in place of the chart. -->
       <div class="easy-hours" id="easy-hours"></div>
       <p class="legend" id="legend"></p>
     </section>
@@ -177,6 +177,7 @@
 <script src="/vendor/qrcode.js"></script>
 <script src="/sun.js"></script>
 <script src="/warncard.js"></script>
+<script src="/kiosk-layout.js"></script>
 <script src="/display.js"></script>
 </body>
 </html>
