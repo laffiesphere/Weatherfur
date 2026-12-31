@@ -35,8 +35,8 @@ window.FW_DESK = (function () {
        'changed'   a warning was posted, changed, ended or deleted
        'pane'      a part came into view on a narrow screen (its name) */
   const listeners = {};
-  /* A map popped out into its own window (deskmaps.js) is this same page with
-     ?map=...: only the parts that say so (`solo`) listen there, so the window
+  /* A map in its own browser tab or window (deskmaps.js) is this same page with
+     ?map=...: only the parts that say so (`solo`) listen there, so it
      does not fetch the weather and the posted list as well. */
   const SOLO = new URLSearchParams(location.search).has('map');
   function on(name, run, solo) {
@@ -345,7 +345,7 @@ window.FW_DESK = (function () {
       }
     });
     $('dk-event').addEventListener('change', eventChanged);
-    // A popped-out map follows the event picked at the desk.
+    // A map in its own tab or window follows the event picked at the desk.
     if (SOLO) {
       window.addEventListener('storage', (change) => {
         if (change.key === EVENT_KEY && state.events.some((e) => e.slug === change.newValue)) setEvent(change.newValue);

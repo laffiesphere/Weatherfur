@@ -680,9 +680,9 @@ details.dk-post-sec[open] > summary::after { transform: rotate(-135deg) translat
 .dm-add { min-width: var(--dk-touch); font-size: 1.4rem; }
 .dm-x:hover, .dm-add:hover { background: var(--surface-3); color: var(--text-strong); }
 :is(.dm-other, .dm-x, .dm-add):focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.dm-popout { display: grid; place-items: center; padding: 0; }
-.dm-popout svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.dk-mapcard.is-full .dm-popout { display: none; }
+.dk .dm-corner { display: grid; place-items: center; box-sizing: border-box; width: 34px; height: 34px; padding: 0; color: #1b1f2a; }
+.dm-corner svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.dk-mapcard.is-full :is(.dm-newtab, .dm-popout) { display: none; }
 /* One row beside the map's block: many tabs shorten each other's names. */
 @media (min-width: 960px) {
   .dk-mapcard .dm-head { flex-wrap: nowrap; }
@@ -692,9 +692,9 @@ details.dk-post-sec[open] > summary::after { transform: rotate(-135deg) translat
   .dm-other { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dm-other span { margin-left: 0.4rem; }
 }
-@media (max-width: 959.98px), (hover: none) { .dm-popout { display: none; } }
+@media (max-width: 959.98px), (hover: none) { .dk .dm-popout { display: none; } }
 
-/* A map popped out: this page with nothing but the map. */
+/* A map in its own tab or window: this page with nothing but the map. */
 .dk-solo .desk-page.is-in > :is(.topbar, footer),
 .dk-solo .dk-left, .dk-solo .dk-write, .dk-solo .dk-tabs, .dk-solo .dk-models { display: none !important; }
 .dk-solo .desk-page.is-in { height: 100svh; padding: 0; }
