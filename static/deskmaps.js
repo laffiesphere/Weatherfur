@@ -35,7 +35,11 @@
   };
   const GROUPS = { overview: 'Overview', surface: 'Surface', precip: 'Clouds and precipitation', upper: 'Upper air', convection: 'Convection', pollen: 'Pollen' };
   const when = new Intl.DateTimeFormat('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+  // On a saved picture, which is read elsewhere and later: the year and the time zone too.
+  const stamp = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' });
   const runFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  /** "12Z 28 Nov run", in UTC. */
+  const runWords = (run) => `${String(run.getUTCHours()).padStart(2, '0')}Z ${runFmt.format(run)} run`;
 
   let info = null;
   let event = '';
@@ -415,6 +419,7 @@
         home: () => fence.home(),
       });
       if (!SOLO) openButtons();
+      L.DomEvent.on(cornerButton('button', 'dm-save', 'Save as an image', '<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>'), 'click', saveImage);
     }
     const b = box();
     fence = FW_MAPFENCE.keep(map, info.place || { latitude: (b.min_lat + b.max_lat) / 2, longitude: (b.min_lon + b.max_lon) / 2 });
@@ -442,6 +447,29 @@
     const Control = L.Control.extend({ onAdd: () => node });
     map.addControl(new Control({ position: 'topright' }));
     return node;
+  }
+
+  /** The map on show as a picture. What it says comes from the field that is
+      painted: the hour asked for may still be on its way. */
+  async function saveImage() {
+    const shown = field.field();
+    if (!shown) return;
+    const { kind: what, model: from, valid, run } = shown.header;
+    const m = offered().find((x) => x.id === from) || { name: from };
+    const at = new Date(valid);
+    const lead = Math.round((at - new Date(run)) / 3600000);
+    const about = FW_DESK.currentEvent();
+    try {
+      await FW_MAPSAVE.save(map, field, {
+        left: `${NAMES[what] || what}, ${stamp.format(at)}, ${FW_MAPPICK.shortName(m)} ${runWords(new Date(run))}, T+${lead}`,
+        right: `Data: ${m.attribution || m.name}`,
+        name: ['weatherfur', about && about.slug, what, from, `${valid.slice(0, 13).replace('T', '-')}Z`].filter(Boolean).join('-'),
+        spot: info.place ? [info.place.latitude, info.place.longitude] : null,
+      });
+    } catch (error) {
+      $('dm-status').classList.add('is-error');
+      $('dm-status').textContent = 'The image could not be saved.';
+    }
   }
 
   function fieldUrl(at) {
@@ -575,7 +603,7 @@
     $('dm-open').title = m ? `${m.name}: choose another map or model` : '';
     const run = m && m.run ? new Date(m.run) : null;
     $('dm-status').textContent = run
-      ? `${String(run.getUTCHours()).padStart(2, '0')}Z ${runFmt.format(run)} run${at ? `, T+${Math.round((at.getTime() - run.getTime()) / 3600000)}` : ''}`
+      ? `${runWords(run)}${at ? `, T+${Math.round((at.getTime() - run.getTime()) / 3600000)}` : ''}`
       : '';
     if (at && clock.time() > at.getTime() && step === list.length - 1) {
       $('dm-status').textContent += `, ends before ${when.format(clock.time())}`;

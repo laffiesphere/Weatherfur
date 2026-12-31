@@ -1567,7 +1567,9 @@ def describe(
             "short": short_name(model),
             "origin": model.origin,
             "grid_km": model.grid_km,
-            "attribution": model.attribution,
+            # The maps come from Open-Meteo's files, also where the forecast
+            # reads DWD's own (spatial.py): credit that way.
+            "attribution": model.fallback_attribution or model.attribution,
             "note": model.maps_note,
         }
         try:
