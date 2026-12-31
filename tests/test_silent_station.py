@@ -82,9 +82,9 @@ EMPTY = "surface observations;Parameter description;dry_bulb_temperature_at_2_me
         "08579;Unit;Grad C\nDatum;Uhrzeit (UTC);Temperatur (2m)\n31.12.26;12:00;---\n"
 
 
-def _lisbon(**more) -> Place:
+def _lisbon() -> Place:
     return Place(name="Lisbon", latitude=38.72, longitude=-9.14, timezone="Europe/Lisbon",
-                 station_id="08579", country="PT", **more)
+                 station_id="08579", country="PT")
 
 
 @pytest.fixture
