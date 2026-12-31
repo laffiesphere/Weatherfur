@@ -17,9 +17,10 @@
 
 /* ================================================================ the shell */
 
+/* Until nav.js has measured the bar; it writes the real height on <html>. */
+:root { --topbar-h: 7.2rem; }
 .admin {
   --gutter: 1.25rem;
-  --topbar-h: 3.4rem;
   --adm-nav-w: 13rem;
   --ev-list-w: clamp(16rem, 15vw, 22rem);
   --ed-side-w: clamp(20rem, 16vw, 25rem);

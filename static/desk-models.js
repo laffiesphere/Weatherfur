@@ -1,9 +1,9 @@
 /* The furcaster desk: the forecast models (part of the desk, see
    desk-core.js; first built 2026-11-24, simpler 2026-11-28).
 
-   What leads the forecast now in one line; when the admin lets furcasters
-   switch, a row of models for the lead and one for the rain chance, and a
-   confirm step with a reason. Model health and the recent changes fold
+   When the admin lets furcasters switch: a row of models for the lead and
+   one for the rain chance, the leading ones marked "now", and a confirm step
+   with a reason. Model health and the recent changes fold
    away. A switch counts for every event without a chain of its own.
    ES2018. */
 (function () {
@@ -28,13 +28,6 @@
     const m = ((models && models.models) || []).find((x) => x.id === id);
     if (m && window.FW_MAPPICK) return FW_MAPPICK.shortName(m);
     return m ? m.name : id;
-  }
-
-  /** "Now: ICON-D2, then AROME. Rain chance from ICON-D2-EPS." */
-  function chainWords(sources) {
-    const lead = (sources.forecast || []).map((l) => `${shortName(linkId(l))}${l.until_h ? ` (to +${l.until_h} h)` : ''}`).join(', then ');
-    const prob = (sources.probability || []).map((l) => shortName(linkId(l))).join(', then ');
-    return lead ? `Now: ${lead}.${prob ? ` Rain chance from ${prob}.` : ''}` : 'No chain set.';
   }
 
   /** One pill per model: a dot for its health, short name, grid. */
@@ -147,21 +140,20 @@
     tag.textContent = STATUS_WORD[models.status] || models.status;
     tag.className = `dk-state ${STATUS_CLASS[models.status] || ''}`;
     if (!models.set_up) {
+      $('models-chain').hidden = false;
       $('models-chain').textContent = 'Your admin has not chosen the models for this instance yet.';
       $('models-list').innerHTML = '';
       $('models-switch').hidden = true;
       return;
     }
-    $('models-chain').textContent = models.automatic
-      ? `Automatic: each event has the best models for its region. ${chainWords(models.sources || {}).replace('Now:', 'Main event:')}`
-      : chainWords(models.sources || {});
     renderHealth();
     renderHistory();
     $('models-switch').hidden = !models.may_switch;
+    $('models-chain').hidden = models.may_switch;
     if (!models.may_switch) {
-      $('models-chain').textContent += models.scoped
-        ? ' Your role does not include switching them: they are shared by every con on this site.'
-        : ' Your admin has not let furcasters switch models.';
+      $('models-chain').textContent = models.scoped
+        ? 'Your role does not include switching the models: they are shared by every con on this site.'
+        : 'Your admin has not let furcasters switch models.';
       return;
     }
     pending = unchanged();
