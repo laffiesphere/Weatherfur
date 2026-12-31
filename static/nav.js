@@ -11,8 +11,11 @@
    that event's card. It is no longer orange (2026-12-21): the index owns
    its orange (theme.css, colour roles).
 
-   The weather guide left the bar on 2026-11-28 (the user): it is now the
-   "Description of the site", the first entry under For organisers.
+   The weather guide is "How it works", and only that (2026-12-31, the
+   owner: "Description of the site" under For organisers was the same page).
+   Two more left that menu the same day: Discord, which is in the foot of
+   the page, and the info kiosk, because /display is one con's kiosk. Every
+   event page links its own.
 
    Staff holds the admin and the furcaster desk; the server says whether to
    show it (/api/nav, auth.admin_reachable). What a page had of its own stays
@@ -29,18 +32,18 @@
 
   const STRINGS = {
     en: {
-      events: 'Events', allEvents: 'All events', how: 'How it works', guide: 'Description of the site',
+      events: 'Events', allEvents: 'All events', how: 'How it works',
       furcasters: 'Furcasters', organisers: 'For organisers', widget: 'Widget for your site',
-      api: 'WeatherFur API', display: 'Info kiosk', addEvent: 'Add your event', join: 'Join the project', discord: 'Ideas? Discord', staff: 'Staff',
+      api: 'WeatherFur API', addEvent: 'Add your event', join: 'Join the project', staff: 'Staff',
       admin: 'Admin', desk: 'Furcaster desk', staffNote: 'Only on the home network',
       menu: 'Menu', close: 'Close', live: 'Live now', sample: 'Sample', thisPage: 'This page',
       forecast: 'Forecast', radar: 'Rain radar', maps: 'Model maps',
       conventions: 'Conventions', otherEvents: 'Events', climate: 'Climate',
     },
     de: {
-      events: 'Events', allEvents: 'Alle Events', how: 'So funktioniert es', guide: 'Beschreibung der Seite',
+      events: 'Events', allEvents: 'Alle Events', how: 'So funktioniert es',
       furcasters: 'Furcaster', organisers: 'Für Veranstalter', widget: 'Widget für deine Seite',
-      api: 'WeatherFur API', display: 'Info-Kiosk', addEvent: 'Event eintragen', join: 'Beim Projekt mitmachen', discord: 'Ideen? Discord', staff: 'Team',
+      api: 'WeatherFur API', addEvent: 'Event eintragen', join: 'Beim Projekt mitmachen', staff: 'Team',
       admin: 'Admin', desk: 'Furcaster-Pult', staffNote: 'Nur im Heimnetz',
       menu: 'Menü', close: 'Schließen', live: 'Läuft gerade', sample: 'Beispiel', thisPage: 'Diese Seite',
       forecast: 'Vorhersage', radar: 'Regenradar', maps: 'Modellkarten',
@@ -86,7 +89,7 @@
       // "How it works" lives on the guide only (the front page's part is off
       // since 2026-12-13). Furcasters leads to who they are (/furcasters);
       // how their warnings work stays in the guide, linked from that page.
-      { key: 'how', label: S('how'), href: `/guide#${guideLang()}-how`, current: false },
+      { key: 'how', label: S('how'), href: `/guide#${guideLang()}-how`, current: path === '/guide' },
       { key: 'furcasters', label: S('furcasters'), href: '/furcasters', current: path === '/furcasters' },
       { key: 'climate', label: S('climate'), href: '/climate', climate: true, current: path === '/climate' },
       {
@@ -94,13 +97,11 @@
         label: S('organisers'),
         items: [
           { label: S('addEvent'), href: '/add-event', current: path === '/add-event' },
-          { label: S('guide'), href: '/guide', current: path === '/guide' },
           { label: S('widget'), href: '/widget', current: path === '/widget' },
           // Gone while the admin has the WeatherFur API off (app/switches.py).
           ...(data && data.api === false ? [] : [{ label: S('api'), href: '/api-docs', current: path === '/api-docs' || path === '/docs' }]),
-          { label: S('display'), href: '/display' },
           { label: S('join'), href: onHome ? '#run' : '/#run' },
-        ].concat(discordUrl(data) ? [{ label: S('discord'), href: discordUrl(data), external: true }] : []),
+        ],
       },
     ];
     if (data && data.staff) {
@@ -163,10 +164,6 @@
     if (item.note) a.append(el('span', 'nav-note', item.note));
     if (item.strong) a.classList.add('is-strong');
     if (item.climate) a.classList.add('is-climate');
-    if (item.external) {
-      a.target = '_blank';
-      a.rel = 'noopener noreferrer';
-    }
     if (item.current) {
       a.classList.add('active');
       a.setAttribute('aria-current', 'page');
