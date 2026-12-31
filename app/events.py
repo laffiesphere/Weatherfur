@@ -566,7 +566,7 @@ KIOSK_BLOCKS = {
 
 def kiosk_layout(raw: Any, columns: int) -> str:
     """A kiosk's arrangement, "score,now,warnings|hours,parts", cleaned: unknown
-    and doubled blocks go, the warnings always stay. Empty when nothing is left."""
+    and doubled blocks go. Empty when nothing but the warnings is left."""
     seen = set()
     out: List[List[str]] = []
     for part in (raw if isinstance(raw, str) else "").lower().split("|")[:2]:
@@ -580,8 +580,6 @@ def kiosk_layout(raw: Any, columns: int) -> str:
             out.append(column)
     if not seen - {"warnings"}:
         return ""
-    if "warnings" not in seen:
-        out[0].append("warnings")
     if columns == 1:
         out = [[name for column in out for name in column]]
     return "|".join(",".join(column) for column in out)

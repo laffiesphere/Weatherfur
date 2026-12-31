@@ -13,7 +13,8 @@ window.FW_KIOSK = (function () {
     simple: { landscape: 'score,now,warnings|hours,parts', portrait: 'score,now,warnings,hours,parts' },
   };
 
-  /** The columns of an arrangement, or null when it names no block at all. */
+  /** The columns of an arrangement, or null when it names no block but the
+      warnings: on a quiet day that board would be empty. */
   function parse(value, orientation) {
     const seen = new Set();
     const columns = String(value || '').split('|').slice(0, 2).map((column) =>
@@ -25,8 +26,6 @@ window.FW_KIOSK = (function () {
       })
     ).filter((column) => column.length);
     if (![...seen].some((tile) => tile !== 'warnings')) return null;
-    // Warnings can move, not go: a board that hides one is worse than none.
-    if (!seen.has('warnings')) columns[0].push('warnings');
     return orientation === 'portrait' ? [[].concat(...columns)] : columns;
   }
 

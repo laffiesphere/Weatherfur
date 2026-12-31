@@ -22,8 +22,7 @@ divides the two columns. An event has one for each way a screen can stand:
 ```
 
 The names are `score`, `now` or `facts`, `warnings`, `hours` or `chart`, and
-`parts` or `days`. The server drops names that it does not know, and always keeps
-`warnings`. An event without an arrangement gets the Detailed board.
+`parts` or `days`. The server drops names that it does not know. An event without an arrangement gets the Detailed board.
 `"view": "simple"` stays valid.
 
 ## Options

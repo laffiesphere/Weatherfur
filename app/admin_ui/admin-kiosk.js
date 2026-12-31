@@ -19,7 +19,7 @@
     parts: ['days', 'With scores'], days: ['parts', 'By time of day'],
   };
   /* The form a block comes back in. */
-  const FIRST = { score: 'score', now: 'now', hours: 'hours', days: 'parts' };
+  const FIRST = { score: 'score', now: 'now', warnings: 'warnings', hours: 'hours', days: 'parts' };
   const SIZES = { landscape: [1920, 1080], portrait: [1080, 1920] };
 
   const stage = $('kiosk-stage');
@@ -99,6 +99,7 @@
       button.classList.toggle('active', on);
       button.setAttribute('aria-pressed', String(on));
     }
+    $('kiosk-no-warnings').hidden = now.split(/[,|]/).includes('warnings');
     const page = board();
     if (!page || !page.FW_BOARD || !page.FW_BOARD.ready()) return;
     page.FW_BOARD.edit(now);
@@ -136,8 +137,8 @@
     for (const [side, value] of [['left', at.left], ['top', at.top], ['width', at.width], ['height', at.height]]) box.style[side] = `${value * kb.scale}px`;
     const tools = el('span', 'kiosk-tools');
     if (OTHER[block]) tools.append(tool(OTHER[block][1], `${name}: ${OTHER[block][1]}`, () => swap(block, OTHER[block][0])));
-    // Warnings can move, not go.
-    if (block !== 'warnings') tools.append(tool('×', `Take ${name} off the board`, () => put(without(block))));
+    // The last block stays: an empty board helps nobody.
+    if (parse(format(without(block)), kb.turn)) tools.append(tool('×', `Take ${name} off the board`, () => put(without(block))));
     box.append(tools);
     box.addEventListener('pointerdown', (event) => {
       if (event.button === 0 && !event.target.closest('button')) drag(event, box, block);
@@ -163,7 +164,7 @@
     button.type = 'button';
     button.addEventListener('click', () => {
       const next = without(block);
-      if (kb.turn === 'landscape' && next.length < 2) next.push([block]);
+      if (kb.turn === 'landscape' && next.length < 2 && block !== 'warnings') next.push([block]);
       else {
         const was = columns().findIndex((column) => column.includes(block));
         const to = next.length < 2 ? 0 : full ? 1 - was : next[0].length <= next[1].length ? 0 : 1;

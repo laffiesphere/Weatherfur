@@ -1,6 +1,6 @@
 # Spec: Organizers arrange the info kiosk
 
-- Status: draft
+- Status: approved
 - Date: 2026-12-31
 
 ## Goal
@@ -44,6 +44,7 @@ There are five blocks. Three of them have two forms:
 - A landscape screen has one or two columns. A portrait screen has one. Each has its
   own arrangement.
 - The blocks of a column share its height, so no part of the screen stays empty.
+- When you remove the warnings, the editor advises against it.
 - When a column has no room for a block, the board leaves out its last block. The
   editor then says "no room there".
 - When the event has no forecast yet, the editor shows the weather of the
@@ -61,8 +62,8 @@ There are five blocks. Three of them have two forms:
 
 | Question | My proposal | Answer |
 |---|---|---|
-| Can an organizer remove the warnings? | No. They can only move them. Without a warning, the block takes no space. | |
-| Do events that use Simple today get the new Simple board? | Yes, with the deploy. They do not have to do anything. | |
+| Can an organizer remove the warnings? | No. They can only move them. Without a warning, the block takes no space. | Yes, but the editor advises against it. |
+| Do events that use Simple today get the new Simple board? | Yes, with the deploy. They do not have to do anything. | It does not matter. They do not use the board yet. |
 | Which block comes next? | A short text of the con, such as "Fursuit walk at 15:00". It gets its own spec. | |
 
 ## How we know that it works
@@ -75,7 +76,5 @@ There are five blocks. Three of them have two forms:
 
 ## Pull requests
 
-1. This spec and [ADR 0002](../adr/0002-kiosk-arrangement-as-text.md)
-2. The server keeps an arrangement for each event
-3. The board follows the arrangement, and the new Simple board
-4. The editor in the admin
+One, as the maintainer asked, with
+[ADR 0002](../adr/0002-kiosk-arrangement-as-text.md).

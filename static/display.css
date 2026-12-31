@@ -1104,6 +1104,8 @@ body:not(.has-hours) .col > .chart-tile { flex-grow: 6; min-height: 38vmin; }
 .col > .alerts-tile { flex: none; max-height: 17vmin; }
 .col > .alerts-tile.is-empty { display: none; }
 .is-editing .col > .alerts-tile.is-empty { display: flex; }
+/* A column of warnings alone gives its room away on a quiet day. */
+body:not(.is-editing) .col:has(> .alerts-tile.is-empty:only-child) { display: none; }
 .col .score-row { flex: 1; }
 /* The score with a column to itself: read from the far end of the hall. */
 .col:not(:has(> .tile:not(.score-tile, .alerts-tile))) .score-row { flex-direction: column; justify-content: center; text-align: center; }

@@ -39,12 +39,12 @@ def test_the_kiosk_keeps_its_arrangement_for_each_way_a_screen_stands():
 
 
 @pytest.mark.parametrize("raw, columns, clean", [
-    ("score,now", 2, "score,now,warnings"),  # the warnings can move, not go
-    ("now,facts,hours|chart,score,score", 2, "now,hours,warnings|score"),  # each tile once
+    ("score,now", 2, "score,now"),  # a con may leave the warnings out
+    ("now,facts,hours|chart,score,score", 2, "now,hours|score"),  # each tile once
     ("score,<b>,radar|warnings", 2, "score|warnings"),
     ("score|chart,warnings", 1, "score,chart,warnings"),  # a standing screen has one column
-    ("score|now|chart", 2, "score,warnings|now"),
-    ("|chart", 2, "chart,warnings"),
+    ("score|now|chart", 2, "score|now"),
+    ("|chart", 2, "chart"),
     ("warnings", 2, ""),
     ("", 2, ""),
     (["score"], 2, ""),
