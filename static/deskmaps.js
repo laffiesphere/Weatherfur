@@ -11,7 +11,9 @@
    over the map, which names both; the map has the room.
    Several maps can be open as tabs, each with its own parameter, model, hour
    and view, and any of them can be opened in a browser tab or popped out into
-   a window of its own (2026-12-26, the browser tab 2026-12-31). There is one Leaflet map: a tab is what it should show.
+   a window of its own (2026-12-26, the browser tab 2026-12-31). There is one
+   Leaflet map: a tab is what it should show.
+   With "Lock time" on, all of them show one hour (desk-clock.js, 2026-12-31).
    Natural Earth under the field (europe.js), no tile server. English only,
    like the rest of the desk. ES2018. */
 (function () {
@@ -51,6 +53,7 @@
   let tabLink = null; // the map's link to itself in a browser tab
   let fence = null; // holds the map inside the field (mapfence.js)
   let steps = null; // the hours loading in the background (FW_FIELD.steps, 2026-12-13)
+  let clock = null; // the time all maps share while it is locked (desk-clock.js)
   let speed = 1; // playing at 1× or 2×
   let frameAt = 0; // when playing last moved on (performance.now)
 
@@ -131,12 +134,12 @@
     if (kinds.indexOf(kind) < 0) kind = kinds[0];
     if (!model) model = own || info.default_model;
     fitModel();
-    step = Math.max(0, at ? ((current() || {}).times || []).indexOf(at) : 0);
+    step = clock.time() ? nearest(clock.time()) : Math.max(0, at ? ((current() || {}).times || []).indexOf(at) : 0);
   }
 
   /** Another tab on the map; the one before is already kept. */
   function showTab(index) {
-    play(false);
+    if (!clock.on()) play(false);
     openPicker(false);
     tab = index;
     const t = tabs[tab];
@@ -262,6 +265,7 @@
     lines = info.contours !== false && lines;
     // A popped-out map starts at the hour it had at the desk.
     fit(SOLO && !map ? tabs[0].at : '');
+    clock.start(timeOf(step));
     // Another event is another place: the other tabs start afresh there too.
     tabs = tabs.map((t) => ({ kind: t.kind, model: t.model, own: t.own, lines: t.lines }));
     if (map) {
@@ -274,6 +278,7 @@
     }
     picker();
     draw();
+    clock.resume();
   }
 
   /** The model on show lacks the kind: the furcaster's own if it has it, else the sharpest. */
@@ -348,10 +353,36 @@
     if (!open && had) $('dm-open').focus();
   }
 
+  /** Another map keeps the time: the locked one, else the hour on show. */
   function realign(before) {
-    const list = times();
-    const same = before ? list.findIndex((t) => t.getTime() === before.getTime()) : -1;
-    step = same >= 0 ? same : Math.min(step, Math.max(0, list.length - 1));
+    const at = clock.time() || (before ? before.getTime() : 0);
+    step = at ? nearest(at) : 0;
+  }
+
+  /** The step closest to a time in ms: models have different hours. */
+  function nearest(at) {
+    const off = times().map((t) => Math.abs(t.getTime() - at));
+    return Math.max(0, off.indexOf(Math.min(...off)));
+  }
+
+  const timeOf = (index) => (times()[index] ? times()[index].getTime() : 0);
+
+  /** Go to an hour, and take the other maps along when the time is locked. */
+  function goTo(index) {
+    step = index;
+    clock.set(timeOf(index));
+    draw();
+  }
+
+  /** The locked time changed elsewhere. */
+  function follow() {
+    playButton();
+    lockBox();
+    if (!clock.time() || !times().length || document.hidden) return;
+    const at = nearest(clock.time());
+    if (at === step && map) return;
+    step = at;
+    draw();
   }
 
   function box() {
@@ -424,6 +455,8 @@
   function frameDone(ok) {
     $('dm-status').classList.toggle('is-error', !ok);
     if (!ok) $('dm-status').textContent = 'This hour did not load. The model may not have it yet.';
+    // One timer, also when the map changed while the hour before was loading.
+    clearTimeout(timer);
     if (playing) timer = setTimeout(next, frameLeft());
   }
 
@@ -471,8 +504,7 @@
       failed: 'did not load, click to try again',
     }, (at) => {
       play(false);
-      step = at;
-      draw();
+      goTo(at);
     });
   }
 
@@ -545,6 +577,9 @@
     $('dm-status').textContent = run
       ? `${String(run.getUTCHours()).padStart(2, '0')}Z ${runFmt.format(run)} run${at ? `, T+${Math.round((at.getTime() - run.getTime()) / 3600000)}` : ''}`
       : '';
+    if (at && clock.time() > at.getTime() && step === list.length - 1) {
+      $('dm-status').textContent += `, ends before ${when.format(clock.time())}`;
+    }
     if (SOLO) {
       const about = FW_DESK.currentEvent();
       const name = [$('dm-what').textContent, m ? FW_MAPPICK.shortName(m) : ''].filter(Boolean).join(', ');
@@ -651,9 +686,8 @@
       const at = (step + n) % count;
       const state = stateOf(at);
       if (state === 'ready') {
-        step = at;
         frameAt = performance.now();
-        draw();
+        goTo(at);
         return;
       }
       if (state !== 'failed') break;
@@ -662,15 +696,23 @@
     if (playing) timer = setTimeout(next, WAIT_MS);
   }
 
-  function play(on) {
+  /** `quiet`: another page plays on, or it already knows. */
+  function play(on, quiet) {
     playing = on;
     clearTimeout(timer);
+    if (!quiet) clock.played(on);
+    playButton();
+    if (on) next();
+  }
+
+  /** Pause while any map plays that this one follows. */
+  function playButton() {
+    const on = playing || clock.playing();
     // Drawn, not typed: iOS shows the pause character as a coloured emoji.
     $('dm-play').innerHTML = on
       ? '<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false" style="display:block;margin:auto"><rect x="3.4" y="2.6" width="3.3" height="10.8" rx="0.8" fill="currentColor"/><rect x="9.3" y="2.6" width="3.3" height="10.8" rx="0.8" fill="currentColor"/></svg>'
       : '<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false" style="display:block;margin:auto"><path d="M4.5 2.6v10.8L13.2 8z" fill="currentColor"/></svg>';
     $('dm-play').setAttribute('aria-pressed', String(on));
-    if (on) next();
   }
 
   /** The maps part came into view (desk-panes.js): a map drawn while it
@@ -686,7 +728,9 @@
     fence.home();
   }
 
-  /** 1× / 2× beside play. */
+  const lockBox = () => { $('dm-lock').checked = clock.on(); };
+
+  /** 1× / 2× beside play, "Lock time" beside "Lines". */
   function addControls() {
     if (!$('dm-speed')) {
       const button = document.createElement('button');
@@ -705,14 +749,34 @@
       label();
       $('dm-play').after(button);
     }
+    const label = document.createElement('label');
+    label.className = 'dm-lines';
+    label.title = 'All maps show the same time, in every tab and window';
+    const lock = document.createElement('input');
+    lock.type = 'checkbox';
+    lock.id = 'dm-lock';
+    lock.addEventListener('change', () => {
+      clock.lock(lock.checked, timeOf(step), playing);
+      playButton();
+      draw();
+    });
+    label.append(lock, ' Lock time');
+    $('dm-lines').closest('label').before(label);
+    lockBox();
   }
 
   function boot() {
     if (!$('desk-maps') || !window.FW_MAPPICK || !window.L || !window.FW_DESK) return;
+    clock = FW_DESKCLOCK.join({
+      ready: () => times().length > 0,
+      play: () => play(true),
+      halt: () => play(false, true),
+      follow,
+    });
     addControls();
     restoreTabs();
     if (SOLO) FW_DESK.show('maps');
-    $('dm-play').addEventListener('click', () => play(!playing));
+    $('dm-play').addEventListener('click', () => play(!(playing || clock.playing())));
     $('dm-open').addEventListener('click', () => openPicker($('dm-panel').hidden));
     document.addEventListener('click', (event) => {
       // Not when the click redrew the list it was in: that button is gone.
@@ -730,11 +794,19 @@
       draw();
     });
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) play(false);
+      if (!document.hidden) {
+        follow();
+        clock.resume();
+      } else if (playing && clock.on()) {
+        play(false, true);
+        clock.leave();
+      } else if (playing) {
+        play(false);
+      }
     });
     // A new event in the bar: its maps (also the first one, after the login).
     FW_DESK.on('event', () => {
-      play(false);
+      if (playing) play(false);
       load();
     }, true);
     FW_DESK.on('pane', shown, true);
