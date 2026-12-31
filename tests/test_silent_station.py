@@ -9,6 +9,7 @@ import pytest
 
 from app import observing, service
 from app.config import settings
+from app.dwd import observations
 from app.dwd.client import TTLCache
 from app.models import WeatherPoint
 from app.places import Place
@@ -72,4 +73,48 @@ def test_no_reports_is_a_warning_and_an_outage_an_error(caplog):
         assert [r.levelname for r in caplog.records] == [level, level]
     caplog.clear()
     service._collect(lambda: _raise(LookupError("nothing")), "forecast", None)
+    assert [r.levelname for r in caplog.records] == ["ERROR"]
+
+
+# ---------------------------------------------------------------- an empty DWD report (2026-12-29, Lisbon)
+
+EMPTY = "surface observations;Parameter description;dry_bulb_temperature_at_2_meter_above_ground\n" \
+        "08579;Unit;Grad C\nDatum;Uhrzeit (UTC);Temperatur (2m)\n31.12.26;12:00;---\n"
+
+
+def _lisbon() -> Place:
+    return Place(name="Lisbon", latitude=38.72, longitude=-9.14, timezone="Europe/Lisbon",
+                 station_id="08579", country="PT")
+
+
+@pytest.fixture
+def empty_dwd(silent, monkeypatch):
+    asked = []
+    monkeypatch.setattr(observations, "fetch_bytes", lambda url: asked.append(url) or EMPTY.encode())
+    observations.cache.clear()
+    yield asked
+    observations.cache.clear()
+
+
+def test_an_empty_dwd_report_gives_way_to_the_airport(empty_dwd, caplog):
+    with caplog.at_level(logging.WARNING):
+        for _ in range(3):
+            point, station = observing.current(_lisbon())
+            assert (point.temperature, station["id"]) == (18.0, "YMMB")
+    assert len(empty_dwd) == 1  # asked once an hour
+    assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
+
+
+def test_an_empty_dwd_report_is_asked_again_after_an_hour(empty_dwd):
+    observing.current(_lisbon())
+    observing._silent["08579"] -= observing.RETRY_AFTER + 1
+    observing._failed.clear()
+    observing.current(_lisbon())
+    assert len(empty_dwd) == 2
+
+
+def test_dwd_not_answering_is_still_an_error(empty_dwd, monkeypatch, caplog):
+    monkeypatch.setattr(observations, "fetch_bytes", lambda url: _raise(ConnectionError("down")))
+    with caplog.at_level(logging.WARNING), pytest.raises(ConnectionError):
+        observing.current(_lisbon())
     assert [r.levelname for r in caplog.records] == ["ERROR"]

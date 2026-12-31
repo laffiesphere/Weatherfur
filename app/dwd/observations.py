@@ -116,7 +116,9 @@ def _parse_csv(text: str) -> List[WeatherPoint]:
         points.append(point)
 
     if not points:
-        raise ValueError("POI report contains no usable observation")
+        # DWD publishes a file for some stations with nothing but "---" in it
+        # (56 of 974 on 2026-12-31): an answer, not an outage.
+        raise LookupError("POI report contains no usable observation")
 
     # The file runs newest first; everything downstream reads forwards in time.
     points.sort(key=lambda p: p.time)

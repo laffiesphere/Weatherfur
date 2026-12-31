@@ -93,7 +93,7 @@ def test_poi_derives_dewpoint_when_absent():
 
 
 def test_poi_without_usable_rows_raises():
-    with pytest.raises(ValueError):
+    with pytest.raises(LookupError):
         _parse_csv(_poi(["28.07.26;20:00;---;---;---;---;---;---"]))
 
 
