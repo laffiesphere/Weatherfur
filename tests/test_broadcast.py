@@ -256,10 +256,12 @@ def test_the_admin_manages_the_message():
     client = admin_client()
     assert client.get("/admin/api/broadcast").json()["message"] is None
     assert client.put("/admin/api/broadcast", json=body()).status_code == 403  # writes need the page's header
-    done = client.put("/admin/api/broadcast", json=body(start="2026-12-30T02:00", end="2026-12-30T04:00"), headers=W)
+    day = (datetime.now(timezone.utc) + timedelta(days=5)).date().isoformat()  # not over yet, whenever this runs
+    start, end = f"{day}T02:00", f"{day}T04:00"
+    done = client.put("/admin/api/broadcast", json=body(start=start, end=end), headers=W)
     assert done.status_code == 200
     message = done.json()["message"]
-    assert message["start_local"] == "2026-12-30T02:00" and message["end_local"] == "2026-12-30T04:00"
+    assert message["start_local"] == start and message["end_local"] == end
     assert TestClient(app).get("/api/broadcast").json()["message"]["title"] == "Maintenance tonight"
     assert client.put("/admin/api/broadcast", json=body(title=""), headers=W).status_code == 400
     assert client.put("/admin/api/broadcast", json=body(operators=True), headers=W).status_code == 400  # not a hub
