@@ -43,6 +43,7 @@ Saved image
 - A button saves the map as a PNG, as it is on the screen, in double resolution.
 - One narrow line under the map names the parameter, the valid time with its
   time zone, the model, the run and the lead time, and the source of the data.
+  On a phone it takes two lines.
 
 Removed text
 - "Now: ICON-D2, then ICON-EU, ..." under "Forecast models" goes away. The
