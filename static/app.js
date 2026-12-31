@@ -599,11 +599,9 @@ function inGermany(data) {
    the same filter. MapLibre is a megabyte: it loads only for a map that
    needs it, and an old browser without WebGL gets OSM's raster tiles. */
 const VECTOR_BASEMAP = {
-  vector: true,
   style: 'https://tiles.openfreemap.org/styles/positron',
   attribution:
     '<a href="https://openfreemap.org">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/">OpenMapTiles</a>, data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-  invert: true,
 };
 const RASTER_FALLBACK = {
   url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
@@ -658,43 +656,15 @@ function hasWebGL() {
   }
 }
 
-/** A group that stands in at once and gets the vector map when it arrives. */
-function vectorLayer(settings) {
-  const group = L.layerGroup([], { attribution: settings.attribution });
-  const className = settings.invert ? 'basemap is-inverted' : 'basemap';
-  const fallback = () => {
-    group.clearLayers();
-    group.addLayer(basemapLayer(RASTER_FALLBACK));
-  };
-  if (!hasWebGL()) {
-    fallback();
-    return group;
-  }
-  loadMapLibre().then(
-    () => {
-      try {
-        group.addLayer(L.maplibreGL({ style: settings.style, className, attributionControl: false }));
-      } catch (error) {
-        console.warn('EFW: vector map failed, using raster tiles', error);
-        fallback();
-      }
-    },
-    (error) => {
-      console.warn('EFW: MapLibre did not load, using raster tiles', error);
-      fallback();
-    }
-  );
-  return group;
-}
-
 function basemapLayer(own) {
   const settings = own || basemapSettings();
-  if (settings.vector) return vectorLayer(settings);
   return L.tileLayer(settings.url, {
     maxZoom: settings.max_zoom || 18,
     attribution: settings.attribution || '',
     // The site is dark; a light basemap is inverted to match it, in CSS and on
     // this layer alone, so the radar and the fields keep their real colours.
+    // Asked for the way tileNames asks, so each tile is fetched once.
+    crossOrigin: isDefaultGround() ? 'anonymous' : false,
     className: settings.invert ? 'basemap is-inverted' : 'basemap',
   });
 }
@@ -718,9 +688,11 @@ function placeName(layer) {
     ['coalesce', ...own, ['get', 'name']]];
 }
 
-function namesStyle(style) {
+const isPlace = (layer) => layer.type === 'symbol' && layer['source-layer'] === 'place';
+
+function namesStyle(style, withStreets) {
   // Not the states: on a phone their capitals took the room of the towns.
-  const names = style.layers.filter((layer) => layer.type === 'symbol' && layer['source-layer'] === 'place' && layer.id !== 'label_state');
+  const names = style.layers.filter((layer) => isPlace(layer) && layer.id !== 'label_state');
   if (!names.length) throw new Error('no place names in the map style');
   for (const layer of names) {
     layer.layout['text-field'] = placeName(layer);
@@ -736,48 +708,115 @@ function namesStyle(style) {
     filter: ['match', ['get', 'class'], ['motorway', 'trunk', 'primary', 'secondary'], true, false],
     paint: { 'line-color': '#14181f', 'line-opacity': 0.3, 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.6, 14, 3] },
   };
-  return Object.assign({}, style, { layers: [streets, ...names] });
+  return Object.assign({}, style, { layers: withStreets ? [streets, ...names] : names });
+}
+
+/** OpenFreeMap's style, once MapLibre can draw it. */
+function loadVectorStyle() {
+  if (!hasWebGL()) return Promise.reject(new Error('no WebGL'));
+  const style = fetch(VECTOR_BASEMAP.style).then((response) => {
+    if (!response.ok) throw new Error(`map style ${response.status}`);
+    return response.json();
+  });
+  return Promise.all([style, loadMapLibre()]).then(([json]) => json);
+}
+
+/** Above the weather, below the venue's marker; clicks go through. */
+function namesPane(leaflet) {
+  const pane = leaflet.createPane(NAMES_PANE);
+  pane.style.zIndex = '380';
+  pane.style.pointerEvents = 'none';
+}
+
+function drawNames(leaflet, style, className) {
+  namesPane(leaflet);
+  const names = L.maplibreGL({ style, className, pane: NAMES_PANE, attributionControl: false }).addTo(leaflet);
+  document.addEventListener('fw:lang', () => {
+    const gl = names.getMaplibreMap();
+    for (const layer of gl.getStyle().layers) {
+      if (isCountry(layer)) gl.setLayoutProperty(layer.id, 'text-field', placeName(layer));
+    }
+  });
 }
 
 /** Names and streets above the model's colours. Without WebGL, or when they
     do not load, the ground of the radar map goes underneath instead. */
 function addNames(leaflet) {
-  const fallback = (error) => {
-    console.warn('EFW: no names above the map, using the ground below it', error);
-    addGround(leaflet, groundFor(latest));
-  };
-  if (!hasWebGL()) {
-    fallback('no WebGL');
-    return;
-  }
-  const style = fetch(VECTOR_BASEMAP.style).then((response) => {
-    if (!response.ok) throw new Error(`map style ${response.status}`);
-    return response.json();
-  });
-  Promise.all([style, loadMapLibre()])
-    .then(([json]) => {
-      const pane = leaflet.createPane(NAMES_PANE);
-      pane.style.zIndex = '380';
-      pane.style.pointerEvents = 'none';
-      const names = L.maplibreGL({ style: namesStyle(json), pane: NAMES_PANE, attributionControl: false });
-      L.layerGroup([names], { attribution: VECTOR_BASEMAP.attribution }).addTo(leaflet);
-      document.addEventListener('fw:lang', () => {
-        const gl = names.getMaplibreMap();
-        for (const layer of gl.getStyle().layers) {
-          if (isCountry(layer)) gl.setLayoutProperty(layer.id, 'text-field', placeName(layer));
-        }
-      });
+  loadVectorStyle()
+    .then((style) => {
+      drawNames(leaflet, namesStyle(style, true), '');
+      leaflet.attributionControl.addAttribution(VECTOR_BASEMAP.attribution);
     })
-    .catch(fallback);
+    .catch((error) => {
+      console.warn('EFW: no names above the map, using the ground below it', error);
+      addGround(leaflet, groundFor(latest));
+    });
+}
+
+/* The same for the radar, which keeps its ground: the names once more, above
+   the rain. basemap.de's are part of its picture, but nothing else in it is
+   as dark (names below 65 of 255, road signs from 95, roads from 110), so
+   they can be taken out of it. */
+const NAME_INK = { full: 65, none: 88 };
+
+function keepNames(ctx, size) {
+  const image = ctx.getImageData(0, 0, size.x, size.y);
+  const d = image.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const light = (d[i] + d[i + 1] + d[i + 2]) / 3;
+    const ink = (NAME_INK.none - light) / (NAME_INK.none - NAME_INK.full);
+    d[i + 3] *= Math.max(0, Math.min(1, ink));
+  }
+  ctx.putImageData(image, 0, 0);
+}
+
+function tileNames(leaflet, settings) {
+  const Names = L.GridLayer.extend({
+    createTile(coords, done) {
+      const size = this.getTileSize();
+      const tile = L.DomUtil.create('canvas');
+      tile.width = size.x;
+      tile.height = size.y;
+      const picture = new Image();
+      picture.crossOrigin = 'anonymous'; // or its pixels may not be read
+      picture.onload = () => {
+        const ctx = tile.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(picture, 0, 0, size.x, size.y);
+        keepNames(ctx, size);
+        done(null, tile);
+      };
+      picture.onerror = () => done(new Error('no tile'), tile);
+      picture.src = L.Util.template(settings.url, coords);
+      return tile;
+    },
+  });
+  namesPane(leaflet);
+  new Names({ pane: NAMES_PANE, className: 'names-over is-cut', maxZoom: settings.max_zoom || 18 }).addTo(leaflet);
+}
+
+/** The vector ground without its names, and those above the rain. */
+function vectorGround(leaflet, settings) {
+  loadVectorStyle()
+    .then((style) => {
+      const names = namesStyle(style, false); // throws before anything is drawn
+      const ground = Object.assign({}, style, { layers: style.layers.filter((layer) => !isPlace(layer)) });
+      L.maplibreGL({ style: ground, className: 'basemap is-inverted', attributionControl: false }).addTo(leaflet);
+      drawNames(leaflet, names, 'names-over');
+      leaflet.attributionControl.addAttribution(settings.attribution);
+    })
+    .catch((error) => {
+      console.warn('EFW: no vector map, using raster tiles', error);
+      basemapLayer(RASTER_FALLBACK).addTo(leaflet);
+    });
 }
 
 /** The model map's ground with its names in it, and ours where it has none. */
 function addGround(leaflet, ground) {
   // The world's land comes from the field layer (fieldlayer.js); Europe's
-  // file only names the cities here. The vector map names its own towns.
+  // file only names the cities here. OSM's tiles name their own towns.
   if (window.FW_EUROPE) FW_EUROPE.addTo(leaflet, { cities: ground.own, land: !window.FW_FIELD });
-  const tiles = basemapLayer(ground.tiles).addTo(leaflet);
-  if (modelMeter && !ground.tiles.vector) modelMeter.follow(tiles);
+  const tiles = basemapLayer(ground.own ? ground.tiles : RASTER_FALLBACK).addTo(leaflet);
+  if (modelMeter) modelMeter.follow(tiles);
 }
 
 /* A Leaflet map with dragging on claims every touch that lands on it --
@@ -820,9 +859,10 @@ function initMap(data) {
     if (window.FW_EUROPE) FW_EUROPE.addTo(map, { cities: true });
     if (window.FW_FIELD) FW_FIELD.watermark(map);
     baseLayer = basemapLayer(ground.tiles).addTo(map);
+    if (isDefaultGround()) tileNames(map, ground.tiles);
     map.attributionControl.addAttribution(window.FW_EUROPE ? FW_EUROPE.ATTRIBUTION : '');
   } else {
-    baseLayer = basemapLayer(ground.tiles).addTo(map);
+    vectorGround(map, ground.tiles);
   }
   // The credits under the map, not in its corner (static/mapcredit.js).
   if (window.FW_MAPCREDIT) FW_MAPCREDIT.below(map, $('map'));
@@ -839,7 +879,7 @@ function initMap(data) {
   // Which radar: the ones that cover this event, the best first (app/dwd/radar.py).
   if (radarMeter) {
     // The vector map draws itself, with no tiles to count.
-    if (baseLayer && baseLayer.on && !ground.tiles.vector) radarMeter.follow(baseLayer);
+    if (baseLayer) radarMeter.follow(baseLayer);
     radarMeter.follow(warningLayer);
   }
   buildRadarSources();

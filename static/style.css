@@ -947,6 +947,10 @@ a { color: var(--link); }
    the model fields on top keep their own colours. The sepia and hue turn give
    the grey a faint navy cast to match the page. */
 .basemap.is-inverted { filter: var(--basemap-filter, invert(1) grayscale(1) brightness(0.85)); }
+/* The names above the rain (app.js tileNames, vectorGround): dark ink, turned
+   light with the page. Those cut out of basemap.de's tiles have no edge yet. */
+.names-over { filter: var(--names-filter, invert(1)); }
+.names-over.is-cut { filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1.5px #fff) var(--names-filter, invert(1)); }
 /* Europe's countries under every map (static/europe.js). */
 .europe-land { fill: var(--map-land, #191919); stroke: var(--map-border, #4a4f57); }
 /* Cities outside Germany: a dot and a name, like basemap.de's. */
