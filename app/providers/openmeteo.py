@@ -263,19 +263,34 @@ def meta_ttl() -> int:
         return META_TTL
 
 
+def _meta(model: Model) -> Dict[str, Any]:
+    """``model``'s metadata, cached. An overloaded or silent Open-Meteo is
+    reported only when it lasts (app/outages.py): after a restart nothing is
+    at hand yet, so even the busy minutes ask (three alerts on 2026-12-29 and 30)."""
+
+    def _fetch() -> Dict[str, Any]:
+        url = _options().get("meta_url", "https://api.open-meteo.com/data/{meta}/static/meta.json").format(meta=model.meta)
+        try:
+            response = get_session().get(url, timeout=settings.request_timeout)
+            response.raise_for_status()
+        except requests.RequestException as exc:
+            status = exc.response.status_code if exc.response is not None else None
+            if status is None or status == 429 or status >= 500:
+                outages.failed(url, exc)
+            raise
+        outages.worked(url)
+        return response.json()
+
+    return cache.get_or_fetch(f"om:meta:{model.meta}", meta_ttl(), _fetch)
+
+
 def meta_of(model: Model) -> Optional[Dict[str, Any]]:
     """Open-Meteo's metadata for ``model`` (cached ten minutes), or None."""
     if not model.meta:
         return None
 
-    def _fetch() -> Dict[str, Any]:
-        url = _options().get("meta_url", "https://api.open-meteo.com/data/{meta}/static/meta.json")
-        response = get_session().get(url.format(meta=model.meta), timeout=settings.request_timeout)
-        response.raise_for_status()
-        return response.json()
-
     try:
-        return cache.get_or_fetch(f"om:meta:{model.meta}", meta_ttl(), _fetch)
+        return _meta(model)
     except Exception as exc:  # noqa: BLE001
         logger.warning("Open-Meteo metadata for %s unavailable: %s", model.id, exc)
         return None
@@ -295,14 +310,8 @@ def run_info(model: Model) -> Dict[str, Any]:
     if not model.meta:
         return {"init": None, "available": None, "confirmed": False}
 
-    def _fetch() -> Dict[str, Any]:
-        url = _options().get("meta_url", "https://api.open-meteo.com/data/{meta}/static/meta.json")
-        response = get_session().get(url.format(meta=model.meta), timeout=settings.request_timeout)
-        response.raise_for_status()
-        return response.json()
-
     try:
-        meta = cache.get_or_fetch(f"om:meta:{model.meta}", meta_ttl(), _fetch)
+        meta = _meta(model)
     except Exception as exc:  # noqa: BLE001 - the forecast stands without it
         logger.warning("Open-Meteo metadata for %s unavailable: %s", model.id, exc)
         return {"init": None, "available": None, "confirmed": False}
