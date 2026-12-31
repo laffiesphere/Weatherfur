@@ -15,7 +15,7 @@ window.FW_MAPSAVE = (function () {
   'use strict';
 
   const SCALE = 2;
-  const TEXT = 11; // px; the line is a little higher
+  const TEXT = [11, 10, 9]; // px: smaller before it takes a second row
   const ROW = 16;
   const EDGE = 8;
 
@@ -72,10 +72,16 @@ window.FW_MAPSAVE = (function () {
     }
   }
 
-  /** The texts side by side, or one above the other on a narrow map. */
-  function rows(ctx, line, width) {
-    const wide = (text) => ctx.measureText(text).width;
-    return wide(line.left) + wide(line.right) + 3 * EDGE <= width ? [[line.left, line.right]] : [[line.left], [line.right]];
+  /** The texts side by side, or one above the other on a phone's map. */
+  function layout(ctx, line, width) {
+    const family = getComputedStyle(document.body).fontFamily;
+    for (const size of TEXT) {
+      const font = `${size}px ${family}`;
+      ctx.font = font;
+      const needs = ctx.measureText(line.left).width + ctx.measureText(line.right).width + 3 * EDGE;
+      if (needs <= width) return { font, texts: [[line.left, line.right]] };
+    }
+    return { font: `${TEXT[0]}px ${family}`, texts: [[line.left], [line.right]] };
   }
 
   async function save(map, field, line) {
@@ -83,12 +89,10 @@ window.FW_MAPSAVE = (function () {
     const origin = host.getBoundingClientRect();
     const { x: width, y: height } = map.getSize();
     const picture = field.picture(SCALE);
-    const font = `${TEXT}px ${getComputedStyle(document.body).fontFamily}`;
 
     const paper = document.createElement('canvas');
     const ctx = paper.getContext('2d');
-    ctx.font = font;
-    const texts = rows(ctx, line, width);
+    const { font, texts } = layout(ctx, line, width);
     paper.width = picture.width;
     paper.height = picture.height + ROW * texts.length * SCALE;
     ctx.drawImage(picture, 0, 0);

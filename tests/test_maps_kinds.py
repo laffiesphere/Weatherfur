@@ -308,6 +308,9 @@ def test_a_model_that_misses_the_con_is_not_on_its_page(monkeypatch):
     box = maps.box_around(*warsaw)
     assert maps._covers_box(catalogue.get("icon_d2"), box) == "part"  # noqa: SLF001
     assert [m["id"] for m in maps.describe("public", box, warsaw)["models"]] == ["icon_eu", "gfs"]
+    # Credited as the maps are read: Open-Meteo's files, not DWD's own.
+    assert info["models"][0]["attribution"] == "NOAA GFS via Open-Meteo.com"
+    assert maps.describe("public", box, warsaw)["models"][0]["attribution"] == "DWD ICON-EU via Open-Meteo.com"
 
 
 @pytest.mark.parametrize("place, opens", [
