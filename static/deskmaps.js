@@ -11,7 +11,8 @@
    over the map, which names both; the map has the room.
    Several maps can be open as tabs, each with its own parameter, model, hour
    and view, and any of them can be opened in a browser tab or popped out into
-   a window of its own (2026-12-26, the browser tab 2026-12-31). There is one Leaflet map: a tab is what it should show.
+   a window of its own (2026-12-26, the browser tab 2026-12-31). There is one
+   Leaflet map: a tab is what it should show.
    Natural Earth under the field (europe.js), no tile server. English only,
    like the rest of the desk. ES2018. */
 (function () {
