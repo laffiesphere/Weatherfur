@@ -336,9 +336,10 @@ h1.title, .title { background: none; -webkit-text-fill-color: currentColor; colo
   /* The tables of contents: the same words, each line a finger high. */
   .guide-toc, .docs-toc { row-gap: 0; }
   .guide-toc a, .docs-toc a { display: inline-flex; align-items: center; min-height: 2.5rem; }
-  /* The model maps' hours: a grid a finger can hit, every hour still on show. */
-  .map-card .model-step .hours { grid-template-columns: repeat(auto-fill, minmax(3rem, 1fr)); gap: 2px; }
-  .map-card .model-step .hours button { min-height: 2.5rem; }
+  /* The model maps' hours: one row a finger can hit and push along. As a grid
+     it stood five rows deep between the picker and the map. */
+  .map-card .model-step .hours { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+  .map-card .model-step .hours button { flex: 0 0 3rem; min-height: 2.5rem; }
   .map-card .model-step .play, .map-card .model-step .speed { min-width: 2.5rem; min-height: 2.5rem; }
 }
 
