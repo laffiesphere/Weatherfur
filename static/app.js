@@ -612,11 +612,15 @@ const RASTER_FALLBACK = {
   invert: true,
 };
 
+function isDefaultGround() {
+  return /basemap\.?de/i.test(basemapSettings().url || '');
+}
+
 /** The tiles under both maps for this place, and whether they are our own
     config's (Germany, or a site that set other tiles) or the world map. */
 function groundFor(data) {
   const settings = basemapSettings();
-  if (!/basemap\.?de/i.test(settings.url || '') || inGermany(data)) return { tiles: settings, own: true };
+  if (!isDefaultGround() || inGermany(data)) return { tiles: settings, own: true };
   return { tiles: VECTOR_BASEMAP, own: false };
 }
 
@@ -693,6 +697,87 @@ function basemapLayer(own) {
     // this layer alone, so the radar and the fields keep their real colours.
     className: settings.invert ? 'basemap is-inverted' : 'basemap',
   });
+}
+
+/* The names on the model map (2026-12-31, the owner: "the names of the cities
+   fade under the map"). Both grounds carry their names inside the picture, so
+   the model's colours covered them. The field layer draws land, coasts, rivers
+   and borders itself; all the ground still gave was names and streets. So the
+   model map takes only those two from OpenFreeMap and puts them above the
+   colours (350) and lines (360) of fieldlayer.js, below the venue's marker. */
+const NAMES_PANE = 'names';
+
+const isCountry = (layer) => layer.id.startsWith('label_country');
+
+/** Countries in the reader's language, towns as their own signs say it:
+    Wrocław, not Breslau. */
+function placeName(layer) {
+  const own = isCountry(layer) ? [['get', `name:${EFW_I18N.getLang()}`], ['get', 'name_en']] : [];
+  return ['case', ['has', 'name:nonlatin'],
+    ['concat', ['get', 'name:latin'], '\n', ['get', 'name:nonlatin']],
+    ['coalesce', ...own, ['get', 'name']]];
+}
+
+function namesStyle(style) {
+  // Not the states: on a phone their capitals took the room of the towns.
+  const names = style.layers.filter((layer) => layer.type === 'symbol' && layer['source-layer'] === 'place' && layer.id !== 'label_state');
+  if (!names.length) throw new Error('no place names in the map style');
+  for (const layer of names) {
+    layer.layout['text-field'] = placeName(layer);
+    // A firm white edge: the colours below can be anything.
+    Object.assign(layer.paint, { 'text-color': '#14181f', 'text-halo-color': '#fff', 'text-halo-width': 1.6, 'text-halo-blur': 0.4 });
+  }
+  const streets = {
+    id: 'streets',
+    type: 'line',
+    source: names[0].source,
+    'source-layer': 'transportation',
+    minzoom: 8,
+    filter: ['match', ['get', 'class'], ['motorway', 'trunk', 'primary', 'secondary'], true, false],
+    paint: { 'line-color': '#14181f', 'line-opacity': 0.3, 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.6, 14, 3] },
+  };
+  return Object.assign({}, style, { layers: [streets, ...names] });
+}
+
+/** Names and streets above the model's colours. Without WebGL, or when they
+    do not load, the ground of the radar map goes underneath instead. */
+function addNames(leaflet) {
+  const fallback = (error) => {
+    console.warn('EFW: no names above the map, using the ground below it', error);
+    addGround(leaflet, groundFor(latest));
+  };
+  if (!hasWebGL()) {
+    fallback('no WebGL');
+    return;
+  }
+  const style = fetch(VECTOR_BASEMAP.style).then((response) => {
+    if (!response.ok) throw new Error(`map style ${response.status}`);
+    return response.json();
+  });
+  Promise.all([style, loadMapLibre()])
+    .then(([json]) => {
+      const pane = leaflet.createPane(NAMES_PANE);
+      pane.style.zIndex = '380';
+      pane.style.pointerEvents = 'none';
+      const names = L.maplibreGL({ style: namesStyle(json), pane: NAMES_PANE, attributionControl: false });
+      L.layerGroup([names], { attribution: VECTOR_BASEMAP.attribution }).addTo(leaflet);
+      document.addEventListener('fw:lang', () => {
+        const gl = names.getMaplibreMap();
+        for (const layer of gl.getStyle().layers) {
+          if (isCountry(layer)) gl.setLayoutProperty(layer.id, 'text-field', placeName(layer));
+        }
+      });
+    })
+    .catch(fallback);
+}
+
+/** The model map's ground with its names in it, and ours where it has none. */
+function addGround(leaflet, ground) {
+  // The world's land comes from the field layer (fieldlayer.js); Europe's
+  // file only names the cities here. The vector map names its own towns.
+  if (window.FW_EUROPE) FW_EUROPE.addTo(leaflet, { cities: ground.own, land: !window.FW_FIELD });
+  const tiles = basemapLayer(ground.tiles).addTo(leaflet);
+  if (modelMeter && !ground.tiles.vector) modelMeter.follow(tiles);
 }
 
 /* A Leaflet map with dragging on claims every touch that lands on it --
@@ -1425,22 +1510,16 @@ function ensureModelMap() {
   modelMeter = EFW_LOADING.meter(container);
   // Credited under the map like the radar map: the basemap's licence asks for
   // it wherever the map is shown.
-  // The world's land comes from the field layer (fieldlayer.js); Europe's
-  // file only names the cities here.
-  // The vector map outside Germany names its own towns, at every zoom: our
-  // city names on top would only say each one twice.
-  const ground = groundFor(latest);
-  if (window.FW_EUROPE) FW_EUROPE.addTo(modelMap, { cities: ground.own, land: !window.FW_FIELD });
   followSize(modelMap);
   if (window.FW_FIELD) FW_FIELD.watermark(modelMap);
   const con = modelInfo.place;
   if (con && window.FW_FIELD && FW_FIELD.place) FW_FIELD.place(modelMap, con.latitude, con.longitude);
-  // The colours (350) and lines (360) sit above the tiles (200), so the map
-  // under them gains streets and towns as it zooms in, wherever the event is.
-  const tiles = basemapLayer(ground.tiles).addTo(modelMap);
+  // A site's own tiles (config.json) stay under the colours, names and all:
+  // only the site knows what they show.
+  if (window.FW_FIELD && isDefaultGround()) addNames(modelMap);
+  else addGround(modelMap, groundFor(latest));
   modelMap.attributionControl.addAttribution(window.FW_EUROPE ? FW_EUROPE.ATTRIBUTION : '');
   if (window.FW_MAPCREDIT) FW_MAPCREDIT.below(modelMap, container);
-  if (modelMeter && !ground.tiles.vector) modelMeter.follow(tiles);
   if (window.FW_FIELD) {
     modelField = FW_FIELD.create(modelMap, {
       lines: mapLines,
@@ -1981,8 +2060,8 @@ function updateModel() {
     modelOverlay = L.imageOverlay(url, bounds, {
       opacity: 0.75,
       interactive: false,
-      // Under the borders drawn on top (fieldlayer.js), when there are any.
-      pane: modelField && mapGround() ? 'fwfield' : 'overlayPane',
+      // Under the borders and the names drawn on top.
+      pane: modelField ? 'fwfield' : 'overlayPane',
     }).addTo(modelMap);
     modelOverlay.on('load', onModelFrame);
     // A step DWD has not published yet answers 502. Say so, and when playing

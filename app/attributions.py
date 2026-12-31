@@ -84,8 +84,8 @@ def _basemap(settings: Dict[str, Any]) -> Dict[str, Any]:
             "basemap.de / BKG",
             "https://basemap.de",
             "CC BY 4.0",
-            _t("Map of Germany under the radar and model maps, © GeoBasis-DE / BKG",
-               "Karte von Deutschland unter Radar und Modellkarten, © GeoBasis-DE / BKG"),
+            _t("Map of Germany under the radar, © GeoBasis-DE / BKG",
+               "Karte von Deutschland unter dem Radar, © GeoBasis-DE / BKG"),
         )
     return {"name": credit, "url": "", "licence": "", "licence_url": "", "html": True,
             "what": _t("Map tiles under the radar and model maps", "Kartenkacheln unter Radar und Modellkarten")}
@@ -163,8 +163,8 @@ def build(basemap: Dict[str, Any]) -> Dict[str, Any]:
                       _t("Land, coasts, borders, lakes and cities on every map and the globe",
                          "Land, Küsten, Grenzen, Seen und Städte auf jeder Karte und dem Globus")),
                 _item("OpenStreetMap contributors", "https://www.openstreetmap.org/copyright", "ODbL",
-                      _t("The map under the radar and model maps outside Germany, and the street map and city names (Nominatim) where organisers place their event",
-                         "Karte unter Radar- und Modellkarten außerhalb Deutschlands, Straßenkarte und Ortsnamen (Nominatim), wo Veranstalter ihr Event platzieren")),
+                      _t("The map under the radar outside Germany, names and streets on the model maps, and the street map and city names (Nominatim) where organisers place their event",
+                         "Karte unter dem Radar außerhalb Deutschlands, Namen und Straßen auf den Modellkarten, Straßenkarte und Ortsnamen (Nominatim), wo Veranstalter ihr Event platzieren")),
                 _item("OpenFreeMap", "https://openfreemap.org", "",
                       _t("Vector tiles of that map, served without a key", "Vektorkacheln dieser Karte, ohne Schlüssel")),
                 _item("OpenMapTiles", "https://www.openmaptiles.org", "",
