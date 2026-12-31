@@ -821,6 +821,8 @@
       lines = $('dm-lines').checked;
       draw();
     });
+    // The legend and the hours come after the map and take from its height.
+    if (window.ResizeObserver) new ResizeObserver(() => { if (map) map.invalidateSize(); }).observe($('dm-map'));
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) {
         follow();

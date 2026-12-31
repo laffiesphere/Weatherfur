@@ -701,7 +701,7 @@ details.dk-post-sec[open] > summary::after { transform: rotate(-135deg) translat
 .dk-solo .dk { max-width: none; height: 100%; padding: 0; }
 .dk-solo .dk-panes { display: block; height: 100%; }
 .dk-solo .dk-maps { height: 100%; overflow-y: auto; border-radius: 0; }
-.dk-solo .dk .dk-mapcard:not(.is-full) #dm-map { flex: 1 1 auto; height: auto; }
+@media (min-width: 960px) { .dk-solo .dk .dk-mapcard:not(.is-full) #dm-map { flex: 1 1 auto; height: auto; } }
 
 /* The choice, over the map: models on top, the parameters in columns. */
 .dm-panel { position: absolute; z-index: 1200; top: calc(var(--dk-touch) + 0.4rem); left: 0; box-sizing: border-box; width: min(100%, 44rem); max-height: calc(100% - var(--dk-touch) - 1rem); overflow-y: auto; scrollbar-width: thin; padding: var(--space-3); border-radius: var(--radius-small); background: var(--surface-2); box-shadow: 0 14px 36px rgb(0 0 0 / 45%); }
