@@ -10,8 +10,9 @@
    Since 2026-12-26 the choice of parameter and model opens from a button
    over the map, which names both; the map has the room.
    Several maps can be open as tabs, each with its own parameter, model, hour
-   and view, and any of them can be popped out into a window of its own
-   (2026-12-26). There is one Leaflet map: a tab is what it should show.
+   and view, and any of them can be opened in a browser tab or popped out into
+   a window of its own (2026-12-26, the browser tab 2026-12-31). There is one
+   Leaflet map: a tab is what it should show.
    Natural Earth under the field (europe.js), no tile server. English only,
    like the rest of the desk. ES2018. */
 (function () {
@@ -48,6 +49,7 @@
   let playing = false;
   let timer = null;
   let field = null; // FW_FIELD: the page paints the numbers (2026-11-28)
+  let tabLink = null; // the map's link to itself in a browser tab
   let fence = null; // holds the map inside the field (mapfence.js)
   let steps = null; // the hours loading in the background (FW_FIELD.steps, 2026-12-13)
   let speed = 1; // playing at 1× or 2×
@@ -91,12 +93,17 @@
     take(tabs[tab]);
   }
 
+  /** The address of the map on show, alone on its page. */
+  function ownPage() {
+    const m = current();
+    return `/furcaster?${new URLSearchParams({ map: kind, model, at: (m && m.times[step]) || '' })}`;
+  }
+
   function saveTabs() {
+    if (tabLink) tabLink.href = ownPage();
     if (SOLO) {
-      // A reload of the window shows the same map again.
-      const m = current();
-      const query = new URLSearchParams({ map: kind, model, at: (m && m.times[step]) || '' });
-      history.replaceState(null, '', `/furcaster?${query}`);
+      // A reload shows the same map again.
+      history.replaceState(null, '', ownPage());
       return;
     }
     const now = tabs.map((t, i) => (i === tab ? { kind, model } : { kind: t.kind, model: t.model }));
@@ -157,9 +164,7 @@
 
   /** The map on show in a window of its own, for a second screen. */
   function popOut() {
-    const m = current();
-    const query = new URLSearchParams({ map: kind, model, at: (m && m.times[step]) || '' });
-    const opened = window.open(`/furcaster?${query}`, '_blank', 'popup,width=1100,height=800');
+    const opened = window.open(ownPage(), '_blank', 'popup,width=1100,height=800');
     if (!opened) {
       $('dm-status').classList.add('is-error');
       $('dm-status').textContent = 'The browser blocked the window: allow pop-ups for this page.';
@@ -263,6 +268,7 @@
     if (map) {
       map.remove();
       map = null;
+      tabLink = null;
       overlay = null;
       field = null;
       shownBox = '';
@@ -378,27 +384,34 @@
         leave: () => 'Leave full screen',
         home: () => fence.home(),
       });
-      if (!SOLO) popOutButton();
+      if (!SOLO) openButtons();
     }
     const b = box();
     fence = FW_MAPFENCE.keep(map, info.place || { latitude: (b.min_lat + b.max_lat) / 2, longitude: (b.min_lon + b.max_lon) / 2 });
   }
 
-  /** Under the full-screen button. Not on a phone, which has no windows. */
-  function popOutButton() {
-    const Control = L.Control.extend({
-      onAdd() {
-        const button = L.DomUtil.create('button', 'fw-full-btn dm-popout');
-        button.type = 'button';
-        button.title = 'Open in its own window';
-        button.setAttribute('aria-label', button.title);
-        button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5H5v14h14v-5M14 4h6v6M20 4l-9 9"/></svg>';
-        L.DomEvent.disableClickPropagation(button);
-        L.DomEvent.on(button, 'click', popOut);
-        return button;
-      },
-    });
+  /** Under the full-screen button: the map in a browser tab, and in its own
+      window (not on a phone, which has no windows). The first is a link, so
+      Ctrl + click and "copy link" work as on any other. */
+  function openButtons() {
+    tabLink = cornerButton('a', 'dm-newtab', 'Open in a new tab', '<path d="M10 5H5v14h14v-5M14 4h6v6M20 4l-9 9"/>');
+    tabLink.target = '_blank';
+    tabLink.rel = 'noopener';
+    const popout = cornerButton('button', 'dm-popout', 'Open in its own window', '<path d="M8 8V4h12v11h-4M4 8h12v12H4zM4 11.5h12"/>');
+    L.DomEvent.on(popout, 'click', popOut);
+  }
+
+  /** A button in the map's corner; the icon is drawn on 24 by 24. */
+  function cornerButton(tag, name, title, icon) {
+    const node = L.DomUtil.create(tag, `fw-full-btn dm-corner ${name}`);
+    if (tag === 'button') node.type = 'button';
+    node.title = title;
+    node.setAttribute('aria-label', title);
+    node.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>`;
+    L.DomEvent.disableClickPropagation(node);
+    const Control = L.Control.extend({ onAdd: () => node });
     map.addControl(new Control({ position: 'topright' }));
+    return node;
   }
 
   function fieldUrl(at) {
@@ -717,6 +730,8 @@
       lines = $('dm-lines').checked;
       draw();
     });
+    // The legend and the hours come after the map and take from its height.
+    if (window.ResizeObserver) new ResizeObserver(() => { if (map) map.invalidateSize(); }).observe($('dm-map'));
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) play(false);
     });
