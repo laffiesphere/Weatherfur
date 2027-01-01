@@ -1,6 +1,6 @@
 # ADR 0003: The graphics chip paints the maps, the backend stays Python
 
-- Status: proposed (accepted when the maintainer merges it)
+- Status: accepted (2027-01-01)
 - Date: 2027-01-01
 - Decided by: the maintainer
 
