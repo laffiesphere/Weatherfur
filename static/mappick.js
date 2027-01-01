@@ -345,6 +345,16 @@
     return hours < 0 ? `\u2212${-hours}` : `+${hours}`;
   }
 
+  /** On a phone the hours are one row that scrolls: playing goes past its
+      edge, so the row follows. Only when the hour changed, or a hand that
+      scrolls it would be pulled back by every hour that loads. */
+  function keepInSight(host, node) {
+    if (host.dataset.shown === node.dataset.step) return;
+    host.dataset.shown = node.dataset.step;
+    if (host.scrollWidth <= host.clientWidth) return;
+    host.scrollLeft = node.offsetLeft - host.offsetLeft - (host.clientWidth - node.offsetWidth) / 2;
+  }
+
   /**
    * Draw the buttons into host, or bring them up to date.
    * state: { count, step, label(i), title(i), stateOf(i), failed: what the
@@ -373,6 +383,7 @@
       node.title = at === 'failed' ? `${state.title(i)}: ${state.failed}` : state.title(i);
       node.classList.toggle('active', on);
       node.setAttribute('aria-pressed', String(on));
+      if (on) keepInSight(host, node);
       // Grey, and not to be picked, until its field is in (2026-12-13); one
       // that did not load can be clicked to try again.
       const waiting = !on && (at === 'waiting' || at === 'loading');

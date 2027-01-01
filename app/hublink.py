@@ -43,7 +43,9 @@ WRITE_EVERY_S = 60
 
 _lock = threading.Lock()
 _probe: Dict[str, Any] = {"at": 0.0, "result": None}
-_last_write = {"at": 0.0}
+#: Not 0.0: time.monotonic() starts at 0 when the machine boots, so 0.0 read as
+#: "just now" for its first minute.
+_last_write = {"at": float("-inf")}
 
 
 def is_hub(user_agent: str) -> bool:
