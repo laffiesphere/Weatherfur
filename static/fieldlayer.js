@@ -459,17 +459,6 @@
     return (px, i) => over(px, steppedColour(V, K, i, screen.width, set, out));
   }
 
-  /** The overview's ground: the 2 m temperature in 2 °C steps, saturated,
-      no lines (850 hPa lost the A/B "ov-temp", 2026-12-13). */
-  function paintTemperature(field, spec, screen) {
-    return steppedPainter(field, spec.layer, spec, screen, 'temperature');
-  }
-
-  /** Clouds in steps from 1/8 (the overview has three, the clouds map four). */
-  function paintClouds(field, name, spec, screen) {
-    return steppedPainter(field, name, spec, screen, 'cloud');
-  }
-
   /** Rain in its steps, snow in its own (pink to purple) where at least
       half of it is snow (app/maps.py snow_part). The line between the two
       is anti-aliased like any edge: across the snow's share passing 0.5. */
@@ -477,8 +466,8 @@
     const P = screenValues(field, spec.layer, screen, 'precip');
     const share = screenValues(field, spec.snow, screen, 'share');
     for (let i = 0; i < share.length; i++) share[i] = P[i] > 0.02 ? share[i] / P[i] : 0;
-    const rain = bandSet(spec.rain);
-    const snow = bandSet(spec.snow_bands);
+    const rain = bandSet(spec.bands);
+    const snow = bandSet(spec.snowBands);
     const rainSteps = screenBands(P, rain, screen, 'precip:rain');
     const snowSteps = screenBands(P, snow, screen, 'precip:snow');
     const width = screen.width;
@@ -500,34 +489,42 @@
     };
   }
 
-  /** The painters of a field's colours, bottom first. */
-  function paintersFor(field, screen) {
+  /** What a field's colours are made of, bottom first: for both painters,
+      the one here and the graphics chip's (fieldgl.js). */
+  function planOf(field) {
     const paint = field.header.paint;
-    if (paint.type === 'bands') return [steppedPainter(field, 'value', paint, screen, 'value')];
+    const paper = paperColour(paint.paper);
+    return { paper: paper && [paper.r, paper.g, paper.b], layers: layersOf(paint) };
+  }
+
+  function layersOf(paint) {
+    if (paint.type === 'bands') return [{ layer: 'value', bands: paint }];
     if (paint.type === 'clouds') {
-      return [
-        paintClouds(field, 'cloud', isDay() ? paint.cloud.day : paint.cloud.night, screen),
-        steppedPainter(field, 'rain', paint.rain, screen, 'rain'),
-      ];
+      return [{ layer: 'cloud', bands: isDay() ? paint.cloud.day : paint.cloud.night }, { layer: 'rain', bands: paint.rain }];
     }
-    if (paint.type === 'layers') {
-      // High first, so the lowest is on top.
-      return paint.layers.map((l) => steppedPainter(field, l.layer, l, screen, l.layer));
-    }
+    // High first, so the lowest is on top.
+    if (paint.type === 'layers') return paint.layers.map((l) => ({ layer: l.layer, bands: l }));
     if (paint.type === 'overview') {
+      // The ground is the 2 m temperature in 2 °C steps, saturated, no lines
+      // (850 hPa lost the A/B "ov-temp", 2026-12-13); clouds from 1/8.
+      const { temperature, clouds, precip } = paint;
       return [
-        paintTemperature(field, paint.temperature, screen),
-        paintClouds(field, paint.clouds.layer, paint.clouds, screen),
-        paintPrecip(field, paint.precip, screen),
+        { layer: temperature.layer, bands: temperature },
+        { layer: clouds.layer, bands: clouds },
+        { layer: precip.layer, bands: precip.rain, snow: precip.snow, snowBands: precip.snow_bands },
       ];
     }
     return [];
   }
 
-  /** Paint the colours into an ImageData of the container's size. */
-  function paintField(field, project, width, height, image) {
-    const out = new Uint32Array(image.data.buffer);
-    out.fill(0);
+  /** The painters of a plan's layers, bottom first. */
+  const paintersFor = (field, plan, screen) => plan.layers.map((l) => (
+    l.snow ? paintPrecip(field, l, screen) : steppedPainter(field, l.layer, l.bands, screen, l.layer)
+  ));
+
+  /** Paint the colours into a canvas of the container's size; true when the
+      graphics chip did it. */
+  function paintField(field, project, width, height, ctx) {
     const [south, west, north, east] = field.bbox;
     const ny = field.ny;
     const nx = field.nx;
@@ -536,6 +533,19 @@
     const rows = new Float32Array(height);
     for (let x = 0; x < width; x++) cols[x] = ((project.lon(x + 0.5) - west) / (east - west)) * (nx - 1);
     for (let y = 0; y < height; y++) rows[y] = ((north - project.lat(y + 0.5)) / (north - south)) * (ny - 1);
+    const plan = planOf(field);
+    if (window.FW_FIELDGL && FW_FIELDGL.paint(ctx, field, plan, { width, height, rows, cols })) return true;
+    const image = ctx.createImageData(width, height);
+    paintHere(field, plan, rows, cols, image);
+    ctx.putImageData(image, 0, 0);
+    return false;
+  }
+
+  /** The same without the graphics chip (docs/adr/0003). */
+  function paintHere(field, plan, rows, cols, image) {
+    const { nx, ny } = field;
+    const { width, height } = image;
+    const out = new Uint32Array(image.data.buffer);
     let x0 = 0;
     while (x0 < width && cols[x0] < 0) x0++;
     let x1 = width - 1;
@@ -553,10 +563,10 @@
       tc[x] = cols[x] - c0[x];
     }
     const screen = { rows, cols, c0, tc, x0, x1, y0, y1, width, height };
-    const painters = paintersFor(field, screen);
+    const painters = paintersFor(field, plan, screen);
     // A chart on paper (the overview): the whole view white first, by day
     // and by night, the layers over it; coasts and borders come on top.
-    const paper = paperColour(field.header.paint.paper);
+    const paper = plan.paper && { r: plan.paper[0], g: plan.paper[1], b: plan.paper[2] };
     if (paper) out.fill(pack(paper.r, paper.g, paper.b, 255));
     const px = { r: 0, g: 0, b: 0, a: 0 };
     for (let y = y0; y <= y1; y++) {
@@ -1091,7 +1101,6 @@
     let wanted = '';
     let frame = 0;
     let topLeft = null;
-    let image = null;
     let drawnZoom = null; // the zoom the canvases were painted at
     let moving = false; // a pan, pinch or zoom under way: keep the picture, paint after
 
@@ -1110,7 +1119,6 @@
       if (colours.width !== size.x || colours.height !== size.y) {
         colours.width = size.x;
         colours.height = size.y;
-        image = null;
       }
       for (const c of land ? [ink, land] : [ink]) {
         if (c.width !== Math.round(size.x * dpr) || c.height !== Math.round(size.y * dpr)) {
@@ -1133,9 +1141,7 @@
       drawnZoom = zoom;
       const cctx = colours.getContext('2d');
       if (field) {
-        if (!image || image.width !== width || image.height !== height) image = cctx.createImageData(width, height);
-        paintField(field, project, width, height, image);
-        cctx.putImageData(image, 0, 0);
+        paintField(field, project, width, height, cctx);
       } else {
         cctx.clearRect(0, 0, width, height);
       }
@@ -1476,5 +1482,5 @@
     }).addTo(map);
   }
 
-  window.FW_FIELD = { create, decode, load, steps, fullScreen, watermark, place };
+  window.FW_FIELD = { create, decode, paintField, load, steps, fullScreen, watermark, place };
 })();
