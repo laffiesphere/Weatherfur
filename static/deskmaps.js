@@ -63,7 +63,7 @@
   const MOST_TABS = 4;
   const TABS_KEY = 'fw.desk.maps';
   const asked = new URLSearchParams(location.search);
-  const SOLO = Boolean(window.FW_DESK && FW_DESK.SOLO); // this window is one popped-out map
+  const SOLO = Boolean(window.FW_DESK && FW_DESK.SOLO); // this window has nothing but maps
   const tabOf = (t) => ({ kind: t.kind || '', model: t.model || '', own: t.own || t.model || '', at: t.at || '', view: t.view || null, lines: t.lines !== false, step: 0 });
   let tabs = [tabOf({})];
   let it = tabs[0];
@@ -90,8 +90,11 @@
   /** The tabs of last time: which maps, not which hour. */
   function restoreTabs() {
     if (SOLO) {
-      tabs = [tabOf({ kind: asked.get('map'), model: asked.get('model'), at: asked.get('at') })];
-      it = tabs[0];
+      // Its address has them all, the map and model of each in the same order.
+      const models = asked.getAll('model');
+      tabs = asked.getAll('map').slice(0, MOST_TABS).map((kind, i) => tabOf({ kind, model: models[i], at: asked.get('at') }));
+      it = tabs[Number(asked.get('tab'))] || tabs[0];
+      side = asked.has('side');
       return;
     }
     try {
@@ -104,17 +107,25 @@
     } catch (e) { /* private mode, or not ours */ }
   }
 
-  /** The address of the map on show, alone on its page. */
-  function ownPage() {
+  /** The address of a page with only these maps, at the hour on show. */
+  function pageOf(maps) {
     const m = current();
-    return `/furcaster?${new URLSearchParams({ map: it.kind, model: it.model, at: (m && m.times[it.step]) || '' })}`;
+    const ask = new URLSearchParams();
+    for (const t of maps) {
+      ask.append('map', t.kind);
+      ask.append('model', t.model);
+    }
+    ask.append('at', (m && m.times[it.step]) || '');
+    if (maps.length > 1) ask.append('tab', maps.indexOf(it));
+    if (maps.length > 1 && side) ask.append('side', 1);
+    return `/furcaster?${ask}`;
   }
 
   function saveTabs() {
-    if (it.tabLink) it.tabLink.href = ownPage();
+    if (it.tabLink) it.tabLink.href = pageOf([it]);
     if (SOLO) {
-      // A reload shows the same map again.
-      history.replaceState(null, '', ownPage());
+      // A reload shows the same maps again.
+      history.replaceState(null, '', pageOf(tabs));
       return;
     }
     const now = tabs.map((t) => ({ kind: t.kind, model: t.model }));
@@ -204,7 +215,7 @@
 
   /** The map on show in a window of its own, for a second screen. */
   function popOut() {
-    const opened = window.open(ownPage(), '_blank', 'popup,width=1100,height=800');
+    const opened = window.open(pageOf([it]), '_blank', 'popup,width=1100,height=800');
     if (!opened) {
       $('dm-status').classList.add('is-error');
       $('dm-status').textContent = 'The browser blocked the window: allow pop-ups for this page.';
@@ -218,7 +229,7 @@
       return [NAMES[t.kind] || t.kind, m ? FW_MAPPICK.shortName(m) : ''];
     };
     const key = JSON.stringify([side, wide.matches, tabs.map((t) => (t === it ? '' : words(t)))]);
-    if (SOLO || key === tabsDrawn) return;
+    if (key === tabsDrawn) return;
     tabsDrawn = key;
     const button = (cls, text, title, run) => {
       const node = document.createElement('button');
