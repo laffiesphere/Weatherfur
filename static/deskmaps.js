@@ -527,7 +527,9 @@
     if (!lead || !lead.map) return;
     for (const t of followers()) {
       t.moving = false;
-      t.map.setView(lead.map.getCenter(), zoomFor(t), { animate: false });
+      // `reset`: without it Leaflet only pans, and the event's dot stays where
+      // it was before the maps moved.
+      t.map.setView(lead.map.getCenter(), zoomFor(t), { animate: false, reset: true });
     }
   }
 
