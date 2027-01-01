@@ -25,7 +25,7 @@ window.FW_DESKCLOCK = (function () {
     const me = Math.random().toString(36).slice(2);
     // Without it (Safari before 15.4) the lock holds within this page.
     const channel = window.BroadcastChannel ? new BroadcastChannel('fw.desk.time') : null;
-    let on = FW_DESK.remember(KEY) === '1';
+    let on = FW_DESK.remember(KEY) !== '0'; // on until someone switches it off
     let at = 0; // the locked time, ms
     let player = ''; // who plays: a page's id, OPEN or nobody
 
