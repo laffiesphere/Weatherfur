@@ -698,12 +698,27 @@ details.dk-post-sec[open] > summary::after { transform: rotate(-135deg) translat
 .dk .dm-corner { display: grid; place-items: center; box-sizing: border-box; width: 34px; height: 34px; padding: 0; color: #1b1f2a; }
 .dm-corner svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .dk-mapcard.is-full :is(.dm-newtab, .dm-popout) { display: none; }
+.dm-saved { position: relative; }
+.dm-saved summary { display: flex; align-items: center; min-height: var(--dk-touch); box-sizing: border-box; padding: 0.4rem 0.7rem; border-radius: var(--corner); color: var(--muted); font-size: 0.88rem; cursor: pointer; list-style: none; }
+.dm-saved summary::-webkit-details-marker { display: none; }
+.dm-saved summary:hover, .dm-saved[open] summary { background: var(--surface-3); color: var(--text-strong); }
+.dm-saved summary:focus-visible, .dm-saved-open:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.dm-saved-panel { position: absolute; z-index: 1200; top: calc(100% + 0.3rem); right: 0; box-sizing: border-box; width: min(20rem, 86vw); padding: var(--space-3); border-radius: var(--radius-small); background: var(--surface-2); box-shadow: 0 14px 36px rgb(0 0 0 / 45%); }
+.dm-saved ul { max-height: 40svh; margin: 0 0 var(--space-2); padding: 0; overflow-y: auto; list-style: none; }
+.dm-saved li { display: flex; }
+.dm-saved-open { flex: 1; min-width: 0; min-height: var(--dk-touch); padding: 0.4rem 0.6rem; border: 0; border-radius: var(--corner); background: none; color: var(--text-strong); font: inherit; font-size: 0.9rem; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.dm-saved-open:hover { background: var(--surface-3); }
+.dm-saved form { display: flex; gap: 0.5rem; }
+.dm-saved form .dk-input { flex: 1; min-width: 0; }
+.dm-saved-note { margin: 0.4rem 0 0; font-size: 0.8rem; color: var(--muted); }
+.dm-saved-note:empty { display: none; }
+@media (max-width: 560px) { .dm-saved-panel { right: auto; left: 0; } }
 /* One row beside the map's block: many tabs shorten each other's names. */
 @media (min-width: 960px) {
   .dk-mapcard .dm-head { flex-wrap: nowrap; }
   .dm-tabs { flex: 1 1 auto; flex-wrap: nowrap; }
   .dm-tab { flex: 0 1 auto; min-width: 0; }
-  .dm-tab.is-on, .dm-add, .dm-side, .dm-head .dm-status:not(.is-error) { flex: none; }
+  .dm-tab.is-on, .dm-add, .dm-side, #dm-saved, .dm-head .dm-status:not(.is-error) { flex: none; }
   .dm-other { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dm-other span { margin-left: 0.4rem; }
 }

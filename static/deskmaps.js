@@ -280,6 +280,28 @@
     $('dm-tabs').replaceChildren(...row);
   }
 
+  /** The maps on show, to open again later: not the hour, which will be past. */
+  const savedGroups = {
+    suggest: () => [...new Set(tabs.map((t) => NAMES[t.kind] || t.kind))].join(', ').slice(0, 60),
+    take: () => ({
+      tab: tabs.indexOf(it),
+      tabs: tabs.map((t) => ({ kind: t.kind, model: t.model, lines: t.lines })),
+      event,
+      view: it.map ? [it.map.getCenter(), it.map.getZoom()] : null,
+    }),
+    open(group) {
+      play(false);
+      tabs.forEach(drop);
+      tabs = group.tabs.slice(0, MOST_TABS).map(tabOf);
+      it = tabs[group.tab] || tabs[0];
+      side = tabs.length > 1;
+      tabs.forEach(fit);
+      // The view belongs to the place: another event opens at its own.
+      if (group.event === event) it.view = group.view;
+      showTab(it);
+    },
+  };
+
   function offered() {
     return ((info && info.models) || []).filter((m) => (m.kinds || []).length);
   }
@@ -929,6 +951,7 @@
       follow,
     });
     addControls();
+    FW_DESKGROUPS.button($('dm-saved'), savedGroups);
     restoreTabs();
     if (SOLO) FW_DESK.show('maps');
     $('dm-play').addEventListener('click', () => play(!(playing || clock.playing())));
