@@ -63,6 +63,7 @@ const SHELL = [
   '/evlook.css',
   '/app.js',
   '/mappick.js',
+  '/fieldgl.js',
   '/fieldlayer.js',
   '/mapfence.js',
   '/mapcredit.js',
