@@ -91,7 +91,7 @@
   /* ------------------------------------------------------------ fetching */
 
   const cache = new Map(); // url -> Promise<field>
-  const CACHE_MOST = 90;
+  const CACHE_MOST = 120; // the desk's four maps, some 25 hours each, and a few more
   const decoded = new Set(); // the urls in the cache whose field has arrived
 
   function load(url, options) {
@@ -183,7 +183,7 @@
     pump();
     return {
       // Whoever loaded it (this queue, or show() for the hour picked) and as
-      // long as the cache holds it (the last 90 fields).
+      // long as the cache holds it (the last 120 fields).
       state(i) {
         if (i < 0 || i >= urls.length) return 'failed';
         if (isReady(urls[i])) return 'ready';
@@ -1327,6 +1327,12 @@
     // A new hour under a still pointer: its value, not the old one.
     const refreshTip = () => { if (tip && last && !tip.hidden) showTip(last.latlng, last.containerPoint); };
 
+    // The map is gone (a tab closed, another event): nothing draws on it again.
+    map.on('unload', () => {
+      ground.redraw.delete(schedule);
+      window.removeEventListener('fw-theme', schedule);
+    });
+
     schedule();
 
     return {
@@ -1365,12 +1371,13 @@
    * picker on top, the map in the middle, the hours below. The browser's own
    * full screen where it has one for any element (not iPhone Safari), the
    * window otherwise. Esc or the button again leaves it. The wheel zooms
-   * while it is full; on the page it scrolls the page.
+   * while it is full; on the page it scrolls the page. Several maps can share
+   * a card (the desk's side by side): each has the button, all go along.
    * words: { enter(), leave(), home() -> the view on the way in and out }
    */
   function fullScreen(map, card, words) {
     if (!card) return null;
-    let full = false;
+    const isFull = () => card.classList.contains('is-full');
     let button = null;
     const Control = L.Control.extend({
       onAdd() {
@@ -1378,48 +1385,61 @@
         button.type = 'button';
         button.innerHTML = '<span aria-hidden="true">⛶</span>';
         L.DomEvent.disableClickPropagation(button);
-        L.DomEvent.on(button, 'click', () => toggle(!full));
+        L.DomEvent.on(button, 'click', () => toggle(!isFull()));
         label();
         return button;
       },
     });
     function label() {
       if (!button) return;
-      const text = full ? words.leave() : words.enter();
+      const text = isFull() ? words.leave() : words.enter();
       button.title = text;
       button.setAttribute('aria-label', text);
-      button.setAttribute('aria-pressed', String(full));
+      button.setAttribute('aria-pressed', String(isFull()));
     }
     function settle() {
+      if (!map.getPane('mapPane')) return; // closed in the meantime
       map.invalidateSize();
       if (words.home) words.home();
     }
     function toggle(on) {
-      if (on === full) return;
-      full = on;
+      if (on === isFull()) return;
       card.classList.toggle('is-full', on);
       document.documentElement.classList.toggle('fw-map-full', on);
-      if (on) map.scrollWheelZoom.enable();
-      else map.scrollWheelZoom.disable();
       const native = document.fullscreenElement;
       if (on && card.requestFullscreen && !native) {
         card.requestFullscreen().catch(() => {}); // the window will do
       } else if (!on && native === card) {
         document.exitFullscreen().catch(() => {});
       }
-      label();
-      requestAnimationFrame(settle);
+      card.dispatchEvent(new Event('fw-full'));
     }
-    document.addEventListener('fullscreenchange', () => {
-      // Left with the browser's own Esc or gesture: follow it.
-      if (full && document.fullscreenElement !== card) toggle(false);
-      else requestAnimationFrame(settle);
-    });
-    document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && full) toggle(false);
+    function wheel() {
+      if (isFull()) map.scrollWheelZoom.enable();
+      else map.scrollWheelZoom.disable();
+    }
+    const heard = [
+      [card, 'fw-full', () => {
+        wheel();
+        label();
+        requestAnimationFrame(settle);
+      }],
+      [document, 'fullscreenchange', () => {
+        // Left with the browser's own Esc or gesture: follow it.
+        if (isFull() && document.fullscreenElement !== card) toggle(false);
+        else requestAnimationFrame(settle);
+      }],
+      [document, 'keydown', (event) => {
+        if (event.key === 'Escape') toggle(false);
+      }],
+    ];
+    for (const [where, what, run] of heard) where.addEventListener(what, run);
+    map.on('unload', () => {
+      for (const [where, what, run] of heard) where.removeEventListener(what, run);
     });
     map.addControl(new Control({ position: 'topright' }));
-    return { toggle, isFull: () => full };
+    wheel();
+    return { toggle, isFull };
   }
 
   /* ------------------------------------------------------------ watermark */
