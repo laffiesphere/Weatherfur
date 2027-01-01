@@ -865,28 +865,40 @@
 
   /* ------------------------------------------------------------ arrows */
 
-  function drawArrows(ctx, field, project, width, height) {
-    if (!field.layers.u || !field.layers.v) return;
+  /** The wind at a screen pixel, for the arrows and the moving lines
+      (windlines.js): (x, y, out) puts m/s to the east and to the north into
+      out, false where neither is drawn. Null for a map without wind. */
+  function windOn(field, project) {
+    if (!field || !field.layers.u || !field.layers.v) return null;
     const [south, west, north, east] = field.bbox;
     const u = sampler(field, 'u');
     const v = sampler(field, 'v');
-    const spacing = 56;
-    // A map that leaves its lowest step clear (the jet stream) draws arrows
+    // A map that leaves its lowest step clear (the jet stream) shows the wind
     // only where it draws colour.
     const paint = field.header.paint;
     const floor = paint.type === 'bands' && paint.clear_below ? paint.edges[0] : 0;
+    return (x, y, out) => {
+      const fr = ((north - project.lat(y)) / (north - south)) * (field.ny - 1);
+      const fc = ((project.lon(x) - west) / (east - west)) * (field.nx - 1);
+      out[0] = u(fr, fc);
+      out[1] = v(fr, fc);
+      const speed = Math.hypot(out[0], out[1]);
+      return speed >= 0.5 && speed * 3.6 >= floor; // calm: a direction would be noise
+    };
+  }
+
+  function drawArrows(ctx, field, project, width, height) {
+    const wind = windOn(field, project);
+    if (!wind) return;
+    const at = [0, 0];
+    const spacing = 56;
     ctx.lineCap = 'round';
     const strokes = [];
     for (let py = spacing / 2; py < height; py += spacing) {
-      const fr = ((north - project.lat(py)) / (north - south)) * (field.ny - 1);
       for (let px = spacing / 2; px < width; px += spacing) {
-        const fc = ((project.lon(px) - west) / (east - west)) * (field.nx - 1);
-        const ue = u(fr, fc);
-        const vn = v(fr, fc);
-        if (!(ue === ue && vn === vn)) continue;
+        if (!wind(px, py, at)) continue;
+        const [ue, vn] = at;
         const speed = Math.hypot(ue, vn);
-        if (speed < 0.5) continue; // calm: a direction would be noise
-        if (floor && speed * 3.6 < floor) continue; // the jet: only where there is one
         const length = Math.min(spacing * 0.44, 9 + speed * 1.5);
         const dx = (ue / speed) * length;
         const dy = (-vn / speed) * length;
@@ -1096,7 +1108,9 @@
     const land = opts.land ? canvasIn(pane(map, 'fwland', 140)) : null;
     const colours = canvasIn(pane(map, 'fwfield', 350));
     const ink = canvasIn(pane(map, 'fwink', 360));
-    const canvases = land ? [land, colours, ink] : [colours, ink];
+    const flow = window.FW_WINDLINES ? canvasIn(pane(map, 'fwflow', 365)) : null;
+    const lines = flow && FW_WINDLINES.create(flow);
+    const canvases = [land, colours, ink, flow].filter(Boolean);
     let field = null;
     let wanted = '';
     let frame = 0;
@@ -1156,6 +1170,10 @@
         drawLand(lctx, sets, project, themeColours());
       }
       drawInk(ctx, sets, project, zoom, width, height);
+      if (!lines) return;
+      const wind = windOn(field, project);
+      if (wind) lines.show(wind, width, height, dpr);
+      else lines.stop();
     }
 
     function groundHere(zoom) {
@@ -1229,7 +1247,10 @@
       glue(event.zoom, map._latLngToNewLayerPoint(topLeft || [0, 0], event.zoom, event.center));
     }
 
-    map.on('movestart zoomstart', () => { moving = true; });
+    map.on('movestart zoomstart', () => {
+      moving = true;
+      if (lines) lines.stop();
+    });
     map.on('moveend', () => {
       moving = false;
       schedule();
@@ -1336,6 +1357,7 @@
     // The map is gone (a tab closed, another event): nothing draws on it again.
     map.on('unload', () => {
       ground.redraw.delete(schedule);
+      if (lines) lines.remove();
       window.removeEventListener('fw-theme', schedule);
     });
 
