@@ -1,13 +1,14 @@
 /* Save a model map as a picture (2026-12-31).
 
-   The map as it is on the screen, in double resolution, and under it one
-   narrow line: what it shows and for when on the left, whose data on the
-   right. The field paints itself (fieldlayer.js picture); the city names, the
-   event's dot and the site's name are elements of the page, so they are drawn
-   again here where they stand.
+   The map as it is on the screen, in double resolution. The field paints
+   itself (fieldlayer.js picture); the city names and the event's dot are
+   elements of the page, so they are drawn again here where they stand. At the
+   bottom left, partly transparent on the map: the site's name, and under it what
+   the map shows, for when, and whose data (2027-01-01, the owner; it was a
+   white strip under the map).
 
-   FW_MAPSAVE.save(map, field, { left, right, name, spot }) -> Promise
-     left, right   the line's two texts
+   FW_MAPSAVE.save(map, field, { what, source, name, spot }) -> Promise
+     what, source  the two texts
      name          the file's name, without .png
      spot          [lat, lon] of the event's dot, or null
    ES2018. */
@@ -15,21 +16,20 @@ window.FW_MAPSAVE = (function () {
   'use strict';
 
   const SCALE = 2;
-  const TEXT = [11, 10, 9]; // px: smaller before it takes a second row
-  const ROW = 16;
+  const TEXT = 11; // px
+  const ROW = 15;
   const EDGE = 8;
+  const LOGO = 20;
+  const SEEN = 0.8; // how much of the mark covers the map
+  const DARK = 'rgba(0, 0, 0, 0.75)'; // around the white, for a pale map
 
-  /** A text where the page has it, in the font and colour it has there. */
-  function write(ctx, text, at, style, origin, halo) {
-    ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  function write(ctx, text, x, y, ink, halo) {
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
     ctx.lineWidth = 3;
     ctx.strokeStyle = halo;
-    ctx.fillStyle = style.color;
-    const x = at.left - origin.left;
-    const y = at.top + at.height / 2 - origin.top;
+    ctx.fillStyle = ink;
     ctx.strokeText(text, x, y);
     ctx.fillText(text, x, y);
   }
@@ -52,72 +52,69 @@ window.FW_MAPSAVE = (function () {
       const at = dot.getBoundingClientRect();
       disc(ctx, at.left + at.width / 2 - origin.left, at.top + at.height / 2 - origin.top, at.width / 2, getComputedStyle(dot).backgroundColor);
       const name = city.querySelector('span');
-      write(ctx, name.textContent, name.getBoundingClientRect(), getComputedStyle(name), origin, halo);
+      const box = name.getBoundingClientRect();
+      const style = getComputedStyle(name);
+      ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      write(ctx, name.textContent, box.left - origin.left, box.top + box.height / 2 - origin.top, style.color, halo);
     }
   }
 
-  function siteName(ctx, host, origin) {
-    const mark = host.querySelector('.fw-watermark');
-    if (!mark) return;
-    const logo = mark.querySelector('img');
-    const at = logo.getBoundingClientRect();
-    if (logo.complete && logo.naturalWidth) ctx.drawImage(logo, at.left - origin.left, at.top - origin.top, at.width, at.height);
-    // "Weather" and "fur" have a colour each.
-    const words = mark.querySelector('span');
-    const range = document.createRange();
-    for (const part of [words.firstChild, words.querySelector('b')]) {
-      range.selectNodeContents(part);
-      const style = getComputedStyle(part.nodeType === 1 ? part : words);
-      write(ctx, part.textContent, range.getBoundingClientRect(), style, origin, 'rgba(0, 0, 0, 0.6)');
-    }
+  function layer(width, height) {
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(width * SCALE);
+    canvas.height = Math.round(height * SCALE);
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+    return { canvas, ctx };
   }
 
-  /** The texts side by side, or one above the other on a phone's map. */
-  function layout(ctx, line, width) {
+  /** The logo in white: its file is black or white with the system's theme. */
+  function whiteLogo(logo) {
+    const { canvas, ctx } = layer(LOGO, LOGO);
+    ctx.drawImage(logo, 0, 0, LOGO, LOGO);
+    ctx.globalCompositeOperation = 'source-in';
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, LOGO, LOGO);
+    return canvas;
+  }
+
+  /** The site's name and the texts under it. Drawn solid on a layer of their
+      own and laid on as one, so that letters and their halo do not add up. */
+  function mark(host, texts, width, height) {
+    const { canvas, ctx } = layer(width, height);
     const family = getComputedStyle(document.body).fontFamily;
-    for (const size of TEXT) {
-      const font = `${size}px ${family}`;
-      ctx.font = font;
-      const needs = ctx.measureText(line.left).width + ctx.measureText(line.right).width + 3 * EDGE;
-      if (needs <= width) return { font, texts: [[line.left, line.right]] };
+    ctx.font = `650 ${TEXT}px ${family}`;
+    const whole = texts.join(', ');
+    const rows = ctx.measureText(whole).width + 2 * EDGE <= width ? [whole] : texts;
+    rows.forEach((text, i) => {
+      write(ctx, text, EDGE, height - EDGE / 2 - ROW * (rows.length - i - 0.5), '#fff', DARK);
+    });
+    const y = height - EDGE / 2 - ROW * rows.length - LOGO / 2;
+    const logo = host.querySelector('.fw-watermark img');
+    if (logo && logo.complete && logo.naturalWidth) {
+      ctx.shadowColor = DARK;
+      ctx.shadowBlur = 2 * SCALE;
+      ctx.drawImage(whiteLogo(logo), EDGE, y - LOGO / 2, LOGO, LOGO);
+      ctx.shadowColor = 'transparent';
     }
-    return { font: `${TEXT[0]}px ${family}`, texts: [[line.left], [line.right]] };
+    ctx.font = `700 15px ${family}`;
+    write(ctx, 'Weatherfur', EDGE + LOGO + 5, y, '#fff', DARK);
+    return canvas;
   }
 
   async function save(map, field, line) {
     const host = map.getContainer();
     const origin = host.getBoundingClientRect();
     const { x: width, y: height } = map.getSize();
-    const picture = field.picture(SCALE);
-
-    const paper = document.createElement('canvas');
-    const ctx = paper.getContext('2d');
-    const { font, texts } = layout(ctx, line, width);
-    paper.width = picture.width;
-    paper.height = picture.height + ROW * texts.length * SCALE;
-    ctx.drawImage(picture, 0, 0);
-    ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+    const { canvas: paper, ctx } = layer(width, height);
+    ctx.drawImage(field.picture(SCALE), 0, 0, width, height);
     cities(ctx, host, origin);
     if (line.spot) {
       const at = map.latLngToContainerPoint(line.spot);
       disc(ctx, at.x, at.y, 6, '#fff', '#f13ca3');
     }
-    siteName(ctx, host, origin);
-
-    // Dark on white in both themes: it goes into chats and documents.
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(0, height, width, ROW * texts.length);
-    ctx.fillStyle = '#1b1f2a';
-    ctx.font = font;
-    ctx.textBaseline = 'middle';
-    texts.forEach(([first, second], i) => {
-      const y = height + ROW * (i + 0.5);
-      ctx.textAlign = 'left';
-      ctx.fillText(first, EDGE, y, width - 2 * EDGE);
-      if (!second) return;
-      ctx.textAlign = 'right';
-      ctx.fillText(second, width - EDGE, y);
-    });
+    ctx.globalAlpha = SEEN;
+    ctx.drawImage(mark(host, [line.what, line.source], width, height), 0, 0, width, height);
 
     const blob = await new Promise((done) => paper.toBlob(done, 'image/png'));
     if (!blob) throw new Error('no picture');

@@ -461,8 +461,8 @@
     const about = FW_DESK.currentEvent();
     try {
       await FW_MAPSAVE.save(map, field, {
-        left: `${NAMES[what] || what}, ${stamp.format(at)}, ${FW_MAPPICK.shortName(m)} ${runWords(new Date(run))}, T+${lead}`,
-        right: m.attribution || m.name,
+        what: `${NAMES[what] || what}, ${stamp.format(at)}, ${FW_MAPPICK.shortName(m)} ${runWords(new Date(run))}, T+${lead}`,
+        source: m.attribution || m.name,
         name: ['weatherfur', about && about.slug, what, from, `${valid.slice(0, 13).replace('T', '-')}Z`].filter(Boolean).join('-'),
         spot: info.place ? [info.place.latitude, info.place.longitude] : null,
       });

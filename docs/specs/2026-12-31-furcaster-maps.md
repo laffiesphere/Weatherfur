@@ -41,9 +41,10 @@ Locked time
 
 Saved image
 - A button saves the map as a PNG, as it is on the screen, in double resolution.
-- One narrow line under the map names the parameter, the valid time with its
-  time zone, the model, the run and the lead time, and the source of the data.
-  On a phone it takes two lines.
+- The logo and the text lie on the map, at the bottom left, partly transparent.
+  There is no strip under the map.
+- The text names the parameter, the valid time with its time zone, the model,
+  the run, the lead time and the source of the data. On a narrow map it takes two lines.
 
 Removed text
 - "Now: ICON-D2, then ICON-EU, ..." under "Forecast models" goes away. The
@@ -53,7 +54,7 @@ Removed text
 
 - The maps on the event page.
 - The city names and the look of the time selection. A different task does that.
-- The image has no colour scale. The request was a very narrow line.
+- The image has no colour scale. The request was a very narrow text.
 
 ## Questions for the maintainer
 
