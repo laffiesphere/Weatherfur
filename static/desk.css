@@ -661,6 +661,11 @@ details.dk-post-sec[open] > summary::after { transform: rotate(-135deg) translat
 .dk #dm-map { flex: 1 1 auto; width: 100%; height: auto; min-height: 0; }
 @media (max-width: 959.98px) { .dk .dk-mapcard:not(.is-full) #dm-map { flex: none; height: clamp(280px, 58svh, 640px); } }
 
+.dm-tile { position: relative; display: flex; min-width: 0; min-height: 0; }
+#dm-map, .dm-tile { isolation: isolate; }
+#dm-map { display: grid; grid-auto-rows: minmax(0, 1fr); gap: 0.4rem; }
+.dk .dm-tile .map { flex: 1; height: auto; min-height: 0; }
+
 .dk-mapcard .dm-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem var(--space-3); margin: 0 0 var(--space-2); }
 .dm-open { display: inline-flex; align-items: baseline; gap: 0.6rem; min-height: var(--dk-touch); padding: 0.4rem 0.9rem; border: 0; border-radius: var(--corner); background: var(--surface-2); color: var(--text-strong); font: inherit; font-size: 0.95rem; line-height: 1.9; text-align: left; cursor: pointer; }
 .dm-open span { color: var(--text); font-size: 0.88rem; }
