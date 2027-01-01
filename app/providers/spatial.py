@@ -33,11 +33,13 @@ import math
 import re
 import threading
 from collections import OrderedDict
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
+import requests
 
 from app.dwd.client import TTLCache, get_session
 
@@ -123,7 +125,20 @@ class _Blocks:
 
 
 _blocks = _Blocks(BLOCK_CACHE_MB * 1024 * 1024)
+#: Blocks under way: whoever needs one too waits for it (the variables of a
+#: map are read at the same time and share the file's index).
+_coming: Dict[Tuple[str, int], "Future[bytes]"] = {}
+_coming_lock = threading.Lock()
 _sizes: Dict[str, int] = {}
+
+
+def _ask(method: str, url: str, **kwargs: Any) -> requests.Response:
+    """One request, and once more when the connection drops: the server closes
+    idle ones, and the next request on such a connection fails."""
+    try:
+        return get_session().request(method, url, timeout=TIMEOUT, **kwargs)
+    except requests.ConnectionError:
+        return get_session().request(method, url, timeout=TIMEOUT, **kwargs)
 
 
 class RangeFS:
@@ -136,7 +151,7 @@ class RangeFS:
 
     def size(self, path: str) -> int:
         if path not in _sizes:
-            response = get_session().head(path, timeout=TIMEOUT)
+            response = _ask("HEAD", path)
             if response.status_code == 404:
                 raise FileNotFoundError(path)
             response.raise_for_status()
@@ -146,19 +161,35 @@ class RangeFS:
         return _sizes[path]
 
     def _get(self, path: str, start: int, end: int) -> bytes:
-        response = get_session().get(path, headers={"Range": f"bytes={start}-{end - 1}"}, timeout=TIMEOUT)
+        response = _ask("GET", path, headers={"Range": f"bytes={start}-{end - 1}"})
         response.raise_for_status()
         _count(self.dataset, len(response.content))
         return response.content
 
     def _block(self, path: str, index: int) -> bytes:
         key = (path, index)
-        found = _blocks.get(key)
-        if found is None:
+        with _coming_lock:
+            found = _blocks.get(key)
+            if found is not None:
+                return found
+            coming = _coming.get(key)
+            mine = coming is None
+            if coming is None:
+                coming = _coming[key] = Future()
+        if not mine:
+            return coming.result()
+        try:
             start = index * BLOCK
             found = self._get(path, start, min(self.size(path), start + BLOCK))
             _blocks.put(key, found)
-        return found
+            coming.set_result(found)
+            return found
+        except BaseException as exc:
+            coming.set_exception(exc)
+            raise
+        finally:
+            with _coming_lock:
+                del _coming[key]
 
     def cat_file(self, path: str, start: Optional[int] = None, end: Optional[int] = None, **_kw: Any) -> bytes:
         size = self.size(path)
@@ -438,6 +469,11 @@ def _reader(dataset: str, url: str) -> Tuple[Any, threading.Lock]:
     return entry
 
 
+#: The variables of a map are downloaded at the same time (2027-01-01): one
+#: after the other, an overview waited 5 seconds for some 20 answers.
+_pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="maps-read")
+
+
 def target_grid(bbox: Sequence[float], step_deg: float, most: int = 420) -> Tuple[np.ndarray, np.ndarray]:
     """Latitudes (south to north) and longitudes of a regular grid over the box,
     about as fine as the model's own, at most ``most`` points a side."""
@@ -460,37 +496,58 @@ def read(
     """``variables`` of one forecast hour over ``bbox`` (south, west, north,
     east), as arrays north up on ``target_grid``. A variable the file lacks is
     left out of the answer."""
+    import omfiles  # noqa: PLC0415 - only the maps need it
+
     url = file_url(dataset, run, valid)
     reader, lock = _reader(dataset, url)
-    out: Dict[str, np.ndarray] = {}
     with lock:
         names = {reader.get_child_by_index(i).name for i in range(reader.num_children)}
         try:
             crs = reader.get_child_by_name("crs_wkt").read_scalar()
         except Exception:  # noqa: BLE001
             crs = latest(dataset)["crs_wkt"]
-        for name in variables:
-            if name not in names:
-                continue
-            child = reader.get_child_by_name(name)
-            if dataset in CELL_GRIDS:
-                out[name] = _read_cells(child, _layout_for(dataset, bbox, int(child.shape[-1])))[::-1]
-                continue
-            grid = grid_of(crs, child.shape, laea)
-            lats, lons = target_grid(bbox, grid.step_deg)
-            mesh_lat, mesh_lon = np.meshgrid(lats, lons, indexing="ij")
-            rows, cols = grid.fractional(mesh_lat, mesh_lon)
-            inside = (rows >= 0) & (rows <= grid.ny - 1) & (cols >= 0) & (cols <= grid.nx - 1)
-            if not inside.any():
-                out[name] = np.full(mesh_lat.shape, np.nan, dtype=np.float32)[::-1]
-                continue
-            r0 = int(max(0, math.floor(rows[inside].min())))
-            r1 = int(min(grid.ny, math.ceil(rows[inside].max()) + 2))
-            c0 = int(max(0, math.floor(cols[inside].min())))
-            c1 = int(min(grid.nx, math.ceil(cols[inside].max()) + 2))
-            window = np.asarray(child[r0:r1, c0:c1], dtype=np.float32)
-            out[name] = _bilinear(window, rows - r0, cols - c0, inside)[::-1]
+        here = [name for name in variables if name in names]
+        if len(here) == 1:
+            return {here[0]: _read_one(dataset, reader, here[0], crs, bbox, laea)}
+
+    def one(name: str) -> Tuple[np.ndarray, int]:
+        # A reader is not safe in two threads, so each has its own. Opening it
+        # costs no download: the file's index is in the blocks by now.
+        before = thread_bytes()
+        own = omfiles.OmFileReader.from_fsspec(RangeFS(dataset), url)
+        try:
+            values = _read_one(dataset, own, name, crs, bbox, laea)
+        finally:
+            own.close()
+        return values, thread_bytes() - before
+
+    out: Dict[str, np.ndarray] = {}
+    for name, (values, size) in zip(here, _pool.map(one, here)):
+        out[name] = values
+        _local.bytes = thread_bytes() + size  # read for this thread's map
     return out
+
+
+def _read_one(
+    dataset: str, reader: Any, name: str, crs: str, bbox: Sequence[float], laea: Optional[Sequence[float]]
+) -> np.ndarray:
+    """One variable of an open file over the box, north up."""
+    child = reader.get_child_by_name(name)
+    if dataset in CELL_GRIDS:
+        return _read_cells(child, _layout_for(dataset, bbox, int(child.shape[-1])))[::-1]
+    grid = grid_of(crs, child.shape, laea)
+    lats, lons = target_grid(bbox, grid.step_deg)
+    mesh_lat, mesh_lon = np.meshgrid(lats, lons, indexing="ij")
+    rows, cols = grid.fractional(mesh_lat, mesh_lon)
+    inside = (rows >= 0) & (rows <= grid.ny - 1) & (cols >= 0) & (cols <= grid.nx - 1)
+    if not inside.any():
+        return np.full(mesh_lat.shape, np.nan, dtype=np.float32)[::-1]
+    r0 = int(max(0, math.floor(rows[inside].min())))
+    r1 = int(min(grid.ny, math.ceil(rows[inside].max()) + 2))
+    c0 = int(max(0, math.floor(cols[inside].min())))
+    c1 = int(min(grid.nx, math.ceil(cols[inside].max()) + 2))
+    window = np.asarray(child[r0:r1, c0:c1], dtype=np.float32)
+    return _bilinear(window, rows - r0, cols - c0, inside)[::-1]
 
 
 def _bilinear(window: np.ndarray, rows: np.ndarray, cols: np.ndarray, inside: np.ndarray) -> np.ndarray:
