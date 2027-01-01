@@ -234,6 +234,8 @@ def poi_index() -> Optional[frozenset]:
 
 def dwd_reports(station_id: str) -> Optional[bool]:
     """Whether a DWD station publishes reports; None: not known."""
+    if _is_silent(station_id):
+        return False
     index = poi_index()
     return None if index is None else station_id in index
 
@@ -398,7 +400,7 @@ def _nearest_dwd_reporting(lat: float, lon: float) -> Optional[Dict[str, Any]]:
         return None
     best, best_km = None, float("inf")
     for station in mosmix_stations._load():  # noqa: SLF001
-        if station.id not in index or abs(station.latitude - lat) > 1.0:
+        if station.id not in index or abs(station.latitude - lat) > 1.0 or _is_silent(station.id):
             continue
         km = _km(lat, lon, station.latitude, station.longitude)
         if km < best_km:
@@ -652,6 +654,15 @@ def own_point(station_id: str) -> WeatherPoint:
 #: for an hour.
 _failed: Dict[Tuple[str, str], float] = {}
 RETRY_AFTER = 3600
+#: DWD stations whose report was there but empty, and when: passed over for
+#: an hour when the site chooses a station by itself.
+_silent: Dict[str, float] = {}
+#: How many empty stations in a row one page asks before it gives up.
+MOST_SILENT = 3
+
+
+def _is_silent(station_id: str) -> bool:
+    return time.time() - _silent.get(station_id, 0.0) < RETRY_AFTER
 
 
 def current(place: Any) -> Tuple[WeatherPoint, Dict[str, Any]]:
@@ -680,7 +691,7 @@ def current(place: Any) -> Tuple[WeatherPoint, Dict[str, Any]]:
         return point, station
 
 
-def _current(place: Any) -> Tuple[WeatherPoint, Dict[str, Any]]:
+def _current(place: Any, tries: int = MOST_SILENT) -> Tuple[WeatherPoint, Dict[str, Any]]:
     station, found = _resolve(place)
     if station is None:
         raise LookupError(f"no observing station near {place.name}")
@@ -697,9 +708,15 @@ def _current(place: Any) -> Tuple[WeatherPoint, Dict[str, Any]]:
             point = metar_points(station["id"])[-1]
         else:
             point = own_point(station["id"])
-    except Exception:
+    except Exception as exc:
         if station["source"] != "own":
             _failed[key] = time.time()
+        # A plain LookupError: DWD answered, and the report is empty.
+        if station["source"] == "dwd" and type(exc) is LookupError:
+            _silent[station["id"]] = time.time()
+            if not station["chosen"] and tries > 1:
+                logger.info("%s: the report of DWD %s is empty, looking further", place.name, station["id"])
+                return _current(place, tries - 1)
         raise
     _failed.pop(key, None)
     return point, station

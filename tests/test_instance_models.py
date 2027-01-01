@@ -4,6 +4,8 @@ the furcasters' switch."""
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -236,7 +238,8 @@ def test_the_hub_toggle_keeps_everything_else_and_reads_are_recorded(monkeypatch
     assert instance.hub_listed()
 
     monkeypatch.setattr(hublink, "probe", lambda force=False: {"ok": True, "status": 200, "ms": 5})
-    hublink._last_write["at"] = 0.0
+    hublink._last_write["at"] = float("-inf")
+    monkeypatch.setattr(hublink, "time", SimpleNamespace(monotonic=lambda: 30.0))  # booted just now
     client = TestClient(app)
     assert hublink.status()["status"] == "waiting"
     client.get("/api/v1/manifest", headers={"User-Agent": "Mozilla/5.0"})

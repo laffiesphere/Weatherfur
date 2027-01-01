@@ -30,7 +30,7 @@ New tab
 - The button "Open in its own window" stays, with a window icon.
 
 Locked time
-- "Lock time" stands beside "Lines". It is off at the start, and the browser remembers it.
+- "Lock time" stands beside "Lines". It is on at the start. The browser remembers the choice.
 - When it is on, all maps show the same time: the tabs in the desk, the browser
   tabs and the windows.
 - When a map changes (parameter, model or tab), the time stays and play goes on.
@@ -59,7 +59,7 @@ Removed text
 
 | Question | My proposal | Answer |
 |---|---|---|
-| Is "Lock time" on or off at the start? | Off: two maps at different hours stay possible. | |
+| Is "Lock time" on or off at the start? | Off: two maps at different hours stay possible. | On (2027-01-01) |
 
 ## How we know that it works
 

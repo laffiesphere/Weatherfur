@@ -17,52 +17,14 @@
 /* The ground is one flat colour: no drifting blobs behind it. */
 .backdrop i { display: none; }
 
-/* ---------- the top bar and the foot ---------- */
+/* ---------- the top bar and the foot ----------
+   The bar's own look is in style.css: the admin and the desk have the same
+   bar and do not load this file. */
 
 /* A jump to a part of a page (a table of contents, #events) stops under
    the bar, not behind it: nav.js measures the bar as --topbar-h. */
 html { scroll-padding-top: calc(var(--topbar-h, 7rem) + 0.5rem); }
 
-/* The top bar is see-through and blurs what scrolls under it (2026-12-21,
-   the owner: the bar that was white by day and by night was not liked). It
-   wears the page's own colours, light or dark. The one exception to "no
-   glass": a browser without backdrop-filter gets the page's ground, solid. */
-.topbar {
-  border-bottom: 0;
-  background: var(--backdrop-base);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  .topbar {
-    background: color-mix(in srgb, var(--backdrop-base) 66%, transparent);
-    -webkit-backdrop-filter: blur(18px) saturate(170%);
-    backdrop-filter: blur(18px) saturate(170%);
-  }
-}
-/* Phones: no thin light line under the bar. The bar was 80.8 px high, and
-   the blur and the saturation at a fractional edge leave a hairline of the
-   bright page under it (seen on phones, not in a desktop browser): a whole
-   pixel height, no saturation boost, nothing drawn round it. */
-@media (max-width: 759px) {
-  .topbar {
-    -webkit-backdrop-filter: blur(18px);
-    backdrop-filter: blur(18px);
-    border: 0;
-    box-shadow: none;
-    outline: 0;
-  }
-  .topbar-inner { box-sizing: border-box; height: 3.75rem; padding-top: 0; padding-bottom: 0; }
-  .topbar .brand:has(.logo) { --logo-size: 3.25rem; }
-}
-.topbar .nav-panel { box-shadow: 0 10px 28px rgb(15 23 32 / 18%); }
-.topbar .kofi:focus-visible { outline-color: var(--text-strong); }
-.topbar .theme-btn { border: 0; background: none; }
-.topbar .theme-btn:hover { background: var(--surface-1); }
-.topbar .lang-switch, .topbar .lang-btn { border: 0; background: none; box-shadow: none; }
-.site-nav .nav-top { font-size: 1rem; color: var(--text); }
-.site-nav .nav-top.active, .nav-top.active { border-radius: 0; }
-.kofi, .kofi:hover { box-shadow: none; transform: none; filter: none; }
 .progress .fill { background: var(--accent); border-radius: 0; }
 
 /* Units in the footer: words, the chosen one underlined. */
@@ -324,10 +286,6 @@ h1.title, .title { background: none; -webkit-text-fill-color: currentColor; colo
    Every control at least 40 px high where it is tapped. Small words keep
    their size; the room is padding, or an invisible area round them. */
 @media (max-width: 759px) {
-  .topbar .nav-burger { width: 2.5rem; height: 2.5rem; }
-  .topbar .theme-btn { width: 2.5rem; height: 2.5rem; }
-  .topbar .lang-drop, .topbar-end > .lang-switch, .topbar-end:not(:has(.lang-switch))::after { height: calc(2.5rem + 2px); }
-  .topbar .lang-drop #lang-switch > button { height: 2.5rem; }
   .ev-site { min-width: 2.5rem; min-height: 2.5rem; }
   .feat .press.is-small, .docs-tabs > a { min-height: 2.5rem; }
   .footer-discord a { min-height: 2.5rem; }
@@ -336,9 +294,10 @@ h1.title, .title { background: none; -webkit-text-fill-color: currentColor; colo
   /* The tables of contents: the same words, each line a finger high. */
   .guide-toc, .docs-toc { row-gap: 0; }
   .guide-toc a, .docs-toc a { display: inline-flex; align-items: center; min-height: 2.5rem; }
-  /* The model maps' hours: a grid a finger can hit, every hour still on show. */
-  .map-card .model-step .hours { grid-template-columns: repeat(auto-fill, minmax(3rem, 1fr)); gap: 2px; }
-  .map-card .model-step .hours button { min-height: 2.5rem; }
+  /* The model maps' hours: one row a finger can hit and push along. As a grid
+     it stood five rows deep between the picker and the map. */
+  .map-card .model-step .hours { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+  .map-card .model-step .hours button { flex: 0 0 3rem; min-height: 2.5rem; }
   .map-card .model-step .play, .map-card .model-step .speed { min-width: 2.5rem; min-height: 2.5rem; }
 }
 

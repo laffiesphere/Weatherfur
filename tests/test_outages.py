@@ -237,6 +237,22 @@ def test_the_newest_run_is_not_asked_for_in_the_busy_minutes(monkeypatch):
     assert openmeteo.meta_ttl() == openmeteo.RUSH_META_S
 
 
+@pytest.mark.parametrize("status, level", [(503, logging.WARNING), (404, logging.ERROR)])
+def test_a_503_for_the_newest_run_is_no_error_yet(monkeypatch, caplog, status, level):
+    answer = requests.Response()
+    answer.status_code = status
+
+    class _Session:
+        def get(self, url, timeout=None):
+            return answer
+
+    monkeypatch.setattr(openmeteo, "get_session", lambda: _Session())
+    openmeteo.cache.clear()
+    with caplog.at_level(logging.WARNING):
+        assert openmeteo.run_info(catalogue.get("gfs"))["confirmed"] is False
+    assert max(r.levelno for r in caplog.records) == level
+
+
 def test_a_short_silence_of_the_airport_server_is_no_error(monkeypatch):
     def silent(url, timeout=None):
         raise requests.ReadTimeout("no answer")
