@@ -25,6 +25,7 @@
      clear()                              nothing drawn
      lines(on) / unitF(on) / ground(on)   switches
      field()                              the field on show, or null
+     picture(scale) -> canvas             the map on show, without city names
    FW_FIELD.decode(arrayBuffer) -> field
    FW_FIELD.steps(urls, options)        the other hours in the background,
                                         nearest first (see steps below)
@@ -1141,15 +1142,24 @@
       const ctx = ink.getContext('2d');
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
-      const b = map.getBounds();
-      const view = { west: b.getWest(), east: b.getEast(), south: b.getSouth(), north: b.getNorth() };
-      const sets = opts.ground || land ? groundFor(zoom, view, schedule) : [];
+      const sets = groundHere(zoom);
       if (land) {
         const lctx = land.getContext('2d');
         lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         lctx.clearRect(0, 0, width, height);
         drawLand(lctx, sets, project, themeColours());
       }
+      drawInk(ctx, sets, project, zoom, width, height);
+    }
+
+    function groundHere(zoom) {
+      const b = map.getBounds();
+      const view = { west: b.getWest(), east: b.getEast(), south: b.getSouth(), north: b.getNorth() };
+      return opts.ground || land ? groundFor(zoom, view, schedule) : [];
+    }
+
+    /** Everything over the colours: borders, lines, arrows. */
+    function drawInk(ctx, sets, project, zoom, width, height) {
       if (opts.ground) drawGround(ctx, sets, project, zoom);
       if (field) {
         const spec = field.header.contours;
@@ -1164,6 +1174,28 @@
         }
         drawArrows(ctx, field, project, width, height);
       }
+    }
+
+    /** What is on show as a picture of its own (2026-12-31), its lines and
+        numbers drawn afresh at `scale`, whatever the screen has. */
+    function picture(scale) {
+      draw();
+      const { x: width, y: height } = map.getSize();
+      const project = projector(map);
+      const zoom = map.getZoom();
+      const sets = groundHere(zoom);
+      const paper = document.createElement('canvas');
+      paper.width = Math.round(width * scale);
+      paper.height = Math.round(height * scale);
+      const ctx = paper.getContext('2d');
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+      const ground = themeColours();
+      ctx.fillStyle = ground.water;
+      ctx.fillRect(0, 0, width, height);
+      if (land) drawLand(ctx, sets, project, ground);
+      ctx.drawImage(colours, 0, 0, width, height);
+      drawInk(ctx, sets, project, zoom, width, height);
+      return paper;
     }
 
     function schedule() {
@@ -1322,6 +1354,7 @@
       hidden(on) { for (const c of canvases) c.hidden = Boolean(on); },
       field: () => field,
       redraw: schedule,
+      picture,
     };
   }
 
