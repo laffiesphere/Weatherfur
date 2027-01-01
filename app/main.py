@@ -1070,6 +1070,7 @@ ADMIN_ASSETS = {
     # One script per part of the admin (clean round 2026-12-13).
     "admin-core.js": (ADMIN_UI / "admin-core.js", "text/javascript"),
     "admin-events.js": (ADMIN_UI / "admin-events.js", "text/javascript"),
+    "admin-kiosk.js": (ADMIN_UI / "admin-kiosk.js", "text/javascript"),
     "admin-models.js": (ADMIN_UI / "admin-models.js", "text/javascript"),
     "admin-maps.js": (ADMIN_UI / "admin-maps.js", "text/javascript"),
     "admin-stations.js": (ADMIN_UI / "admin-stations.js", "text/javascript"),

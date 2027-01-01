@@ -201,12 +201,15 @@ const PICK_TIMEOUT_MS = 90 * 1000;
    for the one screen at the desk that really is a touchscreen. */
 const TOUCH = new URLSearchParams(location.search).has('touch');
 
-/* Two boards in one (2026-12-04): the detailed one, and a simple one after the
-   event page's simple view -- the score, the sky and the temperature, the next
-   hours, the days. The event's admin picks (Info kiosk in the admin); a screen
-   of its own with /display?view=simple or ?view=detailed. */
-const VIEW = new URLSearchParams(location.search).get('view');
-let simple = VIEW === 'simple';
+/* The board's arrangement (kiosk-layout.js): the event's admin picks one for
+   screens lying down and one for screens standing up (Info kiosk in the
+   admin); a screen of its own with /display?layout=score,now|chart, or with
+   ?view=simple or ?view=detailed. */
+const ASKED = new URLSearchParams(location.search);
+let forced = ASKED.get('layout'); // the admin's editor changes it (FW_BOARD)
+let editing = false;
+const STANDING = window.matchMedia('(orientation: portrait)');
+let has = () => false; // whether the board shows a block: has('parts')
 const SIMPLE_HOURS = 8;
 
 const $ = (id) => document.getElementById(id);
@@ -886,7 +889,7 @@ function showConditions() {
     const shownNow = observedConditions(current, latest.fsi);
     fillConditions(shownNow.lead, shownNow.items);
   }
-  // The simple board's rain: what was measured, else the hour's chance.
+  // The large block's rain: what was measured, else the hour's chance.
   if (current && typeof current.precipitation === 'number') {
     setText('cond-rain', `${fmt(rainOf(current.precipitation), rainDigits())} ${EFW_I18N.rainUnit()}`);
     $('cond-rain').append(EFW.drop());
@@ -925,7 +928,7 @@ function drawTimeline() {
     host.append(note);
     return;
   }
-  if (simple) {
+  if (has('hours')) {
     renderEasyHours();
     return;
   }
@@ -999,7 +1002,7 @@ function renderLegend() {
     host.append(wrap);
   };
   for (const { color, label } of EFW.bands()) item('chip', color, label);
-  if (simple) return; // no bars to underline
+  if (has('hours')) return; // no bars to underline
   // The two lines under the bars, set apart from the colours of the bars.
   item('line is-good', '', K('legend.good'));
   item('line is-avoid', '', K('legend.avoid'));
@@ -1069,7 +1072,7 @@ function skyText(host, weather) {
   return host;
 }
 
-/* ------------------------------------------------------ the simple board */
+/* ------------------------------------------- the large, simpler blocks */
 
 /** A chance of rain with its drop; nothing when there is next to none. */
 function fillRain(host, p) {
@@ -1178,7 +1181,7 @@ function renderDays(data) {
   tile.classList.remove('is-single');
   host.innerHTML = '';
   setText('days-head', K('days.head'));
-  if (simple) {
+  if (has('parts')) {
     renderEasyDays(data);
     return;
   }
@@ -1382,7 +1385,7 @@ function fitDays() {
   grid.style.setProperty('--chart-min', `${CHART_MIN_VH}vh`);
   if (tile.hidden) return;
   const rows = [...host.children];
-  if (simple) {
+  if (has('parts')) {
     dropOverflowingDays(tile, rows);
     return;
   }
@@ -1426,15 +1429,86 @@ function watchGrid() {
   gridWatch.observe(grid);
 }
 
+/** Blocks that a column has no room for are left out, the last one first, as
+    with the days: a tile over the footer helps nobody. The admin's editor
+    reads the mark and says so. */
+function fitBlocks() {
+  for (const tile of document.querySelectorAll('.is-cut')) tile.classList.remove('is-cut');
+  for (const col of document.querySelectorAll('.col')) {
+    const tiles = [...col.children].filter((tile) => tile.id !== 'alerts-tile' && tile.offsetHeight);
+    while (tiles.length > 1 && col.scrollHeight > col.clientHeight + 1) tiles.pop().classList.add('is-cut');
+  }
+}
+
 /** Once everything is drawn: the warnings and the days are cut to what fits.
     That changes the chart's height, and its temperature line is drawn for one
     height only, so the chart comes once more, last. */
 function settle() {
+  fitBlocks();
   fitAlerts();
   fitDays();
   fitAlerts(); // the days may have taken some of the warnings' room
   drawTimeline();
 }
+
+/* --------------------------------------------------------- the arrangement */
+
+const TILE_IDS = { score: 'score-tile', now: 'conditions-tile', warnings: 'alerts-tile', hours: 'chart-tile', days: 'days-tile' };
+
+/** The arrangement this screen shows, as columns of blocks. */
+function arrangement(kiosk) {
+  const turn = STANDING.matches ? 'portrait' : 'landscape';
+  const preset = (name) => (FW_KIOSK.PRESETS[name] || FW_KIOSK.PRESETS.detailed)[turn];
+  const wanted = forced || (ASKED.has('view') ? preset(ASKED.get('view')) : kiosk[turn] || preset(kiosk.view));
+  return FW_KIOSK.parse(wanted, turn) || FW_KIOSK.parse(preset('detailed'), turn);
+}
+
+/** Put the tiles where the arrangement wants them. The detailed board keeps
+    the grid of display.css; every other one stands in columns. */
+function arrange(data) {
+  const columns = arrangement((data.event && data.event.kiosk) || {});
+  const blocks = [].concat(...columns);
+  has = (block) => blocks.includes(block);
+  const own = editing || FW_KIOSK.format(columns) !== FW_KIOSK.PRESETS.detailed[STANDING.matches ? 'portrait' : 'landscape'];
+  document.body.classList.toggle('is-arranged', own);
+  document.body.classList.toggle('is-editing', editing);
+  document.body.classList.toggle('has-now', has('now'));
+  // Where the law lets nobody else forecast, the note stands in the chart.
+  document.body.classList.toggle('has-hours', has('hours') && !data.restricted);
+  document.body.classList.toggle('has-parts', has('parts'));
+  setText('chart-head', K(has('hours') ? 'chart.easy' : 'chart.head'));
+
+  const grid = document.querySelector('.grid');
+  const tiles = {};
+  for (const [tile, id] of Object.entries(TILE_IDS)) {
+    tiles[tile] = document.getElementById(id);
+    tiles[tile].classList.toggle('is-off', own && !blocks.some((block) => FW_KIOSK.TILES[block] === tile));
+  }
+  // Back in the page's own order first, so a tile left out has a place too.
+  grid.append(...Object.values(tiles), $('egg'));
+  for (const old of grid.querySelectorAll('.col')) old.remove();
+  if (!own) return;
+  for (const column of columns) {
+    const col = document.createElement('div');
+    col.className = 'col';
+    col.append(...column.map((block) => tiles[FW_KIOSK.TILES[block]]));
+    grid.append(col);
+  }
+  if (!tiles.now.classList.contains('is-off')) tiles.now.after($('egg'));
+}
+
+/* The admin's editor (admin-kiosk.js) shows this page in a frame and
+   rearranges it there, with the empty warnings on show so they can be moved. */
+window.FW_BOARD = {
+  ready: () => Boolean(latest),
+  tiles: TILE_IDS,
+  edit(layout) {
+    forced = layout;
+    editing = true;
+    arrange(latest);
+    showSuit(false);
+  },
+};
 
 /* Purely cosmetic: one particular score earns a video. */
 function renderEasterEgg(egg) {
@@ -1812,9 +1886,7 @@ async function load() {
     const name = event.short_name || event.name;
     renderTitle(event.wordmark, name, event.name);
     document.title = `${name ? K('page.weatherFor', { name }) : K('page.title')} – Weatherfur`;
-    simple = VIEW ? VIEW === 'simple' : Boolean(event.kiosk && event.kiosk.view === 'simple');
-    document.body.classList.toggle('is-simple', simple);
-    setText('chart-head', K(simple ? 'chart.easy' : 'chart.head'));
+    arrange(data);
     renderBrand(event);
 
     // Unhide before drawing: the chart measures itself as it draws, and inside
@@ -1875,6 +1947,11 @@ window.addEventListener('storage', (event) => {
 window.addEventListener('resize', () => {
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => {
+    if (latest) {
+      arrange(latest); // it may have been turned on its end
+      renderDays(latest);
+      renderLegend();
+    }
     drawTimeline();
     settle();
     placeSuits();
