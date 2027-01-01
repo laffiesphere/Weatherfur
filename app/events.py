@@ -540,7 +540,7 @@ KIOSK_CHOICES = {"units": ("C", "F"), "wind": ("kmh", "mph", "kn"), "clock": ("2
 
 
 def _kiosk(raw: Any) -> Tuple[Tuple[str, str], ...]:
-    """The kiosk's layout and units; anything unknown is dropped, never fatal."""
+    """The kiosk's arrangement and units; anything unknown is dropped, never fatal."""
     if not isinstance(raw, dict):
         return ()
     out = []
@@ -549,7 +549,40 @@ def _kiosk(raw: Any) -> Tuple[Tuple[str, str], ...]:
         value = value.upper() if key == "units" else value.lower()
         if value in allowed:
             out.append((key, value))
+    for turn, columns in (("landscape", 2), ("portrait", 1)):
+        value = kiosk_layout(raw.get(turn), columns)
+        if value:
+            out.append((turn, value))
     return tuple(out)
+
+
+#: The blocks of an info kiosk -> the tile that draws them; a board shows each
+#: tile once. The same list as static/kiosk-layout.js (docs/adr/0002).
+KIOSK_BLOCKS = {
+    "score": "score", "now": "now", "facts": "now", "warnings": "warnings",
+    "hours": "hours", "chart": "hours", "parts": "days", "days": "days",
+}
+
+
+def kiosk_layout(raw: Any, columns: int) -> str:
+    """A kiosk's arrangement, "score,now,warnings|hours,parts", cleaned: unknown
+    and doubled blocks go. Empty when nothing but the warnings is left."""
+    seen = set()
+    out: List[List[str]] = []
+    for part in (raw if isinstance(raw, str) else "").lower().split("|")[:2]:
+        column = []
+        for name in (name.strip() for name in part.split(",")):
+            tile = KIOSK_BLOCKS.get(name)
+            if tile and tile not in seen:
+                seen.add(tile)
+                column.append(name)
+        if column:
+            out.append(column)
+    if not seen - {"warnings"}:
+        return ""
+    if columns == 1:
+        out = [[name for column in out for name in column]]
+    return "|".join(",".join(column) for column in out)
 
 
 def parse_catalogue(data: Dict[str, Any]) -> List[Event]:

@@ -364,12 +364,23 @@
 
               <section class="card ed-sec" id="sec-kiosk">
                 <h2>Info kiosk</h2>
-                <p class="note">What the screens at the event show. <span class="info" tabindex="0" data-tip="&quot;Screen's own&quot; leaves it to the browser the kiosk runs in (°C, km/h and 24 h unless set there). A kiosk address with ?view=simple, ?view=detailed, ?units=, ?wind= or ?clock= still wins.">i</span></p>
+                <p class="note">What the screens at the event show. <span class="info" tabindex="0" data-tip="&quot;Screen's own&quot; leaves it to the browser the kiosk runs in (°C, km/h and 24 h unless set there). A kiosk address with ?view=simple, ?view=detailed, ?layout=, ?units=, ?wind= or ?clock= still wins.">i</span></p>
+                <!-- The board itself, to arrange by dragging (admin-kiosk.js). -->
                 <div class="unit-rows">
-                  <div class="unit-row"><span class="unit-k">Layout</span><span class="seg-radio">
-                    <label><input type="radio" name="kiosk_view" value=""><span>Detailed</span></label>
-                    <label><input type="radio" name="kiosk_view" value="simple"><span>Simple</span></label>
-                  </span></div>
+                  <div class="unit-row"><span class="unit-k">Screen</span><div class="press-group" role="group" aria-label="Screen">
+                    <button type="button" data-kiosk-turn="landscape">Landscape</button>
+                    <button type="button" data-kiosk-turn="portrait">Portrait</button>
+                  </div></div>
+                  <div class="unit-row"><span class="unit-k">Start from</span><div class="press-group" role="group" aria-label="Start from">
+                    <button type="button" data-kiosk-preset="detailed">Detailed</button>
+                    <button type="button" data-kiosk-preset="simple">Simple</button>
+                  </div></div>
+                </div>
+                <div class="kiosk-room"><div class="kiosk-stage" id="kiosk-stage"></div></div>
+                <p class="note" id="kiosk-example" hidden>Weather of another place, until this event's forecast opens.</p>
+                <p class="kiosk-advice" id="kiosk-no-warnings" role="status" hidden><b>We advise against leaving out the warnings.</b> People at the screen would not see that a storm is coming. The block takes no space while there is no warning.</p>
+                <div class="kiosk-spare" id="kiosk-spare-row" hidden><span class="unit-k">Not shown</span><span class="unit-quick" id="kiosk-spare"></span></div>
+                <div class="unit-rows">
                   <div class="unit-row"><span class="unit-k">Units</span>
                     <span class="unit-quick" role="group" aria-label="Quick choice">
                       <button type="button" class="press is-small" data-units=",,">Each screen's own</button>
@@ -1160,6 +1171,8 @@
 <script src="/mapfence.js"></script>
 <!-- In this order: the core first, each section registers itself with it. -->
 <script src="/admin/admin-core.js"></script>
+<script src="/kiosk-layout.js"></script>
+<script src="/admin/admin-kiosk.js"></script>
 <script src="/admin/admin-events.js"></script>
 <script src="/admin/admin-models.js"></script>
 <script src="/admin/admin-maps.js"></script>

@@ -427,7 +427,7 @@
     form.kiosk_units.value = String(kiosk.units || '').toUpperCase();
     form.kiosk_wind.value = String(kiosk.wind || '').toLowerCase();
     form.kiosk_clock.value = String(kiosk.clock || '');
-    form.kiosk_view.value = kiosk.view === 'simple' ? 'simple' : '';
+    A.kiosk.open(kiosk, state.isNew ? '' : e.slug, touched);
     // A value the buttons do not know (a hand edit) shows as unset.
     for (const name of ['kiosk_units', 'kiosk_wind', 'kiosk_clock']) {
       if (!Array.prototype.some.call(form[name], (radio) => radio.checked)) form[name].value = '';
@@ -490,6 +490,7 @@
     form.hidden = true;
     $('events-list-view').hidden = false;
     $('ev-split').classList.remove('is-editing');
+    A.kiosk.close();
     state.editing = null;
     state.baseline = '';
     showDirty(false);
@@ -1351,7 +1352,7 @@
     setOrDrop(kiosk, 'units', form.kiosk_units.value);
     setOrDrop(kiosk, 'wind', form.kiosk_wind.value);
     setOrDrop(kiosk, 'clock', form.kiosk_clock.value);
-    setOrDrop(kiosk, 'view', form.kiosk_view.value);
+    Object.assign(kiosk, A.kiosk.values());
     if (Object.keys(kiosk).length) e.kiosk = kiosk;
     else delete e.kiosk;
 
