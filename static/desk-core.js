@@ -11,6 +11,7 @@
      desk-models.js   which forecast models lead, and switching them
      desk-panes.js    one part at a time on a narrow screen
      deskmaps.js      the model maps
+     desk-clock.js    one time for all of them, in every tab and window
 
    Reads and writes /furcaster/api (app/furcasters.py) with the session
    cookie the login sets; every write carries X-FW-Request: 1 (app/auth.py).
