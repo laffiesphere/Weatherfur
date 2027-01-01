@@ -31,7 +31,7 @@
   <link rel="stylesheet" href="/plain.css">
   <link rel="stylesheet" href="/verify.css">
 </head>
-<body class="event-page">
+<body class="event-page has-look" data-page="home">
 <!-- The colour behind everything. Six blobs, coloured in theme.css. -->
 <div class="backdrop" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
 
@@ -152,14 +152,56 @@
      rather than turning up after it. -->
 <p class="load-notice" id="load-notice" role="status" hidden></p>
 
-<!-- Stands in for the page until the first payload lands, so the first thing a
-     visitor sees is the shape of what is coming rather than an empty screen. -->
-<div class="skeleton" id="skeleton" aria-hidden="true">
-  <div class="sk-card sk-index">
-    <div class="sk-row"><span class="sk-score"></span><span class="sk-lines"><i></i><i class="short"></i></span></div>
+<!-- Stands in for the page until the first payload lands: the same boxes in the
+     same places, so nothing moves when the words come. The forecast wears the
+     classes of the real one (evlook.js) and so keeps its sizes. The server says
+     which page it is and how many days it has (app/main.py, _first_paint). -->
+<div class="skeleton" id="skeleton" data-days="4">
+  <i class="sk-warn" aria-hidden="true"></i>
+  <div class="ev-stage sk-home" id="sk-stage">
+    <div class="look" aria-hidden="true">
+      <div class="lk-side">
+        <div class="lk-now">
+          <div class="lk-now-words"><p class="lk-when"><i style="width:10rem"></i></p><h2><i style="width:8rem"></i></h2><p class="lk-line"><i style="width:13rem"></i><br><i style="width:10rem"></i></p></div>
+          <div class="lk-figures">
+            <b class="lk-now-temp"><i style="width:1em;height:.8em"></i></b><span class="lk-sky"><i style="width:1.2em;height:1.2em"></i></span>
+            <div class="lk-now-score"><p><i style="width:5rem;height:2rem"></i></p><small><i style="width:3.5rem"></i></small></div>
+            <div class="lk-now-rain"><p><i style="width:5rem;height:2rem"></i></p><small><i style="width:6rem"></i></small></div>
+          </div>
+          <p class="lk-details"><i style="width:4.5rem"></i></p>
+        </div>
+        <div class="lk-words"><h2><i style="width:5rem"></i></h2><p class="lk-sum-text"><i style="width:100%"></i><i style="width:94%"></i><i style="width:98%"></i><i style="width:90%"></i><i style="width:60%"></i></p><p class="lk-quiet lk-sum-by"><i style="width:12rem"></i></p></div>
+      </div>
+      <div class="lk-main"><div class="lk-days">
+        <div class="lk-card">
+          <div class="lk-row is-open"><h3 class="lk-row-day"><i style="width:9rem"></i></h3><span class="lk-hilo"><b><i style="width:3.5rem"></i></b></span></div>
+          <div class="lk-parts"><span class="lk-part"><span class="lk-part-name"><i style="width:3.2rem"></i></span><span class="lk-sky"><i style="width:1.2em;height:1.2em"></i></span><b class="lk-temp"><i style="width:1.6rem"></i></b><b class="lk-stamp"><i style="width:1rem"></i></b><span class="lk-part-rain"><i style="width:2rem"></i></span></span><span class="lk-part"><span class="lk-part-name"><i style="width:3.2rem"></i></span><span class="lk-sky"><i style="width:1.2em;height:1.2em"></i></span><b class="lk-temp"><i style="width:1.6rem"></i></b><b class="lk-stamp"><i style="width:1rem"></i></b><span class="lk-part-rain"><i style="width:2rem"></i></span></span><span class="lk-part"><span class="lk-part-name"><i style="width:3.2rem"></i></span><span class="lk-sky"><i style="width:1.2em;height:1.2em"></i></span><b class="lk-temp"><i style="width:1.6rem"></i></b><b class="lk-stamp"><i style="width:1rem"></i></b><span class="lk-part-rain"><i style="width:2rem"></i></span></span><span class="lk-part"><span class="lk-part-name"><i style="width:3.2rem"></i></span><span class="lk-sky"><i style="width:1.2em;height:1.2em"></i></span><b class="lk-temp"><i style="width:1.6rem"></i></b><b class="lk-stamp"><i style="width:1rem"></i></b><span class="lk-part-rain"><i style="width:2rem"></i></span></span></div>
+        </div>
+        <div class="lk-card">
+          <div class="lk-row is-open"><h3 class="lk-row-day"><i style="width:9rem"></i></h3><span class="lk-hilo"><b><i style="width:3.5rem"></i></b></span></div>
+          <div class="lk-parts"><span class="lk-part"><span class="lk-part-name"><i style="width:3.2rem"></i></span><span class="lk-sky"><i style="width:1.2em;height:1.2em"></i></span><b class="lk-temp"><i style="width:1.6rem"></i></b><b class="lk-stamp"><i style="width:1rem"></i></b><span class="lk-part-rain"><i style="width:2rem"></i></span></span><span class="lk-part"><span class="lk-part-name"><i style="width:3.2rem"></i></span><span class="lk-sky"><i style="width:1.2em;height:1.2em"></i></span><b class="lk-temp"><i style="width:1.6rem"></i></b><b class="lk-stamp"><i style="width:1rem"></i></b><span class="lk-part-rain"><i style="width:2rem"></i></span></span><span class="lk-part"><span class="lk-part-name"><i style="width:3.2rem"></i></span><span class="lk-sky"><i style="width:1.2em;height:1.2em"></i></span><b class="lk-temp"><i style="width:1.6rem"></i></b><b class="lk-stamp"><i style="width:1rem"></i></b><span class="lk-part-rain"><i style="width:2rem"></i></span></span><span class="lk-part"><span class="lk-part-name"><i style="width:3.2rem"></i></span><span class="lk-sky"><i style="width:1.2em;height:1.2em"></i></span><b class="lk-temp"><i style="width:1.6rem"></i></b><b class="lk-stamp"><i style="width:1rem"></i></b><span class="lk-part-rain"><i style="width:2rem"></i></span></span></div>
+        </div>
+        <div class="lk-card">
+          <div class="lk-row is-open"><h3 class="lk-row-day"><i style="width:9rem"></i></h3><span class="lk-hilo"><b><i style="width:3.5rem"></i></b></span></div>
+          <div class="lk-parts"><span class="lk-part"><span class="lk-part-name"><i style="width:3.2rem"></i></span><span class="lk-sky"><i style="width:1.2em;height:1.2em"></i></span><b class="lk-temp"><i style="width:1.6rem"></i></b><b class="lk-stamp"><i style="width:1rem"></i></b><span class="lk-part-rain"><i style="width:2rem"></i></span></span><span class="lk-part"><span class="lk-part-name"><i style="width:3.2rem"></i></span><span class="lk-sky"><i style="width:1.2em;height:1.2em"></i></span><b class="lk-temp"><i style="width:1.6rem"></i></b><b class="lk-stamp"><i style="width:1rem"></i></b><span class="lk-part-rain"><i style="width:2rem"></i></span></span><span class="lk-part"><span class="lk-part-name"><i style="width:3.2rem"></i></span><span class="lk-sky"><i style="width:1.2em;height:1.2em"></i></span><b class="lk-temp"><i style="width:1.6rem"></i></b><b class="lk-stamp"><i style="width:1rem"></i></b><span class="lk-part-rain"><i style="width:2rem"></i></span></span><span class="lk-part"><span class="lk-part-name"><i style="width:3.2rem"></i></span><span class="lk-sky"><i style="width:1.2em;height:1.2em"></i></span><b class="lk-temp"><i style="width:1.6rem"></i></b><b class="lk-stamp"><i style="width:1rem"></i></b><span class="lk-part-rain"><i style="width:2rem"></i></span></span></div>
+        </div>
+        <div class="lk-card">
+          <div class="lk-row is-open"><h3 class="lk-row-day"><i style="width:9rem"></i></h3><span class="lk-hilo"><b><i style="width:3.5rem"></i></b></span></div>
+          <div class="lk-parts"><span class="lk-part"><span class="lk-part-name"><i style="width:3.2rem"></i></span><span class="lk-sky"><i style="width:1.2em;height:1.2em"></i></span><b class="lk-temp"><i style="width:1.6rem"></i></b><b class="lk-stamp"><i style="width:1rem"></i></b><span class="lk-part-rain"><i style="width:2rem"></i></span></span><span class="lk-part"><span class="lk-part-name"><i style="width:3.2rem"></i></span><span class="lk-sky"><i style="width:1.2em;height:1.2em"></i></span><b class="lk-temp"><i style="width:1.6rem"></i></b><b class="lk-stamp"><i style="width:1rem"></i></b><span class="lk-part-rain"><i style="width:2rem"></i></span></span><span class="lk-part"><span class="lk-part-name"><i style="width:3.2rem"></i></span><span class="lk-sky"><i style="width:1.2em;height:1.2em"></i></span><b class="lk-temp"><i style="width:1.6rem"></i></b><b class="lk-stamp"><i style="width:1rem"></i></b><span class="lk-part-rain"><i style="width:2rem"></i></span></span><span class="lk-part"><span class="lk-part-name"><i style="width:3.2rem"></i></span><span class="lk-sky"><i style="width:1.2em;height:1.2em"></i></span><b class="lk-temp"><i style="width:1.6rem"></i></b><b class="lk-stamp"><i style="width:1rem"></i></b><span class="lk-part-rain"><i style="width:2rem"></i></span></span></div>
+        </div>
+      </div></div>
+    </div>
   </div>
-  <div class="sk-card"><div class="sk-strip"></div></div>
-  <div class="sk-card sk-now"><span></span><span></span><span></span><span></span></div>
+  <div class="sk-ahead" aria-hidden="true">
+    <i class="sk-title"></i><i class="sk-heading"></i><i class="sk-text"></i>
+    <div class="sk-tiles"><i></i><i></i></div>
+    <i class="sk-note"></i><i class="sk-fold"></i><i class="sk-fold"></i><i class="sk-fold"></i>
+  </div>
+  <div class="sk-maps" aria-hidden="true">
+    <div class="sk-head"><i></i><i></i></div>
+    <div class="sk-chips"><i></i><i></i><i></i></div><i class="sk-hours"></i><i class="sk-map"></i>
+  </div>
+  <div class="sk-radar" aria-hidden="true"><div class="sk-head"><i></i></div><i class="sk-map"></i></div>
 </div>
 
 <main id="main" hidden>
@@ -235,13 +277,13 @@
 
   <!-- ====================================================== page: maps -->
   <div class="page" data-page="maps" hidden>
-    <section class="card map-card" aria-labelledby="model-heading">
+    <section class="card map-card mp-has-side mp-is-easy" aria-labelledby="model-heading">
       <div class="card-head">
         <h2 id="model-heading" data-i18n="model.heading">Model maps</h2>
         <!-- From which model (mappick.js, easy). -->
         <p class="mp-menu" id="map-model" hidden></p>
       </div>
-      <div class="model-tabs" id="model-tabs" role="tablist"></div>
+      <div class="model-tabs mp mp-side mp-easy" id="model-tabs" role="tablist"></div>
       <!-- Which model, and the contour lines on or off (app.js, buildMapSwitches). -->
       <p class="map-switches" id="map-switches" hidden></p>
       <div class="model-figure">

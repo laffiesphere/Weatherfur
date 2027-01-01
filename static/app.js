@@ -3203,7 +3203,7 @@ function placeActs() {
   if (NARROW.matches && tabs.parentElement !== acts) acts.prepend(tabs);
   if (!NARROW.matches && tabs.parentElement === acts) $('ev-bar').prepend(tabs);
   const beside = NARROW.matches && page === 'home' && document.body.classList.contains('has-look');
-  const home = beside ? $('ev-stage') : $('ev-bar');
+  const home = beside ? $(latest ? 'ev-stage' : 'sk-stage') : $('ev-bar');
   if (acts.parentElement !== home) home.append(acts);
   if (home.lastElementChild !== $('ev-tip')) home.append($('ev-tip'));
 }
