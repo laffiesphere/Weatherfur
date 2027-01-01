@@ -12,7 +12,7 @@
    Several maps can be open as tabs, each with its own parameter, model, hour
    and view, and any of them can be opened in a browser tab or popped out into
    a window of its own (2026-12-26, the browser tab 2026-12-31). Each tab has
-   its own Leaflet map (2027-01-01).
+   its own Leaflet map; "Group" shows them all at once, moving together (2027-01-01).
    With "Lock time" on, all of them show one hour (desk-clock.js, 2026-12-31).
    Natural Earth under the field (europe.js), no tile server. English only,
    like the rest of the desk. ES2018. */
@@ -67,9 +67,14 @@
   const tabOf = (t) => ({ kind: t.kind || '', model: t.model || '', own: t.own || t.model || '', at: t.at || '', view: t.view || null, lines: t.lines !== false, step: 0 });
   let tabs = [tabOf({})];
   let it = tabs[0];
+  let side = false; // "Group" is on: all maps side by side
+  let lead = null; // the map under the hand: the others of the group follow its view
   let tabsDrawn = '';
-  /** The maps to draw. */
-  const onShow = () => [it];
+  const wide = window.matchMedia('(min-width: 700px)');
+
+  /** All maps on show at once: with two or more, and the room for them. */
+  const beside = () => side && tabs.length > 1 && wide.matches;
+  const onShow = () => (beside() ? tabs : [it]);
 
   // Settled 2026-11-28: drawn by the page, borders on top.
   const drawsField = () => Boolean(window.FW_FIELD);
@@ -95,6 +100,7 @@
       if (saved && Array.isArray(saved.tabs) && saved.tabs.length) {
         tabs = saved.tabs.slice(0, MOST_TABS).map((t) => tabOf({ kind: String(t.kind || ''), model: String(t.model || '') }));
         it = tabs[Math.max(0, Math.min(tabs.length - 1, Number(saved.tab) || 0))];
+        side = saved.side === true;
       }
     } catch (e) { /* private mode, or not ours */ }
   }
@@ -114,7 +120,7 @@
     }
     const now = tabs.map((t) => ({ kind: t.kind, model: t.model }));
     try {
-      localStorage.setItem(TABS_KEY, JSON.stringify({ tab: tabs.indexOf(it), tabs: now }));
+      localStorage.setItem(TABS_KEY, JSON.stringify({ tab: tabs.indexOf(it), side, tabs: now }));
     } catch (e) { /* private mode */ }
   }
 
@@ -134,6 +140,7 @@
     if (!clock.on()) play(false);
     openPicker(false);
     it = t;
+    lead = t;
     if (clock.time()) t.step = nearest(clock.time(), t);
     picker();
     draw();
@@ -168,9 +175,12 @@
   function arrange() {
     const host = $('dm-map');
     const shown = onShow();
+    host.classList.toggle('is-side', shown.length > 1);
+    host.dataset.maps = shown.length;
     for (const t of tabs) {
       if (!t.tile) makeTile(t, host);
       t.tile.hidden = shown.indexOf(t) < 0;
+      t.tile.classList.toggle('is-on', t === it);
       if (t.credit) t.credit.hidden = t !== it;
       if (t.tile.hidden && t.steps) {
         t.steps.cancel();
@@ -184,7 +194,12 @@
     t.tile.className = 'dm-tile';
     const place = document.createElement('div');
     place.className = 'map';
-    t.tile.append(place);
+    const name = document.createElement('p');
+    name.className = 'dm-name';
+    t.tile.append(place, name);
+    // Before Leaflet sees the click: the map under the pointer is the selected one.
+    t.tile.addEventListener('click', () => { if (t !== it && tabs.indexOf(t) >= 0) showTab(t); }, true);
+    for (const hand of ['pointerdown', 'wheel', 'keydown']) t.tile.addEventListener(hand, () => { lead = t; }, { capture: true, passive: true });
     host.append(t.tile);
     // The legend and the hours come after the map and take from its height.
     if (window.ResizeObserver) new ResizeObserver(() => { if (t.map && place.offsetWidth) t.map.invalidateSize(); }).observe(place);
@@ -205,7 +220,7 @@
       const m = ((info && info.models) || []).find((x) => x.id === t.model);
       return [NAMES[t.kind] || t.kind, m ? FW_MAPPICK.shortName(m) : ''];
     };
-    const key = JSON.stringify(tabs.map((t) => (t === it ? '' : words(t))));
+    const key = JSON.stringify([side, wide.matches, tabs.map((t) => (t === it ? '' : words(t)))]);
     if (SOLO || key === tabsDrawn) return;
     tabsDrawn = key;
     const button = (cls, text, title, run) => {
@@ -241,6 +256,16 @@
       return box;
     });
     if (tabs.length < MOST_TABS) row.push(button('dm-add', '+', 'Another map', addTab));
+    if (tabs.length > 1 && wide.matches) {
+      const both = button('dm-side', 'Group', 'Group: show all maps at once', () => {
+        side = !side;
+        draw();
+        together();
+        $('dm-tabs').querySelector('.dm-side').focus();
+      });
+      both.setAttribute('aria-pressed', String(side));
+      row.push(both);
+    }
     $('dm-tabs').replaceChildren(...row);
   }
 
@@ -294,6 +319,7 @@
     fit(it);
     clock.start(timeOf(it.step));
     for (const t of tabs) if (t !== it) fit(t);
+    lead = it;
     picker();
     draw();
     clock.resume();
@@ -432,13 +458,44 @@
       FW_FIELD.fullScreen(t.map, $('desk-maps'), {
         enter: () => 'Full screen',
         leave: () => 'Leave full screen',
-        home: () => t.fence.home(),
+        home: () => {
+          t.fence.home();
+          together();
+        },
       });
       if (!SOLO) openButtons(t);
       L.DomEvent.on(cornerButton(t, 'button', 'dm-save', 'Save as an image', '<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>'), 'click', saveImage);
     }
     const b = box(t);
     t.fence = FW_MAPFENCE.keep(t.map, info.place || { latitude: (b.min_lat + b.max_lat) / 2, longitude: (b.min_lon + b.max_lon) / 2 });
+    linkViews(t);
+  }
+
+  /** The leading map moved: the others of the group go along, each as far
+      as its own fence lets it. */
+  function linkViews(t) {
+    t.map.on('move', () => {
+      if (t !== lead) return;
+      for (const other of followers()) {
+        if (!other.moving) other.map._moveStart(true, false);
+        other.moving = true;
+        // As Leaflet moves a map under a pinch: the picture painted rides along.
+        other.map._move(t.map.getCenter(), zoomFor(other), { pinch: true, round: false });
+      }
+    });
+    t.map.on('moveend', () => { if (t === lead) together(); });
+  }
+
+  const followers = () => (beside() ? tabs.filter((t) => t !== lead && t.map) : []);
+  const zoomFor = (t) => Math.max(t.map.getMinZoom(), lead.map.getZoom());
+
+  /** The whole group at the leading map's view. */
+  function together() {
+    if (!lead || !lead.map) return;
+    for (const t of followers()) {
+      t.moving = false;
+      t.map.setView(lead.map.getCenter(), zoomFor(t), { animate: false });
+    }
   }
 
   /** Under the full-screen button: the map in a browser tab, and in its own
@@ -523,6 +580,7 @@
     t.steps = FW_FIELD.steps(urls, {
       first: t.step,
       fetchOptions: HEADERS,
+      concurrency: t === it ? 2 : 1,
       onChange: () => { if (t === it) syncHours(); },
     });
     t.steps.key = key;
@@ -538,6 +596,14 @@
   /** 'waiting', 'loading', 'ready' or 'failed'; the server's picture loads as asked. */
   function stateOf(at, t = it) {
     return t.steps && t.field && drawsField() ? t.steps.state(at) : 'ready';
+  }
+
+  /** The same for playing: the maps beside this one come along, so wait for them. */
+  function readyAt(at) {
+    const own = stateOf(at);
+    if (own !== 'ready' || !clock.on()) return own;
+    const late = onShow().some((t) => t !== it && /waiting|loading/.test(stateOf(nearest(timeOf(at), t), t)));
+    return late ? 'waiting' : own;
   }
 
   /** The event page's buttons: "now", then +1, +2, +3 ... (mappick.js). */
@@ -587,8 +653,8 @@
       t.wanted = wanted;
       t.field.show(wanted, HEADERS).then((drawn) => {
         if (partly && t.fence && wanted === t.wanted) t.fence.field(drawn);
-        painted(t, true);
-      }, () => painted(t, false));
+        painted(t, wanted, true);
+      }, () => painted(t, wanted, false));
       loadSteps(t); // then the other hours behind it
       return;
     }
@@ -603,17 +669,41 @@
       interactive: false,
       pane: t.field && groundOn() ? 'fwfield' : 'overlayPane',
     }).addTo(t.map);
-    t.overlay.on('load', () => painted(t, true));
-    t.overlay.on('error', () => painted(t, false));
+    t.overlay.on('load', () => painted(t, t.wanted, true));
+    t.overlay.on('error', () => painted(t, t.wanted, false));
   }
 
-  function painted(t, ok) {
+  function painted(t, wanted, ok) {
     if (t === it) frameDone(ok);
+    if (wanted !== t.wanted || !t.tile) return;
+    if (!ok) t.wanted = ''; // asked for again at the next turn
+    nameTile(t, ok);
+  }
+
+  /** On each of several maps: what it is, and the hour it is at. */
+  function nameTile(t, ok) {
+    const m = current(t);
+    const at = times(t)[t.step];
+    const name = document.createElement('b');
+    name.textContent = NAMES[t.kind] || t.kind;
+    const rest = [m ? FW_MAPPICK.shortName(m) : '', at ? when.format(at) : '', ok ? '' : 'did not load'].filter(Boolean).join(', ');
+    t.tile.lastChild.replaceChildren(name, ` ${rest}`);
+    t.tile.lastChild.classList.toggle('is-error', !ok);
   }
 
   function draw() {
     arrange();
     paint(it);
+    nameTile(it, true);
+    for (const t of onShow()) {
+      if (t === it) continue;
+      if (clock.time()) t.step = nearest(clock.time(), t);
+      if (t.map && t.wanted === fieldUrl(t.step, t)) continue; // as it is
+      const fresh = !t.map;
+      paint(t);
+      nameTile(t, true);
+      if (fresh) together();
+    }
     const list = times();
     const at = list[it.step];
     // The time alone: how far ahead it is stands on its button.
@@ -735,7 +825,7 @@
     const count = times().length;
     for (let n = 1; n <= count; n++) {
       const at = (it.step + n) % count;
-      const state = stateOf(at);
+      const state = readyAt(at);
       if (state === 'ready') {
         frameAt = performance.now();
         goTo(at);
@@ -779,6 +869,7 @@
       t.map.invalidateSize();
       t.fence.home();
     }
+    together();
   }
 
   const lockBox = () => { $('dm-lock').checked = clock.on(); };
@@ -846,6 +937,7 @@
       it.lines = $('dm-lines').checked;
       draw();
     });
+    wide.addEventListener('change', () => { if (info && it.map) draw(); });
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) {
         follow();

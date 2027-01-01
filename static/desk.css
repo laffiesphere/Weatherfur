@@ -665,6 +665,14 @@ details.dk-post-sec[open] > summary::after { transform: rotate(-135deg) translat
 #dm-map, .dm-tile { isolation: isolate; }
 #dm-map { display: grid; grid-auto-rows: minmax(0, 1fr); gap: 0.4rem; }
 .dk .dm-tile .map { flex: 1; height: auto; min-height: 0; }
+/* A group: two in a row, three or four in two rows. */
+#dm-map.is-side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#dm-map[data-maps='3'] .dm-tile:last-child { grid-column: span 2; }
+#dm-map.is-side .dm-tile.is-on::after { content: ''; position: absolute; inset: 0; z-index: 1100; border: 2px solid var(--accent); border-radius: var(--radius-small); pointer-events: none; }
+#dm-map.is-side .dm-tile:not(.is-on) .leaflet-top.leaflet-right { display: none; }
+.dm-name { display: none; }
+#dm-map.is-side .dm-name { display: block; position: absolute; z-index: 1000; top: 0.6rem; left: 3.4rem; box-sizing: border-box; max-width: calc(100% - 6.8rem); margin: 0; padding: 0.15rem 0.5rem; border-radius: var(--corner); background: rgb(255 255 255 / 88%); color: #1b1f2a; font-size: 0.78rem; line-height: 1.5; pointer-events: none; }
+.dm-name.is-error { background: #ffe1dc; }
 
 .dk-mapcard .dm-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem var(--space-3); margin: 0 0 var(--space-2); }
 .dm-open { display: inline-flex; align-items: baseline; gap: 0.6rem; min-height: var(--dk-touch); padding: 0.4rem 0.9rem; border: 0; border-radius: var(--corner); background: var(--surface-2); color: var(--text-strong); font: inherit; font-size: 0.95rem; line-height: 1.9; text-align: left; cursor: pointer; }
@@ -683,8 +691,10 @@ details.dk-post-sec[open] > summary::after { transform: rotate(-135deg) translat
 .dm-other:hover { background: var(--surface-2); color: var(--text-strong); }
 .dm-x, .dm-add { display: inline-grid; place-items: center; min-width: 2rem; min-height: var(--dk-touch); padding: 0; border: 0; border-radius: var(--corner); background: none; color: var(--muted); font: inherit; font-size: 1.15rem; line-height: 1; cursor: pointer; }
 .dm-add { min-width: var(--dk-touch); font-size: 1.4rem; }
-.dm-x:hover, .dm-add:hover { background: var(--surface-3); color: var(--text-strong); }
-:is(.dm-other, .dm-x, .dm-add):focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.dm-side { min-height: var(--dk-touch); padding: 0.4rem 0.7rem; border: 0; border-radius: var(--corner); background: none; color: var(--muted); font: inherit; font-size: 0.88rem; white-space: nowrap; cursor: pointer; }
+.dm-side[aria-pressed='true'] { background: var(--surface-3); color: var(--text-strong); }
+.dm-x:hover, .dm-add:hover, .dm-side:hover { background: var(--surface-3); color: var(--text-strong); }
+:is(.dm-other, .dm-x, .dm-add, .dm-side):focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .dk .dm-corner { display: grid; place-items: center; box-sizing: border-box; width: 34px; height: 34px; padding: 0; color: #1b1f2a; }
 .dm-corner svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .dk-mapcard.is-full :is(.dm-newtab, .dm-popout) { display: none; }
@@ -693,7 +703,7 @@ details.dk-post-sec[open] > summary::after { transform: rotate(-135deg) translat
   .dk-mapcard .dm-head { flex-wrap: nowrap; }
   .dm-tabs { flex: 1 1 auto; flex-wrap: nowrap; }
   .dm-tab { flex: 0 1 auto; min-width: 0; }
-  .dm-tab.is-on, .dm-add, .dm-head .dm-status:not(.is-error) { flex: none; }
+  .dm-tab.is-on, .dm-add, .dm-side, .dm-head .dm-status:not(.is-error) { flex: none; }
   .dm-other { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dm-other span { margin-left: 0.4rem; }
 }
