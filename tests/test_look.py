@@ -105,3 +105,26 @@ def test_an_accent_in_an_index_hue_is_worn_quietly(pick):
 def test_an_accent_clear_of_the_index_keeps_its_colour(pick):
     accent = look.lch(look.palette({"style": "accent", "accent": pick, "ground": pick})["night"]["--blue"])
     assert accent[1] >= min(look.lch(pick)[1], 0.08) - 0.01
+
+
+def test_an_event_page_loads_in_its_final_shape():
+    from datetime import datetime, timedelta, timezone
+
+    from app import main
+
+    def page(start, kind="home", **own):
+        first = datetime.now(timezone.utc).date() + timedelta(days=start)
+        event = events._parse_event(_raw(name="Con <One>", start=f"{first}", end=f"{first + timedelta(days=1)}", **own))  # noqa: SLF001
+        return main._event_html("index.html", event, kind).body.decode(), event  # noqa: SLF001
+
+    near, event = page(1, partner={"logo": "/uploads/own.png"})
+    assert 'id="title">Con &lt;One&gt;</h1>' in near
+    assert 'aria-hidden="true"><img class="ov-logo" id="ev-logo" alt="" src="/uploads/own.png">' in near
+    assert '<body class="event-page has-look" data-page="home">' in near
+    assert f'class="skeleton" id="skeleton" data-days="{min(4, len(event.days()))}"' in near
+    assert '<body class="event-page" data-page="maps">' in page(200, "maps")[0]
+    main._warned[event.slug] = True  # noqa: SLF001
+    try:
+        assert 'class="skeleton is-warned"' in page(1)[0]
+    finally:
+        main._warned.clear()  # noqa: SLF001

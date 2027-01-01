@@ -162,7 +162,8 @@ html { scroll-padding-top: calc(var(--topbar-h, 7rem) + 0.5rem); }
      screen. It took four to six lines. */
   .event-page .site-header { padding: 0.2rem 0 0; }
   .event-page .title { font-size: clamp(1.25rem, 5.6vw, 1.5rem); white-space: normal; }
-  .ev-title-row { gap: 0.5rem; }
+  /* As tall as the website's icon, which comes with the data. */
+  .ev-title-row { gap: 0.5rem; min-height: 2.5rem; }
   .ev-title-row .ov-badge.is-sample { font-size: 0.85rem; }
   .ev-header { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.75rem; }
   .ev-header > .ev-cover, .ev-header > .subtitle { flex: 0 0 100%; }
@@ -171,10 +172,7 @@ html { scroll-padding-top: calc(var(--topbar-h, 7rem) + 0.5rem); }
 }
 
 /* While it loads: still shapes, no shine running over them. */
-.skeleton .sk-card { background: none; padding: 0; }
-.skeleton *, .feat-skeleton i { animation: none !important; background-image: none !important; }
-.skeleton span, .skeleton i, .sk-strip, .feat-skeleton i { background-color: var(--surface-1) !important; }
-.sk-lines, .sk-now, .sk-row { background: none !important; }
+.feat-skeleton i { animation: none !important; background-image: none !important; background-color: var(--surface-1) !important; }
 
 /* ---------- the crystal ball and the climate ---------- */
 

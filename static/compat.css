@@ -36,19 +36,6 @@
 .no-color-mix .progress .fill { box-shadow: 0 0 8px rgba(179, 255, 255, 0.6); }
 .no-color-mix .map-progress { background: rgba(0, 0, 0, 0.35); }
 
-.no-color-mix .skeleton .sk-score,
-.no-color-mix .skeleton .sk-lines i,
-.no-color-mix .skeleton .sk-strip,
-.no-color-mix .skeleton .sk-now span,
-.no-color-mix .skeleton .sk-day {
-  background: linear-gradient(
-    90deg,
-    rgba(79, 99, 116, 0.22) 25%,
-    rgba(79, 99, 116, 0.42) 45%,
-    rgba(79, 99, 116, 0.22) 65%
-  );
-}
-
 /* The index panel is tinted from JS with a colour this file cannot know, and
    the border is 70% of it over black. 30% black laid over the same tint gets to
    the same place without needing to name it. */
@@ -119,7 +106,6 @@
    --------------------------------------------------------------------------- */
 
 /* Horizontal space between items sitting side by side on one line. */
-.no-flex-gap .skeleton .sk-row > * + * { margin-left: 1.1rem; }
 .no-flex-gap .site-header h1 .title > * + * { margin-left: 0.5rem; }
 .no-flex-gap .fsi-top > * + * { margin-left: 1.1rem; }
 .no-flex-gap .head-controls > * + * { margin-left: 0.4rem; }

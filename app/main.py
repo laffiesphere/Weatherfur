@@ -241,6 +241,11 @@ def _allergies(text: Optional[str]) -> Tuple[str, ...]:
 SlugParam = Query(None, max_length=48, pattern="^[a-z0-9][a-z0-9-]*$")
 
 
+#: Whether an event's page had a warning bar when it was last asked for. Its
+#: next reader's loading boxes leave room for one (_first_paint).
+_warned: Dict[str, bool] = {}
+
+
 @app.get("/api/summary", include_in_schema=False)
 def get_summary(
     lang: str = Query("en", pattern="^(en|de)$", description="Language for generated text"),
@@ -272,6 +277,8 @@ def get_summary(
         payload = {**payload, "furcaster_warnings": furcasters.public(found.slug),
                    "furcaster_forecasts": forecasts.public(found.slug),
                    "furcaster_contacts": contacts.public(found.slug)}
+        _warned[found.slug] = bool(payload.get("warnings") or payload["furcaster_warnings"]
+                                   or (payload.get("warnings_issuer") and not payload.get("warnings_scope")))
         # A page with nothing to forecast yet is an answer, not an outage.
         if payload["event"]["status"] in ("locked", "past", "unavailable"):
             return JSONResponse(payload, headers={"Cache-Control": "public, max-age=300"})
@@ -989,7 +996,7 @@ WORDMARK = '<span class="brand-name">Weather<b>fur</b></span>'
 LOGO_WORD = '<span class="logo-word is-drawn"></span>'
 
 
-def _event_html(name: str, event: events.Event) -> Response:
+def _event_html(name: str, event: events.Event, kind: str = "home") -> Response:
     """A page of static/ as the event's own: its colours (app/look.py), and
     its name in the top bar, "WeatherMFF" over a small "weatherfur", and in
     the logo where the drawn FUR was."""
@@ -1000,7 +1007,25 @@ def _event_html(name: str, event: events.Event) -> Response:
         letters = max(3, len(event.wordmark))
         word = f'<span class="logo-word is-text" style="--n: {letters}">{escape(event.wordmark)}</span>'
         page = page.replace(LOGO_WORD, word, 1)
+    if name == "index.html":
+        page = _first_paint(page, event, kind)
     return Response(assets.stamp(look.dress(page, event.look)), media_type="text/html", headers={"Cache-Control": REVALIDATE})
+
+
+def _first_paint(page: str, event: events.Event, kind: str) -> str:
+    """What the event page shows before its data arrives, so that little moves
+    when it does: the event's name and logo, and which loading boxes fit."""
+    page = page.replace('id="title">Weatherfur<', f'id="title">{escape(event.name)}<', 1)
+    if event.partner.logo and not event.partner.logo.endswith("/placeholder.svg"):
+        page = page.replace('aria-hidden="true" hidden><img class="ov-logo"', 'aria-hidden="true"><img class="ov-logo"', 1)
+        page = page.replace('src="/partners/placeholder.svg"', f'src="{escape(event.partner.logo)}"', 1)
+    look = " has-look" if event.phase() in ("open", "live") else ""
+    page = page.replace('class="event-page has-look" data-page="home"', f'class="event-page{look}" data-page="{kind}"', 1)
+    if _warned.get(event.slug):
+        page = page.replace('class="skeleton"', 'class="skeleton is-warned"', 1)
+    today = datetime.now(event.tz).date()
+    ahead = sum(day["date"] >= today for day in event.days())
+    return page.replace('data-days="4"', f'data-days="{min(max(ahead, 1), 4)}"', 1)
 
 
 # An event's pages, each its own address so a link or a QR code can open
@@ -1021,7 +1046,8 @@ def event_page(slug: str, request: Request) -> Response:
         # Listed from another instance: its page lives there. The address is
         # the one the hub's admin entered, never one the manifest gave.
         return _to_remote(found, request)
-    return _event_html("index.html", found)
+    tail = request.url.path.rstrip("/").rsplit("/", 1)[-1]
+    return _event_html("index.html", found, tail if tail in ("radar", "maps", "crystal") else "home")
 
 
 # The old single-venue addresses are in links, bookmarks and printed QR codes.
