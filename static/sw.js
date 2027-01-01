@@ -64,6 +64,7 @@ const SHELL = [
   '/app.js',
   '/mappick.js',
   '/fieldgl.js',
+  '/windlines.js',
   '/fieldlayer.js',
   '/mapfence.js',
   '/mapcredit.js',
