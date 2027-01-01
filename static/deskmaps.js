@@ -12,7 +12,7 @@
    Several maps can be open as tabs, each with its own parameter, model, hour
    and view, and any of them can be opened in a browser tab or popped out into
    a window of its own (2026-12-26, the browser tab 2026-12-31). Each tab has
-   its own Leaflet map; "Side by side" shows them all at once (2027-01-01).
+   its own Leaflet map; "Group" shows them all at once, moving together (2027-01-01).
    With "Lock time" on, all of them show one hour (desk-clock.js, 2026-12-31).
    Natural Earth under the field (europe.js), no tile server. English only,
    like the rest of the desk. ES2018. */
@@ -67,7 +67,8 @@
   const tabOf = (t) => ({ kind: t.kind || '', model: t.model || '', own: t.own || t.model || '', at: t.at || '', view: t.view || null, lines: t.lines !== false, step: 0 });
   let tabs = [tabOf({})];
   let it = tabs[0];
-  let side = false; // "Side by side" is on
+  let side = false; // "Group" is on: all maps side by side
+  let lead = null; // the map under the hand: the others of the group follow its view
   let tabsDrawn = '';
   const wide = window.matchMedia('(min-width: 700px)');
 
@@ -139,6 +140,7 @@
     if (!clock.on()) play(false);
     openPicker(false);
     it = t;
+    lead = t;
     if (clock.time()) t.step = nearest(clock.time(), t);
     picker();
     draw();
@@ -197,6 +199,7 @@
     t.tile.append(place, name);
     // Before Leaflet sees the click: the map under the pointer is the selected one.
     t.tile.addEventListener('click', () => { if (t !== it && tabs.indexOf(t) >= 0) showTab(t); }, true);
+    for (const hand of ['pointerdown', 'wheel', 'keydown']) t.tile.addEventListener(hand, () => { lead = t; }, { capture: true, passive: true });
     host.append(t.tile);
     // The legend and the hours come after the map and take from its height.
     if (window.ResizeObserver) new ResizeObserver(() => { if (t.map && place.offsetWidth) t.map.invalidateSize(); }).observe(place);
@@ -254,9 +257,10 @@
     });
     if (tabs.length < MOST_TABS) row.push(button('dm-add', '+', 'Another map', addTab));
     if (tabs.length > 1 && wide.matches) {
-      const both = button('dm-side', 'Side by side', 'Side by side: show all maps at once', () => {
+      const both = button('dm-side', 'Group', 'Group: show all maps at once', () => {
         side = !side;
         draw();
+        together();
         $('dm-tabs').querySelector('.dm-side').focus();
       });
       both.setAttribute('aria-pressed', String(side));
@@ -315,6 +319,7 @@
     fit(it);
     clock.start(timeOf(it.step));
     for (const t of tabs) if (t !== it) fit(t);
+    lead = it;
     picker();
     draw();
     clock.resume();
@@ -453,13 +458,44 @@
       FW_FIELD.fullScreen(t.map, $('desk-maps'), {
         enter: () => 'Full screen',
         leave: () => 'Leave full screen',
-        home: () => t.fence.home(),
+        home: () => {
+          t.fence.home();
+          together();
+        },
       });
       if (!SOLO) openButtons(t);
       L.DomEvent.on(cornerButton(t, 'button', 'dm-save', 'Save as an image', '<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>'), 'click', saveImage);
     }
     const b = box(t);
     t.fence = FW_MAPFENCE.keep(t.map, info.place || { latitude: (b.min_lat + b.max_lat) / 2, longitude: (b.min_lon + b.max_lon) / 2 });
+    linkViews(t);
+  }
+
+  /** The leading map moved: the others of the group go along, each as far
+      as its own fence lets it. */
+  function linkViews(t) {
+    t.map.on('move', () => {
+      if (t !== lead) return;
+      for (const other of followers()) {
+        if (!other.moving) other.map._moveStart(true, false);
+        other.moving = true;
+        // As Leaflet moves a map under a pinch: the picture painted rides along.
+        other.map._move(t.map.getCenter(), zoomFor(other), { pinch: true, round: false });
+      }
+    });
+    t.map.on('moveend', () => { if (t === lead) together(); });
+  }
+
+  const followers = () => (beside() ? tabs.filter((t) => t !== lead && t.map) : []);
+  const zoomFor = (t) => Math.max(t.map.getMinZoom(), lead.map.getZoom());
+
+  /** The whole group at the leading map's view. */
+  function together() {
+    if (!lead || !lead.map) return;
+    for (const t of followers()) {
+      t.moving = false;
+      t.map.setView(lead.map.getCenter(), zoomFor(t), { animate: false });
+    }
   }
 
   /** Under the full-screen button: the map in a browser tab, and in its own
@@ -663,8 +699,10 @@
       if (t === it) continue;
       if (clock.time()) t.step = nearest(clock.time(), t);
       if (t.map && t.wanted === fieldUrl(t.step, t)) continue; // as it is
+      const fresh = !t.map;
       paint(t);
       nameTile(t, true);
+      if (fresh) together();
     }
     const list = times();
     const at = list[it.step];
@@ -831,6 +869,7 @@
       t.map.invalidateSize();
       t.fence.home();
     }
+    together();
   }
 
   const lockBox = () => { $('dm-lock').checked = clock.on(); };

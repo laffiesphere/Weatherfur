@@ -665,7 +665,7 @@ details.dk-post-sec[open] > summary::after { transform: rotate(-135deg) translat
 #dm-map, .dm-tile { isolation: isolate; }
 #dm-map { display: grid; grid-auto-rows: minmax(0, 1fr); gap: 0.4rem; }
 .dk .dm-tile .map { flex: 1; height: auto; min-height: 0; }
-/* Side by side: two in a row, three or four in two rows. */
+/* A group: two in a row, three or four in two rows. */
 #dm-map.is-side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 #dm-map[data-maps='3'] .dm-tile:last-child { grid-column: span 2; }
 #dm-map.is-side .dm-tile.is-on::after { content: ''; position: absolute; inset: 0; z-index: 1100; border: 2px solid var(--accent); border-radius: var(--radius-small); pointer-events: none; }
