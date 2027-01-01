@@ -1226,41 +1226,40 @@ a { color: var(--link); }
 .mp .mp-model.is-off { border: 1px dashed var(--glass-edge); }
 .mp .map-switches.mp-extra { display: flex; margin: 0; font-size: 0.75rem; }
 .mp .map-switches.mp-extra input { margin: 0; }
-/* Map, legend, hours, then the sources (2026-12-04): the key right under
-   the map and no wider than can be read at a glance, the hours beside it
-   where there is room (2026-12-05); the credits at the card's foot
-   (mapcredit.js puts them last). */
+/* Hours, map, legend, then the sources: the hours stand over the map
+   (2026-12-31, the owner), always in sight while the map changes; the key
+   right under the map and no wider than can be read at a glance; the credits
+   at the card's foot (mapcredit.js puts them last). */
 .map-card.mp-has-side { display: flex; flex-direction: column; }
-.map-card.mp-has-side > .model-figure, .map-card.mp-has-side > .dm-status { order: 1; }
-.map-card.mp-has-side > .model-legend, .map-card.mp-has-side > .dm-legend { order: 2; }
-.map-card.mp-has-side > .model-step, .map-card.mp-has-side > .dm-step { order: 3; }
+.map-card.mp-has-side > .model-step { order: 1; margin: 0 0 0.5rem; }
+.map-card.mp-has-side > .model-figure { order: 2; }
+.map-card.mp-has-side > .model-legend { order: 3; }
 .map-card.mp-has-side > .maps-empty { order: 4; }
 .map-card.mp-has-side > .map-credit { order: 9; }
 .map-card.mp-has-side > .card-head, .map-card.mp-has-side > .mp-side { order: 0; }
-.map-card.mp-has-side .model-legend, .map-card.mp-has-side .dm-legend {
+.map-card.mp-has-side .model-legend {
   width: 100%; max-width: 36rem; margin-top: 0.45rem; gap: 0.45rem; font-size: 0.85rem;
 }
 .map-card.mp-has-side .model-legend .name { flex-basis: 6rem; font-size: 0.75rem; }
-.map-card.mp-has-side .model-legend .note, .map-card.mp-has-side .dm-legend .note { font-size: 0.75rem; color: var(--muted); }
+.map-card.mp-has-side .model-legend .note { font-size: 0.75rem; color: var(--muted); }
 .map-card .map-credit.is-foot { margin-top: 0.8rem; padding-top: 0.45rem; border-top: 1px solid var(--glass-edge); }
 @media (min-width: 900px) {
   .map-card.mp-has-side {
-    display: grid; grid-template-columns: minmax(10.5rem, 12.5rem) minmax(0, 5fr) minmax(0, 6fr);
+    display: grid; grid-template-columns: minmax(10.5rem, 12.5rem) minmax(0, 1fr);
     column-gap: 1rem; align-items: start;
   }
-  .map-card.mp-has-side > * { grid-column: 2 / -1; }
-  .map-card.mp-has-side > .model-legend, .map-card.mp-has-side > .dm-legend { grid-column: 2; }
-  .map-card.mp-has-side > .model-step { grid-column: 3; margin-top: 0.45rem; }
+  .map-card.mp-has-side > * { grid-column: 2; }
+  .map-card.mp-has-side > .model-step { align-items: center; }
   /* Packed for a mouse; a phone keeps buttons a finger can hit. */
-  .map-card.mp-has-side .model-step .hours { grid-template-columns: repeat(auto-fill, minmax(1.75rem, max-content)); gap: 2px; }
-  .map-card.mp-has-side .model-step .hours button { font-size: 0.75rem; line-height: 1.2; padding: 0.12rem 0.1rem; border-radius: 3px; }
+  .map-card.mp-has-side .model-step .hours { grid-template-columns: repeat(auto-fill, minmax(1.75rem, 1fr)); gap: 2px; }
+  .map-card.mp-has-side .model-step .hours button { font-size: 0.75rem; line-height: 1.2; padding: 0.24rem 0.1rem; border-radius: 3px; }
   .map-card.mp-has-side .model-step .play { width: 1.7rem; height: 1.7rem; font-size: 0.75rem; }
   .map-card.mp-has-side .model-step .speed { min-width: 1.7rem; height: 1.7rem; font-size: 0.75rem; padding: 0 0.2rem; }
   .map-card.mp-has-side > .card-head { grid-column: 1 / -1; grid-row: 1; }
   .map-card.mp-has-side > .mp-side { grid-column: 1; grid-row: 2 / span 6; margin: 0; }
-  .map-card.mp-has-side.is-full { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto auto auto; }
+  .map-card.mp-has-side.is-full { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto auto auto; }
   .map-card.mp-has-side.is-full > .mp-side { grid-row: 2 / span 5; align-self: stretch; overflow-y: auto; scrollbar-width: thin; }
-  .map-card.mp-has-side.is-full > .model-figure { grid-row: 2; align-self: stretch; }
+  .map-card.mp-has-side.is-full > .model-figure { grid-row: 3; align-self: stretch; }
   .map-card.mp-has-side.is-full .model-step .hours { display: grid; overflow: visible; padding: 0; }
 }
 @media (max-width: 899.98px) {
@@ -1295,7 +1294,7 @@ a { color: var(--link); }
 .mp-easy.mp .mp-sec-name { margin: 0 0 0.3rem; font-size: 0.85rem; }
 .mp-easy.is-few .mp-sec-name { display: none; }
 .mp-easy.is-few .mp-sec + .mp-sec { margin-top: 0.3rem; }
-.mp-is-easy > .map-switches.mp-extra { margin: 0.45rem 0 0; order: 2; }
+.mp-is-easy > .map-switches.mp-extra { margin: 0.45rem 0 0; order: 3; }
 .map-switches label[hidden] { display: none; }
 @media (hover: hover) {
   .mp .mp-chip:not([aria-pressed='true']):hover, .mp-menu select:not(:disabled):hover { box-shadow: inset 0 0 0 1px var(--accent); }
@@ -1332,10 +1331,10 @@ a { color: var(--link); }
 }
 .page[data-page="maps"] .map-card #model-map {
   aspect-ratio: auto;
-  height: clamp(340px, calc(100svh - 13rem), 1100px);
+  height: clamp(340px, calc(100svh - 15.25rem), 1100px);
 }
 
-/* Full screen: the card is the screen; picker on top, hours at the foot. */
+/* Full screen: the card is the screen; picker and hours on top. */
 .map-card.is-full {
   position: fixed; inset: 0; z-index: 3000;
   width: auto !important; margin: 0 !important; max-width: none;
@@ -2419,3 +2418,55 @@ a { color: var(--link); }
 .timeline .wx .sky-img { width: 1.75em; height: 1.75em; }
 .fw-era-when b { white-space: nowrap; }
 @media (max-width: 520px) { .fw-era-when b { font-size: 0.85rem; } }
+
+/* ---------- The top bar's look ----------
+   Here and not in plain.css (2026-12-31): the admin and the furcaster desk
+   do not load that file, and their bar was smaller than every other one. */
+
+/* The top bar is see-through and blurs what scrolls under it (2026-12-21,
+   the owner: the bar that was white by day and by night was not liked). It
+   wears the page's own colours, light or dark. The one exception to "no
+   glass": a browser without backdrop-filter gets the page's ground, solid. */
+.topbar {
+  border-bottom: 0;
+  background: var(--backdrop-base);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .topbar {
+    background: color-mix(in srgb, var(--backdrop-base) 66%, transparent);
+    -webkit-backdrop-filter: blur(18px) saturate(170%);
+    backdrop-filter: blur(18px) saturate(170%);
+  }
+}
+/* Phones: no thin light line under the bar. The bar was 80.8 px high, and
+   the blur and the saturation at a fractional edge leave a hairline of the
+   bright page under it (seen on phones, not in a desktop browser): a whole
+   pixel height, no saturation boost, nothing drawn round it. */
+@media (max-width: 759px) {
+  .topbar {
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+    border: 0;
+    box-shadow: none;
+    outline: 0;
+  }
+  .topbar-inner { box-sizing: border-box; height: 3.75rem; padding-top: 0; padding-bottom: 0; }
+  .topbar .brand:has(.logo) { --logo-size: 3.25rem; }
+}
+.topbar .nav-panel { box-shadow: 0 10px 28px rgb(15 23 32 / 18%); }
+.topbar .kofi:focus-visible { outline-color: var(--text-strong); }
+.kofi, .kofi:hover { box-shadow: none; transform: none; filter: none; }
+.topbar .theme-btn { border: 0; background: none; }
+.topbar .theme-btn:hover { background: var(--surface-1); }
+.topbar .lang-switch, .topbar .lang-btn { border: 0; background: none; box-shadow: none; }
+.site-nav .nav-top { font-size: 1rem; color: var(--text); }
+.site-nav .nav-top.active, .nav-top.active { border-radius: 0; }
+/* A finger's room: the bar's buttons are at least 40 px high on a phone. */
+@media (max-width: 759px) {
+  .topbar .nav-burger { width: 2.5rem; height: 2.5rem; }
+  .topbar .theme-btn { width: 2.5rem; height: 2.5rem; }
+  .topbar .lang-drop, .topbar-end > .lang-switch, .topbar-end:not(:has(.lang-switch))::after { height: calc(2.5rem + 2px); }
+  .topbar .lang-drop #lang-switch > button { height: 2.5rem; }
+}
