@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-from app import observing
+from app.weather import observing
 from app.models import WeatherPoint
 
 

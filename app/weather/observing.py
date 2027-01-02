@@ -13,7 +13,7 @@ An event's page shows the weather now from a station near it. Three kinds:
   kept in the data directory and fetched again after a week. A station's
   reports are asked for at most every ten minutes.
 * **own** -- the instance's own stations (the admin's Stations tab): each is
-  one sensor of the measurements API (``app/measurements.py``).
+  one sensor of the measurements API (``app/weather/measurements.py``).
 
 An event chooses one in the admin (``observed`` in its entry), or leaves it
 to ``resolve``: its DWD station if that publishes reports, else the nearest
@@ -40,7 +40,8 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import requests
 
-from app import config, content, outages
+from app import config, content
+from app.weather import outages
 from app.config import settings
 from app.dwd import observations
 from app.dwd import stations as mosmix_stations
@@ -121,7 +122,7 @@ def parse_inventory(raw: bytes) -> List[Dict[str, Any]]:
 
 def _noaa(url: str) -> bytes:
     """METARs from aviationweather.gov, which now and then does not answer for
-    a minute: reported only when it lasts (app/outages.py)."""
+    a minute: reported only when it lasts (app/weather/outages.py)."""
     try:
         raw = fetch_bytes(url, timeout=20)
     except requests.RequestException as exc:
@@ -628,7 +629,7 @@ def metar_points(icao: str, hours: int = 3) -> List[WeatherPoint]:
 
 def own_point(station_id: str) -> WeatherPoint:
     """The newest fresh reading of one of the instance's own stations."""
-    from app import measurements  # noqa: PLC0415 - measurements imports the API schemas
+    from app.weather import measurements  # noqa: PLC0415 - measurements imports the API schemas
 
     station = content.get_station(station_id)
     if station is None or not station.get("sensor_id"):

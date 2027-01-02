@@ -21,7 +21,8 @@ from functools import lru_cache
 from typing import Any, Dict, List, Tuple
 from zoneinfo import ZoneInfo
 
-from app import fsi, profiles, service
+from app import profiles
+from app.weather import fsi, service
 from app.models import WeatherPoint
 
 #: The example day starts at this local hour and runs for 24 hours.

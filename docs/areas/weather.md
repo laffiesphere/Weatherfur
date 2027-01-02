@@ -10,7 +10,7 @@ counts as certain rain, the cautious reading for a suit, but says so. The
 score is unchanged. A chain with deterministic models and no ensemble gets a
 warning in `sources.warnings`.
 
-**"Right now".** `app/observing.py` decides where an event's current reading
+**"Right now".** `app/weather/observing.py` decides where an event's current reading
 comes from: the station chosen in the admin (`observed: {source, id}` with
 source `dwd`, `noaa` or `own`), else the forecast station if DWD publishes
 reports for it (the POI directory listing, read every six hours, says which

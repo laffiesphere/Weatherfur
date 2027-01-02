@@ -19,7 +19,7 @@ rescue an hour nobody should be suited in -- and, from the other side, let a
 mild sunny afternoon carry a wet one. Neither of those two can be averaged away:
 whichever is worse is the number the hour gets.
 
-With an allergy chosen (app/allergy.py) a fifth part, pollen, joins them. It
+With an allergy chosen (app/weather/allergy.py) a fifth part, pollen, joins them. It
 has no weight in the mean: like heat and rain it holds the hour down on its
 own, so a strong pollen day cannot be averaged away either. Without one the
 index is exactly what it always was.
@@ -38,7 +38,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 from app import profiles
 from app.config import settings
 from app.i18n import t
-from app.meteo import (
+from app.weather.meteo import (
     apparent_solar_load,
     dewpoint as calc_dewpoint,
     relative_humidity,
@@ -47,7 +47,7 @@ from app.meteo import (
 )
 from app.models import OBSERVED_SOURCES, FSIResult, WeatherPoint
 from app.profiles import SuitProfile
-from app.weather_codes import describe as describe_code, is_thunderstorm, wet_rate
+from app.weather.weather_codes import describe as describe_code, is_thunderstorm, wet_rate
 
 #: (minimum score, i18n key, colour). Checked from the top down.
 #:
@@ -85,7 +85,7 @@ def band_scale(lang: str = "en", profile: Optional[SuitProfile] = None) -> List[
     The advice rides along so a client showing a forecast hour -- which carries
     only its score -- can still say what that score means for the reader. It says
     how good the hour is and nothing about the weather, which a score does not
-    know: advice such as "drink water" comes from app/verdict.py.
+    know: advice such as "drink water" comes from app/weather/verdict.py.
     """
     return [
         {

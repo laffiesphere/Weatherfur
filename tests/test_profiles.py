@@ -7,7 +7,8 @@ from datetime import datetime, timezone
 import pytest
 from fastapi.testclient import TestClient
 
-from app import fsi, profiles
+from app import profiles
+from app.weather import fsi
 from app.main import app
 from app.models import WeatherPoint
 

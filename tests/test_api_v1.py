@@ -210,7 +210,7 @@ def test_a_warning_in_force_does_not_move_the_score(client):
     The fixture has a heat warning valid right now; under the old cap that alone
     forced the score down to 2.0 regardless of the actual weather.
     """
-    from app import fsi
+    from app.weather import fsi
 
     body = client.get("/api/v1/fsi").json()
     assert client.get("/api/v1/warnings").json()["count"] == 2
@@ -229,7 +229,7 @@ def test_warnings_distinguish_advance_notices(client):
 
 
 def test_scale_matches_the_engine(client):
-    from app import fsi
+    from app.weather import fsi
 
     body = client.get("/api/v1/scale").json()
     assert [b["color"] for b in body["bands"]] == [c for _, _, c in fsi.BANDS]

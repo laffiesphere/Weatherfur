@@ -184,7 +184,7 @@ def test_the_weather_laws_are_known():
 
 
 def test_freshness_catches_a_model_that_only_answers_with_nulls():
-    from app import freshness
+    from app.weather import freshness
     from app.providers import catalogue
 
     model = catalogue.get("gfs")
@@ -209,7 +209,7 @@ def test_freshness_catches_a_model_that_only_answers_with_nulls():
 
 
 def test_freshness_catches_a_moved_feed_and_dead_files(monkeypatch):
-    from app import freshness
+    from app.weather import freshness
 
     monkeypatch.setattr(freshness, "PAUSE_S", 0)
     monkeypatch.setattr(policy, "COUNTRIES", {"CL": policy.Country("CL", "DMC", feeds=("https://old.example/rss",))})
@@ -241,7 +241,7 @@ def test_what_each_country_may_be_shown():
 
 
 def test_our_own_words_are_left_out_where_they_would_be_a_forecast():
-    from app import service
+    from app.weather import service
 
     payload = {"fsi": {"score": 7, "verdict": {"headline": "Bright and mild"}},
                "daily": [{"date": "x", "verdict": {}, "day_parts": [{"part": "morning", "verdict": {}}]}]}

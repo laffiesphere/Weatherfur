@@ -87,7 +87,7 @@ def test_an_event_page_says_its_own_name():
 
 
 def test_the_index_hues_are_the_index_bands():
-    from app.fsi import BANDS
+    from app.weather.fsi import BANDS
 
     for _min, _key, colour in BANDS:
         hue = look.lch(colour)[2]

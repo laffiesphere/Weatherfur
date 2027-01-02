@@ -14,7 +14,7 @@ What the admin and the furcasters write lives here, in the data directory:
 * ``contacts`` -- whom to ask at which event (``app/desk/contacts.py``).
 * ``cards`` -- who the furcasters are (``app/desk/furcards.py``).
 * ``stations`` -- the instance's own weather stations, each one sensor of
-  the measurements API (``app/measurements.py``), and ``readings``, what
+  the measurements API (``app/weather/measurements.py``), and ``readings``, what
   those sensors sent, so a restart no longer loses them.
 * ``feedback`` -- how happy people were with a forecast, 1 to 5 (the likes
   and dislikes from before 2026-12-13 kept) (``app/feedback.py``).

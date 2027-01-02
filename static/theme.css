@@ -14,7 +14,7 @@
    Load that instead of this file to bring it back.
 
    The index colours (green to pink) are NOT here on purpose. They come from the
-   server (app/fsi.py, BANDS) so the page, the board, the widget and the API
+   server (app/weather/fsi.py, BANDS) so the page, the board, the widget and the API
    agree on them.
 
    Loaded before style.css / overview.css / display.css / embed.css by every
@@ -178,7 +178,7 @@
   /* ---------- Colour roles (2026-12-21) ----------
      The owner: the climate's orange and a bad score's colour were near the
      same, so the rings on the globe mixed into mud. The rule since: the
-     index (green, yellow, orange, pink; app/fsi.py) owns its hues, and
+     index (green, yellow, orange, pink; app/weather/fsi.py) owns its hues, and
      nothing else on the page wears them.
        - Climate and the crystal ball have no colour of their own in the
          chrome (the nav, buttons, rings, dots): they are told apart by

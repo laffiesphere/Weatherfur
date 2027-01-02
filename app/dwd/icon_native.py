@@ -36,7 +36,7 @@ from app import config, store
 from app.config import settings
 from app.dwd.client import get_session
 from app.dwd.grib2 import STAT_ACCUMULATION, STAT_AVERAGE, Message, decode_message
-from app.meteo import relative_humidity
+from app.weather.meteo import relative_humidity
 
 logger = logging.getLogger(__name__)
 

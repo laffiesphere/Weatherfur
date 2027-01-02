@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from app import service
+from app.weather import service
 from app.providers import catalogue, chain, openmeteo, sources
 from tests.test_providers import HOUR, WARSAW, _now, _om_payload, _place, _points
 

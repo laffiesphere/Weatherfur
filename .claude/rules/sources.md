@@ -13,7 +13,7 @@ paths:
 - Traps:
   - Each source needs its licence and its credit (`app/attributions.py`).
   - The weather law of a country comes first: `app/worldwarn/policy.py`.
-  - A source that goes quiet is not an error at once (`app/outages.py`).
+  - A source that goes quiet is not an error at once (`app/weather/outages.py`).
   - DWD's own files are large. The native route is off by default.
 - Tests: `tests/test_providers.py`, `tests/test_recommend.py`, `tests/test_worldwarn.py`,
   `tests/test_meteoalarm.py`, `tests/test_native.py`.

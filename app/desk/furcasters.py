@@ -512,7 +512,8 @@ def _check_feeds(request: Request, item: Dict[str, Any]) -> List[Dict[str, str]]
     the same functions as /api/v1/furcaster-warnings and its RSS feed."""
     from xml.etree import ElementTree as ET  # noqa: PLC0415
 
-    from app import api_v1, schemas, warnfeed  # noqa: PLC0415  (api_v1 imports this module)
+    from app import api_v1, schemas  # noqa: PLC0415  (api_v1 imports this module)
+    from app.weather import warnfeed  # noqa: PLC0415  (api_v1 imports this module)
 
     # On this site, where the desk is: the public address may be another
     # instance's (a test copy of the live site).

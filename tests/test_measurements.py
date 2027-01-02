@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from fastapi.testclient import TestClient
 
-from app import measurements
+from app.weather import measurements
 from app.config import settings
 from app.main import app
 

@@ -28,7 +28,8 @@ import logging
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
-from app import fsi, profiles, service, verdict
+from app import profiles
+from app.weather import fsi, service, verdict
 from app.config import settings
 from app.dwd import mosmix, stations
 from app.dwd import warnings as dwd_warnings
@@ -191,7 +192,7 @@ def _runs(hours: List[Dict[str, Any]], keep) -> List[Dict[str, Any]]:
 
 
 def _said(entries: List[Dict[str, Any]], lang: str, profile, place) -> Optional[str]:
-    """The advice that fits these hours' weather (app/verdict.py), or None
+    """The advice that fits these hours' weather (app/weather/verdict.py), or None
     where the place's law keeps our own words out."""
     seed = verdict.seed_of(place.latitude, place.longitude)
     return verdict.advice_of(verdict.for_hours(entries, lang, profile, place.tz, seed), None, place.country)

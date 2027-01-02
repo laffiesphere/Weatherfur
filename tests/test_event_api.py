@@ -10,7 +10,8 @@ from datetime import date, datetime, timedelta, timezone
 import pytest
 from fastapi.testclient import TestClient
 
-from app import events, service
+from app import events
+from app.weather import service
 from app.config import settings
 from app.dwd import mosmix, observations, pollen
 from app.dwd import warnings as dwd_warnings

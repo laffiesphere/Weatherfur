@@ -13,7 +13,8 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from fastapi.testclient import TestClient
 
-from app import main, point, service
+from app import main
+from app.weather import point, service
 from app.dwd import mosmix, observations, pollen, stations
 from app.dwd import warnings as dwd_warnings
 from app.dwd.client import cache, field_cache

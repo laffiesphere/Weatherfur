@@ -11,7 +11,7 @@ const EVENT_SLUG = EVENT_MATCH ? EVENT_MATCH[1] : null;
 const EVENT_BASE = EVENT_SLUG ? `/e/${EVENT_SLUG}` : '';
 /* What the event page puts in front of every API call that is about it. */
 const eventQuery = () => (EVENT_SLUG ? `&event=${EVENT_SLUG}` : '');
-/** The reader's allergies, scored by the server (app/allergy.py, 2026-12-13). */
+/** The reader's allergies, scored by the server (app/weather/allergy.py, 2026-12-13). */
 const allergyQuery = () => {
   const list = EFW_I18N.getAllergies ? EFW_I18N.getAllergies() : [];
   return list.length ? `&allergy=${list.join(',')}` : '';
@@ -320,7 +320,7 @@ function renderFSI(data) {
  * temperature, the rain, the wind, the humidity.
  *
  * The score is the weighted mean of the parts, unless heat or rain is lower
- * on its own: either of those decides an hour by itself (app/fsi.py). So a
+ * on its own: either of those decides an hour by itself (app/weather/fsi.py). So a
  * mean splits its lost points by weight, while a part that decides takes all
  * of them, and says so.
  */
@@ -531,7 +531,7 @@ function skyFor(hours) {
  * A part of a day summed up: its index (the mean of its hours), the band's
  * colour, its warmest hour and its words.
  *
- * The server sends this as the day's `day_parts` (app/verdict.py), made from
+ * The server sends this as the day's `day_parts` (app/weather/verdict.py), made from
  * the same hours as the score. A payload from before that field gets the
  * index and the temperature from the hours themselves, so the tile still
  * says them (just without words).
@@ -1390,7 +1390,7 @@ function buildMapSwitches() {
 /* The reader's pollen allergies, from the menu (the owner: "put it to the
    left side, with a selection of the types of allergy"). Several at once,
    kept by EFW_I18N.getAllergies. The server folds the worst of them into
-   every score (app/allergy.py, ?allergy= beside ?suit=), so the card, the
+   every score (app/weather/allergy.py, ?allergy= beside ?suit=), so the card, the
    bars and the days agree; the page only says which are on: under the menu
    entry, in a note beside "Simple | Details", and in the details. */
 let allergyReload = null;

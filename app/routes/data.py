@@ -10,7 +10,8 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi import Path as PathParam
 from fastapi.responses import JSONResponse
 
-from app import auth, events, fsi, howdemo, imprint, service, switches
+from app import auth, events, howdemo, imprint, switches
+from app.weather import fsi, service
 from app.desk import contacts, forecasts, furcasters
 from app.config import settings
 from app.longrange import state as longrange_state
@@ -37,7 +38,7 @@ def get_summary(
     in config.json, which the ConOps board and the API read.
 
     ``allergy`` (``birch,grasses``) puts the reader's pollen into the scores,
-    the way ``suit`` puts in their outfit (app/allergy.py).
+    the way ``suit`` puts in their outfit (app/weather/allergy.py).
     """
     profile = suit_profile(suit)
     allergies = allergy_list(allergy)

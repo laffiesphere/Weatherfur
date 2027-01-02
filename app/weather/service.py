@@ -16,20 +16,21 @@ from functools import lru_cache
 from typing import Any, Dict, List, Optional, Tuple
 from zoneinfo import ZoneInfo
 
-from app import allergy, fsi, measurements, profiles, verdict
+from app import profiles
+from app.weather import allergy, fsi, measurements, verdict
 from app.config import settings
 from app.dwd import mosmix, observations, pollen, radar
-from app import observing, outages
+from app.weather import observing, outages
 from app.dwd import warnings as dwd_warnings
 from app import worldwarn
 from app.worldwarn import meteoalarm
-from app.meteo import beaufort, is_daylight, sun_times, wind_direction_name
+from app.weather.meteo import beaufort, is_daylight, sun_times, wind_direction_name
 from app.models import OBSERVED_SOURCES, WeatherPoint, Warning
 from app.places import Place, venue
 from app.profiles import SuitProfile
 from app.providers import chain
 from app.i18n import normalise as normalise_lang, t
-from app.weather_codes import describe
+from app.weather.weather_codes import describe
 
 logger = logging.getLogger(__name__)
 
@@ -337,7 +338,7 @@ def _daily_summary(
     Daytime figures (07:00-22:00 local) drive the fursuiting numbers, because
     that is when anyone is actually outside in suit. With an allergy
     (``pollen_at``, app/allergy.Loads.at) each day also says its worst pollen.
-    With the scored ``series`` each day also gets its words (app/verdict.py):
+    With the scored ``series`` each day also gets its words (app/weather/verdict.py):
     a verdict for the hours still ahead, and its morning, afternoon and evening.
     """
     scored_hours = {entry["time"]: entry for entry in series or []}
@@ -476,7 +477,7 @@ def _daily_summary(
 
 SUITABLE = 5.0  # at or above this an hour counts as worth going out in
 
-#: Colours live in app/fsi.py so the scale is defined exactly once.
+#: Colours live in app/weather/fsi.py so the scale is defined exactly once.
 _score_color = fsi.band_color
 
 
@@ -705,7 +706,7 @@ def _site_settings() -> Dict[str, Any]:
 DWD_CREDIT = {"text": "Deutscher Wetterdienst (DWD)", "url": "https://opendata.dwd.de", "licence": "GeoNutzV"}
 
 
-#: "Right now" from an airport report (app/observing.py) rather than DWD.
+#: "Right now" from an airport report (app/weather/observing.py) rather than DWD.
 METAR_CREDIT = {
     "text": "NOAA Aviation Weather Center (METAR)",
     "url": "https://aviationweather.gov",
@@ -752,7 +753,7 @@ def scored_series(
 ) -> List[Dict[str, Any]]:
     """Every hour scored, with the conditions behind it -- see _series_detail.
 
-    Shared by the summary and the point forecast (app/point.py), so an hour at
+    Shared by the summary and the point forecast (app/weather/point.py), so an hour at
     the venue and an hour anywhere else are the same shape and the same maths.
     ``pollen_at``: the reader's allergy, hour by hour (app/allergy.Loads.at).
     """
@@ -794,7 +795,7 @@ def _current_observation(place: Place) -> Tuple[WeatherPoint, Optional[Dict[str,
     """The newest reading for the place, and the station it is from.
 
     The configured venue reads its DWD station as it always has. Any other
-    place asks app/observing.py: the event's chosen station, or its DWD
+    place asks app/weather/observing.py: the event's chosen station, or its DWD
     station if that publishes reports, or the nearest METAR."""
     if place.is_venue:
         if not place.station_id:
@@ -932,7 +933,7 @@ def build_summary(
 
     Without a place it is the venue in config.json, and without a profile the
     full suit -- which together are the summary this site has always served.
-    ``allergies`` (app/allergy.py) adds the reader's pollen to every score;
+    ``allergies`` (app/weather/allergy.py) adds the reader's pollen to every score;
     none leaves the summary exactly as it was.
     """
     lang = normalise_lang(lang)
@@ -1018,7 +1019,7 @@ def build_summary(
         if scored_now
         else None
     )
-    # The score in words that fit this hour's weather (app/verdict.py). Its line
+    # The score in words that fit this hour's weather (app/weather/verdict.py). Its line
     # is the advice, too: the band's own knows the score, not the weather.
     seed = verdict.seed_of(place.latitude, place.longitude)
     fsi_now = current_fsi.to_dict() if current_fsi else None
@@ -1062,7 +1063,7 @@ def build_summary(
             # still says something rather than nothing.
             "station_name": place.station_name or forecast.get("station_name"),
             # Where "now" was measured, when it was: DWD, NOAA (a METAR) or
-            # one of the instance's own stations (app/observing.py).
+            # one of the instance's own stations (app/weather/observing.py).
             "observed": observed_station,
         },
         "current": _current_with_pressure(current_point, points, lang, tz, where),

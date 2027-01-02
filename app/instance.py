@@ -625,7 +625,7 @@ def _chain_words(sources_raw: Dict[str, Any]) -> str:
 def _clear_forecasts() -> None:
     """A new chain shows at once, not after the caches run out."""
     try:
-        from app import service  # noqa: PLC0415
+        from app.weather import service  # noqa: PLC0415
 
         clear = getattr(service, "clear_cache", None)
         if clear:

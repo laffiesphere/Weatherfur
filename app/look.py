@@ -58,7 +58,7 @@ NIGHT_CHROMA = {"950": 0.026, "900": 0.03, "850": 0.032, "800": 0.036, "700": 0.
 DAY_CHROMA = {"950": 0.06, "900": 0.014, "850": 0.026, "800": 0.032, "700": 0.06, "600": 0.045,
               "400": 0.03, "300": 0.03, "200": 0.028, "100": 0.022}
 
-#: The index's hues (app/fsi.py, BANDS, in OKLCH: green, yellow, orange,
+#: The index's hues (app/weather/fsi.py, BANDS, in OKLCH: green, yellow, orange,
 #: pink) and the red of a warning between pink and orange.
 INDEX_HUES = (143.0, 134.0, 94.0, 51.0, 351.0, 25.0)
 #: An accent this close to one of them (degrees) keeps only QUIET of its

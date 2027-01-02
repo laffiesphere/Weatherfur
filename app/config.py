@@ -122,7 +122,7 @@ class FSIConfig(_Section):
         }
     )
     #: The heat and rain sub-scores are also ceilings on the total -- see
-    #: ``app/fsi.py`` -- so their own mappings above are the only knobs for it.
+    #: ``app/weather/fsi.py`` -- so their own mappings above are the only knobs for it.
 
 
 class APISettings(_Section):
@@ -407,7 +407,7 @@ class AdminSettings(_Section):
 
 
 class ObservingSettings(_Section):
-    """Where "Right now" on an event's page is measured (``app/observing.py``).
+    """Where "Right now" on an event's page is measured (``app/weather/observing.py``).
 
     DWD's own reports (POI) come first where the event's station has them.
     Most stations abroad do not: there the nearest airport's METAR, through

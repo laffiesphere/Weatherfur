@@ -10,14 +10,15 @@ from zoneinfo import ZoneInfo
 import pytest
 from fastapi.testclient import TestClient
 
-from app import events, fsi, service
+from app import events
+from app.weather import fsi, service
 from app.dwd import mosmix, observations, pollen
 from app.dwd import warnings as dwd_warnings
 from app.dwd.client import cache, field_cache
 from app.main import app
-from app.meteo import is_daylight, solar_elevation, sun_times
+from app.weather.meteo import is_daylight, solar_elevation, sun_times
 from app.models import WeatherPoint
-from app.weather_codes import wet_rate
+from app.weather.weather_codes import wet_rate
 from tests.test_events import _entry, _today, catalogue, forecast  # noqa: F401 - fixtures
 
 HOUR = timedelta(hours=1)

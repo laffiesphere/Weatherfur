@@ -28,8 +28,9 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import (
     admin, api_v1, assets, compress, config, content, discord, events, feedback, logbuffer,
-    measurements, presence, ratelimit, schemas, switches,
+    presence, ratelimit, schemas, switches,
 )
+from app.weather import measurements
 from app.hub import broadcast, federation, verify
 from app.desk import contacts, forecasts, furcards, furcasters, second
 from app.signup import applications, discord_connect

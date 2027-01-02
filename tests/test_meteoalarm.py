@@ -8,7 +8,8 @@ from datetime import datetime, timezone
 
 import pytest
 
-from app import service, worldwarn
+from app import worldwarn
+from app.weather import service
 from app.places import Place
 from app.worldwarn import areas, cap, feeds, meteoalarm, policy
 

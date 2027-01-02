@@ -15,7 +15,8 @@ from typing import Any, Callable, Dict, Optional, Tuple
 
 import requests
 
-from app import net, outages
+from app import net
+from app.weather import outages
 from app.config import settings
 
 logger = logging.getLogger(__name__)

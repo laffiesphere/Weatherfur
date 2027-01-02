@@ -7,7 +7,8 @@ from typing import Dict, Optional, Tuple
 
 from fastapi import HTTPException, Query
 
-from app import allergy, profiles
+from app import profiles
+from app.weather import allergy
 
 
 def suit_profile(text: Optional[str]) -> profiles.SuitProfile:
@@ -18,7 +19,7 @@ def suit_profile(text: Optional[str]) -> profiles.SuitProfile:
 
 
 SuitParam = Query(None, max_length=60, description="Suit profile, see /api/v1 docs")
-AllergyParam = Query(None, max_length=80, description="Pollen allergies, e.g. birch,grasses (app/allergy.py)")
+AllergyParam = Query(None, max_length=80, description="Pollen allergies, e.g. birch,grasses (app/weather/allergy.py)")
 
 
 def allergy_list(text: Optional[str]) -> Tuple[str, ...]:

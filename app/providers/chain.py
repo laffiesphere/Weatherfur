@@ -34,7 +34,7 @@ from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
-from app import outages
+from app.weather import outages
 from app.config import settings
 from app.dwd import mosmix
 from app.providers import catalogue, dwd_icon, dwd_mosmix, health, openmeteo, recommend
@@ -119,7 +119,7 @@ class _Fetcher:
         self.results: Dict[str, Optional[Dict[str, Any]]] = {}
         self.skipped: List[Dict[str, str]] = []
         self.problems: List[str] = []
-        #: Whether every failure so far is a short one (app/outages.py).
+        #: Whether every failure so far is a short one (app/weather/outages.py).
         self.hiccups = True
 
     def _covers(self, model: Model) -> Tuple[bool, str]:

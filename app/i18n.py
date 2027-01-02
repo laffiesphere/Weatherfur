@@ -5,7 +5,7 @@ generated from data -- index bands, score reasoning, weather codes and warning
 types -- so a language switch only needs one round trip to ``/api/summary``.
 
 The verdicts (a headline and a line that fit the weather) keep their English
-and German side by side in their own phrase book: app/verdict.py, PHRASES.
+and German side by side in their own phrase book: app/weather/verdict.py, PHRASES.
 """
 
 from __future__ import annotations
@@ -69,7 +69,7 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "reason.gusts_strong": "strong gusts, capped at {value}",
         "reason.dewpoint": "dew point {value} °C",
         "reason.nodata_wind": "no data, assumed light",
-        # Allergy (app/allergy.py): the worst chosen species of the day
+        # Allergy (app/weather/allergy.py): the worst chosen species of the day
         "reason.pollen": "Pollen",
         "reason.pollen_none": "none of yours in the air",
         "reason.pollen_level": "{species} {level}",

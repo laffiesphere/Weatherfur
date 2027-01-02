@@ -13,7 +13,7 @@
      the bar   once "now" has scrolled away on a phone, a slim line of it
 
    Colour means the index and nothing else, but for the blue of rain. The
-   words are the server's (app/verdict.py), but for the summary, which is put
+   words are the server's (app/weather/verdict.py), but for the summary, which is put
    together here (summaryText).
 
    app.js draws the page and then calls FW_LOOK.render(data, kit); `kit`
@@ -167,7 +167,7 @@ window.FW_LOOK = (function () {
 
   /** A part summed up from its own hours: the mean index, the lowest
       temperature of a night or the highest of any other part, and the words
-      most of its hours share (the server's for each hour, app/verdict.py). */
+      most of its hours share (the server's for each hour, app/weather/verdict.py). */
   function hoursSummary(own, night) {
     const scored = own.filter((entry) => isNum(entry.score));
     if (!scored.length) return { score: null, color: null, temp: null, verdict: null };
@@ -195,7 +195,7 @@ window.FW_LOOK = (function () {
     return own && typeof own.dark === 'boolean' ? own.dark : fallback;
   }
 
-  /** The night as the server sums it up (the day's `day_parts`, app/verdict.py):
+  /** The night as the server sums it up (the day's `day_parts`, app/weather/verdict.py):
       its index, lowest temperature and words. Null for an older payload or a
       night with no hours (the last day), which hoursSummary then reads from
       the hourly series. */
@@ -248,7 +248,7 @@ window.FW_LOOK = (function () {
           start,
           end: start + (to - from) * HOUR,
           sky: kit.skyFor(scored.map((entry) => ({ icon: skyOf(entry) }))),
-          // The server's own call (the sun at this place and time, app/verdict.py);
+          // The server's own call (the sun at this place and time, app/weather/verdict.py);
           // the hours' flags only when an older payload has none.
           hours: own,
           dark: serverDark(day, key, scored.length ? dark * 2 > scored.length : null),
