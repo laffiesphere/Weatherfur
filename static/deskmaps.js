@@ -34,9 +34,10 @@
     alder: 'Alder', birch: 'Birch', grasses: 'Grasses', mugwort: 'Mugwort', olive: 'Olive', ragweed: 'Ragweed',
   };
   const GROUPS = { overview: 'Overview', surface: 'Surface', precip: 'Clouds and precipitation', upper: 'Upper air', convection: 'Convection', pollen: 'Pollen' };
-  const when = new Intl.DateTimeFormat('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+  // On the venue's clock (desk-zone.js), like the rest of the desk.
+  const when = FW_DESK.formatter({ weekday: 'short', hour: '2-digit', minute: '2-digit' });
   // On a saved picture, which is read elsewhere and later: the year and the time zone too.
-  const stamp = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' });
+  const stamp = FW_DESK.formatter({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' });
   const runFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
   /** "12Z 28 Nov run", in UTC. */
   const runWords = (run) => `${String(run.getUTCHours()).padStart(2, '0')}Z ${runFmt.format(run)} run`;
