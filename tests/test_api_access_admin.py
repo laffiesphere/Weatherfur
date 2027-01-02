@@ -41,6 +41,7 @@ def _make(admin, **body):
         ("post", "/tokens/abc/stop"),
         ("post", "/tokens/abc/start"),
         ("post", "/tokens/abc/replace"),
+        ("post", "/tokens/abc/delete"),
     ],
 )
 def test_a_stranger_gets_nothing(method, path):
@@ -105,6 +106,15 @@ def test_stop_and_start_take_effect_on_the_api_at_once(admin, monkeypatch):
     assert api.get("/api/v1/scale", headers=asked).status_code == 200
 
 
+def test_only_a_stopped_token_can_be_deleted(admin):
+    made = _make(admin, email="owner@example.org")
+    path = f"{BASE}/tokens/{made['token_id']}"
+    assert admin.post(f"{path}/delete", headers=W).status_code == 409
+    admin.post(f"{path}/stop", headers=W)
+    assert admin.post(f"{path}/delete", headers=W).json()["tokens"] == []
+    assert tokens.find(made["token"]) is None
+
+
 def test_replace_gives_a_new_token_and_stops_the_old_one(admin, monkeypatch):
     monkeypatch.setattr(main.daily_limiter, "limit", 5)
     made = _make(admin)
@@ -129,3 +139,12 @@ def test_the_list_shows_requests_today_and_in_30_days(admin, monkeypatch):
 def test_an_unknown_token_is_a_404(admin):
     assert admin.post(f"{BASE}/tokens/nope/stop", headers=W).status_code == 404
     assert admin.post(f"{BASE}/tokens/nope/replace", headers=W).status_code == 404
+
+
+def test_the_page_draws_the_requests_and_asks_the_right_addresses():
+    script = (ROOT / "app" / "admin_ui" / "admin-api-access.js").read_text(encoding="utf-8")
+    for path in ("/requests/${r.id}/approve", "/requests/${r.id}/decline"):
+        assert path in script
+    assert "ak-requests" in script and "innerHTML = ''" in script
+    # What a stranger wrote goes in as text, never as markup.
+    assert "insertAdjacentHTML" not in script and "outerHTML" not in script

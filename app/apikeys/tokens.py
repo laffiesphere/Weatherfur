@@ -140,6 +140,13 @@ def set_status(token_id: str, status: str) -> bool:
     return changed
 
 
+def delete(token_id: str) -> bool:
+    """A stopped token goes for good, with its counts and its owner's email."""
+    gone = content.delete_token(token_id)
+    forget()
+    return gone
+
+
 def set_limit(token_id: str, limit: Optional[int]) -> bool:
     """A limit of its own, or None for the default again."""
     if limit is not None and limit < 1:

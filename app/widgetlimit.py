@@ -13,7 +13,6 @@ itself. An IPv6 caller counts by its /64 network: one subscriber holds all of it
 
 from __future__ import annotations
 
-import ipaddress
 import threading
 from datetime import datetime, timedelta, timezone
 from typing import Dict, Optional, Set
@@ -34,16 +33,7 @@ _callers: Dict[str, Set[int]] = {}
 
 def caller_of(request: Request) -> str:
     """The handle of the caller: its address, or its /64 network for IPv6."""
-    key = ratelimit.client_key(request)
-    try:
-        address = ipaddress.ip_address(key)
-    except ValueError:
-        return ratelimit.anonymised(key)
-    if address.version == 6:
-        if address.ipv4_mapped:
-            return ratelimit.anonymised(str(address.ipv4_mapped))
-        key = str(ipaddress.ip_network(f"{address}/64", strict=False))
-    return ratelimit.anonymised(key)
+    return ratelimit.anonymised(ratelimit.caller_network(ratelimit.client_key(request)))
 
 
 def admit(request: Request, latitude: float, longitude: float) -> Optional[int]:
