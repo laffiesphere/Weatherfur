@@ -302,6 +302,16 @@ def _listed_spot(cell: tuple) -> Optional[tuple]:
     return None
 
 
+def locate(latitude: float, longitude: float) -> Any:
+    """The way in for every ad-hoc place (the widget, ``/api/v1/point``, ``/api/v2``):
+    checks the coordinates, rounds them to the square, charges the budget. Returns
+    (Place, station, distance_km). Anything that fetches a forecast for a caller's
+    coordinates goes through here first, inside ``openmeteo.adhoc_places()``."""
+    if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+        raise PointError(422, "lat must be within ±90 and lon within ±180")
+    return _point_place(latitude, longitude)
+
+
 def _point_place(latitude: float, longitude: float) -> Any:
     """An ad-hoc Place for a point: its nearest station if any, its zone and
     country, and the chain it can be forecast with.
@@ -422,9 +432,7 @@ def forecast(
         raise PointError(422, "Give an event or coordinates, not both")
     point_place = None
     if latitude is not None and longitude is not None:
-        if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
-            raise PointError(422, "lat must be within ±90 and lon within ±180")
-        point_place = _point_place(latitude, longitude)
+        point_place = locate(latitude, longitude)
     zone = place.tz if place is not None else (point_place[0].tz if point_place else None)
     token = _place_tz.set(zone)
     try:
@@ -646,13 +654,7 @@ def _forecast(
         zone_name = point_place[0].timezone
     # DWD is credited where its data is in the answer: MOSMIX, its warnings,
     # or the venue's own station; a point abroad on global models is not.
-    chain_info = (sources or {}).get("chain") or {}
-    uses_dwd = (
-        venue
-        or bool(warnings)
-        or (sources or {}).get("mosmix_only", sources is None)
-        or any((link.get("model") if isinstance(link, dict) else link) == "mosmix" for link in chain_info.get("forecast") or [])
-    )
+    uses_dwd = venue or bool(warnings) or service.uses_dwd(sources)
     return {
         "mode": ("event" if place is not None else "venue") if venue else "point",
         "place": place_name,
