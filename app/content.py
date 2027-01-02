@@ -18,8 +18,9 @@ What the admin and the furcasters write lives here, in the data directory:
   those sensors sent, so a restart no longer loses them.
 * ``feedback`` -- how happy people were with a forecast, 1 to 5 (the likes
   and dislikes from before 2026-12-13 kept) (``app/feedback.py``).
-* ``api_tokens`` -- the API's keys: only the SHA-256 of a key and its owner's
-  sealed email (``app/apikeys/``).
+* ``api_tokens`` and ``api_token_days`` -- the API's keys: only the SHA-256 of
+  a key, its owner's sealed email, and the requests of each of the last 30 days
+  (``app/apikeys/``).
 * ``meta`` -- small facts: whether the events moved in from events.json yet,
   when, from where.
 
@@ -109,6 +110,10 @@ CREATE TABLE IF NOT EXISTS api_tokens (
     purpose TEXT NOT NULL DEFAULT '', contact TEXT NOT NULL DEFAULT '',
     day_limit INTEGER, status TEXT NOT NULL DEFAULT 'active',
     created REAL NOT NULL, note TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS api_token_days (
+    token TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL,
+    PRIMARY KEY (token, day)
 );
 CREATE TABLE IF NOT EXISTS feedback (
     id TEXT PRIMARY KEY, event TEXT NOT NULL, vote TEXT NOT NULL,
@@ -888,8 +893,49 @@ def delete_token(token_id: str) -> bool:
     with _lock:
         db = _db()
         with db:
+            db.execute("DELETE FROM api_token_days WHERE token = ?", (token_id,))
             cursor = db.execute("DELETE FROM api_tokens WHERE id = ?", (token_id,))
     return cursor.rowcount > 0
+
+
+def token_day(token_id: str, day: str) -> int:
+    with _lock:
+        row = _db().execute("SELECT count FROM api_token_days WHERE token = ? AND day = ?", (token_id, day)).fetchone()
+    return row[0] if row else 0
+
+
+def save_token_days(counts: Dict[str, int], day: str) -> None:
+    """The count of each token for one day, as the whole number (not an
+    addition): writing the same number twice does no harm."""
+    if not counts:
+        return
+    with _lock:
+        db = _db()
+        with db:
+            db.executemany(
+                "INSERT INTO api_token_days (token, day, count) VALUES (?, ?, ?) "
+                "ON CONFLICT(token, day) DO UPDATE SET count = excluded.count",
+                [(token, day, count) for token, count in counts.items()],
+            )
+
+
+def token_day_totals(today: str, since: str) -> Dict[str, Dict[str, int]]:
+    """Per token: the requests on ``today`` and from ``since`` on."""
+    with _lock:
+        rows = _db().execute(
+            "SELECT token, SUM(CASE WHEN day = ? THEN count ELSE 0 END), SUM(count) "
+            "FROM api_token_days WHERE day >= ? GROUP BY token",
+            (today, since),
+        ).fetchall()
+    return {token: {"today": today_n or 0, "month": month_n or 0} for token, today_n, month_n in rows}
+
+
+def drop_token_days_before(day: str) -> int:
+    with _lock:
+        db = _db()
+        with db:
+            cursor = db.execute("DELETE FROM api_token_days WHERE day < ?", (day,))
+    return cursor.rowcount
 
 
 # ---------------------------------------------------------------- health
