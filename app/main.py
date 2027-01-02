@@ -30,6 +30,7 @@ from app import (
     admin, api_v1, assets, compress, config, content, discord, feedback, logbuffer, presence,
     ratelimit, schemas, switches,
 )
+from app.apikeys import admin as apikeys_admin
 from app.cons import events
 from app.weather import measurements
 from app.hub import broadcast, federation, verify
@@ -200,6 +201,8 @@ if settings.admin.enabled:
     # A con asks to be listed (app/signup/applications.py): the form, and the admin's queue.
     app.include_router(applications.router)
     app.include_router(applications.admin_router)
+    # The API's tokens (app/apikeys/admin.py).
+    app.include_router(apikeys_admin.admin_router)
 
 # Convenient if someone embeds the widgets elsewhere (e.g. the EF app or info screens).
 app.add_middleware(

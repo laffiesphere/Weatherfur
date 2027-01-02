@@ -163,6 +163,7 @@ ADMIN_ASSETS = {
     "admin-applications.js": (ADMIN_UI / "admin-applications.js", "text/javascript"),
     "admin-verify.js": (ADMIN_UI / "admin-verify.js", "text/javascript"),
     "admin-broadcast.js": (ADMIN_UI / "admin-broadcast.js", "text/javascript"),
+    "admin-api-access.js": (ADMIN_UI / "admin-api-access.js", "text/javascript"),
 }
 
 
