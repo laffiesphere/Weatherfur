@@ -133,7 +133,7 @@ window.EFW_I18N = (function () {
       'map.sources': 'Sources',
       'map.allCredits': 'All attributions',
       /* Ask for an API token (2027-01-02, static/api-key.js). */
-      'key.title': 'API key',
+      'key.title': 'API token',
       'key.tagline': '1,000 requests a day instead of 100, for your own project. We read every request ourselves.',
       'key.hostA': "If you don't want to apply for an API-key, you can",
       'key.hostLink': 'host an instance yourself',
@@ -1049,7 +1049,7 @@ window.EFW_I18N = (function () {
       'map.sources': 'Quellen',
       'map.allCredits': 'Alle Quellennachweise',
       /* API-Token anfragen (2027-01-02, static/api-key.js). */
-      'key.title': 'API-Key',
+      'key.title': 'API-Token',
       'key.tagline': '1.000 Anfragen am Tag statt 100, für dein eigenes Projekt. Wir lesen jede Anfrage selbst.',
       'key.hostA': 'Wenn du keinen API-Key beantragen möchtest, kannst du stattdessen',
       'key.hostLink': 'selbst eine Instanz betreiben',
