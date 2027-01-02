@@ -854,7 +854,7 @@ def switch_models(body: ModelSwitch, request: Request, _role: str = Depends(_fur
 
 @router.get("/maps")
 def desk_maps(event: Optional[str] = Query(None, max_length=80), _role: str = Depends(_furcaster)) -> Response:
-    from app import maps  # noqa: PLC0415
+    from app.mapping import maps  # noqa: PLC0415
 
     try:
         place = maps.place_for(event)
@@ -873,7 +873,7 @@ def desk_map(
     event: Optional[str] = Query(None, max_length=80),
     _role: str = Depends(_furcaster),
 ) -> Response:
-    from app import maps  # noqa: PLC0415
+    from app.mapping import maps  # noqa: PLC0415
 
     try:
         result = maps.image(model, kind, time, maps.bbox_for(event), width=width, contours=bool(lines), level="desk")
@@ -896,7 +896,7 @@ def desk_map_field(
     _role: str = Depends(_furcaster),
 ) -> Response:
     """The desk's maps as numbers (2026-11-28, static/fieldlayer.js)."""
-    from app import maps  # noqa: PLC0415
+    from app.mapping import maps  # noqa: PLC0415
 
     try:
         result = maps.field(model, kind, time, maps.bbox_for(event), level="desk")

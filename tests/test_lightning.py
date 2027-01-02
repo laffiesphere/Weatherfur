@@ -1,8 +1,8 @@
-"""Which lightning layer covers which place (app/lightning.py)."""
+"""Which lightning layer covers which place (app/mapping/lightning.py)."""
 
 from __future__ import annotations
 
-from app import lightning
+from app.mapping import lightning
 from app.config import settings
 from app.dwd import radar
 

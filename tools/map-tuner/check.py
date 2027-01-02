@@ -4,7 +4,7 @@
 
 Runs resolve.js on every sample in node with the site's settings and compares
 the header with the server's (still in the sample), and the smoothing of the
-lines with app/maps.py.
+lines with app/mapping/maps.py.
 """
 import json
 import subprocess

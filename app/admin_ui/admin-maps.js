@@ -1,6 +1,6 @@
 /* Model maps (clean round 2026-12-13; was the Maps tab in admin.js).
 
-   /admin/api/maps (app/maps.py): which models' maps the instance offers,
+   /admin/api/maps (app/mapping/maps.py): which models' maps the instance offers,
    who sees each map (everyone, only the furcaster desk, nobody), contour
    lines, the radar page and pollen, and a test build of any map.
 

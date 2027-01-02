@@ -443,7 +443,7 @@ def in_domain(z: int, x: int, y: int) -> bool:
 
 def render_tile(scan: Scan, z: int, x: int, y: int, ahead: Tuple[float, float] = (0.0, 0.0)) -> bytes:
     """One 256-pixel Web-Mercator tile, as a paletted PNG. ``ahead``: the scan
-    moved on by that many cells (down, right), app/operacast.py."""
+    moved on by that many cells (down, right), app/mapping/operacast.py."""
     global _PALETTE
     n = 2 ** z
     px = (x + (np.arange(TILE) + 0.5) / TILE) / n

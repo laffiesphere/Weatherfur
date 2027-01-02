@@ -1,4 +1,4 @@
-/* Settings to a field's header: what app/maps.py does (_paint, _overview_paint,
+/* Settings to a field's header: what app/mapping/maps.py does (_paint, _overview_paint,
    OVERVIEW_LINES, _line_field, smooth_km), in the page. With the site's own
    settings the header comes out as the server's (check.py). */
 (function () {
@@ -86,7 +86,7 @@
     });
   }
 
-  /* app/maps.py blur and smooth_km: three moving averages. */
+  /* app/mapping/maps.py blur and smooth_km: three moving averages. */
   function box(data, ny, nx, r, rows) {
     const out = new Float64Array(data.length);
     const count = rows ? ny : nx;
@@ -151,7 +151,7 @@
     return fine ? out : null;
   }
 
-  /** app/maps.py between_stored: midway between two stored values. */
+  /** app/mapping/maps.py between_stored: midway between two stored values. */
   const between = (edge, step) => (step ? round6((Math.ceil(edge / step - 1e-9) - 0.5) * step) : edge);
 
   /** icon.ramp_lookup at the middle of step i of n. */
@@ -246,7 +246,7 @@
     };
   }
 
-  /** The field's header as app/maps.py would write it for these settings.
+  /** The field's header as app/mapping/maps.py would write it for these settings.
       key: the map; all, now: every map's settings, and the site's own. */
   function apply(field, key, all, now) {
     const c = all[key];

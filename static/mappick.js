@@ -60,7 +60,7 @@
        Disabled, the reason in its title.
 
      A model whose domain misses the place is not in the lists at all
-     (app/maps.py describe, 2026-12-05). */
+     (app/mapping/maps.py describe, 2026-12-05). */
 
   /* Always open (2026-12-13, the owner: "don't collapse it ever, don't make
      it a collapsible feature"). Every model and every group of parameters is

@@ -14,8 +14,8 @@
    (app/dwd/ruc.py): bars only, since DWD draws no maps of that model.
 
    Outside Germany the server names the times itself (`frames`): Europe's from
-   the scan moved along (app/operacast.py), the US's from Canada's service
-   (app/geomet.py). Each frame says how the map gets its picture.
+   the scan moved along (app/mapping/operacast.py), the US's from Canada's service
+   (app/mapping/geomet.py). Each frame says how the map gets its picture.
 
    The admin switches both on: Maps, "Rain forecast on the radar" (off by
    default; the source then carries `forecast_minutes` and `later`,

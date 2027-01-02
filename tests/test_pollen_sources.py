@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from app import maps
+from app.mapping import maps
 from app.providers import cams, openmeteo
 
 

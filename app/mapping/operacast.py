@@ -17,7 +17,7 @@ the day: the overlap with the rain that then fell was 0.60 after 15 minutes,
 where it was.
 
 Cost: around each event 256 x 256 cells of three scans, 0.4 MB, worked out once
-per scan and only while somebody looks. The map tiles are drawn by app/opera.py
+per scan and only while somebody looks. The map tiles are drawn by app/mapping/opera.py
 from the scan it holds anyway, read a little further upwind.
 """
 
@@ -32,7 +32,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-from app import opera
+from app.mapping import opera
 
 logger = logging.getLogger(__name__)
 

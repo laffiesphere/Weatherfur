@@ -263,12 +263,12 @@ class RadarSettings(_Section):
 
     #: DWD's own composite (Germany and its rim), straight from DWD's WMS.
     dwd: bool = True
-    #: EUMETNET OPERA over Europe via MeteoGate, drawn here (app/opera.py).
+    #: EUMETNET OPERA over Europe via MeteoGate, drawn here (app/mapping/opera.py).
     opera: bool = True
     #: NOAA/NWS MRMS over the US (CONUS, Alaska, Hawaii, Puerto Rico),
     #: straight from NOAA's WMS.
     mrms: bool = True
-    #: Lightning over the radar (app/lightning.py): EUMETSAT's Lightning
+    #: Lightning over the radar (app/mapping/lightning.py): EUMETSAT's Lightning
     #: Imager or NOAA's strike density, straight from their WMS.
     lightning: bool = True
     meteogate_api: str = "https://api.meteogate.eu/eu-eumetnet-weather-radar"

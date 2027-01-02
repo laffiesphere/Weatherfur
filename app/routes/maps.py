@@ -8,7 +8,8 @@ from typing import Any, Dict, Optional
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 
-from app import events, geomet, maps, observing, opera, operacast, switches, worldwarn
+from app import events, observing, switches, worldwarn
+from app.mapping import geomet, maps, opera, operacast
 from app.config import settings
 from app.dwd import icon, pollen, radar, raincast, ruc
 from app.routes.common import SlugParam
@@ -107,7 +108,7 @@ def get_model_image(
 
 # ---------------------------------------------------------------- the maps (2026-11-25)
 # Any model the instance offers, from Open-Meteo's spatial open data cut to
-# the box (app/maps.py). /api/model and /api/model.png stay for anything that
+# the box (app/mapping/maps.py). /api/model and /api/model.png stay for anything that
 # still asks for the ICON-D2 card's own fields.
 
 
@@ -292,7 +293,7 @@ def get_opera_tile(stamp: str, z: int, x: int, y: int) -> Response:
 
 @router.get("/tiles/opera/{stamp}/{move}/{minutes}/{z}/{x}/{y}.png", include_in_schema=False)
 def get_opera_ahead_tile(stamp: str, move: str, minutes: int, z: int, x: int, y: int) -> Response:
-    """The same scan moved on by some minutes (app/operacast.py). Only a
+    """The same scan moved on by some minutes (app/mapping/operacast.py). Only a
     movement this server worked out itself, and only the buttons' minutes."""
     if switches.low_spec():
         raise HTTPException(status_code=404, detail="OPERA radar is off in low spec mode")

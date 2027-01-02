@@ -250,9 +250,9 @@ The image now includes `libaec0`.
 | Point forecast | MOSMIX, ICON-D2, ICON-EU, ECMWF | MOSMIX (71 stations); ICON-D2 west of 20.34° E only; ICON-EU; ECMWF |
 | "Now" | DWD POI reports, own sensors | DWD POI at some stations (12375 Warszawa-Okęcie has it). IMGW's public synop API (`danepubliczne.imgw.pl/api/data/synop`) is a candidate |
 | Warnings | DWD WarnWetter | MeteoAlarm, like the rest of Europe (app/worldwarn/meteoalarm.py, 2026-12-26) |
-| Radar | DWD WMS | EUMETNET OPERA via MeteoGate, drawn here (app/opera.py, 2026-11-28); NOAA MRMS WMS for the US |
-| Radar forecast (optional, admin's Maps page) | DWD's RV product, two hours ahead: pictures straight from the WMS, the rain at the event through app/dwd/raincast.py (2026-12-27); then ICON-D2-RUC to six hours, numbers only (app/dwd/ruc.py, its own switch). Europe: OPERA's newest scan moved along its own movement (app/operacast.py). US mainland: ECCC's extrapolation from MSC GeoMet (app/geomet.py) | none |
-| Lightning | EUMETSAT Lightning Imager WMS, read by the browser (app/lightning.py, 2026-12-04) | The same; NOAA nowCOAST WMS for the Americas and the Pacific |
+| Radar | DWD WMS | EUMETNET OPERA via MeteoGate, drawn here (app/mapping/opera.py, 2026-11-28); NOAA MRMS WMS for the US |
+| Radar forecast (optional, admin's Maps page) | DWD's RV product, two hours ahead: pictures straight from the WMS, the rain at the event through app/dwd/raincast.py (2026-12-27); then ICON-D2-RUC to six hours, numbers only (app/dwd/ruc.py, its own switch). Europe: OPERA's newest scan moved along its own movement (app/mapping/operacast.py). US mainland: ECCC's extrapolation from MSC GeoMet (app/mapping/geomet.py) | none |
+| Lightning | EUMETSAT Lightning Imager WMS, read by the browser (app/mapping/lightning.py, 2026-12-04) | The same; NOAA nowCOAST WMS for the Americas and the Pacific |
 | Model maps | ICON-D2 fields | ICON-D2 covers western Poland; ICON-EU needs CCSDS |
 | Pollen | ICON-ART | Not checked yet |
 

@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 import numpy as np
 import pytest
 
-from app import maps
+from app.mapping import maps
 from app.providers import catalogue
 
 BOX = (52.0, 4.0, 55.0, 16.0)

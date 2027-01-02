@@ -1,4 +1,4 @@
-"""OPERA's newest scan moved along (app/operacast.py). No network: the rain is
+"""OPERA's newest scan moved along (app/mapping/operacast.py). No network: the rain is
 drawn here."""
 
 import time
@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from app import maps, opera, operacast
+from app.mapping import maps, opera, operacast
 from app.main import app
 
 W = operacast.WINDOW

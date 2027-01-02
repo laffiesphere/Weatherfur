@@ -11,7 +11,8 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from app import maps, switches
+from app import switches
+from app.mapping import maps
 from app.dwd import ccsds, icon_native, radar, raincast, ruc
 from app.main import app
 

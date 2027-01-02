@@ -6,7 +6,7 @@ them 2026-12-27).
 
 The page draws with the site's own static/fieldlayer.js, mapfence.js and
 europe.js, so what it shows is what the site would show. What the server
-decides (app/maps.py: colours, steps, lines, smoothing) the page rebuilds from
+decides (app/mapping/maps.py: colours, steps, lines, smoothing) the page rebuilds from
 its sliders (tuner.js, resolve). A few looks are fixed inside fieldlayer.js
 (coast lines, arrows, the dark lines, label sizes); PATCHES makes the copy in
 the page read them from window.TUNE. If one of those lines changes, this

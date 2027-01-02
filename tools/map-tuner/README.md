@@ -1,6 +1,6 @@
 # Map tuner
 
-One HTML file with sliders for every model map (`KINDS` in app/maps.py; the
+One HTML file with sliders for every model map (`KINDS` in app/mapping/maps.py; the
 six pollen maps count as one, the radar is not in it), drawn by the site's own
 `fieldlayer.js` on real fields from seven places. Only the pollen amounts are
 made up. No server needed.
@@ -18,7 +18,7 @@ those of `current()` in build.py, by map; `all` counts for every map, and
 
 To take one over:
 
-- overview: the `OVERVIEW_*` constants of app/maps.py
+- overview: the `OVERVIEW_*` constants of app/mapping/maps.py
 - clouds, layers: `CLOUD_*`, `RAIN_BANDS`, `LAYER_*`
 - the others: their `Kind` (`bands`, `contours`, `label_every`, `opacity`) and
   their ramp in `RAMPS`. Maps can share a ramp: give a map its own if only one

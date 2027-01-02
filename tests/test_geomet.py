@@ -1,11 +1,11 @@
-"""The US radar's next hour from Canada's service (app/geomet.py). No network."""
+"""The US radar's next hour from Canada's service (app/mapping/geomet.py). No network."""
 
 import time
 from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from app import geomet, maps
+from app.mapping import geomet, maps
 from app.dwd import radar
 
 XML = '<Dimension name="time" units="ISO8601" default="x" nearestValue="0">2026-12-27T11:54:00Z/2026-12-27T13:06:00Z/PT6M</Dimension>'

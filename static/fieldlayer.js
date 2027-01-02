@@ -4,7 +4,7 @@
    page stretched over the map: zoom in and it went soft, its contour lines
    got thick, its arrows and labels stayed where they were, and it covered
    the coastlines. Now the server sends the numbers (/api/map.field, the
-   format in app/maps.py) and this paints them for exactly what is on screen:
+   format in app/mapping/maps.py) and this paints them for exactly what is on screen:
 
    - the colours per screen pixel, in the same steps and shades as the PNG,
      projected properly (the PNG was a lat/lon picture on a Mercator map);
@@ -262,7 +262,7 @@
      Every field is painted in steps, each step a colour the key under the
      map names: a band set {edges, colors: [[r, g, b, a 0..255]],
      clear_below, clear_above}, step k from edges[k] to edges[k + 1]
-     (app/maps.py band_paint). Round 1 painted clouds and rain as smooth
+     (app/mapping/maps.py band_paint). Round 1 painted clouds and rain as smooth
      fades; the owner found that washed out and asked for clear lines of
      definition, as on a forecaster's chart.
 
@@ -460,7 +460,7 @@
   }
 
   /** Rain in its steps, snow in its own (pink to purple) where at least
-      half of it is snow (app/maps.py snow_part). The line between the two
+      half of it is snow (app/mapping/maps.py snow_part). The line between the two
       is anti-aliased like any edge: across the snow's share passing 0.5. */
   function paintPrecip(field, spec, screen) {
     const P = screenValues(field, spec.layer, screen, 'precip');
@@ -802,7 +802,7 @@
       width, dashes and halo, every level the same, labels along the line,
       set.label_cell pixels apart. set: {layer, levels, label_every,
       label_cell, ink, halo, halo_width, width, dash, text, text_halo}
-      (app/maps.py OVERVIEW_LINES). */
+      (app/mapping/maps.py OVERVIEW_LINES). */
   function drawIsolines(ctx, traced, set, width, height) {
     if (!traced.length) return;
     ctx.lineJoin = 'round';
@@ -832,7 +832,7 @@
     }
   }
 
-  /** The highs and lows (app/maps.py pressure_centres finds them): a big
+  /** The highs and lows (app/mapping/maps.py pressure_centres finds them): a big
       letter on the centre, its pressure under it. H blue, L red; a reader in
       German gets T (Tief) for a low, as German charts write it. */
   function drawPressureCentres(ctx, field, project, width, height) {
