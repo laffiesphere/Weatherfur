@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
@@ -239,6 +241,21 @@ def test_the_first_model_wins_until_it_runs_out(models):
     names = [s["model"] for s in out["sources"]["segments"]]
     assert names == ["icon_d2", "ecmwf_ifs"]
     assert out["sources"]["segments"][0]["hours"] == 25
+
+
+@pytest.mark.parametrize("zone, lat_lon", [
+    ("Asia/Kolkata", (18.52, 73.86)), ("Australia/Adelaide", (-34.93, 138.6)),
+    ("America/St_Johns", (47.56, -52.71)), ("Asia/Kathmandu", (27.72, 85.32)),
+])
+def test_a_place_off_the_full_hour_gets_every_hour(models, zone, lat_lon):
+    """Midnight there is not on a full hour in UTC, where the models' values are."""
+    models["forecast"]["ecmwf_ifs"] = _points("ecmwf_ifs", 80, start=_now() - 30 * HOUR)
+    place = replace(_place(lat_lon, sources.parse({"forecast": ["ecmwf_ifs"]})), timezone=zone)
+    times = [p.time for p in chain.forecast(place, 24)["points"]]
+    assert times[-1] == _now() + 24 * HOUR
+    assert times == [times[0] + HOUR * n for n in range(len(times))]
+    first = times[0].astimezone(ZoneInfo(zone))
+    assert first.date() == _now().astimezone(ZoneInfo(zone)).date() and first.hour == 0
 
 
 def test_a_model_outside_its_domain_is_skipped_and_said_so(models):
