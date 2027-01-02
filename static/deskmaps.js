@@ -22,6 +22,7 @@
   const $ = (id) => document.getElementById(id);
   const API = '/furcaster/api';
   const FRAME_MS = 800;
+  const REFRESH_MS = 10 * 60000; // a new run comes every one to six hours
   const WAIT_MS = 250; // playing caught up with the hours loaded: look again
   // The technical names (2026-11-28, round 2: "a tool for meteorologists").
   const NAMES = {
@@ -42,6 +43,7 @@
   const runWords = (run) => `${String(run.getUTCHours()).padStart(2, '0')}Z ${runFmt.format(run)} run`;
 
   let info = null;
+  let askedAt = 0; // when the server was last asked which maps there are
   let event = '';
   let playing = false;
   let timer = null;
@@ -317,19 +319,46 @@
     );
   }
 
-  async function load() {
-    const chosen = window.FW_DESK ? FW_DESK.currentEvent() : null;
-    event = chosen ? chosen.slug : '';
-    let response;
+  /** The maps there are for the event; null without an answer. */
+  async function ask() {
+    askedAt = Date.now();
     try {
-      response = await fetch(`${API}/maps${event ? `?event=${encodeURIComponent(event)}` : ''}`, {
+      return await fetch(`${API}/maps${event ? `?event=${encodeURIComponent(event)}` : ''}`, {
         credentials: 'same-origin',
         headers: { 'X-FW-Request': '1' },
         cache: 'no-store',
       });
     } catch (e) {
-      response = null;
+      return null;
     }
+  }
+
+  /** The newest runs and hours, while the desk stays open: every map keeps its
+      place, its parameter and its hour. An hour that is over gives way to now. */
+  async function refresh() {
+    if (!info || document.hidden || Date.now() - askedAt < REFRESH_MS) return;
+    const about = event;
+    const response = await ask();
+    if (!response || !response.ok) return; // what is on show is still good
+    const fresh = await response.json();
+    if (about !== event) return;
+    // A model that is away for a moment stays on show as it was.
+    const still = (t) => fresh.models.some((m) => m.id === t.model && (m.kinds || []).includes(t.kind) && (m.times || []).length);
+    if (!tabs.every(still)) return;
+    const hours = ({ models }) => JSON.stringify(models.map((m) => [m.id, m.run, m.times, m.kinds]));
+    if (hours(fresh) === hours(info)) return;
+    const at = tabs.map((t) => times(t)[t.step]);
+    info = fresh;
+    tabs.forEach((t, i) => { t.step = at[i] ? nearest(at[i].getTime(), t) : 0; });
+    if (clock.time()) clock.set(timeOf(it.step));
+    picker();
+    draw();
+  }
+
+  async function load() {
+    const chosen = window.FW_DESK ? FW_DESK.currentEvent() : null;
+    event = chosen ? chosen.slug : '';
+    const response = await ask();
     const card = $('desk-maps');
     const none = (empty) => {
       card.hidden = empty;
@@ -580,10 +609,13 @@
     }
   }
 
+  /** The run in a map's address: the same hour of a newer run is another map. */
+  const runOf = (m) => (m && m.run ? `&run=${encodeURIComponent(m.run)}` : '');
+
   function fieldUrl(at, t = it) {
     const m = current(t);
     const time = (m && m.times[at]) || '';
-    return `${API}/map.field?model=${t.model}&kind=${t.kind}&time=${time}${event ? `&event=${encodeURIComponent(event)}` : ''}`;
+    return `${API}/map.field?model=${t.model}&kind=${t.kind}&time=${time}${runOf(m)}${event ? `&event=${encodeURIComponent(event)}` : ''}`;
   }
 
   const HEADERS = { headers: { 'X-FW-Request': '1' } };
@@ -659,7 +691,7 @@
 
   function url(t) {
     const time = (current(t) && current(t).times[t.step]) || '';
-    return `${API}/map.png?model=${t.model}&kind=${t.kind}&time=${time}&width=720&lines=${t.lines ? 1 : 0}${event ? `&event=${encodeURIComponent(event)}` : ''}`;
+    return `${API}/map.png?model=${t.model}&kind=${t.kind}&time=${time}&width=720&lines=${t.lines ? 1 : 0}${runOf(current(t))}${event ? `&event=${encodeURIComponent(event)}` : ''}`;
   }
 
   /** One tab's map, at its hour. */
@@ -976,6 +1008,7 @@
     wide.addEventListener('change', () => { if (info && it.map) draw(); });
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) {
+        refresh();
         follow();
         clock.resume();
       } else if (playing && clock.on()) {
@@ -985,6 +1018,7 @@
         play(false);
       }
     });
+    setInterval(refresh, 60000); // asks the server when it is due
     // A new event in the bar: its maps (also the first one, after the login).
     FW_DESK.on('event', () => {
       if (playing) play(false);
