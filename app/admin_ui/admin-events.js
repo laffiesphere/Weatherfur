@@ -303,6 +303,7 @@
   const form = $('editor');
   const RELATIVE = /^\+\d/;
   let slugTouched = false;
+  let endTouched = false; // until then the end of a new event follows its start
   const pics = { logo: '', cover: '' };
   let observed = null; // {source, id}, or null: automatic
   let mosmixStation = null; // {id, name}, or null: the nearest
@@ -322,7 +323,8 @@
       start: day,
       end: day,
       timezone: 'Europe/Berlin',
-      location: { name: '', city: '', country: '', latitude: 51.1657, longitude: 10.4515 },
+      // No coordinates: the place is chosen on the map before it can be saved.
+      location: { name: '', city: '', country: '' },
       // A new event is only shown under "Trusted by" once someone ticks it.
       partner: { showcase: false },
     };
@@ -401,6 +403,7 @@
 
     form.slug.value = e.slug || '';
     slugTouched = !state.isNew;
+    endTouched = !state.isNew;
     form.kind.value = e.kind || (e.tier === 'convention' ? 'convention' : 'other');
     form.name.value = e.name || '';
     form.short_name.value = e.short_name || '';
@@ -589,7 +592,9 @@
     dateSummary();
   });
   for (const name of ['start', 'end']) form[name].addEventListener('input', dateSummary);
+  form.end.addEventListener('input', () => { endTouched = true; });
   form.start.addEventListener('change', () => {
+    if (!endTouched && form.start.value) form.end.value = form.start.value.slice(0, 10) + form.end.value.slice(10);
     // An end before the start is never meant: it moves along.
     if (form.end.value && form.start.value && form.end.value < form.start.value) form.end.value = form.start.value;
     dateSummary();
@@ -980,21 +985,23 @@
   let stationLayer = null;
 
   function showMap() {
-    const lat = Number(form.latitude.value);
-    const lon = Number(form.longitude.value);
-    const here = Number.isFinite(lat) && Number.isFinite(lon) && form.latitude.value !== '' ? [lat, lon] : [51.2, 10.4];
+    const at = placeKey();
+    const here = at ? [at.lat, at.lon] : [51.2, 10.4];
     if (!window.L) return;
     if (!map) {
       map = L.map('place-map', { worldCopyJump: true, zoomControl: true, attributionControl: true });
       FW_MAPFENCE.world(map);
       baseLayers(map);
       stationLayer = L.layerGroup().addTo(map);
-      pin = L.marker(here, { draggable: true, keyboard: true, icon: pinIcon(), zIndexOffset: 1000 }).addTo(map);
+      pin = L.marker(here, { draggable: true, keyboard: true, icon: pinIcon(), zIndexOffset: 1000 });
       pin.on('dragend', () => setPlace(pin.getLatLng()));
       map.on('click', (event) => setPlace(event.latlng));
     }
     if (stationLayer) stationLayer.clearLayers();
     pin.setLatLng(here);
+    // No pin before a place is chosen: it would look like one.
+    if (at) pin.addTo(map);
+    else pin.remove();
     map.setView(here, state.isNew ? 5 : 10);
     setTimeout(() => map.invalidateSize(), 60);
   }
@@ -1002,18 +1009,17 @@
   function setPlace(latlng) {
     form.latitude.value = latlng.lat.toFixed(4);
     form.longitude.value = latlng.lng.toFixed(4);
-    if (pin) pin.setLatLng(latlng);
+    if (pin) pin.setLatLng(latlng).addTo(map);
     placeChanged();
     touched();
   }
 
   for (const name of ['latitude', 'longitude']) {
     form[name].addEventListener('change', () => {
-      const lat = Number(form.latitude.value);
-      const lon = Number(form.longitude.value);
-      if (!Number.isFinite(lat) || !Number.isFinite(lon) || !pin) return;
-      pin.setLatLng([lat, lon]);
-      map.panTo([lat, lon]);
+      const at = placeKey();
+      if (!at || !pin) return;
+      pin.setLatLng([at.lat, at.lon]).addTo(map);
+      map.panTo([at.lat, at.lon]);
       placeChanged();
     });
   }
@@ -1128,7 +1134,7 @@
   function placeKey() {
     const lat = Number(form.latitude.value);
     const lon = Number(form.longitude.value);
-    if (!Number.isFinite(lat) || !Number.isFinite(lon) || form.latitude.value === '') return null;
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || form.latitude.value === '' || form.longitude.value === '') return null;
     return { lat, lon, key: `${lat.toFixed(3)},${lon.toFixed(3)}` };
   }
 
@@ -1393,8 +1399,9 @@
     }
 
     const loc = Object.assign({}, e.location || {});
-    loc.latitude = Number(form.latitude.value);
-    loc.longitude = Number(form.longitude.value);
+    const at = placeKey();
+    setOrDrop(loc, 'latitude', at ? at.lat : '');
+    setOrDrop(loc, 'longitude', at ? at.lon : '');
     setOrDrop(loc, 'name', form.location_name.value.trim());
     setOrDrop(loc, 'city', form.city.value.trim());
     setOrDrop(loc, 'country', form.country.value.trim().toUpperCase());
@@ -1435,9 +1442,7 @@
     if (!/^[a-z0-9][a-z0-9-]*$/.test(entry.slug)) return ['slug', 'The link: lower-case letters, digits and dashes.'];
     if (state.isNew && state.events.some((e) => e.slug === entry.slug)) return ['slug', `There is an event at /e/${entry.slug} already.`];
     if (!entry.start) return ['start', 'When does it start?'];
-    if (!Number.isFinite(entry.location.latitude) || !Number.isFinite(entry.location.longitude) || form.latitude.value === '') {
-      return ['latitude', 'Put it on the map.'];
-    }
+    if (!placeKey()) return [form.latitude.value === '' ? 'latitude' : 'longitude', 'Put it on the map.'];
     return null;
   }
 
