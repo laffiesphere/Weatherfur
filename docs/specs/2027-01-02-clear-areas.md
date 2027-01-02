@@ -1,6 +1,6 @@
 # Spec: Sort the project into clear areas
 
-- Status: draft
+- Status: approved
 - Date: 2027-01-02
 
 ## Goal
@@ -90,9 +90,9 @@ example from `app.opera` to `app.mapping.opera`.
 
 | Question | My proposal | Answer |
 |---|---|---|
-| The clean round said "Never delete files". May we delete the two unused scripts? | Yes. Git keeps them. | |
-| GitHub counts a moved block twice, so most splits are above 500 lines. Do they get `large-ok`? | Yes, for pull requests that only move lines. Each one shows a check that no other line changed. | |
-| How far do we go? | Steps 2 to 7 first. Decide about step 8 after that, with new measurements. | |
+| The clean round said "Never delete files". May we delete the two unused scripts? | Yes. Git keeps them. | Yes, these two. The rule stays: a file goes only when it is proven unused and the maintainer approves it. |
+| GitHub counts a moved block twice, so most splits are above 500 lines. Do they get `large-ok`? | Yes, for pull requests that only move lines. Each one shows a check that no other line changed. | Yes |
+| How far do we go? | Steps 2 to 7 first. Decide about step 8 after that, with new measurements. | Yes |
 
 ## How we know that it works
 
@@ -111,7 +111,7 @@ open pull request changes the same files.
 | Step | What | Risk |
 |---|---|---|
 | 1 | This spec | none |
-| 2 | The map in `CLAUDE.md`, the rule files, the test of the map | none for the site |
+| 2 | The map and the delete rule in `CLAUDE.md`, the rule files, the test of the map | none for the site |
 | 3 | Delete the two unused scripts | low |
 | 4 | Divide `ARCHITECTURE.md` into `docs/areas/`. Move the audits, the clean round and the finished part of `ROADMAP.md` to `docs/history/`. The A/B choices that still apply go to `docs/TASTE.md`. | none for the site |
 | 5 | Divide `main.py`: the start stays, the addresses go to `app/routes/` | medium: the order of the addresses matters |
