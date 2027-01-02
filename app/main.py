@@ -216,6 +216,8 @@ app.add_middleware(
         "X-Site-Visitors",
         "X-Model-Run",
         "X-Valid-Time",
+        "Deprecation",
+        "Link",
         "X-Value-Min",
         "X-Value-Max",
     ],
