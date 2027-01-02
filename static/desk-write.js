@@ -421,7 +421,7 @@
     }
     if (!author) {
       D.say(message, 'Say who you are: pick or type your name at the top.', 'error');
-      $('dk-author').focus();
+      D.askName();
       return;
     }
     if (!form.title.value.trim()) {
