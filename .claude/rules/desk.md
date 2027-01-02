@@ -16,6 +16,7 @@ paths:
   - Changes to an advisory can need a second factor: see `furcasters._may`.
   - In Japan, mainland China and Taiwan, forecasts in own words are not allowed.
   - Furcasters give advisories, not warnings.
+- Times on the desk are the venue's, never the device's: use `static/desk-zone.js`.
 - Tests: `tests/test_forecasts.py`, `tests/test_permissions.py`, `tests/test_second.py`,
   `tests/test_signatures.py`, `tests/test_warnfeed.py`.
 - More: `docs/areas/desk.md`.

@@ -134,12 +134,9 @@ window.FW_DESK = (function () {
     });
   }
 
-  /* A datetime-local value in this device's time, and back. */
-  const pad = (n) => String(n).padStart(2, '0');
-  const local = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-  const fromLocal = (text) => new Date(text);
-  const whenTime = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-  const clock = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
+  /* The times of the event picked, on its venue's clock (desk-zone.js). */
+  const zone = () => (currentEvent() || {}).timezone || '';
+  const { clock, whenTime, formatter, local, fromLocal, away } = window.FW_DESKZONE(zone);
 
   /* ---------- what the desk knows ---------- */
 
@@ -162,6 +159,7 @@ window.FW_DESK = (function () {
 
   const isOn = (e, now) => new Date(e.start).getTime() <= now && new Date(e.end).getTime() > now;
   const currentEvent = () => state.events.find((e) => e.slug === $('dk-event').value) || null;
+  const zoneOf = (slug) => (state.events.find((e) => e.slug === slug) || {}).timezone || '';
   const eventName = (slug) => (state.events.find((e) => e.slug === slug) || {}).name || slug;
 
   /** A Discord login has its own name, the server signs with no other
@@ -182,7 +180,7 @@ window.FW_DESK = (function () {
       title: w.title || (opts.preview ? 'Your headline' : ''),
       author: w.author || 'you',
       author_icon: face.icon,
-    }), { lang: 'en', keep: true, plain: true });
+    }), { lang: 'en', keep: true, plain: true, zone: w.event ? zoneOf(w.event) : zone() });
   }
 
   /* ---------- which event (left column), who is writing (top bar) ---------- */
@@ -403,7 +401,7 @@ window.FW_DESK = (function () {
   document.addEventListener('DOMContentLoaded', boot);
 
   return {
-    $, el, api, say, remember, twice, local, fromLocal, whenTime, clock,
+    $, el, api, say, remember, twice, zone, formatter, local, fromLocal, away, whenTime, clock,
     SOLO, state, on, emit, levelInfo, kindLabel, currentEvent, eventName, setEvent, authorName, setAuthor, card,
     rememberName: (name) => remember(NAME_KEY, name),
   };

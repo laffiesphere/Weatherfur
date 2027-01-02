@@ -228,6 +228,23 @@
 
   /* ---------- when ---------- */
 
+  /** The venue's date, "2027-01-02". */
+  const dayOf = (date) => D.local(date).slice(0, 10);
+
+  let zone = ''; // the time zone the two fields are in
+
+  /** Another event, another clock: the same moments in its time. */
+  function changeZone() {
+    const was = zone;
+    zone = D.zone();
+    if (zone === was) return;
+    for (const field of [form.start, form.end]) {
+      if (field.value) field.value = D.local(D.fromLocal(field.value, was));
+    }
+    timesChanged();
+    suggestTitle();
+  }
+
   function resetTimes() {
     setDuration(3, 0);
   }
@@ -263,9 +280,9 @@
       return;
     }
     const length = hours < 1 ? `${Math.round(hours * 60)} min` : `${Math.round(hours * 10) / 10} h`;
-    const sameDay = from.toDateString() === until.toDateString();
+    const sameDay = dayOf(from) === dayOf(until);
     const pre = from.getTime() > Date.now() + 5 * 60000;
-    note.textContent = `${pre ? 'Advance advisory, ' : ''}${length}: ${D.whenTime.format(from)} to ${sameDay ? D.clock.format(until) : D.whenTime.format(until)}`;
+    note.textContent = `${pre ? 'Advance advisory, ' : ''}${length}: ${D.whenTime.format(from)} to ${sameDay ? D.clock.format(until) : D.whenTime.format(until)}${D.away(from) ? ', venue time' : ''}`;
   }
 
   /** Light the chips that match the times set, so the choice shows. */
@@ -284,7 +301,7 @@
       let hit = false;
       if (from && until) {
         hit = b.dataset.midnight
-          ? until.getHours() === 23 && until.getMinutes() === 59
+          ? form.end.value.slice(11, 16) === '23:59'
           : Math.abs(until - from - Number(b.dataset.hours) * 3600000) < 60000;
       }
       light(b, hit);
@@ -309,8 +326,7 @@
     const from = form.start.value ? D.fromLocal(form.start.value) : new Date();
     let until;
     if (button.dataset.midnight) {
-      until = new Date(from);
-      until.setHours(23, 59, 0, 0);
+      until = D.fromLocal(`${dayOf(from)}T23:59`);
     } else {
       until = new Date(from.getTime() + Number(button.dataset.hours) * 3600000);
     }
@@ -341,7 +357,7 @@
     line.append(el('i', 'dk-sum-dot'), el('b', null, D.levelInfo(level).label));
     line.append(el('span', 'dk-sum-title', form.title.value.trim() || 'No headline yet'));
     if (start && end) {
-      const sameDay = start.toDateString() === end.toDateString();
+      const sameDay = dayOf(start) === dayOf(end);
       line.append(el('span', 'dk-sum-time', `${D.clock.format(start)} to ${sameDay ? D.clock.format(end) : D.whenTime.format(end)}`));
     }
   }
@@ -536,12 +552,14 @@
   }
 
   D.on('start', (session) => {
+    zone = D.zone();
     $('notify-step').hidden = !session.can_notify;
     renderTemplates();
     clearForm();
   });
 
   D.on('event', (chosen) => {
+    changeZone();
     if (chosen) {
       const feed = '/api/v1/furcaster-warnings';
       $('notify-rss').href = `${feed}.rss?event=${encodeURIComponent(chosen.slug)}`;
