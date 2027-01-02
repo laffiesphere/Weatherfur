@@ -129,3 +129,12 @@ def test_the_list_shows_requests_today_and_in_30_days(admin, monkeypatch):
 def test_an_unknown_token_is_a_404(admin):
     assert admin.post(f"{BASE}/tokens/nope/stop", headers=W).status_code == 404
     assert admin.post(f"{BASE}/tokens/nope/replace", headers=W).status_code == 404
+
+
+def test_the_page_draws_the_requests_and_asks_the_right_addresses():
+    script = (ROOT / "app" / "admin_ui" / "admin-api-access.js").read_text(encoding="utf-8")
+    for path in ("/requests/${r.id}/approve", "/requests/${r.id}/decline"):
+        assert path in script
+    assert "ak-requests" in script and "innerHTML = ''" in script
+    # What a stranger wrote goes in as text, never as markup.
+    assert "insertAdjacentHTML" not in script and "outerHTML" not in script
