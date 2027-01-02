@@ -50,7 +50,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app import auth, content, discord, permissions, ratelimit
+from app import auth, content, discord, ratelimit
+from app.desk import permissions
 
 logger = logging.getLogger(__name__)
 

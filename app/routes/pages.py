@@ -9,7 +9,8 @@ from html import escape
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 
-from app import assets, auth, content, events, furcards, imprint, look
+from app import assets, auth, content, events, imprint, look
+from app.desk import furcards
 from app.assets import STATIC_DIR
 from app.config import settings
 from app.routes.common import REVALIDATE, warned
@@ -219,7 +220,7 @@ def furcaster_page() -> Response:
 
 @router.get("/furcaster/cards", include_in_schema=False)
 def furcaster_cards_page() -> Response:
-    """Where furcasters edit their cards (app/furcards.py)."""
+    """Where furcasters edit their cards (app/desk/furcards.py)."""
     if not settings.admin.enabled:
         raise HTTPException(status_code=404, detail="Not Found")
     return assets.page(STATIC_DIR / "furcaster-cards.html", headers={"Cache-Control": "no-store", "X-Frame-Options": "DENY"})

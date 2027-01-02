@@ -1,4 +1,4 @@
-"""The second factor for advisories (app/second.py, 2026-12-28)."""
+"""The second factor for advisories (app/desk/second.py, 2026-12-28)."""
 
 from __future__ import annotations
 
@@ -8,7 +8,8 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from app import auth, content, furcasters, second
+from app import auth, content
+from app.desk import furcasters, second
 from app.main import app
 from tests.test_admin import CF, W, _warning, admin_client, catalogue, furcaster_client  # noqa: F401
 from tests.test_discord import login, member, on, posts  # noqa: F401

@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="/desk.css">
 </head>
 <!-- The furcaster desk: where the con's weather volunteers post warnings
-     for an event (app/furcasters.py). One shared password per instance, set
+     for an event (app/desk/furcasters.py). One shared password per instance, set
      by the admin. Reworked 2026-12-13 (clean round, docs/history/desk-audit.md):
      one screen in four parts, the weather there, writing a warning, what is
      posted, the maps. A wide screen shows them side by side; a narrow one
@@ -130,7 +130,7 @@
         <!-- For debugging (2026-12-13): a test through the same channels a
              warning with the notify tick goes, never on the pages, gone
              after a few minutes; the report says what each channel did
-             (desk-notify.js, app/furcasters.py send_test). -->
+             (desk-notify.js, app/desk/furcasters.py send_test). -->
         <details class="dk-fold dk-test" id="desk-test">
           <summary>Test notification</summary>
           <p class="dk-note">To apps and feed readers, marked as a test. Gone after 5 minutes.</p>

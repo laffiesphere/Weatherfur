@@ -7,7 +7,7 @@ database, and from then on the cards are edited at ``/furcaster/cards``.
 ``/furcasters/furcasters.json`` is still where the pages read them, answered
 from the database (``public``).
 
-Who may change what (app/permissions.py), checked here on every write:
+Who may change what (app/desk/permissions.py), checked here on every write:
 
 * ``card_own``    ``WORDS`` of the card that is linked to their Discord account
 * ``cards_all``   ``WORDS`` of every card
@@ -36,7 +36,8 @@ from fastapi.responses import JSONResponse
 from PIL import Image
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app import auth, config, content, images, permissions, ratelimit
+from app import auth, config, content, images, ratelimit
+from app.desk import permissions
 
 logger = logging.getLogger(__name__)
 

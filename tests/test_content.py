@@ -17,7 +17,8 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from app import auth, content, events, furcasters, images, measurements, observing
+from app import auth, content, events, images, measurements, observing
+from app.desk import furcasters
 from app.config import settings
 from app.main import app
 from app.models import WeatherPoint

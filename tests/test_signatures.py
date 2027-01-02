@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from app import forecasts, furcards, furcasters
+from app.desk import forecasts, furcards, furcasters
 from tests.test_admin import CF, W, _warning, admin_client, catalogue, furcaster_client  # noqa: F401
 from tests.test_discord import login, member, on, posts  # noqa: F401
 from tests.test_permissions import ME, desk  # noqa: F401

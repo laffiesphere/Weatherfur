@@ -32,7 +32,7 @@ KINDS: Dict[str, Tuple[Tuple[int, int], int]] = {
     # artists zoom in on them for the details.
     "fanart": ((2000, 2000), 85),
     "fanart-ref": ((2560, 2560), 90),
-    # A furcaster's card, and their face beside a warning (app/furcards.py).
+    # A furcaster's card, and their face beside a warning (app/desk/furcards.py).
     "furcard": ((960, 1200), 86),
     "furface": ((320, 320), 86),
 }

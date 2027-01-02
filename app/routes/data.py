@@ -10,7 +10,8 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi import Path as PathParam
 from fastapi.responses import JSONResponse
 
-from app import auth, contacts, events, forecasts, fsi, furcasters, howdemo, imprint, service, switches
+from app import auth, events, fsi, howdemo, imprint, service, switches
+from app.desk import contacts, forecasts, furcasters
 from app.config import settings
 from app.longrange import state as longrange_state
 from app.routes.common import AllergyParam, SlugParam, SuitParam, allergy_list, suit_profile, warned

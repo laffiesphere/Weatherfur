@@ -4,7 +4,7 @@
 
    A warning that has not begun yet is a pre-warning and counts down to its
    start; the furcasters post those at most six hours ahead
-   (app/furcasters.py). The minutes run by themselves, and a warning that is
+   (app/desk/furcasters.py). The minutes run by themselves, and a warning that is
    over leaves the page without a reload.
 
    Used by the event page, the front page, the kiosk, the widget and the
@@ -27,7 +27,7 @@ const FW_WARN = (() => {
   };
 
   /* What is warned of -> static/icons/weather. The furcasters' kinds
-     (KIND_GROUPS in app/furcasters.py) and DWD's (TYPES in
+     (KIND_GROUPS in app/desk/furcasters.py) and DWD's (TYPES in
      app/dwd/warnings.py). */
   const ICONS = {
     thunderstorm: 'thunderstorms-overcast-rain', lightning: 'lightning-bolt', hail: 'hail', tornado: 'tornado',

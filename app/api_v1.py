@@ -22,7 +22,8 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from app import fsi as fsi_engine
-from app import content, events, furcasters, point, profiles, schemas, service, warnfeed
+from app import content, events, point, profiles, schemas, service, warnfeed
+from app.desk import furcasters
 
 logger = logging.getLogger(__name__)
 

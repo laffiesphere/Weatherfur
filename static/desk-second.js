@@ -1,5 +1,5 @@
 /* The furcaster desk: the second factor for advisories (part of the desk,
-   see desk-core.js; the server's side and the rules are app/second.py).
+   see desk-core.js; the server's side and the rules are app/desk/second.py).
 
    Nothing shows until it is needed. When the server refuses a change because
    it wants a code, desk-core.js calls D.second(needs): a dialog asks for the

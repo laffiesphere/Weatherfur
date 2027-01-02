@@ -4,13 +4,13 @@ A furcaster puts themselves down as a contact for a con, on site or from
 afar, and takes themselves off again. No times to keep: it holds until the
 con is over. The event's page names them, and pressing the names shows their
 cards with the contact each prefers (``static/askcard.js``; the preference is
-on the card, ``app/furcards.py``). About people, not the weather, so it shows
+on the card, ``app/desk/furcards.py``). About people, not the weather, so it shows
 in every country.
 
 Everyone answers for themselves: with a Discord login only one's own name
 goes on or off. The shared password does not say who is there, so it takes
 the name typed at the desk, but never one that belongs to a Discord login. A role that may edit everyone's card may also
-take others off. The permission is ``contacts`` (``app/permissions.py``).
+take others off. The permission is ``contacts`` (``app/desk/permissions.py``).
 """
 
 from __future__ import annotations
@@ -23,7 +23,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app import auth, content, events, furcasters, permissions
+from app import auth, content, events
+from app.desk import furcasters, permissions
 
 logger = logging.getLogger(__name__)
 

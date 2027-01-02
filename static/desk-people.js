@@ -2,7 +2,7 @@
    of the desk, see desk-core.js; used by desk-forecast.js, desk-contact.js).
 
    The sides are Advisory, Forecast and Contact; a login sees those its
-   role may use (`can`, app/permissions.py). ES2018. */
+   role may use (`can`, app/desk/permissions.py). ES2018. */
 (function () {
   'use strict';
 
@@ -40,7 +40,7 @@
   /** Pick any number of furcasters: a button for everyone with a card, for
       whoever is at the desk and for the names already on it. A Discord login
       signs for itself only: the others' names stand there, not to be pressed
-      (app/forecasts.py _signers). */
+      (app/desk/forecasts.py _signers). */
   D.chooser = (host, changed) => {
     let picked = [];
     const draw = () => {

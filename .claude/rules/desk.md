@@ -1,6 +1,6 @@
 ---
 paths:
-  - "app/{furcasters,furcards,forecasts,contacts,permissions,second}.py"
+  - "app/desk/**"
   - "static/{furcaster,furcaster-cards,furcasters,furcards,desk*,askcard,forecastcard}.*"
 ---
 

@@ -8,7 +8,8 @@ from xml.etree import ElementTree as ET
 
 from fastapi.testclient import TestClient
 
-from app import content, furcasters
+from app import content
+from app.desk import furcasters
 from app.main import app
 from tests.test_admin import W, _warning, catalogue, furcaster_client  # noqa: F401
 

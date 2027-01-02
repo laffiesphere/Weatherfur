@@ -38,7 +38,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app import auth, config, content, discord, events, furcards, permissions, second
+from app import auth, config, content, discord, events
+from app.desk import furcards, permissions, second
 
 logger = logging.getLogger(__name__)
 
@@ -269,7 +270,7 @@ def _standing(slug: str, now: datetime, tests: bool) -> List[Dict[str, Any]]:
 
 
 def profiles() -> List[Dict[str, Any]]:
-    """The furcasters with a card (app/furcards.py): name, small picture and
+    """The furcasters with a card (app/desk/furcards.py): name, small picture and
     their place on the furcasters' page."""
     return [
         {
@@ -645,9 +646,9 @@ def session(request: Request) -> Response:
             "via": info.get("via", "") if role == "furcaster" else "",
             # A con's own Discord role: only that con's warnings, no model switch.
             "events": allowed_events(request) if role == "furcaster" else None,
-            # What this login may change (app/permissions.py).
+            # What this login may change (app/desk/permissions.py).
             "can": sorted(permissions.of(request)),
-            # Whether changing an advisory still needs a code (app/second.py).
+            # Whether changing an advisory still needs a code (app/desk/second.py).
             "second": second.view(request) if role == "furcaster" else None,
             "discord": discord.login_available("furcaster"),
             # Whether an admin login in this browser could open the desk

@@ -9,10 +9,10 @@ What the admin and the furcasters write lives here, in the data directory:
   (``app/images.py``), served at ``/uploads/<id>.webp``.
 * ``pending_images`` -- pictures a con uploaded for its event, until the admin
   says yes (``app/signup/applook.py``): not public.
-* ``warnings`` -- the furcasters' warnings (``app/furcasters.py``).
-* ``forecasts`` -- forecasts in a person's own words (``app/forecasts.py``).
-* ``contacts`` -- whom to ask at which event (``app/contacts.py``).
-* ``cards`` -- who the furcasters are (``app/furcards.py``).
+* ``warnings`` -- the furcasters' warnings (``app/desk/furcasters.py``).
+* ``forecasts`` -- forecasts in a person's own words (``app/desk/forecasts.py``).
+* ``contacts`` -- whom to ask at which event (``app/desk/contacts.py``).
+* ``cards`` -- who the furcasters are (``app/desk/furcards.py``).
 * ``stations`` -- the instance's own weather stations, each one sensor of
   the measurements API (``app/measurements.py``), and ``readings``, what
   those sensors sent, so a restart no longer loses them.
@@ -523,7 +523,7 @@ def delete_contact(event: str, who: str) -> bool:
     return cursor.rowcount > 0
 
 
-# ---------------------------------------------------------------- second factors (app/second.py)
+# ---------------------------------------------------------------- second factors (app/desk/second.py)
 
 #: Someone who never set one up and has not logged in for this long is forgotten.
 SECOND_FACTOR_IDLE_S = 90 * 86400

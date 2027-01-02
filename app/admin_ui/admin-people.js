@@ -2,10 +2,10 @@
    the site, each a page of its own in the sidebar.
 
      Warnings    what the furcasters posted: end one now, or delete it
-                 (/admin/api/furcasters, app/furcasters.py).
+                 (/admin/api/furcasters, app/desk/furcasters.py).
      Furcasters  their shared password: set it, or close their desk. And the
                  second factor for advisories: who is ready, a setup code for
-                 whoever is not or has a new phone (app/second.py).
+                 whoever is not or has a new phone (app/desk/second.py).
      Feedback    how happy people were with each event's forecast (1 to 5),
                  and what they wrote (/admin/api/feedback, app/feedback.py).
 

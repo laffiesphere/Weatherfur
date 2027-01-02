@@ -149,7 +149,7 @@
     }
   }
 
-  /* ---------- what each role may change (app/permissions.py) ---------- */
+  /* ---------- what each role may change (app/desk/permissions.py) ---------- */
 
   let perms = null;
 

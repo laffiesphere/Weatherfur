@@ -9,7 +9,8 @@ from xml.etree import ElementTree as ET
 
 from fastapi.testclient import TestClient
 
-from app import config, content, furcasters
+from app import config, content
+from app.desk import furcasters
 from app.main import app
 from tests.test_admin import W, catalogue, furcaster_client  # noqa: F401
 

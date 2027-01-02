@@ -113,7 +113,7 @@ def get_model_image(
 
 def _maps_on() -> None:
     """The public maps cost downloads; low spec mode (app/switches.py) has
-    none. The furcaster desk's maps (app/furcasters.py) are not asked."""
+    none. The furcaster desk's maps (app/desk/furcasters.py) are not asked."""
     if switches.low_spec():
         raise HTTPException(status_code=404, detail="The maps are off in low spec mode")
 

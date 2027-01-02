@@ -1,6 +1,6 @@
 # Furcaster desk
 
-**A second factor for advisories (2026-12-28).** `app/second.py`. Optional
+**A second factor for advisories (2026-12-28).** `app/desk/second.py`. Optional
 per furcaster: the desk asks each Discord login to set it up, and the admin can
 make it a must for everyone (Furcasters section). Posting, changing, ending or
 deleting an advisory, and the test notification, then also need a six-digit code
@@ -28,7 +28,7 @@ the picture of the weather, a warning sign at yellow and red, the minutes left,
 title, text, and the furcaster with their picture. One that has not begun is a
 pre-warning, at most 6 hours ahead (`FURTHEST`). Who the furcasters are (card,
 own words, links, picture) is in the `cards` table, shown on `/furcasters` and
-edited on the desk's Profiles page, `/furcaster/cards` (`app/furcards.py`). `static/furcasters/furcasters.json`
+edited on the desk's Profiles page, `/furcaster/cards` (`app/desk/furcards.py`). `static/furcasters/furcasters.json`
 only fills the table on the first start; the address of the same name is answered
 from the table.
 
@@ -38,7 +38,7 @@ to that account, or else its Discord name. The shared password signs with a type
 name, but not with one linked to a Discord account; the admin password picks any.
 Correcting an advisory without changing what it says keeps its author.
 
-**What a role may change** (`app/permissions.py`, 2026-12-26) is a table in the
+**What a role may change** (`app/desk/permissions.py`, 2026-12-26) is a table in the
 admin's Discord section: advisories, forecasts, the models, one's own card, everyone's card,
 and a card's facts (name, degree, number, lead, adding and removing). The Admin
 role may do everything; the instance's Furcaster role, a con's own and any further
@@ -46,7 +46,7 @@ role of the server have their boxes; the shared password keeps advisories,
 forecasts and models. The session holds the roles from the login, the table is read on every
 request, and each write asks `permissions.require(request, key)`.
 
-**Forecasts in a person's own words** (2026-12-26, `app/forecasts.py`): a
+**Forecasts in a person's own words** (2026-12-26, `app/desk/forecasts.py`): a
 furcaster writes a headline and a text for one day of an event or all of it;
 several can work on a draft at the desk and sign it together, each from their own
 login (`_signers`; a save that began
@@ -56,7 +56,7 @@ mention of them, until that day is over. Never part of a score, never a notifica
 `policy.allows(country, "words")` says no (Japan, mainland China, Taiwan) none
 can be written and none is shown.
 
-**Contacts** (2026-12-26, `app/contacts.py`): a furcaster puts themselves down as
+**Contacts** (2026-12-26, `app/desk/contacts.py`): a furcaster puts themselves down as
 a contact for an event, on site or not, until it is over. The event page names
 them, unless a forecast on it already does; pressing the names, or the faces on a forecast, opens their cards under
 "Ask us about it" with the contact each prefers (`contact` on the card,

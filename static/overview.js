@@ -582,7 +582,7 @@
       warn.append(badge, document.createTextNode(` ${hazards[0].label}`));
       side.append(warn);
     }
-    // A furcaster's warning (app/furcasters.py): theirs, with their name.
+    // A furcaster's warning (app/desk/furcasters.py): theirs, with their name.
     const fromCasters = block.furcaster_warnings || [];
     if (fromCasters.length) {
       const line = el('p', 'feat-warn feat-fc');
