@@ -236,6 +236,14 @@ def set_event(slug: str, guild_id: str, role_furcaster: str, webhook: Optional[s
     return entry
 
 
+def forget_event(slug: str) -> None:
+    """The event is gone: its server, role and webhook too."""
+    with _lock:
+        all_events = event_settings()
+        if all_events.pop(slug, None) is not None:
+            content.set_meta(META_EVENTS, json.dumps(all_events))
+
+
 def webhook_hint(url: str) -> str:
     """A webhook address with its key cut short: enough to tell two apart."""
     found = WEBHOOK.match(url or "")

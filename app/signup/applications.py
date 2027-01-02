@@ -118,7 +118,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from app import assets, auth, config, content, discord, images, imprint, ratelimit
-from app.cons import events, look
+from app.cons import events, leftovers, look
 from app.hub import verify
 from app.signup import applinks, applook, discord_connect, letters, mail, vault
 from app.config import settings
@@ -279,6 +279,19 @@ def _event(item: Dict[str, Any]) -> Optional[events.Event]:
     if item["status"] != "approved" or not item.get("event"):
         return None
     return next((e for e in events.local_catalogue() if e.slug == item["event"]), None)
+
+
+def let_go(slug: str) -> None:
+    """The event is gone: an application that became it no longer leads to
+    whatever gets this link next."""
+    with _lock:
+        items = all_items()
+        mine = [i for i in items if i.get("event") == slug]
+        for item in mine:
+            # Nothing is left to change, so its email address goes too.
+            item.update(event="", pending=None, owner="", email="", keep=False)
+        if mine:
+            _store(items)
 
 
 def _comes_back(item: Dict[str, Any], now: float) -> bool:
@@ -1466,6 +1479,7 @@ def approve(app_id: str, slug: str = "", rev: Optional[int] = None) -> Dict[str,
         admin._checked(raw)  # noqa: SLF001
     except HTTPException as exc:
         raise ApplicationError(f"The event would not be valid: {exc.detail}") from exc
+    leftovers.clear(slug)  # of an earlier event with this link
     with admin._write_lock:  # noqa: SLF001
         applook.publish(app_id, applook.of(item))
         _save_event(raw)
