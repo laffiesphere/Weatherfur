@@ -1,6 +1,6 @@
 ---
 paths:
-  - "app/{federation,hublink,verify,broadcast}.py"
+  - "app/hub/**"
   - "static/{verify,broadcast}.*"
 ---
 

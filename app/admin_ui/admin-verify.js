@@ -2,7 +2,7 @@
 
    Only on a hub, and only from the home network or through Cloudflare Access
    on the admin's own address: anywhere else /admin/api/verify answers 404,
-   even when the rest of /admin is opened up (app/verify.py, _guard), and this
+   even when the rest of /admin is opened up (app/hub/verify.py, _guard), and this
    section stays hidden.
 
    Per event: the con's official domain (and, if the link is not on its front

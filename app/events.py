@@ -144,7 +144,7 @@ class Event:
     #: Its page's and kiosk's own colours: "style", "accent", "ground"
     #: (app/look.py). Empty: the site's.
     look: Tuple[Tuple[str, str], ...] = ()
-    #: Listed by the hub from another instance (app/federation.py): that
+    #: Listed by the hub from another instance (app/hub/federation.py): that
     #: instance's id, its name, and the event's page there. Its /e/<slug>
     #: here leads to that page. Empty for the instance's own events.
     remote: str = ""
@@ -644,11 +644,11 @@ def raw_entries() -> List[Dict[str, Any]]:
 def catalogue() -> List[Event]:
     """The instance's own events, and on a hub (``hub.enabled``) the ones it
     lists from other instances after them. An own event's slug always wins
-    over a listed one (app/federation.py)."""
+    over a listed one (app/hub/federation.py)."""
     own = local_catalogue()
     if not settings.hub.enabled:
         return own
-    from app import federation  # noqa: PLC0415 - federation builds on this module
+    from app.hub import federation  # noqa: PLC0415 - federation builds on this module
 
     return own + federation.remote_events({event.slug for event in own})
 

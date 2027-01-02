@@ -38,9 +38,10 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from app import (
-    auth, config, content, discord, events, hublink, images, instance, logbuffer, look, maps,
-    measurements, observing, service, switches,
+    auth, config, content, discord, events, images, instance, logbuffer, look, maps, measurements,
+    observing, service, switches,
 )
+from app.hub import hublink
 from app.desk import furcasters
 from app.config import settings
 from app.dwd import stations
@@ -981,10 +982,10 @@ def feedback_overview(_role: str = Depends(_admin)) -> Response:
 
 
 def _hub_feedback() -> List[Dict[str, Any]]:
-    """The instances' feedback totals, on a hub only (app/federation.py)."""
+    """The instances' feedback totals, on a hub only (app/hub/federation.py)."""
     if not settings.hub.enabled:
         return []
-    from app import federation  # noqa: PLC0415
+    from app.hub import federation  # noqa: PLC0415
 
     return federation.feedback_for_admin()
 
@@ -998,7 +999,7 @@ def delete_feedback(vote_id: str, _role: str = Depends(_admin)) -> Response:
 # ---------------------------------------------------------------- the hub (phase 3, 2026-11-24)
 #
 # Only on a hub (hub.enabled): the instances it reads, and the events they
-# offer, waiting for the admin's yes. See app/federation.py.
+# offer, waiting for the admin's yes. See app/hub/federation.py.
 
 
 def _hub_on() -> None:
@@ -1007,13 +1008,13 @@ def _hub_on() -> None:
 
 
 def _hub_payload() -> Dict[str, Any]:
-    from app import federation  # noqa: PLC0415
+    from app.hub import federation  # noqa: PLC0415
 
     return federation.overview_for_admin(e.slug for e in events.local_catalogue())
 
 
 def _hub_call(fn, *args) -> Response:
-    from app import federation  # noqa: PLC0415
+    from app.hub import federation  # noqa: PLC0415
 
     _hub_on()
     try:
@@ -1036,7 +1037,7 @@ def hub_overview(_role: str = Depends(_admin)) -> Response:
 
 @router.post("/hub/instances")
 def hub_add(body: HubInstanceIn, _role: str = Depends(_admin)) -> Response:
-    from app import federation  # noqa: PLC0415
+    from app.hub import federation  # noqa: PLC0415
 
     def add_and_read() -> Dict[str, Any]:
         added = federation.add_instance(body.base_url)
@@ -1047,21 +1048,21 @@ def hub_add(body: HubInstanceIn, _role: str = Depends(_admin)) -> Response:
 
 @router.delete("/hub/instances/{instance_id}")
 def hub_remove(instance_id: str, _role: str = Depends(_admin)) -> Response:
-    from app import federation  # noqa: PLC0415
+    from app.hub import federation  # noqa: PLC0415
 
     return _hub_call(federation.remove_instance, instance_id)
 
 
 @router.post("/hub/instances/{instance_id}/refresh")
 def hub_refresh(instance_id: str, _role: str = Depends(_admin)) -> Response:
-    from app import federation  # noqa: PLC0415
+    from app.hub import federation  # noqa: PLC0415
 
     return _hub_call(federation.refresh_instance, instance_id)
 
 
 @router.post("/hub/events/{instance_id}/{slug}/{action}")
 def hub_event_action(instance_id: str, slug: str, action: str, _role: str = Depends(_admin)) -> Response:
-    from app import federation  # noqa: PLC0415
+    from app.hub import federation  # noqa: PLC0415
 
     actions = {
         "approve": federation.approve,

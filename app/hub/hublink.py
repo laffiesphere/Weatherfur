@@ -1,7 +1,7 @@
 """This instance's line to the Weatherfur hub (2026-11-28).
 
 The hub is pull-only: it reads ``/api/v1/manifest`` about every half hour
-(app/federation.py on the hub's side). So an instance can tell its admin two
+(app/hub/federation.py on the hub's side). So an instance can tell its admin two
 things, shown under Health:
 
 - when a hub last read the manifest, from the hub's User-Agent

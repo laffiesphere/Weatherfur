@@ -16,7 +16,7 @@ the files, the tests and the traps of one area. Read it before you start there.
 | Cons: event page, front page, kiosk, widget | `events`, `look`, `instance` | `index` and `app`, `overview`, `display`, `embed` | `.claude/rules/cons.md` |
 | Furcaster desk | `app/desk/` | `furcaster`, `desk-*` | `.claude/rules/desk.md` |
 | Applications | `app/signup/` | `add-event`, `my-event` | `.claude/rules/signup.md` |
-| Hub | `federation`, `verify`, `broadcast` | `verify`, `broadcast` | `.claude/rules/hub.md` |
+| Hub | `app/hub/` | `verify`, `broadcast` | `.claude/rules/hub.md` |
 | Admin | `admin` | `app/admin_ui/` | `.claude/rules/admin.md` |
 | Data sources | `app/dwd/`, `app/providers/`, `app/worldwarn/` | | `.claude/rules/sources.md` |
 

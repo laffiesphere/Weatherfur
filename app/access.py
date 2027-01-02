@@ -21,7 +21,7 @@ A good token makes the request count as "the admin may be reached"
 (``auth.admin_reachable``), nothing more: the admin's own login (password
 or the Discord Admin role) still comes after. The first password is still
 set from the home network only, and a hub's Broadcast section still answers
-only from home. Verified events (app/verify.py) open here too since
+only from home. Verified events (app/hub/verify.py) open here too since
 2026-12-28.
 
 The RSA check is written out here (PKCS#1 v1.5 with SHA-256, the whole

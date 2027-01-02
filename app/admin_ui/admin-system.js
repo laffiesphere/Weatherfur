@@ -10,7 +10,7 @@
    come in every 4 seconds while "Follow live" is on.
 
    Hub: only on a hub (hub.enabled): the other cons' instances it reads,
-   and their events waiting for a yes (/admin/api/hub, app/federation.py).
+   and their events waiting for a yes (/admin/api/hub, app/hub/federation.py).
 
    Fixed 2026-12-13: admin.js had two functions named ago(), and the second
    (the hub's, a date) won, so "last read 10 min ago" came out as a date in

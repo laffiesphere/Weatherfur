@@ -1,4 +1,4 @@
-/* Broadcast (2026-12-21, app/broadcast.py).
+/* Broadcast (2026-12-21, app/hub/broadcast.py).
 
    One message at a time for everybody on the site: a strip under the top
    bar of every public page and on the kiosk (visitors), and, on a hub, a

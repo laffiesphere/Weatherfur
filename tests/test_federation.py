@@ -26,7 +26,8 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from app import content, events, federation, instance
+from app import content, events, instance
+from app.hub import federation
 from app.config import settings
 from app.main import app
 from tests.test_admin import W, admin_client, catalogue  # noqa: F401 - fixture

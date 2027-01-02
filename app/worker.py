@@ -85,7 +85,7 @@ def plan(now: Optional[datetime] = None) -> Dict[str, Need]:
             need.lead_h = max(need.lead_h, lead)
 
     # Only the instance's own events: a hub never downloads model fields for
-    # the venues it lists from other instances (app/federation.py).
+    # the venues it lists from other instances (app/hub/federation.py).
     for event in events.local_catalogue():
         if event.sample and not opts["include_samples"]:
             continue

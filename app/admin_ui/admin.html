@@ -120,7 +120,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6.5c2-1.2 4-1.7 4-1.7l.6 1.2a14 14 0 0 1 4.8 0l.6-1.2s2 .5 4 1.7c1.6 3 2.3 6.3 2 10-1.6 1.2-3.3 2-5 2.4l-1-1.7M5 6.5c-1.6 3-2.3 6.3-2 10 1.6 1.2 3.3 2 5 2.4l1-1.7M7 16.2c3.2 1.4 6.8 1.4 10 0"/><circle cx="9.2" cy="12" r="1.2"/><circle cx="14.8" cy="12" r="1.2"/></svg>
       <span class="adm-label">Discord</span><span class="adm-count" id="discord-count"></span>
     </button>
-    <!-- Verified events (app/verify.py): on a hub, from home or through Cloudflare Access. -->
+    <!-- Verified events (app/hub/verify.py): on a hub, from home or through Cloudflare Access. -->
     <button type="button" data-tab="hub" id="hub-tab" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18Z M3 12h18 M12 3c3 3 3 15 0 18 M12 3c-3 3-3 15 0 18"/></svg>
       <span class="adm-label">Hub</span>
@@ -136,7 +136,7 @@
   </nav>
 
   <main class="adm-main">
-  <!-- The hub's message to operators (app/broadcast.py): only in this admin, never to visitors. -->
+  <!-- The hub's message to operators (app/hub/broadcast.py): only in this admin, never to visitors. -->
   <div class="bc-notice" id="bc-notice" role="status" hidden></div>
 
   <!-- ============================================================ events -->

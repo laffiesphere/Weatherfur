@@ -14,7 +14,8 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from fastapi.testclient import TestClient
 
-from app import auth, broadcast, discord
+from app import auth, discord
+from app.hub import broadcast
 from app.desk import furcasters
 from app.main import app
 from tests.test_admin import CF, W, _warning, catalogue  # noqa: F401  (a fixture)

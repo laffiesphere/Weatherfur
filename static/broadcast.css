@@ -1,4 +1,4 @@
-/* The broadcast banner (2026-12-21, app/broadcast.py, static/broadcast.js):
+/* The broadcast banner (2026-12-21, app/hub/broadcast.py, static/broadcast.js):
    a thin strip under the top bar, on every public page (not the kiosk:
    owner 2026-12-21).
    No pills, no boxes in boxes: one strip, a drawn icon, the words.

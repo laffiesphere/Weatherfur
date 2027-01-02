@@ -228,7 +228,7 @@ def test_the_venue_remembers_the_event_it_was_picked_from():
 
 
 def test_the_hub_toggle_keeps_everything_else_and_reads_are_recorded(monkeypatch):
-    from app import hublink
+    from app.hub import hublink
 
     saved = instance.save(BERLIN, ["gfs"], {"forecast": ["gfs"]}, furcasters_may_switch=False, venue=VENUE)
     instance.set_hub_listed(False)

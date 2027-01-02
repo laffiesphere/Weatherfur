@@ -1,4 +1,4 @@
-"""The broadcast message (2026-12-21, app/broadcast.py).
+"""The broadcast message (2026-12-21, app/hub/broadcast.py).
 
 One message for everybody: a banner for visitors, and, from the hub, a
 notice for the operators of other instances. The hub's side of managing it
@@ -15,7 +15,8 @@ from typing import Any, Dict
 import pytest
 from fastapi.testclient import TestClient
 
-from app import broadcast, content, switches
+from app import content, switches
+from app.hub import broadcast
 from app.config import settings
 from app.main import app
 from tests.test_admin import CF, W, admin_client

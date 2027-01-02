@@ -168,7 +168,7 @@ no events at all the tab opens "Add an event" first. A venue typed in before
 stays until an event is chosen. Without a saved venue the tab preselects the
 biggest real convention inside the saved area.
 
-**The line to the hub (2026-11-28, `app/hublink.py`).** Health has a
+**The line to the hub (2026-11-28, `app/hub/hublink.py`).** Health has a
 "Weatherfur hub" card: when a hub last read `/api/v1/manifest` (recognised by
 its User-Agent "Weatherfur/<version> hub", kept in `meta` key
 `hub.last_read`, written at most once a minute), whether the hub's address

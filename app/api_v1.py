@@ -659,7 +659,8 @@ def get_point(
 def manifest(request: Request) -> Dict[str, Any]:
     from datetime import timezone  # noqa: PLC0415
 
-    from app import feedback, hublink, instance  # noqa: PLC0415
+    from app import feedback, instance  # noqa: PLC0415
+    from app.hub import hublink  # noqa: PLC0415
     from app.config import settings  # noqa: PLC0415
 
     listed = instance.hub_listed()
@@ -705,7 +706,7 @@ MANIFEST_VERSION = 1
 
 
 def _manifest_event(event: "events.Event", base: str, totals: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    """One event as the hub reads it (app/federation.py checks every field
+    """One event as the hub reads it (app/hub/federation.py checks every field
     again on its side). Times are local, with their offset; an event of whole
     days says so and gives its first and last day. ``totals``, the event's
     feedback (app/feedback.py hub_totals), only when shared: no ``feedback``

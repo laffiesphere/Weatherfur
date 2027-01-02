@@ -10,7 +10,7 @@ official website. The con then shows it controls that site, either way:
 
 * the file ``https://<domain>/.well-known/weatherfur.json`` listing this site
   and the event's proposed link (slug), the very file the Verified tick reads
-  (app/verify.py), so approving such an application verifies the event at
+  (app/hub/verify.py), so approving such an application verifies the event at
   once, and the daily check keeps the tick true; or
 * a DNS TXT record ``_weatherfur.<domain>`` holding
   ``weatherfur-application=<token>``; approved, the event is vouched for
@@ -117,7 +117,8 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app import assets, auth, config, content, discord, events, images, imprint, look, ratelimit, verify
+from app import assets, auth, config, content, discord, events, images, imprint, look, ratelimit
+from app.hub import verify
 from app.signup import applinks, applook, discord_connect, letters, mail, vault
 from app.config import settings
 
