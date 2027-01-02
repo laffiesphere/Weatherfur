@@ -1,7 +1,7 @@
 /* How an info kiosk is arranged (docs/adr/0002): which blocks, in which order.
    Written "score,now,warnings|hours,parts": a comma between blocks, a bar
    between the two columns of a screen lying on its side. Read by the board
-   (display.js) and by the admin's editor; app/events.py checks the same. */
+   (display.js) and by the admin's editor; app/cons/events.py checks the same. */
 
 window.FW_KIOSK = (function () {
   /* Block -> the board's tile that draws it. Two blocks of one tile are two

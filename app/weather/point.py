@@ -28,12 +28,12 @@ import logging
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
-from app import profiles
+from app.cons import profiles
 from app.weather import fsi, service, verdict
 from app.config import settings
 from app.dwd import mosmix, stations
 from app.dwd import warnings as dwd_warnings
-from app.places import venue as venue_place
+from app.cons.places import venue as venue_place
 from app.ratelimit import SlidingWindowLimiter
 
 logger = logging.getLogger(__name__)
@@ -275,8 +275,8 @@ def _point_place(latitude: float, longitude: float) -> Any:
     country, and the chain it can be forecast with."""
     from dataclasses import replace  # noqa: PLC0415
 
-    from app import placeinfo  # noqa: PLC0415
-    from app.places import Place  # noqa: PLC0415
+    from app.cons import placeinfo  # noqa: PLC0415
+    from app.cons.places import Place  # noqa: PLC0415
     from app.providers.chain import default_sources  # noqa: PLC0415
     from app.providers.sources import parse  # noqa: PLC0415
 

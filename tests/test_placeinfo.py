@@ -1,11 +1,11 @@
-"""City, country and DWD warning area from a pin (app/placeinfo.py). Offline:
+"""City, country and DWD warning area from a pin (app/cons/placeinfo.py). Offline:
 the two services are stubbed."""
 
 from __future__ import annotations
 
 import pytest
 
-from app import placeinfo
+from app.cons import placeinfo
 
 
 class _Response:

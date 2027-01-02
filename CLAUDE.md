@@ -13,7 +13,7 @@ the files, the tests and the traps of one area. Read it before you start there.
 |---|---|---|---|
 | Weather and score | `app/weather/` | `chart`, `suit`, `climate`, `longrange` | `.claude/rules/weather.md` |
 | Maps and radar | `app/mapping/` | `fieldlayer`, `fieldgl`, `mappick` | `.claude/rules/mapping.md` |
-| Cons: event page, front page, kiosk, widget | `events`, `look`, `instance` | `index` and `app`, `overview`, `display`, `embed` | `.claude/rules/cons.md` |
+| Cons: event page, front page, kiosk, widget | `app/cons/` | `index` and `app`, `overview`, `display`, `embed` | `.claude/rules/cons.md` |
 | Furcaster desk | `app/desk/` | `furcaster`, `desk-*` | `.claude/rules/desk.md` |
 | Applications | `app/signup/` | `add-event`, `my-event` | `.claude/rules/signup.md` |
 | Hub | `app/hub/` | `verify`, `broadcast` | `.claude/rules/hub.md` |

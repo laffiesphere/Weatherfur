@@ -1,6 +1,6 @@
 ---
 paths:
-  - "app/{events,places,placeinfo,look,profiles,instance,howdemo}.py"
+  - "app/cons/**"
   - "static/{index,app,evlook,overview,stillmap,world,stars,display,kiosk-layout,embed,widget,tips,mascot}.*"
 ---
 

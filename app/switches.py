@@ -28,7 +28,7 @@
   each with where it is enforced.
 
 Kept in the admin database's ``meta`` table under ``KEY`` as JSON, apart
-from the instance's area and models (app/instance.py), so an undo there
+from the instance's area and models (app/cons/instance.py), so an undo there
 never flips one of these. Read through a short cache: every API request asks.
 """
 

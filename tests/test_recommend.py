@@ -6,7 +6,8 @@ import json
 
 import pytest
 
-from app import cli, content, instance
+from app import cli, content
+from app.cons import instance
 from app.mapping import maps
 from app.config import settings
 from app.dwd import stations

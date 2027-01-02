@@ -24,7 +24,8 @@ from typing import Any, Dict, Literal, Optional
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field, StrictInt, model_validator
 
-from app import content, events, ratelimit
+from app import content, ratelimit
+from app.cons import events
 
 logger = logging.getLogger(__name__)
 

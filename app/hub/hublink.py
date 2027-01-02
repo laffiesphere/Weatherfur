@@ -24,7 +24,8 @@ from typing import Any, Dict, Optional
 
 import requests
 
-from app import content, instance
+from app import content
+from app.cons import instance
 from app.config import settings
 
 logger = logging.getLogger(__name__)

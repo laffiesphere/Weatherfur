@@ -35,7 +35,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app import auth, content, events
+from app import auth, content
+from app.cons import events
 from app.desk import furcasters, permissions
 from app.worldwarn import policy
 

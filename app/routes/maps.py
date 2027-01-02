@@ -8,7 +8,8 @@ from typing import Any, Dict, Optional
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 
-from app import events, switches, worldwarn
+from app import switches, worldwarn
+from app.cons import events
 from app.weather import observing
 from app.mapping import geomet, maps, opera, operacast
 from app.config import settings

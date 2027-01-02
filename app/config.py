@@ -102,7 +102,7 @@ class FSIConfig(_Section):
         default_factory=lambda: {"excellent": 8.5, "good": 7.0, "fair": 5.0, "poor": 3.0}
     )
     #: How the index changes for someone in part of a suit, or none (see
-    #: ``app/profiles.py``). Every value is the "out of suit" end of a scale;
+    #: ``app/cons/profiles.py``). Every value is the "out of suit" end of a scale;
     #: a profile sits between it and the full suit by how much it wears.
     suit: Dict[str, Any] = Field(
         default_factory=lambda: {

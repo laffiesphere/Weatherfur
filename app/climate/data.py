@@ -349,7 +349,8 @@ class Refresher:
 def _warm() -> None:
     """Score every place once for each suit preset, so the first visitor
     does not wait for it (a few seconds a place and suit)."""
-    from app import climate, profiles  # noqa: PLC0415
+    from app import climate  # noqa: PLC0415
+    from app.cons import profiles  # noqa: PLC0415
     from app.climate import projection  # noqa: PLC0415
 
     for event in climate.places():

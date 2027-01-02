@@ -37,7 +37,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app import auth, config, content, discord, events, images, instance, logbuffer, look, switches
+from app import auth, config, content, discord, images, logbuffer, switches
+from app.cons import events, instance, look
 from app.weather import measurements, observing, service
 from app.mapping import maps
 from app.hub import hublink
@@ -795,8 +796,8 @@ def place_info(
     _role: str = Depends(_admin),
 ) -> Response:
     """City, country, DWD warning area and whether the place is in Germany,
-    for the editor to fill in (app/placeinfo.py)."""
-    from app import placeinfo  # noqa: PLC0415
+    for the editor to fill in (app/cons/placeinfo.py)."""
+    from app.cons import placeinfo  # noqa: PLC0415
 
     return _no_store(placeinfo.lookup(lat, lon))
 

@@ -33,7 +33,8 @@ import time
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Sequence
 
-from app import content, events
+from app import content
+from app.cons import events
 from app.providers import catalogue, recommend, usage
 from app.providers import sources as provider_sources
 from app.providers.catalogue import CatalogueError
@@ -676,7 +677,7 @@ def test_models(model_ids: Sequence[str], latitude: float, longitude: float) -> 
     from concurrent.futures import ThreadPoolExecutor
 
     from app.dwd import stations
-    from app.places import Place
+    from app.cons.places import Place
     from app.providers import health as provider_health
     from app.providers import openmeteo
     from app.providers.chain import _Fetcher

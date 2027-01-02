@@ -48,7 +48,7 @@
    Accent -- a soft blue (slate, settled 2026-12-21; for a day in round 7
      it was the ink itself). The index colours (green to pink) come from
      the server and are the only strong colours on the page. An event
-     with colours of its own (app/look.py) puts its own accent here.
+     with colours of its own (app/cons/look.py) puts its own accent here.
    Lines -- --line is for things that need an edge to work: inputs, focus
      rings, dividers inside a table. Cards never take one.
    Corners -- --radius (cards), --radius-small (tiles, buttons), --corner (what
@@ -188,7 +188,7 @@
          (only the climate or the weekly outlook): slate, "not known yet".
        - --ball-rim: the ring round a count on the globe; ink, one colour,
          however many events it holds.
-       - An event's own colour (app/look.py) keeps its hue but goes quiet
+       - An event's own colour (app/cons/look.py) keeps its hue but goes quiet
          when that hue is one of the index's.
      The site's blue (--accent) is the one colour for what you click. */
   --later: var(--n-400);

@@ -10,7 +10,7 @@ keeping.
 **The look** is the site by day, open: words on the sky's own colour, a thin
 line before the small print, one dark button. No card, no coloured box (the
 owner, 2026-12-28). An event that is online brings its own banner and colours
-(app/look.py). Tables and inline styles, because that is what mail programs
+(app/cons/look.py). Tables and inline styles, because that is what mail programs
 understand; one column, 600 px wide at most, so a phone needs nothing of its
 own. The pictures travel inside the email. Nothing is loaded from anywhere, so
 opening it tells nobody anything.
@@ -34,7 +34,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from PIL import Image, ImageOps
 
-from app import look
+from app.cons import look
 from app.signup import applook
 from app.config import settings
 

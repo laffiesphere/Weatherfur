@@ -1,6 +1,6 @@
 /* What the visitor wears, and the picker to say so.
 
-   The index is scored on the server for a suit profile (app/profiles.py): a
+   The index is scored on the server for a suit profile (app/cons/profiles.py): a
    full suit, part of one, or none. This file keeps the visitor's choice --
    in this browser only, under efw.suit -- and draws the picker: four presets
    and a cross-section of a suit whose parts are clicked on and off.

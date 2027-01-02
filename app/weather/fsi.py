@@ -4,7 +4,7 @@ Author: laffiesphere.
 
 A 0-10 score for how pleasant (and how safe) it is to be outdoors -- in a full
 fursuit by default, or in whatever part of one a person wears (see
-``app/profiles.py``; with no suit at all it is an ordinary outdoor comfort
+``app/cons/profiles.py``; with no suit at all it is an ordinary outdoor comfort
 score). Four weighted sub-scores feed the result:
 
     thermal_humidity  heat stress -- wet-bulb temperature plus a solar load,
@@ -35,7 +35,7 @@ from datetime import datetime
 from math import sqrt
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
-from app import profiles
+from app.cons import profiles
 from app.config import settings
 from app.i18n import t
 from app.weather.meteo import (
@@ -46,7 +46,7 @@ from app.weather.meteo import (
     wind_chill,
 )
 from app.models import OBSERVED_SOURCES, FSIResult, WeatherPoint
-from app.profiles import SuitProfile
+from app.cons.profiles import SuitProfile
 from app.weather.weather_codes import describe as describe_code, is_thunderstorm, wet_rate
 
 #: (minimum score, i18n key, colour). Checked from the top down.

@@ -4,7 +4,7 @@ import re
 
 import pytest
 
-from app import events
+from app.cons import events
 from app.weather import service
 from app.assets import STATIC_DIR
 

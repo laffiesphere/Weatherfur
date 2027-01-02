@@ -123,7 +123,7 @@ def wanted(now: Optional[datetime] = None) -> List[Dict[str, Any]]:
     last day at least ``REACH_DAYS`` ahead (the hourly forecast's reach).
     A sample shown as a preview counts by its real dates; test entries with
     relative dates live inside the forecast and need none."""
-    from app import events  # noqa: PLC0415 - events imports this package
+    from app.cons import events  # noqa: PLC0415 - events imports this package
     from app.longrange import REACH_DAYS  # noqa: PLC0415
 
     now = now or datetime.now(timezone.utc)

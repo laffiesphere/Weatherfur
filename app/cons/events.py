@@ -33,13 +33,14 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from zoneinfo import ZoneInfo
 
-from app import content, geo, longrange, look, profiles
+from app import content, geo, longrange
+from app.cons import look, profiles
 from app.weather import allergy, fsi, outages, service, verdict
 from app.config import resolve_file, settings
 from app.dwd import stations
 from app.models import OBSERVED_SOURCES as MEASURED_SOURCES
-from app.places import Place
-from app.profiles import SuitProfile
+from app.cons.places import Place
+from app.cons.profiles import SuitProfile
 from app.providers import sources as provider_sources
 from app.providers import spread
 from app.providers.chain import default_sources
@@ -47,7 +48,7 @@ from app.providers.catalogue import CatalogueError as ModelError
 
 logger = logging.getLogger(__name__)
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 
 TIERS = ("convention", "event")
 KINDS = ("convention", "dance", "furwalk", "meet", "party", "other")
@@ -143,7 +144,7 @@ class Event:
     #: setting; ?units=&wind=&clock= in the kiosk's address still win.
     kiosk: Tuple[Tuple[str, str], ...] = ()
     #: Its page's and kiosk's own colours: "style", "accent", "ground"
-    #: (app/look.py). Empty: the site's.
+    #: (app/cons/look.py). Empty: the site's.
     look: Tuple[Tuple[str, str], ...] = ()
     #: Listed by the hub from another instance (app/hub/federation.py): that
     #: instance's id, its name, and the event's page there. Its /e/<slug>

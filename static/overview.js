@@ -6,7 +6,7 @@
    round, 2026-12-13). "How it works" and the fourteen days ahead are still
    drawn here but hidden in the page (overview.html): they live on /guide.
 
-   Reads /api/events (app/events.py), which scores everything on the server.
+   Reads /api/events (app/cons/events.py), which scores everything on the server.
    The suit picker itself lives on each event's page; the front page uses
    whatever the visitor last picked there (FW_SUIT), a full suit by default,
    and only shows an example of what the picker does.
@@ -267,7 +267,7 @@
      scored), then for each event on its own (/api/featured/{slug}), and
      shows whichever answers first; the others join the turn as they come.
      The full list, loading meanwhile, takes over when it is in. */
-  const FEAT_MAX = 6; // app/events.py, ROTATION_MAX
+  const FEAT_MAX = 6; // app/cons/events.py, ROTATION_MAX
   let fullSeen = false;
 
   async function loadFast() {
@@ -618,7 +618,7 @@
         labelEvery: hours.length > 30 ? 6 : hours.length > 14 ? 3 : 2,
         markNow: true,
         emptyLabel: T('days.noData'),
-        // The block's warnings carry their name as label (app/events.py).
+        // The block's warnings carry their name as label (app/cons/events.py).
         warnings: EFW.warningRanges((block.warnings || []).map((w) => Object.assign({ event: w.label }, w))),
         icons: 'svg',
         tempLine: true,
@@ -1387,7 +1387,7 @@
 
   /** The hours scored for the outfit on show (2026-11-30: the bar stayed
       the full suit's whatever was picked). The example day sends each
-      outfit's scores as columns (app/howdemo.py, _hour_columns); laid over
+      outfit's scores as columns (app/cons/howdemo.py, _hour_columns); laid over
       the shared hours they make that outfit's day. */
   function outfitHours(hours) {
     const parts = suitDemo.parts || FW_SUIT.PRESETS[suitDemo.key] || [];
@@ -2322,7 +2322,7 @@
   }
 
   /* "How it works" explains the score, so since 2026-11-29 it shows one
-     made-up summer day (/api/howdemo, app/howdemo.py: fixed weather, real
+     made-up summer day (/api/howdemo, app/cons/howdemo.py: fixed weather, real
      scoring) and is drawn as soon as that small answer is in, instead of
      waiting for every event to be scored (settled 2026-11-29). */
   let howDemo = null;

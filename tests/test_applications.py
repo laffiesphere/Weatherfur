@@ -15,7 +15,8 @@ from datetime import date, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-from app import discord, events, ratelimit
+from app import discord, ratelimit
+from app.cons import events
 from app.hub import verify
 from app.signup import applications, letters, mail
 from app.hub import federation
@@ -129,7 +130,7 @@ def test_the_proof_by_file_or_dns(catalogue, quick, monkeypatch):
 
 
 def test_approving_makes_the_event_verified_with_its_discord(catalogue, quick, monkeypatch):
-    from app import placeinfo
+    from app.cons import placeinfo
 
     monkeypatch.setattr(settings.hub, "enabled", True)
     monkeypatch.setattr(placeinfo, "lookup", lambda lat, lon: {"timezone": "Europe/Paris", "country": "FR", "city": "Lyon"})
@@ -396,7 +397,7 @@ def test_the_days_as_people_write_them():
 
 
 def test_a_meet_without_a_website_is_welcome(catalogue, quick, post, monkeypatch):
-    from app import placeinfo
+    from app.cons import placeinfo
 
     def nothing_to_read(*_):
         raise AssertionError("there is no website to read")
@@ -438,7 +439,7 @@ def test_the_letters_with_a_link_say_keep_this(post):
 
 
 def test_finding_the_venue(catalogue, monkeypatch):
-    from app import placeinfo
+    from app.cons import placeinfo
 
     asked = []
 
@@ -472,7 +473,7 @@ def test_finding_the_venue(catalogue, monkeypatch):
 @pytest.fixture
 def online(catalogue, quick, monkeypatch):
     """A con with its event online: (client, its data, the admin, its link)."""
-    from app import placeinfo
+    from app.cons import placeinfo
 
     monkeypatch.setattr(settings.hub, "enabled", True)
     monkeypatch.setattr(placeinfo, "lookup", lambda lat, lon: (
@@ -597,7 +598,7 @@ def test_taking_the_website_off_takes_the_tick(online):
 
 
 def test_the_approval_brings_a_link_that_works(catalogue, quick, post, monkeypatch):
-    from app import placeinfo
+    from app.cons import placeinfo
 
     monkeypatch.setattr(placeinfo, "lookup", lambda lat, lon: {"timezone": "Europe/Paris", "country": "FR"})
     client = TestClient(app)
@@ -651,7 +652,7 @@ def test_all_events_of_an_address_in_one_letter(catalogue, quick, post):
 
 
 def test_after_the_approval_a_fingerprint_is_enough(catalogue, quick, post, monkeypatch):
-    from app import placeinfo
+    from app.cons import placeinfo
 
     monkeypatch.setattr(placeinfo, "lookup", lambda lat, lon: {"timezone": "Europe/Paris", "country": "FR"})
     client, admin = TestClient(app), admin_client()
@@ -799,7 +800,7 @@ def test_pictures_wait_until_the_admin_says_yes(online):
 
 
 def test_a_request_brings_its_looks_along(catalogue, quick, monkeypatch):
-    from app import placeinfo
+    from app.cons import placeinfo
 
     monkeypatch.setattr(placeinfo, "lookup", lambda lat, lon: {"timezone": "Europe/Paris", "country": "FR"})
     client = TestClient(app)
@@ -889,7 +890,7 @@ def test_a_rollback_and_back_again_loses_no_address(catalogue, quick):
 
 
 def test_the_address_stays_only_with_the_tick(catalogue, quick, post, monkeypatch):
-    from app import placeinfo
+    from app.cons import placeinfo
 
     monkeypatch.setattr(placeinfo, "lookup", lambda lat, lon: {"timezone": "Europe/Paris", "country": "FR"})
     client, admin = TestClient(app), admin_client()

@@ -54,7 +54,7 @@ def places(now: Any = None) -> List[Any]:
     real dates. Test entries counted from today ("+0") move every day and
     have no season of their own; events listed from another instance are
     that instance's to show."""
-    from app import events  # noqa: PLC0415 - events imports a lot
+    from app.cons import events  # noqa: PLC0415 - events imports a lot
 
     relative = set()
     for raw in events.raw_entries():
@@ -71,7 +71,7 @@ def status(event: Any, profile: Any = None, lang: str = "en") -> Dict[str, Any]:
     if not settings.climate.enabled:
         out["disabled"] = True
         return out
-    from app import profiles  # noqa: PLC0415
+    from app.cons import profiles  # noqa: PLC0415
     from app.climate import projection  # noqa: PLC0415
 
     try:

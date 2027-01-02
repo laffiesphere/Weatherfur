@@ -27,9 +27,10 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import (
-    admin, api_v1, assets, compress, config, content, discord, events, feedback, logbuffer,
-    presence, ratelimit, schemas, switches,
+    admin, api_v1, assets, compress, config, content, discord, feedback, logbuffer, presence,
+    ratelimit, schemas, switches,
 )
+from app.cons import events
 from app.weather import measurements
 from app.hub import broadcast, federation, verify
 from app.desk import contacts, forecasts, furcards, furcasters, second

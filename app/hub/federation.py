@@ -52,7 +52,8 @@ from zoneinfo import ZoneInfo
 import certifi
 import urllib3
 
-from app import content, events, feedback, images
+from app import content, feedback, images
+from app.cons import events
 from app.config import settings
 
 logger = logging.getLogger(__name__)

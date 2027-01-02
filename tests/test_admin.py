@@ -14,7 +14,8 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from fastapi.testclient import TestClient
 
-from app import auth, content, events
+from app import auth, content
+from app.cons import events
 from app.desk import furcasters
 from app.config import settings
 from app.main import app

@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from app import auth, content, discord, events, ratelimit, store
+from app import auth, content, discord, ratelimit, store
+from app.cons import events
 from app.weather import observing, outages
 from app.desk import furcasters
 from app.signup import mail

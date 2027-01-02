@@ -1,11 +1,11 @@
-"""An event's own colours (app/look.py)."""
+"""An event's own colours (app/cons/look.py)."""
 
 import io
 
 import pytest
 from PIL import Image
 
-from app import events, look
+from app.cons import events, look
 from tests.test_kiosk_settings import _raw
 
 #: The hard ones: too dark, too bright, grey, neon.

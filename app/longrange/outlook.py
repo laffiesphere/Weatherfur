@@ -44,7 +44,7 @@ from app.weather import fsi
 from app.config import settings
 from app.longrange import climate as clim
 from app.longrange import nao, regimes, state
-from app.profiles import SuitProfile
+from app.cons.profiles import SuitProfile
 
 logger = logging.getLogger(__name__)
 

@@ -17,13 +17,14 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from app import auth, content, events, images
+from app import auth, content, images
+from app.cons import events
 from app.weather import measurements, observing
 from app.desk import furcasters
 from app.config import settings
 from app.main import app
 from app.models import WeatherPoint
-from app.places import Place
+from app.cons.places import Place
 
 W = {"X-FW-Request": "1"}
 

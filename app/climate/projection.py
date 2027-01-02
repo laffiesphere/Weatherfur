@@ -18,7 +18,7 @@ from app.config import settings
 from app.longrange import climate as clim
 from app.longrange.outlook import _stats
 from app.models import WeatherPoint
-from app.profiles import SuitProfile
+from app.cons.profiles import SuitProfile
 
 logger = logging.getLogger(__name__)
 

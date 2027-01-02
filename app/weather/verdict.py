@@ -35,12 +35,12 @@ from datetime import datetime, timedelta
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 from zoneinfo import ZoneInfo
 
-from app import profiles
+from app.cons import profiles
 from app.weather import fsi
 from app.i18n import normalise, t
 from app.weather.meteo import is_daylight, wind_chill
 from app.models import FSIResult, WeatherPoint
-from app.profiles import SuitProfile
+from app.cons.profiles import SuitProfile
 from app.worldwarn import policy
 
 # ------------------------------------------------------------------ facts

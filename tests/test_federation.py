@@ -26,7 +26,8 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from app import content, events, instance
+from app import content
+from app.cons import events, instance
 from app.hub import federation
 from app.config import settings
 from app.main import app

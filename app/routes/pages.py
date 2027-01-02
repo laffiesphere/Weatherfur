@@ -9,7 +9,8 @@ from html import escape
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 
-from app import assets, auth, content, events, imprint, look
+from app import assets, auth, content, imprint
+from app.cons import events, look
 from app.desk import furcards
 from app.assets import STATIC_DIR
 from app.config import settings
@@ -54,7 +55,7 @@ LOGO_WORD = '<span class="logo-word is-drawn"></span>'
 
 
 def _event_html(name: str, event: events.Event, kind: str = "home") -> Response:
-    """A page of static/ as the event's own: its colours (app/look.py), and
+    """A page of static/ as the event's own: its colours (app/cons/look.py), and
     its name in the top bar, "WeatherMFF" over a small "weatherfur", and in
     the logo where the drawn FUR was."""
     page = (STATIC_DIR / name).read_text(encoding="utf-8")

@@ -9,7 +9,8 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-from app import auth, instance
+from app import auth
+from app.cons import instance
 from app.main import app
 from app.providers import catalogue, chain, health, usage
 from app.providers import sources as provider_sources

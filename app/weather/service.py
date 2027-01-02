@@ -16,7 +16,7 @@ from functools import lru_cache
 from typing import Any, Dict, List, Optional, Tuple
 from zoneinfo import ZoneInfo
 
-from app import profiles
+from app.cons import profiles
 from app.weather import allergy, fsi, measurements, verdict
 from app.config import settings
 from app.dwd import mosmix, observations, pollen, radar
@@ -26,8 +26,8 @@ from app import worldwarn
 from app.worldwarn import meteoalarm
 from app.weather.meteo import beaufort, is_daylight, sun_times, wind_direction_name
 from app.models import OBSERVED_SOURCES, WeatherPoint, Warning
-from app.places import Place, venue
-from app.profiles import SuitProfile
+from app.cons.places import Place, venue
+from app.cons.profiles import SuitProfile
 from app.providers import chain
 from app.i18n import normalise as normalise_lang, t
 from app.weather.weather_codes import describe
@@ -591,7 +591,7 @@ def _pollen_here(place: Optional[Place] = None) -> List[Dict[str, Any]]:
     """Today's pollen over the place, heaviest species first: DWD's ICON-ART
     in Germany, CAMS Europe elsewhere in Europe, as the admin chose
     (2026-11-29, instance.pollen_source)."""
-    from app import instance  # noqa: PLC0415
+    from app.cons import instance  # noqa: PLC0415
     from app.providers import cams  # noqa: PLC0415
 
     place = place or venue()
