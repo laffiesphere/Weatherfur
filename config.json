@@ -51,6 +51,7 @@
   "api": {
     "rate_limit_per_minute": 100,
     "daily_limit": 100,
+    "token_daily_limit": 1000,
     "public_api_enabled": true
   },
   "capacity": {

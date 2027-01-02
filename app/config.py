@@ -139,6 +139,9 @@ class APISettings(_Section):
     #: hub's addresses and sensor readings do not count. 0: no daily limit,
     #: for an instance that is not open to the world.
     daily_limit: int = Field(100, ge=0)
+    #: The same for a caller with an API token (app/apikeys/). An admin can
+    #: change the number for one token. At least 1: stop a token to block it.
+    token_daily_limit: int = Field(1000, ge=1)
     #: The same for the site's own pages calling its undocumented /api/
     #: endpoints (map fields, the summary, the nav): a bucket of its own, so a
     #: page load never eats an API user's allowance, and far higher, since a
@@ -692,6 +695,8 @@ def load_settings(
         settings.api.rate_limit_per_minute = int(limit)
     if daily := os.environ.get("EFW_DAILY_LIMIT"):
         settings.api.daily_limit = int(daily)
+    if token_daily := os.environ.get("EFW_TOKEN_DAILY_LIMIT"):
+        settings.api.token_daily_limit = int(token_daily)
     if site_limit := os.environ.get("EFW_SITE_RATE_LIMIT"):
         settings.api.site_rate_limit_per_minute = int(site_limit)
     if events_file := os.environ.get("EFW_EVENTS"):
