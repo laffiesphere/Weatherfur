@@ -25,7 +25,9 @@ def _files(pattern: str) -> set:
         options = [pattern]
     found = set()
     for option in options:
-        matches = {path for path in ROOT.glob(option) if path.is_file()}
+        # Before Python 3.13 a "**" at the end finds folders only.
+        glob = option + "/*" if option.endswith("**") else option
+        matches = {path for path in ROOT.glob(glob) if path.is_file()}
         assert matches, f"{option} matches no file"
         found |= matches
     return found
