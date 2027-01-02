@@ -4,7 +4,7 @@
    admin does with one: change its limit, stop it, start it again, replace it
    (the old one stops at once). A token is shown once, when it is made or
    replaced; the server keeps only its hash. Requests for a token wait in
-   #ak-requests (app/signup/keyrequests.py). Everything a person typed is
+   #ak-requests (app/apikeys/keyrequests.py). Everything a person typed is
    inserted as text. ES2018. */
 (function (A) {
   'use strict';

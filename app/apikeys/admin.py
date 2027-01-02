@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from app import auth, content
-from app.apikeys import tokens, usage
+from app.apikeys import keyrequests, tokens, usage
 from app.config import settings
 
 admin_router = APIRouter(prefix="/admin/api/api-access", include_in_schema=False)
@@ -30,6 +30,10 @@ class NewToken(BaseModel):
     purpose: str = Field("", max_length=400)
     email: str = Field("", max_length=200)
     limit: Optional[int] = Field(None, ge=1, le=10_000_000)
+
+
+class Decision(BaseModel):
+    note: str = Field("", max_length=300)
 
 
 class NewLimit(BaseModel):
@@ -59,8 +63,7 @@ def _listing() -> Dict[str, Any]:
         "tokens": [_row(r, totals) for r in tokens.rows()],
         "default_limit": tokens.default_limit(),
         "day_limit": int(settings.api.daily_limit),
-        # Filled by the application form (app/signup/keyrequests.py).
-        "requests": [],
+        "requests": keyrequests.waiting(),
     }
 
 
@@ -115,3 +118,25 @@ def replace(token_id: str, _role: str = Depends(_admin)) -> JSONResponse:
     _known(token_id)
     token = tokens.replace(token_id)
     return _answer(_listing(), token=token, token_id=token_id)
+
+
+def _open_request(request_id: str, *, approved_ok: bool = False) -> Dict[str, Any]:
+    row = content.get_api_request(request_id)
+    if row is None or (row["status"] != "open" and not (approved_ok and row["status"] == "approved")):
+        raise HTTPException(status_code=404, detail="No such request waiting")
+    return row
+
+
+@admin_router.post("/requests/{request_id}/approve")
+def approve(request_id: str, _role: str = Depends(_admin)) -> JSONResponse:
+    """With email set up the developer gets a link. Otherwise (or when no
+    letter may go) the link is in the answer, to pass on. Asked again for an
+    approved request, it makes a new link: the old one stops."""
+    link = keyrequests.approve(_open_request(request_id, approved_ok=True))
+    return _answer(_listing(), link=link, request_id=request_id)
+
+
+@admin_router.post("/requests/{request_id}/decline")
+def decline(request_id: str, body: Decision, _role: str = Depends(_admin)) -> JSONResponse:
+    keyrequests.decline(_open_request(request_id), body.note)
+    return _answer(_listing())

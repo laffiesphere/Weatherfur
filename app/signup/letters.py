@@ -1,11 +1,11 @@
 """What the site's emails say and look like (2026-12-28).
 
-Five letters, all to a con that asked to be listed (app/signup/applications.py): the
+Five letters to a con that asked to be listed (app/signup/applications.py): the
 way back to its request; that its event is online, with the way to change it
 from then on; that it was declined; a new link when the old one is lost
 (app/signup/applinks.py); and, only to a con that lets us keep its address, what
 became of a change. Those with a link say in bold that the email is worth
-keeping.
+keeping. Two more go to developers who ask for an API token (``KEY_WORDS``).
 
 **The look** is the site by day, open: words on the sky's own colour, a thin
 line before the small print, one dark button. No card, no coloured box (the
@@ -148,6 +148,47 @@ WORDS = {
         "not_title": "Deine Änderung haben wir nicht übernommen",
         "not_lead": "Die Seite von {name} bleibt, wie sie war.",
         "not_can": "Mit deinem Link kannst du eine andere Änderung schicken.",
+    },
+}
+
+
+#: The two letters to a developer who asked for an API token
+#: (app/apikeys/keyrequests.py). They carry no text of the applicant but a
+#: plain name, like the others.
+KEY_WORDS = {
+    "en": {
+        "subject": "Your API token",
+        "peek": "Your request is approved. Open the link to get your token.",
+        "title": "Your request is approved",
+        "lead": "We approved your request for an API token{for_name}.",
+        "how": "Open the page and press the button. It shows the token once. We keep only a hash of it, so copy it at once.",
+        "button": "Get your token",
+        "once": "The link works once, for {days} days.",
+        "why": "Someone entered this address at {host}. If that was not you, ignore this email: the token is only made when the link is opened. Then the address moves from the request to the token, so that we can reach you about it.",
+        "no_subject": "Your request for an API token",
+        "no_peek": "We did not approve your request this time.",
+        "no_title": "We did not approve your request",
+        "no_lead": "Thank you for asking. This time we decided not to give out a token{for_name}.",
+        "no_host": "You can host an instance of your own instead. The code is open.",
+        "no_button": "About the API",
+        "no_why": "This address was entered with the request at {host}. We have deleted it now, so this is our last email about it.",
+    },
+    "de": {
+        "subject": "Dein API-Token",
+        "peek": "Deine Anfrage ist angenommen. Öffne den Link, um dein Token zu holen.",
+        "title": "Deine Anfrage ist angenommen",
+        "lead": "Wir haben deine Anfrage für ein API-Token{for_name} angenommen.",
+        "how": "Öffne die Seite und drücke den Knopf. Sie zeigt das Token genau einmal. Wir speichern nur einen Hash davon, also kopiere es gleich.",
+        "button": "Token holen",
+        "once": "Der Link funktioniert einmal, {days} Tage lang.",
+        "why": "Jemand hat diese Adresse auf {host} eingetragen. Warst du das nicht, ignoriere diese E-Mail: Das Token entsteht erst, wenn der Link geöffnet wird. Dann zieht die Adresse von der Anfrage zum Token um, damit wir dich dazu erreichen können.",
+        "no_subject": "Deine Anfrage für ein API-Token",
+        "no_peek": "Diesmal haben wir deine Anfrage nicht angenommen.",
+        "no_title": "Wir haben deine Anfrage nicht angenommen",
+        "no_lead": "Danke für deine Anfrage. Diesmal haben wir uns entschieden, kein Token{for_name} zu vergeben.",
+        "no_host": "Du kannst stattdessen eine eigene Instanz betreiben. Der Code ist offen.",
+        "no_button": "Über die API",
+        "no_why": "Diese Adresse wurde mit der Anfrage auf {host} eingetragen. Wir haben sie jetzt gelöscht, das ist also unsere letzte E-Mail dazu.",
     },
 }
 
@@ -363,6 +404,29 @@ def new_links(links: List[Tuple[Dict[str, Any], str]], lang: str, reply: bool, i
         [w["new_lead"]], (w["button"], link),
         [*more, (Bold(w["keep"]), f"{w['team']} {w['again'].format(host=_host())}"), w["reply"] if reply else ""],
         w["new_why"].format(host=_host()), imprint)
+
+
+def api_approved(name: str, link: str, days: int, lang: str, reply: bool, imprint: str = "") -> Dict[str, Any]:
+    """The way to the token, for a developer whose request was approved."""
+    lang = lang if lang in KEY_WORDS else "en"
+    w, common = KEY_WORDS[lang], WORDS[lang]
+    plain = safe_name(name)
+    return _letter(
+        lang, w["subject"], w["peek"], w["title"], "",
+        [w["lead"].format(for_name=f" ({plain})" if plain else ""), w["how"]], (w["button"], link),
+        [(Bold(common["keep"]), w["once"].format(days=days)), common["reply"] if reply else ""],
+        w["why"].format(host=_host()), imprint)
+
+
+def api_declined(name: str, note: str, about: str, lang: str, reply: bool, imprint: str = "") -> Dict[str, Any]:
+    """The answer no, with the admin's ``note`` if there is one."""
+    lang = lang if lang in KEY_WORDS else "en"
+    w, common = KEY_WORDS[lang], WORDS[lang]
+    plain, note = safe_name(name), " ".join(note.split())
+    return _letter(
+        lang, w["no_subject"], w["no_peek"], w["no_title"], "",
+        [w["no_lead"].format(for_name=f" ({plain})" if plain else ""), common["note"].format(note=note) if note else "", w["no_host"]],
+        (w["no_button"], about), [common["reply"] if reply else ""], w["no_why"].format(host=_host()), imprint)
 
 
 def _host() -> str:
