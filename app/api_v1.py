@@ -19,7 +19,7 @@ import logging
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 
 from app.weather import fsi as fsi_engine
 from app import content, schemas
@@ -34,6 +34,35 @@ router = APIRouter(prefix="/api/v1", tags=["Public API v1"])
 #: Browser and CDN caching. DWD observations are hourly and the forecast is
 #: four times a day, so a couple of minutes costs a consumer nothing.
 CACHE_SECONDS = 120
+
+#: What v1 tells its users (2027-01-02, docs/specs/2027-01-02-api-limits-and-tokens.md):
+#: move to /api/v2. ``Deprecation`` is RFC 9745's date: the day v2 came, as "@" and
+#: unix time. There is no end date yet; the maintainer sets one later.
+DEPRECATION = "@1798848000"
+DEPRECATION_LINK = '</api-docs#v2>; rel="deprecation"'
+NOTICE = (
+    "This is version 1 of the WeatherFur API: please move your script to /api/v2, "
+    "which needs lat and lon or an event (see /api-docs#v2)."
+)
+
+
+def deprecated(response: Response) -> None:
+    """Dependency of the weather addresses of v1: the headers of the notice. Not
+    on the furcaster warnings, the manifest, the readings or the hub's addresses,
+    which stay in v1."""
+    response.headers["Deprecation"] = DEPRECATION
+    response.headers["Link"] = DEPRECATION_LINK
+
+
+def _noticed(result):
+    """``result`` with the notice set. Set, not defaulted: the routes send only
+    the fields that were set (LEAN), and the others send their defaults."""
+    result.notice = NOTICE
+    return result
+
+
+#: For the weather addresses of v1.
+OLD = {"dependencies": [Depends(deprecated)]}
 
 LanguageQuery = Query("en", pattern="^(en|de)$", description="Language for generated text")
 
@@ -145,7 +174,8 @@ def event_window(found) -> tuple:
 def _meta(payload: Dict[str, Any]) -> schemas.Meta:
     location = payload["location"]
     return schemas.Meta(
-        event=payload["event"]["name"],
+        # None for coordinates (v2): nobody's event.
+        event=(payload.get("event") or {}).get("name"),
         location=location["name"],
         latitude=location["latitude"],
         longitude=location["longitude"],
@@ -362,6 +392,7 @@ LEAN = {"response_model_exclude_unset": True}
 
 @router.get(
     "/fsi",
+    **OLD,
     response_model=schemas.FsiNow,
     responses=RESPONSES,
     summary="Current Fursuiting Index",
@@ -379,11 +410,12 @@ def get_fsi(
     if result is None:
         raise HTTPException(status_code=503, detail="No index available right now")
     _cache(response)
-    return result
+    return _noticed(result)
 
 
 @router.get(
     "/current",
+    **OLD,
     response_model=schemas.CurrentConditions,
     responses=RESPONSES,
     summary="Current observed conditions",
@@ -401,11 +433,12 @@ def get_current(
     if result is None:
         raise HTTPException(status_code=503, detail="No observation available right now")
     _cache(response)
-    return result
+    return _noticed(result)
 
 
 @router.get(
     "/forecast",
+    **OLD,
     response_model=schemas.Forecast,
     responses=RESPONSES,
     summary="Hourly forecast with the index per hour",
@@ -421,11 +454,12 @@ def get_forecast(
 ) -> schemas.Forecast:
     payload = _summary(lang, suit, event)
     _cache(response)
-    return _forecast(payload, hours, wind_unit)
+    return _noticed(_forecast(payload, hours, wind_unit))
 
 
 @router.get(
     "/daily",
+    **OLD,
     response_model=schemas.Daily,
     responses=RESPONSES,
     summary="Per-day summary with the best and worst hour",
@@ -440,11 +474,12 @@ def get_daily(
 ) -> schemas.Daily:
     payload = _summary(lang, suit, event)
     _cache(response)
-    return _daily(payload, wind_unit)
+    return _noticed(_daily(payload, wind_unit))
 
 
 @router.get(
     "/warnings",
+    **OLD,
     response_model=schemas.Warnings,
     responses=RESPONSES,
     summary="Active official warnings",
@@ -459,7 +494,7 @@ def get_warnings(
 ) -> schemas.Warnings:
     payload = _summary(lang, None, event)
     _cache(response)
-    return _warnings(payload)
+    return _noticed(_warnings(payload))
 
 
 # ---------------------------------------------------------------- furcaster warnings (2026-12-04)
@@ -544,6 +579,7 @@ def get_furcaster_warnings_rss(request: Request, event: str = NoticeEventQuery) 
 
 @router.get(
     "/scale",
+    **OLD,
     response_model=schemas.Scale,
     responses=RESPONSES,
     summary="The index scale and its colours",
@@ -553,11 +589,12 @@ def get_furcaster_warnings_rss(request: Request, event: str = NoticeEventQuery) 
 def get_scale(response: Response, lang: str = LanguageQuery) -> schemas.Scale:
     payload = _summary(lang)
     _cache(response)
-    return _scale(payload)
+    return _noticed(_scale(payload))
 
 
 @router.get(
     "/overview",
+    **OLD,
     response_model=schemas.Overview,
     responses=RESPONSES,
     summary="Everything at once, in the v1 shapes",
@@ -575,6 +612,10 @@ def get_overview(
 ) -> schemas.Overview:
     payload = _summary(lang, suit, event)
     _cache(response)
+    return _noticed(_overview(payload, hours, wind_unit))
+
+
+def _overview(payload: Dict[str, Any], hours: int, wind_unit: str) -> schemas.Overview:
     return schemas.Overview(
         fsi=_fsi(payload),
         current=_current(payload, wind_unit),
@@ -592,6 +633,7 @@ def get_overview(
 
 @router.get(
     "/point",
+    **OLD,
     response_model=schemas.PointForecast,
     response_model_by_alias=True,
     responses={**RESPONSES, 404: {"model": schemas.Problem}, 422: {"model": schemas.Problem}},
@@ -622,6 +664,23 @@ def get_point(
     suit: Optional[str] = SuitQuery,
     event: Optional[str] = EventQuery,
 ) -> Dict[str, Any]:
+    payload = point_answer(response, lat, lon, start, end, margin, lang, suit, event)
+    payload["notice"] = NOTICE
+    return payload
+
+
+def point_answer(
+    response: Response,
+    lat: Optional[float],
+    lon: Optional[float],
+    start: Optional[str],
+    end: Optional[str],
+    margin: int,
+    lang: str,
+    suit: Optional[str],
+    event: Optional[str],
+) -> Dict[str, Any]:
+    """What ``/point`` answers, for v1 and v2 alike."""
     profile = _profile(suit)
     found = _event(event)
     place = None
