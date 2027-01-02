@@ -41,6 +41,7 @@ def _make(admin, **body):
         ("post", "/tokens/abc/stop"),
         ("post", "/tokens/abc/start"),
         ("post", "/tokens/abc/replace"),
+        ("post", "/tokens/abc/delete"),
     ],
 )
 def test_a_stranger_gets_nothing(method, path):
@@ -103,6 +104,15 @@ def test_stop_and_start_take_effect_on_the_api_at_once(admin, monkeypatch):
     assert admin.get(BASE).json()["tokens"][0]["status"] == "stopped"
     admin.post(f"{BASE}/tokens/{made['token_id']}/start", headers=W)
     assert api.get("/api/v1/scale", headers=asked).status_code == 200
+
+
+def test_only_a_stopped_token_can_be_deleted(admin):
+    made = _make(admin, email="owner@example.org")
+    path = f"{BASE}/tokens/{made['token_id']}"
+    assert admin.post(f"{path}/delete", headers=W).status_code == 409
+    admin.post(f"{path}/stop", headers=W)
+    assert admin.post(f"{path}/delete", headers=W).json()["tokens"] == []
+    assert tokens.find(made["token"]) is None
 
 
 def test_replace_gives_a_new_token_and_stops_the_old_one(admin, monkeypatch):

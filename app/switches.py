@@ -57,7 +57,7 @@ RELOAD_S = 5.0
 #: /api/v1/broadcast/: the hub's message to instance operators (app/hub/broadcast.py).
 API_EXEMPT = ("/api/v1/manifest", "/api/v1/furcaster-warnings", "/api/v1/measurements", "/api/v1/verify/", "/api/v1/verified", "/api/v1/broadcast/")
 #: The API's pages, also as the files behind them; /widget is not among them.
-API_PAGE_FILES = ("/api-docs", "/api-docs/", "/docs", "/docs/", "/api-docs.html", "/reference.html")
+API_PAGE_FILES = ("/api-docs", "/api-docs/", "/docs", "/docs/", "/api-docs.html", "/reference.html", "/api-key", "/api-key.html")
 API_PAGES = API_PAGE_FILES + ("/openapi.json",)
 
 #: Low spec mode: in the run checks' place, how often a model's newest run

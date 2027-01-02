@@ -2,7 +2,7 @@
 
    The API's tokens: who has one, how much it is used, and the few things an
    admin does with one: change its limit, stop it, start it again, replace it
-   (the old one stops at once). A token is shown once, when it is made or
+   (the old one stops at once), delete a stopped one. A token is shown once, when it is made or
    replaced; the server keeps only its hash. Requests for a token wait in
    #ak-requests (app/apikeys/keyrequests.py). Everything a person typed is
    inserted as text. ES2018. */
@@ -99,6 +99,11 @@
       actions.append(stop);
     } else {
       actions.append(button('Start again', 'is-small', () => change(`/tokens/${t.id}/start`)));
+      const gone = el('button', 'press is-small', 'Delete');
+      gone.type = 'button';
+      gone.title = 'The token, its counts and the email go for good.';
+      twice(gone, 'Click again: it goes for good', () => change(`/tokens/${t.id}/delete`));
+      actions.append(gone);
     }
     const replace = el('button', 'press is-small', 'Replace');
     replace.type = 'button';

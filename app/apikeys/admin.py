@@ -113,6 +113,15 @@ def start(token_id: str, _role: str = Depends(_admin)) -> JSONResponse:
     return _answer(_listing())
 
 
+@admin_router.post("/tokens/{token_id}/delete")
+def delete(token_id: str, _role: str = Depends(_admin)) -> JSONResponse:
+    """Only a stopped one, so that a working program is never cut off by one click."""
+    if _known(token_id)["status"] != tokens.STOPPED:
+        raise HTTPException(status_code=409, detail="Stop the token first")
+    tokens.delete(token_id)
+    return _answer(_listing())
+
+
 @admin_router.post("/tokens/{token_id}/replace")
 def replace(token_id: str, _role: str = Depends(_admin)) -> JSONResponse:
     _known(token_id)
