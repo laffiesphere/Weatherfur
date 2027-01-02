@@ -24,7 +24,7 @@ default). ICON-D2, ICON-EU and their ensembles can be read from DWD's
 native-grid output (opendata.dwd.de/weather/nwp/v1) by a background worker that
 fetches only what open events need, within a daily budget. By default they come
 through Open-Meteo, the same grid cell in a few kB. Details and
-costs in docs/ARCHITECTURE.md, "Native DWD route".
+costs in docs/areas/sources.md, "Native DWD route".
 
 ## Now: fine-tuning the site (round 4)
 
@@ -486,7 +486,7 @@ Round 2, the same day:
 - The furcaster desk: a traffic light, 24 kinds in words, a preview, no emojis
   anywhere.
 
-Built 2026-11-24 (preview), see docs/ARCHITECTURE.md "Each instance chooses
+Built 2026-11-24 (preview), see docs/areas/admin.md "Each instance chooses
 its area and models": GFS/GEFS, ARPEGE, AROME (+HD), UKMO Global/UKV,
 MOGREPS-G/UK in the catalogue; the admin's Area and models tab (capped area,
 coverage, data estimate per route, chain, history with undo); model health;
@@ -504,7 +504,7 @@ Open from that:
   `failing` or `stale`.
 
 Experiment 2026-12-04: furcaster warnings as notifications, through
-`/api/v1/furcaster-warnings` and an RSS feed per event (docs/ARCHITECTURE.md,
+`/api/v1/furcaster-warnings` and an RSS feed per event (docs/areas/desk.md,
 "Warning notifications"). Open: whether anyone follows them, and then real push
 (Web Push or webhooks) and a feed link on the event pages.
 
@@ -559,7 +559,7 @@ time, the index included.
 Built, in the tree, tested (`tests/test_federation.py`) and tried live with
 three throwaway containers (hub :8796, a fake EF instance :8797, a hostile
 server :8795). Not on the live site yet. Details and the threat table:
-docs/ARCHITECTURE.md, "Hub and federation".
+docs/areas/hub.md, "Hub and federation".
 
 Before the live site becomes the hub:
 

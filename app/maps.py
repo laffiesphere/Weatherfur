@@ -1716,7 +1716,7 @@ def _covers_box(model: Model, bbox: Sequence[float]) -> str:
 
 # ---------------------------------------------------------------- the cost
 
-#: Measured 2026-11-25 (see docs/ARCHITECTURE.md): what one forecast hour of
+#: Measured 2026-11-25 (see docs/areas/sources.md): what one forecast hour of
 #: one model costs to open (the file's index and directory) and per field per
 #: 1,000 cells of the box, in kB.
 OPEN_KB = 110.0

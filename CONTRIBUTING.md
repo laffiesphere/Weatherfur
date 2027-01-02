@@ -19,7 +19,8 @@ little coordination goes a long way.
 
 Open an issue first for anything bigger than a small fix, so we can agree on
 the approach before you spend time on it. Look at [ROADMAP.md](ROADMAP.md) and
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for what is planned and why.
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for what is planned and why. Each area
+of the code has its own page in `docs/areas/`.
 
 ## Setting up
 

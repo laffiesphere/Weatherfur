@@ -14,4 +14,4 @@ paths:
   - A new file needs a line in `ADMIN_ASSETS` in `app/main.py`.
   - Each write needs the header `X-FW-Request: 1` (`app/auth.py`).
 - Tests: `tests/test_admin.py`, `tests/test_access.py`, `tests/test_switches.py`.
-- More: `docs/ARCHITECTURE.md`, "Admin".
+- More: `docs/areas/admin.md`.

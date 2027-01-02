@@ -14,4 +14,4 @@ paths:
   - Email addresses are encrypted (`vault.py`, key from `auth.json`). Never log one.
   - A letter carries no text of the applicant except a plain name.
 - Tests: `tests/test_applications.py`, `tests/test_discord_connect.py`.
-- More: `docs/ARCHITECTURE.md`, "Admin", from "Applications" on.
+- More: `docs/areas/signup.md`.

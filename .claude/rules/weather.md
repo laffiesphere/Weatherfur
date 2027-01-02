@@ -13,4 +13,4 @@ paths:
   - A METAR report has no rain amount, so it never fills past hours.
 - Tests: `tests/test_fsi.py`, `tests/test_verdict.py`, `tests/test_api.py`,
   `tests/test_now_and_nights.py`, `tests/test_climate.py`, `tests/test_longrange.py`.
-- More: `docs/ARCHITECTURE.md`, "A change in the index" and "Right now".
+- More: `docs/areas/weather.md`.

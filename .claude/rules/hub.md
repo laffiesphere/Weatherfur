@@ -15,4 +15,4 @@ paths:
     meaning needs a new `manifest_version`.
   - The admin side of the broadcast answers only from the home network.
 - Tests: `tests/test_federation.py`, `tests/test_verify.py`, `tests/test_broadcast.py`.
-- More: `docs/ARCHITECTURE.md`, "Hub and federation".
+- More: `docs/areas/hub.md`.
