@@ -544,6 +544,36 @@ def test_a_change_can_be_taken_back_and_needs_to_be_one(online):
     assert events.get(slug) is not None
 
 
+@pytest.mark.parametrize("already_orphaned", [False, True])
+def test_a_new_event_inherits_nothing_from_a_deleted_one(online, already_orphaned):
+    """Same link, another con: no advisory, forecast, contact, role, tick or edit link."""
+    from app import content, discord
+
+    client, data, admin, slug = online
+    entry = applications._entry(slug)
+    content.put_warning({"id": "fw1", "event": slug, "start": "2027-08-01", "end": "2027-08-09"})
+    content.put_forecast({"id": "fc1", "event": slug})
+    content.put_contact(slug, "Laffie", True)
+    discord.set_event(slug, "123456789012345678", "223456789012345678", None)
+    content.put_forecast({"id": "fc2", "event": "another-con"})
+    assert verify.record(verify.OWN, slug)["verified"]
+    if already_orphaned:  # deleted by a version before this
+        content.delete_event(slug)
+        events.clear_cache()
+    else:
+        assert admin.delete(f"/admin/api/events/{slug}", headers=W).status_code == 200
+        assert slug not in discord.event_settings()  # the role opens the desk no longer
+    assert admin.put(f"/admin/api/events/{slug}", json=entry, headers=W).status_code == 200
+    assert content.warning_rows() == [] and content.contact_rows(slug) == []
+    assert [f["id"] for f in content.forecast_rows()] == ["fc2"]
+    assert slug not in discord.event_settings() and verify.record(verify.OWN, slug) is None
+    assert _edit(client, data, venue="Hall 3").status_code >= 400
+    # Saved again, it keeps what is its own.
+    content.put_contact(slug, "Laffie", True)
+    assert admin.put(f"/admin/api/events/{slug}", json=entry, headers=W).status_code == 200
+    assert content.contact_rows(slug)
+
+
 def test_a_new_place_brings_its_time_zone_and_drops_the_old_stations(online):
     client, data, admin, slug = online
     from app import content

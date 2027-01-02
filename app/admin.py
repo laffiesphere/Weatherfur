@@ -38,7 +38,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from app import auth, config, content, discord, images, logbuffer, switches
-from app.cons import events, instance, look
+from app.cons import events, instance, leftovers, look
 from app.weather import measurements, observing, service
 from app.mapping import maps
 from app.hub import hublink
@@ -322,6 +322,8 @@ def save_event(slug: str, raw: Dict[str, Any], _role: str = Depends(_admin)) -> 
     if raw.get("slug") != slug:
         raise HTTPException(status_code=422, detail="The link in the address and in the entry differ")
     _checked(raw)
+    if all(e.get("slug") != slug for e in events.raw_entries()):
+        leftovers.clear(slug)  # of an earlier event with this link
     with _write_lock:
         _owned()
         content.put_event(raw)
@@ -348,6 +350,7 @@ def delete_event(slug: str, _role: str = Depends(_admin)) -> Response:
             _export()
         except OSError as exc:
             logger.warning("Deleted %s, but the events.json copy could not be written: %s", slug, exc)
+    leftovers.clear(slug)
     logger.info("Admin deleted event %s", slug)
     return _no_store({"deleted": slug})
 

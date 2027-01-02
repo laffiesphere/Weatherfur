@@ -314,6 +314,15 @@ def delete_event(slug: str) -> bool:
     return True
 
 
+def drop_event_rows(slug: str) -> None:
+    """What the desk kept for an event (app/cons/leftovers.py)."""
+    with _lock:
+        db = _db()
+        with db:
+            for table in ("warnings", "forecasts", "contacts"):
+                db.execute(f"DELETE FROM {table} WHERE event = ?", (slug,))  # noqa: S608 - fixed names
+
+
 def _prune_history(db: sqlite3.Connection, slug: str) -> None:
     db.execute(
         "DELETE FROM event_history WHERE slug = ? AND id NOT IN "
