@@ -12,7 +12,7 @@ from datetime import date, datetime, timedelta
 from statistics import median
 from typing import Any, Dict, List, Optional, Tuple
 
-from app import fsi
+from app.weather import fsi
 from app.climate import data
 from app.config import settings
 from app.longrange import climate as clim

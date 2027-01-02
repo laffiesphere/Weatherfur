@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from fastapi.testclient import TestClient
 
-from app import service
+from app.weather import service
 from app.dwd import warnings as dwd_warnings
 from app.dwd.client import cache
 from app.main import app

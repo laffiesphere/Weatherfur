@@ -1435,7 +1435,7 @@
 
   /** Under the bar: a row per part, heaviest first, each hour in the colour
       of that part's own score, the part that cost the hour the most ringed
-      (app/fsi.py, costliest). The same picture as "What set each hour" on
+      (app/weather/fsi.py, costliest). The same picture as "What set each hour" on
       an event's page. */
   function renderHourParts(hours, weights, grown) {
     const grid = $('hours-grid');

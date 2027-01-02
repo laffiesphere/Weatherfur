@@ -38,7 +38,7 @@ MODES = ("full", "relay", "official", "none")
 #: What each mode lets the site show for a place in that country.
 #: forecast: a forecast at all; stitch: several models hour by hour, fills
 #: and another model's rain chance; words: our own sentences about the
-#: weather (app/verdict.py); maps: model maps; longrange: the crystal ball.
+#: weather (app/weather/verdict.py); maps: model maps; longrange: the crystal ball.
 SHOWS: Dict[str, frozenset] = {
     "full": frozenset({"forecast", "stitch", "words", "maps", "longrange"}),
     "relay": frozenset({"forecast", "maps"}),

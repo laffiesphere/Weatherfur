@@ -5,7 +5,7 @@ window.EFW = (function () {
   const HOUR_MS = 3600 * 1000;
 
   /* Fallback scale, replaced by setBands() with the one the API publishes so
-     the colours are defined in exactly one place (app/fsi.py). */
+     the colours are defined in exactly one place (app/weather/fsi.py). */
   let SCALE = [
     { min: 8.5, key: 'excellent', color: '#40ad3e', label: 'Excellent' },
     { min: 7.0, key: 'good', color: '#7cc243', label: 'Good' },

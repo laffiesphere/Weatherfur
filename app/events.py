@@ -33,7 +33,8 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from zoneinfo import ZoneInfo
 
-from app import allergy, content, fsi, geo, longrange, look, outages, profiles, service, verdict
+from app import content, geo, longrange, look, profiles
+from app.weather import allergy, fsi, outages, service, verdict
 from app.config import resolve_file, settings
 from app.dwd import stations
 from app.models import OBSERVED_SOURCES as MEASURED_SOURCES
@@ -135,7 +136,7 @@ class Event:
     cover_credit: str = ""
     cover_focus: int = 50
     #: Where "Right now" is measured: ("dwd" | "noaa" | "own", id). Empty:
-    #: automatic, see app/observing.py.
+    #: automatic, see app/weather/observing.py.
     observed: Tuple[str, ...] = ()
     #: How its info kiosk looks and writes things down, set in the admin:
     #: "view" simple, "units" C|F, "wind" kmh|mph|kn, "clock" 24|12. A key left out is the viewer's own
@@ -767,7 +768,7 @@ def day_outlook(
     """Every day of the event scored over its own core hours, and the event as
     a whole over the event days (travel days are context, not the event).
 
-    Each summary also says it in words (``verdict``, app/verdict.py) unless
+    Each summary also says it in words (``verdict``, app/weather/verdict.py) unless
     ``verdicts`` is off: the front page's suit comparison only needs numbers."""
     now = now or service.hour_now()
     seed = verdict.seed_of(event.latitude, event.longitude)
@@ -952,7 +953,7 @@ def page_summary(
     """What an event's page draws: the summary for its place, cut down to the
     next day and the event's own days, with the event itself on top.
 
-    ``allergies`` (app/allergy.py) puts the reader's pollen into every score.
+    ``allergies`` (app/weather/allergy.py) puts the reader's pollen into every score.
     The page always gets the ``allergy`` block, chosen or not: its menu offers
     the species this place has a pollen forecast for."""
     from app.dwd import mosmix  # noqa: PLC0415 - only the page needs the horizon
@@ -1047,7 +1048,7 @@ def page_summary(
 
     payload["fsi_series"] = [entry for entry in series if wanted(entry)]
     # Each hour in words, for the index card when a bar is picked
-    # (app/verdict.py); only on this page, which keeps its hours few.
+    # (app/weather/verdict.py); only on this page, which keeps its hours few.
     seed = verdict.seed_of(place.latitude, place.longitude)
     for entry in payload["fsi_series"]:
         entry["verdict"] = verdict.for_hour(entry, lang, profile, tz, seed)
@@ -1249,7 +1250,7 @@ def featured(
             "label": current_fsi.get("label"),
             "color": current_fsi.get("color"),
             "advice": current_fsi.get("advice"),
-            # The same hour in words that fit its weather (app/verdict.py).
+            # The same hour in words that fit its weather (app/weather/verdict.py).
             "verdict": current_fsi.get("verdict"),
         }
     upcoming = [

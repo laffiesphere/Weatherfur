@@ -65,7 +65,7 @@ def _hourly(lat: float, lon: float) -> Dict[str, Any]:
             "latitude": f"{lat:.3f}", "longitude": f"{lon:.3f}",
             "hourly": ",".join(SPECIES.values()), "domains": DATASET,
             # Four days, all CAMS Europe has: the allergy scores read them
-            # (app/allergy.py); the pollen block only the next 24 hours.
+            # (app/weather/allergy.py); the pollen block only the next 24 hours.
             "timezone": "UTC", "forecast_days": 4,
         })
 

@@ -1,4 +1,4 @@
-"""The reader's pollen allergy in the score (2026-12-13, app/allergy.py).
+"""The reader's pollen allergy in the score (2026-12-13, app/weather/allergy.py).
 
 Offline: the pollen readings are faked, the forecast comes from the event API
 tests' world (two stations, an event in Munich)."""
@@ -10,7 +10,7 @@ from datetime import date, datetime, timezone
 import pytest
 from fastapi.testclient import TestClient
 
-from app import allergy, fsi
+from app.weather import allergy, fsi
 from app.dwd import pollen as dwd_pollen
 from app.main import app
 from app.models import WeatherPoint

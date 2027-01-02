@@ -7,9 +7,9 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from app import fsi
+from app.weather import fsi
 from app.config import settings
-from app.meteo import beaufort, dewpoint, relative_humidity, wetbulb, wind_direction_name
+from app.weather.meteo import beaufort, dewpoint, relative_humidity, wetbulb, wind_direction_name
 from app.models import WeatherPoint
 
 

@@ -11,7 +11,7 @@ is what it reads and writes:
 * **Models** -- the catalogue, each model with whether it covers a point, for
   choosing an event's forecast chain (its ``sources``).
 * **Stations** -- the closest DWD, NOAA and own stations to a place, for
-  "Right now" (``app/observing.py``), and the instance's own stations.
+  "Right now" (``app/weather/observing.py``), and the instance's own stations.
 * **Health** -- Open-Meteo's free tier against what this instance sends, the
   native worker, the long-range refresher, the database, the logins.
 * **Furcasters** -- their shared password, and their warnings.
@@ -37,10 +37,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app import (
-    auth, config, content, discord, events, images, instance, logbuffer, look, measurements,
-    observing, service, switches,
-)
+from app import auth, config, content, discord, events, images, instance, logbuffer, look, switches
+from app.weather import measurements, observing, service
 from app.mapping import maps
 from app.hub import hublink
 from app.desk import furcasters

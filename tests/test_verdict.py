@@ -1,4 +1,4 @@
-"""The verdict: a headline and a line that fit the weather (app/verdict.py)."""
+"""The verdict: a headline and a line that fit the weather (app/weather/verdict.py)."""
 
 from __future__ import annotations
 
@@ -13,7 +13,8 @@ from zoneinfo import ZoneInfo
 import pytest
 from fastapi.testclient import TestClient
 
-from app import events, fsi, profiles, service, verdict
+from app import events, profiles
+from app.weather import fsi, service, verdict
 from app.main import app
 from app.models import WeatherPoint
 from tests.test_events import _entry, _today, catalogue, forecast  # noqa: F401 - fixtures

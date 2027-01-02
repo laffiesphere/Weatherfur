@@ -37,7 +37,7 @@ class Place:
     #: None: config.json's default chain.
     sources: Optional[Any] = None
     #: Where "Right now" is measured, chosen in the admin: ("dwd" | "noaa" |
-    #: "own", id). Empty: automatic (app/observing.py).
+    #: "own", id). Empty: automatic (app/weather/observing.py).
     observed: Tuple[str, ...] = field(default_factory=tuple)
     #: Two letters, "" when not known: "Right now" comes from the country's
     #: own service when there is one (DWD in Germany, else NOAA's METARs).

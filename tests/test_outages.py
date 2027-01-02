@@ -11,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 import requests
 
-from app import observing, outages
+from app.weather import observing, outages
 from app.dwd import client
 from app.dwd.client import TTLCache
 from app.providers import catalogue, openmeteo

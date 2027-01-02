@@ -65,7 +65,7 @@ them, unless a forecast on it already does; pressing the names, or the faces on 
 **Warning notifications** (2026-12-04, an experiment): a warning with `notify`
 (the desk's "Also send it to apps and feed readers") is also in
 `/api/v1/furcaster-warnings?event=` and, as RSS 2.0, in
-`/api/v1/furcaster-warnings.rss?event=` (`app/warnfeed.py`). Clients poll;
+`/api/v1/furcaster-warnings.rss?event=` (`app/weather/warnfeed.py`). Clients poll;
 nothing is pushed and no subscriber is stored. Both list what stands now or is
 to come, so a warning that is gone is over. An unreadable database is a 503,
 never an empty list. The RSS id holds the time of the last change, so readers

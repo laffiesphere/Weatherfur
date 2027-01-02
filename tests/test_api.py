@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from app import service
+from app.weather import service
 from app.dwd import icon, mosmix, observations, pollen
 from app.dwd import warnings as dwd_warnings
 from app.dwd.client import cache, field_cache
@@ -445,7 +445,7 @@ def test_day_wind_direction_is_a_vector_mean():
 
 
 def test_day_series_colours_match_the_score_bands(client):
-    from app.service import _score_color
+    from app.weather.service import _score_color
 
     for day in client.get("/api/summary").json()["daily"]:
         for entry in day["series"]:
@@ -493,7 +493,7 @@ def test_summary_publishes_the_event_name(client):
 
 def test_summary_publishes_the_band_scale(client):
     """The frontend colours bars from this, so it must not drift from the engine."""
-    from app import fsi
+    from app.weather import fsi
 
     bands = client.get("/api/summary").json()["bands"]
     assert [b["color"] for b in bands] == [color for _, _, color in fsi.BANDS]
@@ -653,7 +653,7 @@ def test_observed_hours_never_overwrite_the_forecast(monkeypatch):
 
 
 def test_series_colours_come_from_the_engine(client):
-    from app import fsi
+    from app.weather import fsi
 
     body = client.get("/api/summary").json()
     for entry in body["fsi_series"]:

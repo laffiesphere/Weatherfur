@@ -37,10 +37,10 @@ from typing import Any, Dict, List, Optional
 
 import requests
 
-from app import outages
+from app.weather import outages
 from app.config import settings
 from app.dwd.client import TTLCache, cache, get_session
-from app.meteo import relative_humidity
+from app.weather.meteo import relative_humidity
 from app.models import WeatherPoint
 from app.providers.catalogue import Model
 
@@ -265,7 +265,7 @@ def meta_ttl() -> int:
 
 def _meta(model: Model) -> Dict[str, Any]:
     """``model``'s metadata, cached. An overloaded or silent Open-Meteo is
-    reported only when it lasts (app/outages.py): after a restart nothing is
+    reported only when it lasts (app/weather/outages.py): after a restart nothing is
     at hand yet, so even the busy minutes ask (three alerts on 2026-12-29 and 30)."""
 
     def _fetch() -> Dict[str, Any]:
@@ -571,7 +571,7 @@ def parse_probability(
     return out
 
 
-#: WMO weather codes for a thunderstorm (95 to 99; app/weather_codes.py).
+#: WMO weather codes for a thunderstorm (95 to 99; app/weather/weather_codes.py).
 THUNDER_CODES = range(95, 100)
 
 

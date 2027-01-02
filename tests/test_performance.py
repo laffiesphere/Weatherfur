@@ -144,7 +144,7 @@ def test_an_operators_exposure_table_counts_at_once(monkeypatch):
 
 
 def test_the_widgets_additions_stay_out_of_the_shared_answer(monkeypatch):
-    from app import point
+    from app.weather import point
 
     made = []
 

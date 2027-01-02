@@ -35,9 +35,10 @@ from datetime import datetime, timedelta
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 from zoneinfo import ZoneInfo
 
-from app import fsi, profiles
+from app import profiles
+from app.weather import fsi
 from app.i18n import normalise, t
-from app.meteo import is_daylight, wind_chill
+from app.weather.meteo import is_daylight, wind_chill
 from app.models import FSIResult, WeatherPoint
 from app.profiles import SuitProfile
 from app.worldwarn import policy
@@ -60,7 +61,7 @@ PART_OFFSET: Dict[str, int] = {"day": 0, "event": 0, "morning": 0, "afternoon": 
 CLEAR_MAX = 40.0  # % cloud cover, at most
 GREY_MIN = 75.0  # % cloud cover, at least
 
-#: Wind in m/s, the units of app/fsi.py: a strong gust (~7 Bft) can take a
+#: Wind in m/s, the units of app/weather/fsi.py: a strong gust (~7 Bft) can take a
 #: suit head off; a severe one (~9 Bft) brings branches down for everybody.
 GUST_STRONG, GUST_SEVERE = 15.0, 20.0
 WIND_STRONG, WIND_GALE = 8.0, 13.9
@@ -80,7 +81,7 @@ COOLING_FROM, JACKET_MAX = 22.0, 18.0
 
 
 def _kind(code: Optional[int]) -> Optional[str]:
-    """What a WMO ww code means for us (app/weather_codes.py)."""
+    """What a WMO ww code means for us (app/weather/weather_codes.py)."""
     if code is None:
         return None
     code = int(code)
@@ -1235,7 +1236,7 @@ def day_parts(
 
 def _part_dark(hours: List[Dict[str, Any]], where: Optional[Tuple[float, float]]) -> Optional[bool]:
     """Whether most of a part's hours are dark at the place: the sun's height
-    at the middle of each hour (app/meteo.py). None without hours or a place."""
+    at the middle of each hour (app/weather/meteo.py). None without hours or a place."""
     if not hours or where is None:
         return None
     dark = sum(

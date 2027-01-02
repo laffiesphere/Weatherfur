@@ -40,7 +40,7 @@ import time as clock
 from datetime import date, datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
-from app import fsi
+from app.weather import fsi
 from app.config import settings
 from app.longrange import climate as clim
 from app.longrange import nao, regimes, state

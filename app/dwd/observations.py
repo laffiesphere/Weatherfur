@@ -20,7 +20,7 @@ from typing import Dict, List, Optional
 
 from app.config import settings
 from app.dwd.client import cache, fetch_bytes
-from app.meteo import dewpoint as calc_dewpoint
+from app.weather.meteo import dewpoint as calc_dewpoint
 from app.models import WeatherPoint
 
 logger = logging.getLogger(__name__)

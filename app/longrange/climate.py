@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 from zoneinfo import ZoneInfo
 
-from app import fsi
+from app.weather import fsi
 from app.config import settings
 from app.longrange import sources
 from app.models import WeatherPoint

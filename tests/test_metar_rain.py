@@ -1,10 +1,10 @@
-"""Rain in METARs (app/observing.py): inches to millimetres, per hour."""
+"""Rain in METARs (app/weather/observing.py): inches to millimetres, per hour."""
 
 from datetime import datetime, timezone
 
 import pytest
 
-from app import observing
+from app.weather import observing
 
 
 def _metar(at, raw, precip=None):

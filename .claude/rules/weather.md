@@ -1,6 +1,6 @@
 ---
 paths:
-  - "app/{fsi,verdict,meteo,weather_codes,allergy,service,point,observing,measurements,outages,warnfeed,freshness}.py"
+  - "app/weather/**"
   - "static/{chart,suit,sun,bring,warncard,longrange,regimes,climate,climdiagram}.*"
 ---
 

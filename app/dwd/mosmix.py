@@ -21,7 +21,7 @@ from zoneinfo import ZoneInfo
 from app.config import settings
 from app.dwd.client import TTLCache, cache, fetch_bytes
 from app.models import WeatherPoint
-from app.meteo import relative_humidity
+from app.weather.meteo import relative_humidity
 
 logger = logging.getLogger(__name__)
 

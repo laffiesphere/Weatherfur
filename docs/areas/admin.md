@@ -10,7 +10,7 @@ arrives from the machine itself, but always with `CF-Connecting-IP`. The page
 is served from `app/admin_ui/`, not `static/`, so none of it leaks through the
 public site. Code: `app/auth.py` (passwords and sessions), `app/admin.py`
 (its API), `app/desk/furcasters.py` (the furcasters' warnings), `app/content.py`
-(the database), `app/images.py` (pictures), `app/observing.py` (stations).
+(the database), `app/images.py` (pictures), `app/weather/observing.py` (stations).
 
 **Cloudflare Access (2026-12-22).** Optional, `app/access.py`. With
 `admin.access_host`, `admin.access_team` and `admin.access_aud` set, a request

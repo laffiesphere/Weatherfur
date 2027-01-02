@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from app import observing, service
+from app.weather import observing, service
 from app.config import settings
 from app.dwd import observations
 from app.dwd.client import TTLCache

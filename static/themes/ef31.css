@@ -14,7 +14,7 @@
    mint and magenta. Faint graph paper behind it all, like a lab notebook.
 
    The index colours (green to pink) are NOT here on purpose. They come from the
-   server (app/fsi.py, BANDS) so the page, the board, the widget and the API
+   server (app/weather/fsi.py, BANDS) so the page, the board, the widget and the API
    agree on them -- and they stay exactly what they were.
 
    Loaded before style.css / display.css / embed.css by every page. */

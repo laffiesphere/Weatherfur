@@ -1919,7 +1919,7 @@ window.EFW_I18N = (function () {
   const ALLERGY_KEY = 'efw.allergy';
 
   const ALLERGIES = ['hazel', 'alder', 'birch', 'grasses', 'ragweed'];
-  /* Every species an allergy can name (2026-12-13, app/allergy.py): DWD's
+  /* Every species an allergy can name (2026-12-13, app/weather/allergy.py): DWD's
      five and CAMS's mugwort and olive. Several at once, kept as a list. */
   const ALL_ALLERGIES = ['hazel', 'alder', 'birch', 'grasses', 'mugwort', 'olive', 'ragweed'];
   const ALLERGIES_KEY = 'efw.allergies';

@@ -17,7 +17,7 @@
              place, whatever is missing (fetched once, kept for good).
     freshness  ask every upstream the cheapest question that would show it
              stopped, moved or went stale: the Open-Meteo models, the
-             warning feeds, the change feeds (app/freshness.py). Exit code 1
+             warning feeds, the change feeds (app/weather/freshness.py). Exit code 1
              when something needs a look; --json for scripts.
     password admin|furcaster
              set the admin's or the furcasters' password (asked twice, never
@@ -311,7 +311,7 @@ def password_cmd(args: argparse.Namespace) -> int:
 
 
 def freshness_cmd(args: argparse.Namespace) -> int:
-    from app import freshness  # noqa: PLC0415
+    from app.weather import freshness  # noqa: PLC0415
 
     report = freshness.run(say=(lambda _m: None) if args.json else (lambda m: print(f"  ... {m}", file=sys.stderr)))
     print(json.dumps(report, indent=1, default=str) if args.json else freshness.text(report))

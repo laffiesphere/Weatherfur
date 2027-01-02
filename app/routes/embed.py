@@ -9,7 +9,8 @@ from typing import Any, Optional
 from fastapi import APIRouter, Query, Response
 from fastapi.responses import JSONResponse
 
-from app import api_v1, assets, events, fsi, point, profiles, service
+from app import api_v1, assets, events, profiles
+from app.weather import fsi, point, service
 from app.desk import furcasters
 from app.assets import STATIC_DIR
 from app.config import settings
