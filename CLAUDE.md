@@ -4,6 +4,29 @@ These rules are for every Claude session and every agent. The maintainer owns th
 and makes the decisions. The reasons are in
 [ADR 0001](docs/adr/0001-how-we-build.md).
 
+## Where things are
+
+Find the area first, then read only its files. Each rule file in `.claude/rules/` names
+the files, the tests and the traps of one area. Read it before you start there.
+
+| Area | Python | Pages in `static/` | Rule file |
+|---|---|---|---|
+| Weather and score | `fsi`, `verdict`, `service`, `observing` | `chart`, `suit`, `climate`, `longrange` | `.claude/rules/weather.md` |
+| Maps and radar | `maps`, `opera`, `geomet` | `fieldlayer`, `fieldgl`, `mappick` | `.claude/rules/mapping.md` |
+| Cons: event page, front page, kiosk, widget | `events`, `look`, `instance` | `index` and `app`, `overview`, `display`, `embed` | `.claude/rules/cons.md` |
+| Furcaster desk | `furcasters`, `forecasts`, `permissions` | `furcaster`, `desk-*` | `.claude/rules/desk.md` |
+| Applications | `applications`, `letters`, `mail` | `add-event`, `my-event` | `.claude/rules/signup.md` |
+| Hub | `federation`, `verify`, `broadcast` | `verify`, `broadcast` | `.claude/rules/hub.md` |
+| Admin | `admin` | `app/admin_ui/` | `.claude/rules/admin.md` |
+| Data sources | `app/dwd/`, `app/providers/`, `app/worldwarn/` | | `.claude/rules/sources.md` |
+
+- All other files directly in `app/` are the shared base: `main`, `config`, `content`
+  (the database), `auth`, `discord`, `api_v1` and small helpers.
+- Shared by all pages: `static/theme.css`, `static/nav.js`, `static/i18n.js`.
+- Search in one area, not in the whole repository. Leave out `static/vendor`, `legacy`
+  and `.claude/skills`. Show the names of the files first (`git grep -l`).
+- Read a part of a large file, not all of it.
+
 ## The steps
 
 ```mermaid
@@ -30,6 +53,8 @@ flowchart LR
   assumption as if it were a fact.
 - The spec is the first pull request of its stack. You can build on top of it
   before the maintainer answers. You cannot merge.
+- Never delete a file, unless you prove that nothing uses it and the maintainer
+  approves that file.
 
 ## 2. Parallel agents: one worktree each
 
