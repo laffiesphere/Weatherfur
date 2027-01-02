@@ -1,4 +1,4 @@
-"""Verified events (2026-12-21, app/verify.py).
+"""Verified events (2026-12-21, app/hub/verify.py).
 
 The hub checks that a con's official website points at the Weatherfur
 instance its event comes from, and shows a tick when its admin says yes.
@@ -18,7 +18,8 @@ from typing import Any, Dict, List, Tuple
 import pytest
 from fastapi.testclient import TestClient
 
-from app import auth, content, events, federation, verify
+from app import auth, content, events
+from app.hub import federation, verify
 from app.config import settings
 from app.main import app
 from tests.test_access import behind_access, through, token  # noqa: F401 - fixture

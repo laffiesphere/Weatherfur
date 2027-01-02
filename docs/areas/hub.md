@@ -2,7 +2,7 @@
 
 ## Hub and federation (phase 3, built 2026-11-24)
 
-Code: `app/federation.py` (the hub), `manifest` in `app/api_v1.py` (every
+Code: `app/hub/federation.py` (the hub), `manifest` in `app/api_v1.py` (every
 instance), the admin's Hub tab. Tests: `tests/test_federation.py`, which run
 a fake instance that misbehaves on purpose.
 
@@ -74,7 +74,7 @@ therefore vouches, per event, that the con's own staff run its page: a small
 drawn tick beside the name (event page title, front page rows, featured card),
 in the text's colour, with a popover ("Verified: run by the con's own staff.
 weatherfur.org checked on 21 Dec 2026 that eurofurence.org points here.") and
-a link to the hub's public record. Code: `app/verify.py`, `static/verify.js`,
+a link to the hub's public record. Code: `app/hub/verify.py`, `static/verify.js`,
 the admin's Verified tab (`app/admin_ui/admin-verify.js`). Tests:
 `tests/test_verify.py`.
 
@@ -137,7 +137,7 @@ where people meet the page, so it gets the tick, from the hub only.
 
 ### Broadcast message (2026-12-21)
 
-One message at a time for everybody (`app/broadcast.py`, kept in the admin
+One message at a time for everybody (`app/hub/broadcast.py`, kept in the admin
 database's `meta` table, written in the admin's Broadcast section). Level
 info, maintenance or critical; English and optional German; plain text only,
 length-limited. It is shown from a chosen time until its end or until it is

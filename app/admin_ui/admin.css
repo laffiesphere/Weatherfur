@@ -1173,7 +1173,7 @@ html[data-theme='light'] .admin { --lv-warning: #a86400; --lv-error: #c62f35; --
 .vf-log { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.25rem; font-size: 0.82rem; }
 .vf-log b { color: var(--text-strong); font-weight: var(--bold); }
 
-/* Broadcast (2026-12-21, app/broadcast.py): the hub's message to operators
+/* Broadcast (2026-12-21, app/hub/broadcast.py): the hub's message to operators
    at the top of every admin section, in the level's own colour. */
 .bc-notice { display: flex; gap: 0.7rem; align-items: flex-start; margin: 0 0 1rem; padding: 0.7rem 0.9rem; border-radius: var(--radius-small); color: var(--text-strong); background: var(--surface-2); border-left: 4px solid color-mix(in srgb, var(--text) 40%, transparent); }
 .bc-notice[hidden] { display: none; }

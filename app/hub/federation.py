@@ -1040,8 +1040,8 @@ class Reader:
             except Exception:  # noqa: BLE001 - the thread must outlive one bad cycle
                 logger.exception("Hub: reading the instances failed")
             try:
-                # Verified events: each one's proof read again once a day (app/verify.py).
-                from app import verify  # noqa: PLC0415
+                # Verified events: each one's proof read again once a day (app/hub/verify.py).
+                from app.hub import verify  # noqa: PLC0415
 
                 verify.recheck_due()
             except Exception:  # noqa: BLE001

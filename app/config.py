@@ -431,7 +431,7 @@ class NetworkSettings(_Section):
 
 class HubSettings(_Section):
     """This instance as the hub: it also lists other instances, read from
-    their ``/api/v1/manifest`` (phase 3, ``app/federation.py``). Which
+    their ``/api/v1/manifest`` (phase 3, ``app/hub/federation.py``). Which
     instances is the admin's list; nobody can add themselves."""
 
     #: Off: an ordinary instance (it still publishes its own manifest).

@@ -1,4 +1,4 @@
-/* The verified tick (2026-12-21, app/verify.py).
+/* The verified tick (2026-12-21, app/hub/verify.py).
 
    A small drawn check mark beside an event's name, in the text's own colour,
    on the event page's title, the front page's rows and its featured card.

@@ -12,8 +12,8 @@ app/switches.py).
   the info kiosk, read from ``/api/broadcast`` (static/broadcast.js).
 * ``operators``: only a hub can address these. ``/api/v1/broadcast/operators``
   carries the message; an instance that is not the hub reads it, with the
-  hardened fetcher (app/federation.py), cached 6 hours (a failed read tried
-  again after one hour, the last good one kept 3 days, as app/verify.py), and
+  hardened fetcher (app/hub/federation.py), cached 6 hours (a failed read tried
+  again after one hour, the last good one kept 3 days, as app/hub/verify.py), and
   shows it **only** at the top of its own admin, never to its visitors.
 
 **Time.** ``show_from`` (empty: at once) and ``end`` (empty: until cleared)
@@ -51,7 +51,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app import auth, content, discord, hublink
+from app import auth, content, discord
+from app.hub import hublink
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -67,7 +68,7 @@ MAX_REMOTE_ANSWER = 16 * 1024
 #: by every page view); a save or a clear drops it at once.
 RELOAD_S = 10.0
 
-#: An instance asking the hub, as app/verify.py does.
+#: An instance asking the hub, as app/hub/verify.py does.
 HUB_TTL_S = 6 * 3600
 HUB_RETRY_S = 3600
 HUB_KEEP_S = 3 * 86400
@@ -318,7 +319,7 @@ def operator_message(now: Optional[datetime] = None) -> Optional[Dict[str, Any]]
 def fetch_url(url: str, max_bytes: int, accept: str) -> Tuple[int, bytes, Dict[str, str]]:
     """The guarded fetcher (federation.fetch); a function of its own so the
     tests can put a fake in its place."""
-    from app import federation  # noqa: PLC0415
+    from app.hub import federation  # noqa: PLC0415
 
     return federation.fetch(url, max_bytes, accept)
 

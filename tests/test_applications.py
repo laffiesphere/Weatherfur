@@ -15,9 +15,10 @@ from datetime import date, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-from app import discord, events, ratelimit, verify
+from app import discord, events, ratelimit
+from app.hub import verify
 from app.signup import applications, letters, mail
-from app import federation
+from app.hub import federation
 from app.config import settings
 from app.main import app
 from tests.test_admin import CF, W, admin_client, catalogue  # noqa: F401  (a fixture)

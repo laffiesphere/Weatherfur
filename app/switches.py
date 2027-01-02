@@ -52,9 +52,9 @@ DEFAULTS: Dict[str, bool] = {"public_api": True, "low_spec": False}
 RELOAD_S = 5.0
 
 #: /api/v1 addresses that stay up with the WeatherFur API off (see above).
-#: /api/v1/verify and /api/v1/verified: the verified tick (app/verify.py),
+#: /api/v1/verify and /api/v1/verified: the verified tick (app/hub/verify.py),
 #: which instances read from the hub.
-#: /api/v1/broadcast/: the hub's message to instance operators (app/broadcast.py).
+#: /api/v1/broadcast/: the hub's message to instance operators (app/hub/broadcast.py).
 API_EXEMPT = ("/api/v1/manifest", "/api/v1/furcaster-warnings", "/api/v1/measurements", "/api/v1/verify/", "/api/v1/verified", "/api/v1/broadcast/")
 #: The API's pages, also as the files behind them; /widget is not among them.
 API_PAGE_FILES = ("/api-docs", "/api-docs/", "/docs", "/docs/", "/api-docs.html", "/reference.html")

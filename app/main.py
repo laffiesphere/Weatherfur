@@ -27,9 +27,10 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import (
-    admin, api_v1, assets, broadcast, compress, config, content, discord, events, federation,
-    feedback, logbuffer, measurements, presence, ratelimit, schemas, switches, verify,
+    admin, api_v1, assets, compress, config, content, discord, events, feedback, logbuffer,
+    measurements, presence, ratelimit, schemas, switches,
 )
+from app.hub import broadcast, federation, verify
 from app.desk import contacts, forecasts, furcards, furcasters, second
 from app.signup import applications, discord_connect
 from app.assets import STATIC_DIR
@@ -165,13 +166,13 @@ if settings.measurements.enabled:
 # Like or dislike a forecast; the admin reads it.
 app.include_router(feedback.router)
 
-# Verified events (app/verify.py, 2026-12-21): the public tick's record, and
+# Verified events (app/hub/verify.py, 2026-12-21): the public tick's record, and
 # on a hub its admin side: from home or through Cloudflare Access only.
 app.include_router(verify.router)
 if settings.admin.enabled:
     app.include_router(verify.admin_router)
 
-# The broadcast message (app/broadcast.py, 2026-12-21): the banner's public
+# The broadcast message (app/hub/broadcast.py, 2026-12-21): the banner's public
 # endpoint, the hub's message to operators, and the admin's side.
 app.include_router(broadcast.router)
 if settings.admin.enabled:

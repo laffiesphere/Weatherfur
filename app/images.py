@@ -78,7 +78,7 @@ def convert(
     """The upload as WebP, and its size. ImageError says what is wrong.
 
     ``max_pixels`` and ``formats`` narrow what is decoded: a picture another
-    instance offers the hub (app/federation.py) must be a WebP, and small."""
+    instance offers the hub (app/hub/federation.py) must be a WebP, and small."""
     if kind not in KINDS:
         raise ImageError(f"kind is one of {', '.join(KINDS)}")
     if not data:

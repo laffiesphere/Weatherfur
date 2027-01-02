@@ -400,7 +400,7 @@ def prune_images(referenced: Iterable[str], older_than_s: float = 30 * 86400) ->
         db = _db()
         for (text,) in db.execute("SELECT entry FROM event_history WHERE entry IS NOT NULL").fetchall():
             keep.update(image_ids(text))
-        # Logos a hub copied from other instances (app/federation.py).
+        # Logos a hub copied from other instances (app/hub/federation.py).
         try:
             for (text,) in db.execute("SELECT approved FROM hub_events").fetchall():
                 keep.update(image_ids(text))

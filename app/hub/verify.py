@@ -15,7 +15,7 @@ docs/areas/hub.md, "Hub and federation: Verification", gives the reasons.
 * a link ``<a href="<instance>">`` (or to ``<instance>/e/<slug>``) on its
   official page, by default ``https://<domain>/`` (the fallback).
 
-Both are read with the hub's guarded fetcher (app/federation.py: public
+Both are read with the hub's guarded fetcher (app/hub/federation.py: public
 addresses only, HTTPS, no redirects, size and time limits, no compressed
 answers) and treated as hostile.
 
@@ -62,7 +62,8 @@ from fastapi import Path as PathParam
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
-from app import access, assets, auth, content, events, hublink
+from app import access, assets, auth, content, events
+from app.hub import hublink
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -81,7 +82,7 @@ CREATE TABLE IF NOT EXISTS hub_verify (
 """
 
 #: Columns that came after the table: (table, column, declaration), as in
-#: app/federation.py. None yet.
+#: app/hub/federation.py. None yet.
 ADDED_COLUMNS: Tuple[Tuple[str, str, str], ...] = ()
 
 #: The instance id of the hub's own events, and how the admin's URLs say it
@@ -126,13 +127,13 @@ class VerifyError(ValueError):
 def fetch_url(url: str, max_bytes: int, accept: str) -> Tuple[int, bytes, Dict[str, str]]:
     """The hub's guarded fetcher (federation.fetch). A function of its own so
     the tests can put a fake in its place without loosening the real one."""
-    from app import federation  # noqa: PLC0415 - federation imports events, as this does
+    from app.hub import federation  # noqa: PLC0415 - federation imports events, as this does
 
     return federation.fetch(url, max_bytes, accept)
 
 
 def _fetch_errors() -> Tuple[type, ...]:
-    from app import federation  # noqa: PLC0415
+    from app.hub import federation  # noqa: PLC0415
 
     return (federation.FetchError,)
 
@@ -425,7 +426,7 @@ def _instance_base(instance: str) -> str:
     on the list any more."""
     if instance == OWN:
         return own_base()
-    from app import federation  # noqa: PLC0415
+    from app.hub import federation  # noqa: PLC0415
 
     found = federation.get_instance(instance)
     return found["base_url"] if found else ""
@@ -442,7 +443,7 @@ def _target(instance: str, slug: str) -> Dict[str, Any]:
         if found is None:
             raise VerifyError("No such event of this hub's own.")
         return {"name": found.name, "website": found.website, "base": own_base(), "status": "own"}
-    from app import federation  # noqa: PLC0415
+    from app.hub import federation  # noqa: PLC0415
 
     inst = federation.get_instance(instance)
     row = next((r for r in federation.event_rows(instance) if r["slug"] == slug), None) if inst else None
@@ -457,7 +458,7 @@ def _target(instance: str, slug: str) -> Dict[str, Any]:
 def targets() -> List[Dict[str, Any]]:
     """Everything the admin's Verify tab lists: the hub's own events, then
     every instance's, each with its record; then records whose event is gone."""
-    from app import federation  # noqa: PLC0415
+    from app.hub import federation  # noqa: PLC0415
 
     by_key = {(r["instance"], r["slug"]): r for r in records()}
     out: List[Dict[str, Any]] = []

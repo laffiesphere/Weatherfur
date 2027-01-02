@@ -1,4 +1,4 @@
-/* The broadcast banner (2026-12-21, app/broadcast.py).
+/* The broadcast banner (2026-12-21, app/hub/broadcast.py).
 
    One message for everybody, read from /api/broadcast: a thin strip under
    the top bar of every public page (nav.js loads this file) and at the top
