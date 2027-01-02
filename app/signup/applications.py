@@ -42,7 +42,7 @@ and a random key; the status page keeps both in the address's fragment (never
 sent to the server, so never in a log) and sends the key as a header. A lost
 link is no lost request: the email address brings a new one (``lost_link``), a
 working link makes a new one and stops the old (``renew``), and the admin can
-send one to another address. How and why: app/applinks.py.
+send one to another address. How and why: app/signup/applinks.py.
 
 **Changing it (2026-12-28).** Until the request is decided, its page also
 changes what was sent (``edit``). Another website is another proof: the one
@@ -60,10 +60,10 @@ event and ``KEEP_DAYS`` more.
 
 **Pictures and colours (2026-12-28).** With its link the con adds a logo, a
 banner and colours, before the decision or after it. They wait like every
-other change; app/applook.py keeps them apart from what is public.
+other change; app/signup/applook.py keeps them apart from what is public.
 
 **The email with the link (2026-12-28).** The address is required: it is how
-the con finds back and hears the answer. With app/mail.py set up it gets the link to that page (app/letters.py); so does a new
+the con finds back and hears the answer. With app/signup/mail.py set up it gets the link to that page (app/signup/letters.py); so does a new
 address given later. The key is only at hand while its owner sends it, so the
 link can be written into an email then and never again. The address may be a
 stranger's, so: the letter holds nothing the applicant wrote but a plain name;
@@ -80,7 +80,7 @@ their address goes nowhere: ``SEARCHES_PER_HOUR`` per address.
 
 **Personal data.** The form says what happens to it and is not taken without
 the con's tick; when it was set stays with the request (``agreed_at``). The contact email is shown only in the admin. It is written
-to the database encrypted (app/vault.py), as ``email_box``; ``_load`` and
+to the database encrypted (app/signup/vault.py), as ``email_box``; ``_load`` and
 ``_store`` are the only ones who see that. It is deleted when the application
 is decided, or after ``OPEN_DAYS`` if it never is, unless the con ticked that
 it may be kept (``keep``): then it stays while its event is listed, for news
@@ -94,7 +94,7 @@ dropped; an approved one stays while its event does, without its note. All of it
 **Discord.** A new application, and a proof found, are posted to
 ``DISCORD_WEBHOOK_APPLICATIONS`` (app/discord.py). Approving one with the
 con's Discord server and Furcaster role sets up that con's own Discord login.
-The con connects its server with a button (app/discord_connect.py); where that is
+The con connects its server with a button (app/signup/discord_connect.py); where that is
 not switched on, it types the two IDs.
 """
 
@@ -117,7 +117,8 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app import applinks, applook, assets, auth, config, content, discord, discord_connect, events, images, imprint, letters, look, mail, ratelimit, vault, verify
+from app import assets, auth, config, content, discord, events, images, imprint, look, ratelimit, verify
+from app.signup import applinks, applook, discord_connect, letters, mail, vault
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -414,7 +415,7 @@ class DetailsIn(BaseModel):
     email: str = Field("", max_length=300)
     discord_guild: str = Field("", max_length=30)
     discord_role: str = Field("", max_length=30)
-    #: A role of a server just connected (app/discord_connect.py), instead of the IDs.
+    #: A role of a server just connected (app/signup/discord_connect.py), instead of the IDs.
     discord_pick: str = Field("", max_length=4000)
     note: str = Field("", max_length=3000)
     #: Keep the address while the event is listed. None, here and below: as it is.
@@ -921,7 +922,7 @@ def _no_store(payload: Any, status: int = 200) -> JSONResponse:
     return JSONResponse(payload, status_code=status, headers={"Cache-Control": "no-store"})
 
 
-PAGE = Path(__file__).resolve().parent.parent / "static" / "add-event.html"
+PAGE = assets.STATIC_DIR / "add-event.html"
 
 
 @router.get("/add-event")

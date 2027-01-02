@@ -15,7 +15,8 @@ from datetime import date, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-from app import applications, discord, events, letters, mail, ratelimit, verify
+from app import discord, events, ratelimit, verify
+from app.signup import applications, letters, mail
 from app import federation
 from app.config import settings
 from app.main import app
@@ -814,7 +815,8 @@ def test_a_request_brings_its_looks_along(catalogue, quick, monkeypatch):
 
 
 def test_a_refused_picture_is_forgotten(online, monkeypatch):
-    from app import applook, content
+    from app import content
+    from app.signup import applook
 
     client, data, admin, _slug = online
     monkeypatch.setattr(applook, "UNUSED_S", 0)
@@ -825,7 +827,8 @@ def test_a_refused_picture_is_forgotten(online, monkeypatch):
 
 
 def test_only_its_own_pictures_and_real_ones(catalogue, quick, monkeypatch):
-    from app import applook, content
+    from app import content
+    from app.signup import applook
 
     client = TestClient(app)
     mine, other = _send(client).json(), _send(client, name="Forest Furwalk").json()

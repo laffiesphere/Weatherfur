@@ -1,9 +1,9 @@
 """What the site's emails say and look like (2026-12-28).
 
-Five letters, all to a con that asked to be listed (app/applications.py): the
+Five letters, all to a con that asked to be listed (app/signup/applications.py): the
 way back to its request; that its event is online, with the way to change it
 from then on; that it was declined; a new link when the old one is lost
-(app/applinks.py); and, only to a con that lets us keep its address, what
+(app/signup/applinks.py); and, only to a con that lets us keep its address, what
 became of a change. Those with a link say in bold that the email is worth
 keeping.
 
@@ -34,10 +34,11 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from PIL import Image, ImageOps
 
-from app import applook, look
+from app import look
+from app.signup import applook
 from app.config import settings
 
-LOGO = Path(__file__).resolve().parent.parent / "static" / "brand" / "mail-logo.png"
+LOGO = Path(__file__).resolve().parents[2] / "static" / "brand" / "mail-logo.png"
 
 INK = "#0f1720"
 TEXT = "#2a3340"

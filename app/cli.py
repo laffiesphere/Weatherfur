@@ -23,7 +23,7 @@
              set the admin's or the furcasters' password (asked twice, never
              shown); stored as a hash in auth.json in the data directory.
              --off closes the furcasters' page until a new one is set.
-    mail     say whether the site can send email (mail.env, app/mail.py).
+    mail     say whether the site can send email (mail.env, app/signup/mail.py).
              --to ADDRESS sends the letter to a con there, with made-up
              details, to see that it arrives and how it looks.
 
@@ -319,7 +319,7 @@ def freshness_cmd(args: argparse.Namespace) -> int:
 
 
 def mail_cmd(args: argparse.Namespace) -> int:
-    from app import letters, mail  # noqa: PLC0415
+    from app.signup import letters, mail  # noqa: PLC0415
     from app.config import settings  # noqa: PLC0415
 
     c = mail.conf()

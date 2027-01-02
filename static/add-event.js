@@ -1,8 +1,8 @@
-/* Add your event (2026-12-22, app/applications.py).
+/* Add your event (2026-12-22, app/signup/applications.py).
 
    The form. After sending, the address gets "#<id>.<key>" and the event's own
    page takes over (static/my-event.js); the same address, which is also the
-   link in the email (app/letters.py), brings the con back there. The fragment
+   link in the email (app/signup/letters.py), brings the con back there. The fragment
    never goes to the server, so the key is in no log; it is sent as the
    X-Application-Key header.
 

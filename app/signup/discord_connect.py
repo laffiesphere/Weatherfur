@@ -3,7 +3,7 @@
 
 In the form at /add-event the con presses "Add to Discord". A window of
 Discord's own opens, the con picks its server there, and back on the form it
-picks its Furcaster role by name. What comes out is what app/applications.py
+picks its Furcaster role by name. What comes out is what app/signup/applications.py
 has always kept: the server's ID and the role's ID.
 
 **Switching it on.** ``DISCORD_CONNECT=on`` in ``discord.env`` (app/discord.py),

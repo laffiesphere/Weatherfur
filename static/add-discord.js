@@ -1,5 +1,5 @@
 /* "Add to Discord" in the form at /add-event (2026-12-28,
-   app/discord_connect.py), and the small page its window ends on.
+   app/signup/discord_connect.py), and the small page its window ends on.
 
    The button opens Discord's own window. There the con picks its server; the
    window comes back to this site, hands the server's roles to the form

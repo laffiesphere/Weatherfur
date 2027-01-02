@@ -1,4 +1,4 @@
-/* Applications (2026-12-22, app/applications.py).
+/* Applications (2026-12-22, app/signup/applications.py).
 
    Cons asking to be listed through /add-event. On top what waits for the
    admin, a card each: a new request (Approve: the event is saved, verified as
@@ -66,7 +66,7 @@
   }
 
   /** A page in small, as it would look: banner, logo, name and a button, by day
-      and by night. ``looks``: app/applook.py, with its shades worked out. */
+      and by night. ``looks``: app/signup/applook.py, with its shades worked out. */
   function mini(item, looks, name, words) {
     const box = el('figure', 'ap-mini');
     const own = (address) => {

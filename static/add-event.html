@@ -55,7 +55,7 @@
 
 <main class="guide-main">
 <article class="guide apply">
-  <!-- The form (static/add-event.js, app/applications.py). Nothing here is
+  <!-- The form (static/add-event.js, app/signup/applications.py). Nothing here is
        published by itself: the admin reads every request and decides. Words
        carry data-i18n (static/i18n.js, apply.*), placeholders data-i18n-ph. -->
   <header class="site-header" id="apply-head">
@@ -160,7 +160,7 @@
     <!-- Left empty by people: only a bot fills this in. -->
     <label class="apply-trap" aria-hidden="true">Fax <input type="text" name="fax" tabindex="-1" autocomplete="off"></label>
     <div class="apply-send">
-      <!-- Cloudflare Turnstile, when the site has a key (app/applications.py). -->
+      <!-- Cloudflare Turnstile, when the site has a key (app/signup/applications.py). -->
       <div class="apply-turnstile" id="apply-turnstile" hidden></div>
       <p class="apply-message" id="apply-message" role="status" hidden></p>
       <button type="submit" class="press is-primary" id="apply-send" data-i18n="apply.send">Send the request</button>
@@ -201,7 +201,7 @@
     </div>
   </section>
 
-  <!-- The way back in (app/applinks.py): the address is enough. -->
+  <!-- The way back in (app/signup/applinks.py): the address is enough. -->
   <div class="apply-again" id="apply-again" hidden>
     <button type="button" class="apply-link" id="lost-open" aria-expanded="false" aria-controls="lost-form" data-i18n="apply.lost">Already sent a request? Get your link again</button>
     <form id="lost-form" novalidate hidden>
