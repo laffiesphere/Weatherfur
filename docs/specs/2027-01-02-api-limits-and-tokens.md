@@ -1,6 +1,6 @@
-# Spec: The API answers for any place, with a daily limit and tokens
+# Spec: API v2 for any place, with a daily limit and tokens
 
-- Status: draft
+- Status: approved
 - Date: 2027-01-02
 
 ## Goal
@@ -58,19 +58,32 @@ flowchart LR
     end
 ```
 
-**Any place**
+**Version 2, for any place**
 
-- When a request has `lat` and `lon`, `/fsi`, `/current`, `/forecast`, `/daily` and
-  `/overview` answer for that place.
-- At a place without a station, `/current` gives the forecast for this hour and says so.
-- The new `/api/v1/events` lists the events with their slug, dates and place.
-- Without a place, the answer stays the venue's. Old programs continue to work.
+- `/api/v2` has the weather addresses of v1: `/fsi`, `/current`, `/forecast`, `/daily`,
+  `/warnings`, `/overview`, `/point` and `/scale`.
+- Each one needs a location: `lat` and `lon`, or `event`. `lat` and `lon` are enough.
+  Only `/scale` needs none.
+- Without a location, the answer is `400`. It says what is missing and gives an example.
+- At coordinates, `/current` gives the forecast for this hour and says so.
+- The new `/api/v2/events` lists the events with their slug, dates and place. It needs
+  no location.
+
+**Version 1 stays, with a notice**
+
+- v1 answers as today, also without a location. Old programs continue to work.
+- Each weather answer of v1 tells its users to move to v2: in the headers `Deprecation`
+  and `Link`, and in a new field `notice`.
+- v1 has no end date yet. The maintainer sets one later.
+- Furcaster advisories, the hub's addresses and the sensor readings stay on `/api/v1`.
+  They get no notice.
 
 **The limit**
 
 - Without a token: 100 requests a day for each address. That is one every 15 minutes.
 - With a token: 1000 a day. An admin can change the number for one token.
-- Each request for weather data counts as one, also when the answer was already loaded.
+- Each request for weather data counts as one, in v1 and v2 together, also when the
+  answer was already loaded.
 - The day starts at 00:00 UTC. Each answer says how many requests are left.
 - The limit of 100 a minute stays, so that nobody sends the whole day at once.
 - These do not count against the day: furcaster advisories and their RSS feed (apps ask
@@ -101,6 +114,8 @@ flowchart LR
 - The admin gets the page "API access": requests that wait, and a list of the tokens
   with name, purpose, requests today and in the last 30 days, and the limit. The admin
   can change the limit, or stop a token.
+- The form and the API page say: "If you don't want to apply for an API key, you can host
+  an instance yourself instead."
 - An admin can also make a token without a request. An instance without email needs this.
 
 **The widget**
@@ -119,7 +134,7 @@ flowchart LR
 
 ## What does not change
 
-- The address `/api/v1` and the fields of its answers. New fields are possible.
+- The address `/api/v1` and the fields of its answers. Only the notice is new.
 - The site's own pages and their limit.
 - The widget's address and its options.
 - There are no paid plans. Open-Meteo's free service is for non-commercial use only.
@@ -129,14 +144,15 @@ flowchart LR
 
 | Question | My proposal | Answer |
 |---|---|---|
-| 100 and 1000 requests for which period? | For each day. | |
-| Who can get a token? | Anyone who fills in a short form of its own. An admin approves each one. A con that is already listed uses the same form. | |
-| What does the API answer without a place? | The venue, as today. Otherwise, programs that use it now break. | |
+| 100 and 1000 requests for which period? | For each day. | Yes. |
+| Who can get a token? | Anyone who fills in a short form of its own. An admin approves each one. A con that is already listed uses the same form. | Yes, an admin approves each one. Say that hosting an own instance is the other way. |
+| What does the API answer without a place? | The venue, as today. Otherwise, programs that use it now break. | Yes, in v1, with a warning to update. A new v2 gives an error without a location. |
 
 ## How we know that it works
 
 - Tests: request 101 without a token gets `429`, and so does request 1001 with one.
   Advisories still answer then.
+- Tests: v2 without a location gets `400`. v1 without one gets the venue and the notice.
 - Tests: a stopped token gets `401`. The database holds no readable token.
 - Tests: at 60 % of the free day, a new place gets `503` and an event gets its forecast.
 - Tests: two places in the same 0.01° cause the requests of one.
@@ -149,12 +165,13 @@ flowchart LR
 | 1 | This spec and [ADR 0004](../adr/0004-api-tokens.md) | |
 | 2 | Protect the free day: round places, own memory, stop at 60 % | Agent A |
 | 3 | Daily limit of 100 | Agent B |
-| 4 | Coordinates on all weather addresses, and `/api/v1/events` | Agent A |
+| 4 | `/api/v2`, and the notice in v1 | Agent A |
 | 5 | Tokens: storage, check, limit of 1000 | Agent B |
 | 6 | Widget: limit for places | Agent A |
 | 7 | Admin page "API access" | Agent B |
 | 8 | Form, emails and the page that shows the token | Agent B |
 | 9 | API page and the note on the widget page | Agent A |
 
-Two agents work at the same time, each in its own worktree. Pull request 2 can go live
-alone, and it helps at once.
+Agent A and agent B work at the same time, each in its own worktree and its own stack:
+2, 4, 6 and 3, 5, 7, 8. Both stacks start at this spec. Pull request 9 comes last, on top
+of both. Pull request 2 can go live alone, and it helps at once.
