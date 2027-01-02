@@ -28,7 +28,7 @@ NOTICE = "Only in v1 answers: tells you to move your script to /api/v2. v2 answe
 class Meta(BaseModel):
     """Who and where the numbers describe, plus provenance."""
 
-    event: str = Field(examples=["EF31"])
+    event: Optional[str] = Field(description="The event asked for; null for coordinates (v2)", examples=["EF31"])
     location: str = Field(examples=["Hamburg"])
     latitude: float
     longitude: float
@@ -122,6 +122,12 @@ class CurrentConditions(BaseModel):
     precipitation_mm: Optional[float] = Field(default=None, description="Last hour")
     visibility_m: Optional[float] = None
     weather: Weather
+    source: Optional[str] = Field(
+        default=None,
+        description="v2 only. observed: measured by a station. forecast: the model's value for this hour "
+        "(always so for coordinates)",
+        examples=["forecast"],
+    )
     meta: Meta
     notice: Optional[str] = Field(default=None, description=NOTICE)
 

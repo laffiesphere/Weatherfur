@@ -174,7 +174,8 @@ def event_window(found) -> tuple:
 def _meta(payload: Dict[str, Any]) -> schemas.Meta:
     location = payload["location"]
     return schemas.Meta(
-        event=payload["event"]["name"],
+        # None for coordinates (v2): nobody's event.
+        event=(payload.get("event") or {}).get("name"),
         location=location["name"],
         latitude=location["latitude"],
         longitude=location["longitude"],
@@ -611,7 +612,11 @@ def get_overview(
 ) -> schemas.Overview:
     payload = _summary(lang, suit, event)
     _cache(response)
-    return _noticed(schemas.Overview(
+    return _noticed(_overview(payload, hours, wind_unit))
+
+
+def _overview(payload: Dict[str, Any], hours: int, wind_unit: str) -> schemas.Overview:
+    return schemas.Overview(
         fsi=_fsi(payload),
         current=_current(payload, wind_unit),
         forecast=_forecast(payload, hours, wind_unit),
@@ -623,7 +628,7 @@ def get_overview(
         avoid_windows=_windows(payload.get("avoid_windows")),
         scale=_scale(payload),
         meta=_meta(payload),
-    ))
+    )
 
 
 @router.get(

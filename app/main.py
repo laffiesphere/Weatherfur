@@ -27,7 +27,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import (
-    admin, api_v1, assets, compress, config, content, discord, feedback, logbuffer, presence,
+    admin, api_v1, api_v2, assets, compress, config, content, discord, feedback, logbuffer, presence,
     ratelimit, schemas, switches,
 )
 from app.cons import events
@@ -97,8 +97,8 @@ app = FastAPI(
     description=(
         "The Fursuiting Index for a full suit, part of one or none, with the "
         "forecast and warnings, built on DWD OpenData.\n\n"
-        "**The published API is the JSON under `/api/v1`, and its shapes are "
-        "stable.** Map images are not part of it: radar and warning layers come "
+        "**The published API is the JSON under `/api/v2` (and the older `/api/v1`), "
+        "and its shapes are stable.** Map images are not part of it: radar and warning layers come "
         "from the DWD GeoServer at `maps.dwd.de`.\n\n"
         "Open access, no key. Respect the `X-RateLimit-*` headers and cache "
         "responses: most of the data changes hourly.\n\n"
@@ -108,7 +108,8 @@ app = FastAPI(
     contact={"name": "Project source", "url": "https://github.com/laffiesphere/Weatherfur"},
     license_info={"name": "MIT"},
     openapi_tags=[
-        {"name": "Public API v1", "description": "Weather and the score. Build against these."},
+        {"name": "Public API v2", "description": "Weather and the score for any place: `lat` and `lon`, or an event. Build against these."},
+        {"name": "Public API v1", "description": "The first version. Still works, and says so in a `notice`: move to v2."},
         {"name": "Your own measurements", "description": "Readings from sensors at the venue. Sending one needs a token."},
         {"name": "Site status", "description": "Is the site up, and how busy is it."},
     ],
@@ -139,6 +140,7 @@ if settings.capacity.enabled:
 
 if settings.api.public_api_enabled:
     app.include_router(api_v1.router)
+    app.include_router(api_v2.router)
 
 
 async def _api_switch(request: Request, call_next):
@@ -149,7 +151,7 @@ async def _api_switch(request: Request, call_next):
     path = request.url.path
     if path in switches.API_PAGE_FILES and switches.api_blocked(path):
         return assets.page(STATIC_DIR / "404.html", status_code=404, headers={"Cache-Control": "no-store"})
-    if (path.startswith("/api/v1") or path == "/openapi.json") and switches.api_blocked(path):
+    if (path.startswith(("/api/v1", "/api/v2")) or path == "/openapi.json") and switches.api_blocked(path):
         return JSONResponse(
             {"detail": "The WeatherFur API is switched off on this site.", "api": "off"},
             status_code=404,
