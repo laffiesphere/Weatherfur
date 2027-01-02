@@ -18,6 +18,8 @@ from app.providers import catalogue, openmeteo
 from app.weather import point
 
 HOUR = timedelta(hours=1)
+#: The real one, before the fixture puts its fake in place.
+REAL_GET = openmeteo._get
 #: Mid-Atlantic: no DWD station in reach, so the chain is the world chain
 #: (two models and two ensembles) and the place costs a zone and four requests.
 AZORES = (0.501, -30.002)
@@ -178,3 +180,16 @@ def test_a_place_of_a_caller_is_not_brought_up_to_date_ahead_of_the_hour(fake_op
     assert openmeteo.ahead._used == {}
     openmeteo.fetch(catalogue.get("ecmwf_ifs"), 0.5, -30.0, 48)
     assert len(openmeteo.ahead._used) == 1
+
+
+def test_from_eighty_percent_on_only_events_still_ask(monkeypatch):
+    sent = []
+    monkeypatch.setattr(openmeteo, "_ask", lambda url, params: sent.append(url) or {})
+    _use_up(0.79)
+    with openmeteo.adhoc_places():
+        REAL_GET("https://weather.test", {})
+    _use_up(0.01)
+    with openmeteo.adhoc_places(), pytest.raises(openmeteo.Paused):
+        REAL_GET("https://weather.test", {})
+    REAL_GET("https://weather.test", {})  # an event's
+    assert len(sent) == 2
