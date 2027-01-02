@@ -27,10 +27,11 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import (
-    admin, api_v1, applications, assets, broadcast, compress, config, contacts, content, discord,
-    discord_connect, events, federation, feedback, forecasts, furcards, furcasters, logbuffer,
-    measurements, presence, ratelimit, schemas, second, switches, verify,
+    admin, api_v1, assets, broadcast, compress, config, contacts, content, discord, events,
+    federation, feedback, forecasts, furcards, furcasters, logbuffer, measurements, presence,
+    ratelimit, schemas, second, switches, verify,
 )
+from app.signup import applications, discord_connect
 from app.assets import STATIC_DIR
 from app.climate import data as climate_data
 from app.config import settings
@@ -191,7 +192,7 @@ if settings.admin.enabled:
     app.include_router(discord.router)
     app.include_router(discord_connect.router)
     app.include_router(discord.admin_router)
-    # A con asks to be listed (app/applications.py): the form, and the admin's queue.
+    # A con asks to be listed (app/signup/applications.py): the form, and the admin's queue.
     app.include_router(applications.router)
     app.include_router(applications.admin_router)
 

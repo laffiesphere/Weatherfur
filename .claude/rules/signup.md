@@ -1,6 +1,6 @@
 ---
 paths:
-  - "app/{applications,applinks,applook,letters,mail,vault,discord_connect}.py"
+  - "app/signup/**"
   - "static/{add-event,add-discord,my-event,coords}.*"
 ---
 

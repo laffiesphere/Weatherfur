@@ -20,8 +20,8 @@ Plain SMTP, so any provider will do. The connection is always encrypted and
 the server's certificate checked. One thread sends, so a slow provider holds
 up no page. The log never names a recipient.
 
-What the letters say and look like: app/letters.py. Who may cause one, and how
-often: the caller's business (app/applications.py).
+What the letters say and look like: app/signup/letters.py. Who may cause one, and how
+often: the caller's business (app/signup/applications.py).
 """
 
 from __future__ import annotations

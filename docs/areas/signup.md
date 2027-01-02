@@ -1,6 +1,6 @@
 # Applications
 
-**Applications (2026-12-22).** `app/applications.py`, the form at
+**Applications (2026-12-22).** `app/signup/applications.py`, the form at
 `/add-event` (the front page's "Yes, add my event" and For organisers lead
 there). Four steps (2026-12-28): the event, where it is, an email address, and
 extras. Only the email is a must; a con without a website is as welcome, and
@@ -17,7 +17,7 @@ a hidden trap
 field, a signed ticket (at least 4 s, at most a day), 3 a day per address,
 50 open at most, plain text only, no weather fetched before approval. The
 applicant's key stays in the address fragment (the server keeps its hash);
-the email only in the admin, encrypted in the database (`app/vault.py`, the key
+the email only in the admin, encrypted in the database (`app/signup/vault.py`, the key
 comes from `auth.json`), deleted on decision or after 60 days; with the con's
 tick it stays while the event is listed.
 Without that `auth.json` the saved addresses cannot be read, so back it up; a
@@ -26,7 +26,7 @@ still run on the data: it sees those addresses as empty.
 New applications and found proofs go to `DISCORD_WEBHOOK_APPLICATIONS`;
 approving one with a Discord server and role sets up the con's own login.
 
-**A con connects its Discord (2026-12-28).** `app/discord_connect.py`,
+**A con connects its Discord (2026-12-28).** `app/signup/discord_connect.py`,
 `static/add-discord.js`, on with `DISCORD_CONNECT=on` in `discord.env`. "Add to
 Discord" in the form opens Discord's window; the con picks its server there, and
 its Furcaster role by name in the form. Discord names a server's roles only to an
@@ -51,7 +51,7 @@ which writes only those fields. A pin more than 5 km away drops the stations
 and warning areas picked for the old place; a new website without proof drops
 the Verified tick. The link works until the event is over.
 
-**The con's own pictures and colours (`app/applook.py`, 2026-12-28).** On the
+**The con's own pictures and colours (`app/signup/applook.py`, 2026-12-28).** On the
 same page (`static/my-event.js`) a con adds a logo, a banner and colours. An
 upload becomes WebP at once and waits in `pending_images`, readable only with
 the con's link or in the admin; it moves to `images`, and so to its public
@@ -63,7 +63,7 @@ leave for news gets letters, never links (`/contact`).
 The search for the venue also takes coordinates in the usual spellings
 (`static/coords.js`); the city then comes from Nominatim.
 
-**The link (`app/applinks.py`, 2026-12-28).** A con has no account: a link
+**The link (`app/signup/applinks.py`, 2026-12-28).** A con has no account: a link
 opens its request. The email address is who it is; a link is a key, and new
 ones can always be made. Lost: the con types its address
 (`POST /api/applications/link`, the same answer whether it is known or not) and
@@ -73,12 +73,12 @@ decision only an HMAC of the address stays, until the event is over. Links
 sent on request count only once opened, so a stranger who types the address
 cannot push out the team's links.
 
-**Email (2026-12-28).** `app/mail.py` sends over SMTP, through any provider,
+**Email (2026-12-28).** `app/signup/mail.py` sends over SMTP, through any provider,
 and is off until `mail.env` in the data directory holds `MAIL_HOST`,
 `MAIL_USER`, `MAIL_PASSWORD` and `MAIL_FROM` (optional `MAIL_PORT`, 587, and
 `MAIL_REPLY_TO`) and `site.public_url` is an https address. `python -m app.cli
 mail` says what is missing; `--to you@example.org` sends a test. The letters
-(`app/letters.py`) bring an applicant back to their request and tell them their
+(`app/signup/letters.py`) bring an applicant back to their request and tell them their
 event is online, the second with a key of its own. The first one's link
 holds the applicant's key, so it is written while they send it and cannot be
 sent again later; turn the provider's click and open tracking off, or the link

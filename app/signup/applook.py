@@ -1,4 +1,4 @@
-"""A con's own logo, banner and colours (2026-12-28, app/applications.py).
+"""A con's own logo, banner and colours (2026-12-28, app/signup/applications.py).
 
 With the link to its event a con uploads pictures and picks colours. Nothing
 of it is public before the admin says yes:

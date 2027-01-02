@@ -1,12 +1,12 @@
 /* A con's own page for its event, at /add-event#<id>.<key> (2026-12-28,
-   app/applications.py, the owner: no boxes in boxes).
+   app/signup/applications.py, the owner: no boxes in boxes).
 
    It looks like the event's page: the banner, the logo, the name, then a line
    for each thing, changed where it stands. What was changed waits in the bar
    at the foot of the window until it is saved. Before the decision, saving is
    all; once the event is online it is sent to the admin, and the page stays
    as it is until they say yes. Pictures go up at once but nobody sees them
-   before that either (app/applook.py). The page wears the colours it is given
+   before that either (app/signup/applook.py). The page wears the colours it is given
    (app/look.py), so the con sees what it gets.
 
    Only the address we may write to is saved at once: it is on no page.

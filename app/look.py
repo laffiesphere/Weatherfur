@@ -213,7 +213,7 @@ def _sky(look: Dict[str, str]) -> List[str]:
 
 
 def day_foot(look: Any) -> str:
-    """The foot of the day's sky: the plain ground of an email (app/letters.py)."""
+    """The foot of the day's sky: the plain ground of an email (app/signup/letters.py)."""
     return _sky(dict(look))[2]
 
 

@@ -14,7 +14,7 @@ Nothing set: no Discord button, no posts, the site works as before.
     DISCORD_WEBHOOK_APPLICATIONS               new event applications
     DISCORD_LOG_LEVEL                          error (default) or critical
     DISCORD_CONNECT                            on: a con adds its own server from the
-                                               form (app/discord_connect.py)
+                                               form (app/signup/discord_connect.py)
     DISCORD_INSTANCE                           a name in every post's footer
                                                (default: the public address)
 
@@ -380,7 +380,7 @@ def member_name(member: Dict[str, Any]) -> str:
 
 @router.get("/callback")
 def callback(request: Request, code: str = "", state: str = "", error: str = "") -> HTMLResponse:
-    from app import discord_connect  # noqa: PLC0415  (it imports this module)
+    from app.signup import discord_connect  # noqa: PLC0415  (it imports this module)
 
     if state.startswith(discord_connect.MARK):
         return discord_connect.finish(request, code, state, error)
@@ -784,7 +784,7 @@ def broadcast_changed(message: Optional[Dict[str, Any]], before: Optional[Dict[s
 
 
 def application_message(item: Dict[str, Any], what: str) -> Dict[str, Any]:
-    """A con asking to be listed (app/applications.py): never its email."""
+    """A con asking to be listed (app/signup/applications.py): never its email."""
     proof = item.get("proof") or {}
     proved = {"well-known": "the file on its website", "dns": "a DNS record"}.get(proof.get("method", ""), "")
     fields = [

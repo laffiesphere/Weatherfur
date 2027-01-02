@@ -257,7 +257,7 @@ def main() -> None:
     # Pictures. The logo on its own square, at 1024 px, transparent.
     picture(logo, 1024, (0, 0, 0, 255)).save(BRAND / "logo-1024.png", optimize=True)
     picture(logo, 1024, (255, 255, 255, 255)).save(BRAND / "logo-1024-inverted.png", optimize=True)
-    # On top of the site's emails (app/letters.py): on the day sky, so the black
+    # On top of the site's emails (app/signup/letters.py): on the day sky, so the black
     # lines also read where a mail program turns the page dark.
     tile = rounded_tile(Image.new("RGBA", (1024, 1024), "#b3cdec"), 0.146)
     tile.alpha_composite(picture(logo, 860, (0, 0, 0, 255)), (82, 82))

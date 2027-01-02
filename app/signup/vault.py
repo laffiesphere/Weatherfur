@@ -1,7 +1,7 @@
 """Small secrets at rest (2026-12-28): what must be read again, but not by
 whoever finds the database or a copy of it.
 
-A con's email address (app/applications.py) is written encrypted (Fernet:
+A con's email address (app/signup/applications.py) is written encrypted (Fernet:
 AES and a check that nothing was changed). The key is worked out from this
 instance's own secret, which lives in ``auth.json``, not in the database. So
 the database alone, a copy of it or a page of it left on the disk says no

@@ -8,7 +8,7 @@ What the admin and the furcasters write lives here, in the data directory:
 * ``images`` -- logos and cover photos uploaded in the admin, already WebP
   (``app/images.py``), served at ``/uploads/<id>.webp``.
 * ``pending_images`` -- pictures a con uploaded for its event, until the admin
-  says yes (``app/applook.py``): not public.
+  says yes (``app/signup/applook.py``): not public.
 * ``warnings`` -- the furcasters' warnings (``app/furcasters.py``).
 * ``forecasts`` -- forecasts in a person's own words (``app/forecasts.py``).
 * ``contacts`` -- whom to ask at which event (``app/contacts.py``).
