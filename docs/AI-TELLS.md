@@ -24,7 +24,7 @@ what was done the same day, after the owner asked for all of them.
 | 15 | Stock icon set | Meteocons, also used by many weather demos | Done. 15 icons drawn in the logo's line (tools/draw_icons.py). A/B `sky` |
 | 16 | Every state has a badge | Sample, "Forecast for Sun 00:00", "Not needed" | Done. Plain words; badges only for warnings and the score |
 
-2026-12-21, the owner's A/B picks (docs/CLEAN-ROUND.md, round 8): flat boxes (1), slightly
+2026-12-21, the owner's A/B picks (docs/history/clean-round.md, round 8): flat boxes (1), slightly
 rounded corners (2), slate ground with a soft blue accent (4), the board (5), the logo strip under
 "Also used by other conventions!" (12) and the Meteocons (15).
 

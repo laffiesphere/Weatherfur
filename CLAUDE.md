@@ -122,8 +122,9 @@ section.
 ## 6. Design work
 
 - Use the `impeccable` skill when you make, change or review a page.
-- The maintainer's taste goes before the skill: `docs/AI-TELLS.md` and the A/B choices in
-  `docs/CLEAN-ROUND.md`.
+- The maintainer's taste goes before the skill: `docs/TASTE.md` and
+  `docs/AI-TELLS.md`.
+- `docs/history/` tells how things were built. Read it only when you need the reason.
 - The design checks report on each edit. Repair what your change caused. Old
   findings in the same file get their own pull request.
 

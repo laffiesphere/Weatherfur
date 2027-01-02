@@ -1,5 +1,5 @@
 /* The furcaster desk (/furcaster), reworked 2026-12-13 (clean round,
-   docs/DESK-AUDIT.md). Its own file: console.css stays the admin's.
+   docs/history/desk-audit.md). Its own file: console.css stays the admin's.
 
    One screen in four parts (desk-panes.js says which is chosen):
      wide (1280 px and more)   left: event, weather + posted | write | maps
