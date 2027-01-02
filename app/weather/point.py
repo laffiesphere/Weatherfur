@@ -23,6 +23,7 @@ Everything is scored by the same engine as the rest of the site
 
 from __future__ import annotations
 
+import contextlib
 import contextvars
 import logging
 from datetime import date, datetime, timedelta, timezone
@@ -33,6 +34,7 @@ from app.weather import fsi, service, verdict
 from app.config import settings
 from app.dwd import mosmix, stations
 from app.dwd import warnings as dwd_warnings
+from app.providers import openmeteo
 from app.cons.places import venue as venue_place
 from app.ratelimit import SlidingWindowLimiter
 
@@ -66,9 +68,15 @@ WORLD_CHAIN = {"forecast": ["ecmwf_ifs", "gfs"], "probability": ["ecmwf_ens", "g
 #: A point's name and time zone, per ~1 km, looked up once (the zone costs a
 #: request to Open-Meteo).
 _point_cache: Dict[tuple, Any] = {}
-#: Points asked for in the last hour: a new one costs a few requests to
-#: Open-Meteo, so they share the station budget above.
+#: Points asked for lately, by the time of the last charge: a new one costs a few
+#: requests to Open-Meteo, so they share the station budget above. The budget is
+#: charged again after ``CHARGE_AGAIN_S``. A forecast is held for up to
+#: ``LOADED_S`` (openmeteo.CONFIRMED_TTL); until then the place counts as loaded
+#: and the daily stop does not apply to it.
 _seen_points: Dict[tuple, float] = {}
+CHARGE_AGAIN_S = 3600
+LOADED_S = 12 * 3600
+MAX_SEEN_POINTS = 2048
 
 
 class PointError(Exception):
@@ -270,9 +278,36 @@ def _zone_by_longitude(longitude: float) -> str:
     return f"Etc/GMT{'-' if hours > 0 else '+'}{abs(hours)}"
 
 
+def cell_of(latitude: float, longitude: float) -> tuple:
+    """The ~1 km square a point belongs to: as fine as the finest model we use.
+    Every ad-hoc place is looked up at the middle of its square, so neighbours
+    share one forecast and one charge."""
+    return round(latitude, 2) + 0.0, round(longitude, 2) + 0.0
+
+
+def _listed_spot(cell: tuple) -> Optional[tuple]:
+    """The exact position of the venue or an event of this instance in the same
+    square, else None. Its forecast is loaded anyway: looking it up at the same
+    coordinates reads it from memory and costs nothing."""
+    from app.cons import events  # noqa: PLC0415
+
+    spots = [(settings.location.latitude, settings.location.longitude)]
+    try:
+        spots += [(event.latitude, event.longitude) for event in events.local_catalogue()]
+    except Exception as exc:  # noqa: BLE001 - the venue alone will do
+        logger.debug("No events to compare a point with: %s", exc)
+    for spot in spots:
+        if cell_of(*spot) == cell:
+            return spot
+    return None
+
+
 def _point_place(latitude: float, longitude: float) -> Any:
     """An ad-hoc Place for a point: its nearest station if any, its zone and
-    country, and the chain it can be forecast with."""
+    country, and the chain it can be forecast with.
+
+    The place sits at the middle of the point's 0.01 degree square, and the
+    budget is charged before anything is asked of Open-Meteo, the zone included."""
     from dataclasses import replace  # noqa: PLC0415
 
     from app.cons import placeinfo  # noqa: PLC0415
@@ -280,23 +315,17 @@ def _point_place(latitude: float, longitude: float) -> Any:
     from app.providers.chain import default_sources  # noqa: PLC0415
     from app.providers.sources import parse  # noqa: PLC0415
 
-    key = (round(latitude, 2), round(longitude, 2))
-    hit = _point_cache.get(key)
+    cell = cell_of(latitude, longitude)
+    listed = _listed_spot(cell)
+    latitude, longitude = listed or cell
+    hit = _point_cache.get(cell)
     if hit is None:
-        station, distance = stations.nearest(latitude, longitude)
-        zone = ""
+        station, distance = stations.nearest(*cell)
         try:
-            zone = placeinfo.timezone_of(latitude, longitude)
-        except Exception:  # noqa: BLE001 - a rough zone will do
-            zone = ""
-        try:
-            country = placeinfo.country_offline(latitude, longitude)
+            country = placeinfo.country_offline(*cell)
         except Exception:  # noqa: BLE001
             country = ""
-        hit = {"station": station, "distance": distance, "zone": zone or _zone_by_longitude(longitude), "country": country}
-        if len(_point_cache) > 512:
-            _point_cache.clear()
-        _point_cache[key] = hit
+        hit = {"station": station, "distance": distance, "zone": None, "country": country}
     station = hit["station"]
     sources = default_sources(latitude, longitude, hit["country"])
     if station is None and sources.uses_mosmix:
@@ -305,16 +334,27 @@ def _point_place(latitude: float, longitude: float) -> Any:
             sources = replace(sources, forecast=kept, fill=tuple(m for m in sources.fill if m != "mosmix"))
         else:
             sources = parse(WORLD_CHAIN, "point world chain")
+    _budget_point(cell, sources, station, listed=listed is not None, zone_needed=hit["zone"] is None)
+    if hit["zone"] is None:
+        zone = ""
+        try:
+            zone = placeinfo.timezone_of(latitude, longitude)
+        except Exception:  # noqa: BLE001 - a rough zone will do
+            zone = ""
+        hit["zone"] = zone or _zone_by_longitude(longitude)
+        if len(_point_cache) > 512:
+            _point_cache.clear()
+        _point_cache[cell] = hit
     if station is not None:
         name = station.name.title()
     else:
-        ns = "N" if latitude >= 0 else "S"
-        ew = "E" if longitude >= 0 else "W"
-        name = f"{abs(latitude):.2f}° {ns}, {abs(longitude):.2f}° {ew}"
+        ns = "N" if cell[0] >= 0 else "S"
+        ew = "E" if cell[1] >= 0 else "W"
+        name = f"{abs(cell[0]):.2f}° {ns}, {abs(cell[1]):.2f}° {ew}"
     place = Place(
         name=name,
-        latitude=round(latitude, 4),
-        longitude=round(longitude, 4),
+        latitude=latitude,
+        longitude=longitude,
         timezone=hit["zone"],
         station_id=station.id if station is not None else "",
         station_name=station.name.title() if station is not None else "",
@@ -324,21 +364,37 @@ def _point_place(latitude: float, longitude: float) -> Any:
     return place, station, hit["distance"]
 
 
-def _budget_point(latitude: float, longitude: float, sources: Any, station: Any) -> None:
-    """A point nobody asked for lately costs downloads: share the budget."""
+def _budget_point(cell: tuple, sources: Any, station: Any, *, listed: bool = False, zone_needed: bool = False) -> None:
+    """A point nobody asked for lately costs downloads: share the budget.
+
+    A place of the venue or an event is loaded already and is free. A new place
+    is refused when the free day is used (``openmeteo.new_places_stopped``);
+    one that was looked at within ``LOADED_S`` goes on."""
     import time as clock  # noqa: PLC0415
 
+    if listed:
+        return
+    now = clock.time()
+    age = now - _seen_points.get(cell, now - LOADED_S - 1)
+    # A place on MOSMIX alone costs Open-Meteo nothing but its zone, once.
+    asks_openmeteo = zone_needed or not sources.mosmix_only
+    if asks_openmeteo and age > LOADED_S and openmeteo.new_places_stopped():
+        raise PointError(
+            503,
+            "New places are paused until 00:00 UTC, because today's free weather data is almost used. "
+            "Events and places that were looked up lately still work.",
+        )
     if sources.mosmix_only:
-        if station is not None and not mosmix.is_cached(station.id):
+        # Only a download from DWD, and the zone: one request to Open-Meteo.
+        if (station is not None and not mosmix.is_cached(station.id)) or zone_needed:
             _charge()
         return
-    key = (round(latitude, 2), round(longitude, 2))
-    now = clock.time()
-    if now - _seen_points.get(key, 0) > 3600:
+    if age > CHARGE_AGAIN_S:
         _charge()
-        if len(_seen_points) > 2048:
-            _seen_points.clear()
-        _seen_points[key] = now
+        _seen_points.pop(cell, None)
+        _seen_points[cell] = now
+        while len(_seen_points) > MAX_SEEN_POINTS:
+            _seen_points.pop(next(iter(_seen_points)))
 
 
 def _charge() -> None:
@@ -372,10 +428,12 @@ def forecast(
     zone = place.tz if place is not None else (point_place[0].tz if point_place else None)
     token = _place_tz.set(zone)
     try:
-        return _forecast(
-            latitude=latitude, longitude=longitude, start=start, end=end, margin=margin,
-            lang=lang, profile=profile, place=place, point_place=point_place,
-        )
+        # A place of an outside caller has a cache of its own in openmeteo.
+        with openmeteo.adhoc_places() if point_place is not None else contextlib.nullcontext():
+            return _forecast(
+                latitude=latitude, longitude=longitude, start=start, end=end, margin=margin,
+                lang=lang, profile=profile, place=place, point_place=point_place,
+            )
     finally:
         _place_tz.reset(token)
 
@@ -490,7 +548,6 @@ def _forecast(
         # the venue's own time range: the venue's.
         if point_place is not None:
             here = point_place[0]
-            _budget_point(latitude, longitude, here.sources, station)
         else:
             here = venue_place()
         try:

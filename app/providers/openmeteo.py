@@ -26,6 +26,7 @@ paid key only changes the URLs and ``api_key`` in ``providers.openmeteo``.
 
 from __future__ import annotations
 
+import contextlib
 import contextvars
 import logging
 import math
@@ -72,6 +73,33 @@ CONFIRMED_TTL = 12 * 3600
 
 #: Each entry is one model at one point, a few hundred points of a few fields.
 forecast_cache = TTLCache(max_entries=96)
+
+#: The same for places that only an API or widget caller asked about (app/weather/
+#: point.py). Apart from the one above, so that a crowd of strangers' places cannot
+#: push an event's forecast out of it.
+adhoc_cache = TTLCache(max_entries=96)
+_adhoc_last_run: Dict[str, str] = {}
+_adhoc: contextvars.ContextVar = contextvars.ContextVar("openmeteo_adhoc", default=False)
+
+
+@contextlib.contextmanager
+def adhoc_places():
+    """Inside it, a forecast is for a place of an outside caller: kept in its own
+    cache and never brought up to date ahead of the hour. One that an event
+    already holds is still read from there, so that a place which is loaded
+    costs nothing."""
+    token = _adhoc.set(True)
+    try:
+        yield
+    finally:
+        _adhoc.reset(token)
+
+
+def _space(key: str) -> tuple:
+    """The cache and the last-run table a forecast lives in."""
+    if _adhoc.get() and forecast_cache.peek(key, HELD_MAX_AGE) is None:
+        return adhoc_cache, _adhoc_last_run
+    return forecast_cache, _last_run
 
 
 #: A forecast's key without its run -> the key of the last run that answered.
@@ -156,6 +184,49 @@ def calls_today() -> int:
     return _calls.get(datetime.now(timezone.utc).date(), 0)
 
 
+#: When this share of the free day is used, a place nobody loaded yet waits for the
+#: next day (app/weather/point.py). One place costs 2 to 7 calls; the event pages
+#: need the rest of the day for the runs that come out.
+NEW_PLACES_STOP_SHARE = 0.6
+#: The count is read from the store at most this often.
+DAY_COUNT_CACHE_S = 30
+_day_count: tuple = (0.0, None, 0)  # read at, day, calls
+
+
+def own_server_or_key() -> bool:
+    """Whether the free tier's limits do not apply: an own server or a paid key."""
+    options = _options()
+    return bool(options.get("api_key") or options.get("forecast_url"))
+
+
+def calls_sent_today() -> int:
+    """Calls made today (UTC) that a restart does not forget: the store's hours,
+    read through a short cache so that a request does not ask the store. Never
+    below the count in memory."""
+    global _day_count
+    from app import store  # noqa: PLC0415
+
+    now = datetime.now(timezone.utc)
+    read_at, day, calls = _day_count
+    if day != now.date() or time.monotonic() - read_at > DAY_COUNT_CACHE_S:
+        start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        try:
+            calls = sum(n for _hour, n in store.calls("openmeteo", start))
+        except Exception as exc:  # noqa: BLE001 - the count in memory will do
+            logger.debug("Could not read today's Open-Meteo calls: %s", exc)
+            calls = 0
+        _day_count = (time.monotonic(), now.date(), calls)
+    return max(calls, calls_today())
+
+
+def new_places_stopped() -> bool:
+    """Whether the free day is used so far that only places already loaded may
+    be asked for. Never with an own server or a key."""
+    if own_server_or_key():
+        return False
+    return calls_sent_today() >= NEW_PLACES_STOP_SHARE * LIMITS["day"]
+
+
 def calls_last_minute() -> int:
     with _calls_lock:
         while _minute and _minute[0] < time.monotonic() - 60:
@@ -188,10 +259,9 @@ def usage(now: Optional[datetime] = None) -> Dict[str, Any]:
     for back in range(29, -1, -1):
         key = (now - timedelta(days=back)).strftime("%Y-%m-%d")
         days.append({"day": key, "calls": by_day.get(key, 0)})
-    options = _options()
     return {
         "limits": LIMITS,
-        "own_server_or_key": bool(options.get("api_key") or options.get("forecast_url")),
+        "own_server_or_key": own_server_or_key(),
         "minute": calls_last_minute(),
         "hour": sum(n for hour, n in rows if hour == hour_key),
         "day": by_day.get(day_key, 0),
@@ -357,10 +427,11 @@ def _fetch_or_previous(key: str, ttl: int, fetch) -> Dict[str, Any]:
     so the page names the run it really shows."""
     # om:<kind>:<model>:<lat>:<lon>:<hours>:<run>
     series_key = ":".join(key.split(":")[:6])
-    if forecast_cache.peek(key, ttl) is None and not ahead.running():
+    kept, last_run = _space(key)
+    if kept.peek(key, ttl) is None and not ahead.running():
         # Something to show meanwhile?
-        for held in (key, _last_run.get(series_key)):
-            value = forecast_cache.peek(held, HELD_MAX_AGE) if held else None
+        for held in (key, last_run.get(series_key)):
+            value = kept.peek(held, HELD_MAX_AGE) if held else None
             if value is None:
                 continue
             if _rush():
@@ -368,7 +439,7 @@ def _fetch_or_previous(key: str, ttl: int, fetch) -> Dict[str, Any]:
             if held == key:
                 break  # the cache itself renews it behind the page
             _load_behind(key, lambda: _load(key, series_key, ttl, fetch))
-            if forecast_cache.age(key) is None and _last_run.get(series_key):
+            if kept.age(key) is None and last_run.get(series_key):
                 return value
             break  # it came meanwhile, or was refused: see below
     return _load(key, series_key, ttl, fetch)
@@ -414,27 +485,28 @@ def _load_behind(key: str, load) -> None:
 
 
 def _load(key: str, series_key: str, ttl: int, fetch) -> Dict[str, Any]:
+    kept, last_run = _space(key)
 
     def _previous(exc: Exception) -> Optional[Dict[str, Any]]:
         if not isinstance(exc, (Busy, requests.RequestException)):
             return None  # an answer, not a hiccup: this model has nothing here
-        before = _last_run.get(series_key)
-        return forecast_cache.peek(before, PREVIOUS_RUN_MAX_AGE) if before else None
+        before = last_run.get(series_key)
+        return kept.peek(before, PREVIOUS_RUN_MAX_AGE) if before else None
 
     def _twice() -> Dict[str, Any]:
         try:
             return fetch()
         except Busy:
-            if forecast_cache.age(key) is not None or _last_run.get(series_key):
+            if kept.age(key) is not None or last_run.get(series_key):
                 raise  # an older answer is at hand
             time.sleep(RETRY_S)
             return fetch()
 
-    value = forecast_cache.get_or_fetch(key, ttl, _twice, _previous)
-    if forecast_cache.age(key) is not None:
-        _last_run[series_key] = key
-        while len(_last_run) > 512:
-            _last_run.pop(next(iter(_last_run)), None)
+    value = kept.get_or_fetch(key, ttl, _twice, _previous)
+    if kept.age(key) is not None:
+        last_run[series_key] = key
+        while len(last_run) > 512:
+            last_run.pop(next(iter(last_run)), None)
     return value
 
 
@@ -668,9 +740,13 @@ class Ahead:
         return getattr(self._own, "running", False)
 
     def asked(self, key: str, ttl: int, fetcher: Any, args: tuple) -> int:
-        """Note that a page uses this. Returns how long the answer holds."""
+        """Note that a page uses this. Returns how long the answer holds.
+        A place of an outside caller is not noted: bringing it up to date would
+        spend calls on a place nobody listed."""
         if self.running():
             return min(ttl, self.UNCONFIRMED_S) if key.endswith(":unconfirmed") else ttl
+        if _adhoc.get():
+            return ttl
         series = ":".join(key.split(":")[:6])
         with self._lock:
             self._used.pop(series, None)
