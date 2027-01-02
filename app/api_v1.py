@@ -664,6 +664,23 @@ def get_point(
     suit: Optional[str] = SuitQuery,
     event: Optional[str] = EventQuery,
 ) -> Dict[str, Any]:
+    payload = point_answer(response, lat, lon, start, end, margin, lang, suit, event)
+    payload["notice"] = NOTICE
+    return payload
+
+
+def point_answer(
+    response: Response,
+    lat: Optional[float],
+    lon: Optional[float],
+    start: Optional[str],
+    end: Optional[str],
+    margin: int,
+    lang: str,
+    suit: Optional[str],
+    event: Optional[str],
+) -> Dict[str, Any]:
+    """What ``/point`` answers, for v1 and v2 alike."""
     profile = _profile(suit)
     found = _event(event)
     place = None
@@ -680,7 +697,6 @@ def get_point(
     except point.PointError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
     response.headers["Cache-Control"] = "public, max-age=300"
-    payload["notice"] = NOTICE
     return payload
 
 

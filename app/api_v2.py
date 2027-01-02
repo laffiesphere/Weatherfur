@@ -18,12 +18,14 @@ stopped when the free day is used (docs/specs/2027-01-02-api-limits-and-tokens.m
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 
 from app import api_v1, schemas
-from app.api_v1 import EventQuery, LanguageQuery, SuitQuery, WindUnitQuery, _cache
+from app.api_v1 import EventQuery, LanguageQuery, SuitQuery, WindUnitQuery, _cache, point_answer
+from app.config import settings
 from app.cons import events
 from app.dwd import mosmix
 from app.models import OBSERVED_SOURCES
@@ -234,6 +236,32 @@ def get_overview(
 
 
 @router.get(
+    "/point",
+    response_model=schemas.PointForecast,
+    response_model_by_alias=True,
+    response_model_exclude={"notice"},
+    responses=RESPONSES,
+    summary="Index and weather for a place and a stretch of time",
+    description="The forecast behind the widget (`/widget`), for `lat` and `lon` or an `event`. "
+    "Without `start` and `end`, the next 24 hours. With them, your range plus `margin` hours "
+    "either side (default 4); `hours[].in_range` marks your own hours and `summary` covers only those.",
+)
+def get_point(
+    response: Response,
+    where: Location = Where,
+    start: Optional[str] = Query(None, max_length=40, examples=["2027-08-20T14:00"]),
+    end: Optional[str] = Query(None, max_length=40, examples=["2027-08-20T18:00"]),
+    margin: int = Query(
+        point.DEFAULT_MARGIN_HOURS, ge=0, le=point.MAX_MARGIN_HOURS,
+        description="Hours added before start and after end",
+    ),
+    lang: str = LanguageQuery,
+    suit: Optional[str] = SuitQuery,
+) -> Dict[str, Any]:
+    return point_answer(response, where.lat, where.lon, start, end, margin, lang, suit, where.event)
+
+
+@router.get(
     "/scale",
     response_model=schemas.Scale,
     responses=api_v1.RESPONSES,
@@ -243,3 +271,40 @@ def get_overview(
 def get_scale(response: Response, lang: str = LanguageQuery) -> schemas.Scale:
     _cache(response)
     return api_v1._scale(api_v1._summary(lang))
+
+
+@router.get(
+    "/events",
+    response_model=schemas.ApiEvents,
+    responses={503: {"model": schemas.Problem}},
+    summary="The events of this instance",
+    description="Those that have not ended, soonest first. Use a `slug` as `event` at the other addresses. "
+    "Events of other instances are not listed here; ask their own site.",
+)
+def get_events(request: Request, response: Response) -> Dict[str, Any]:
+    base = (settings.site.public_url or str(request.base_url)).rstrip("/")
+    listed = []
+    for event in events.listed(datetime.now(timezone.utc)):
+        # Only this instance's own, as the hub's manifest does.
+        if event.sample or event.remote:
+            continue
+        tz = event.tz
+        dates = event.local_dates()
+        listed.append(
+            {
+                "slug": event.slug,
+                "name": event.name,
+                "short_name": event.short_name,
+                "start": event.start.astimezone(tz).isoformat(),
+                "end": event.end.astimezone(tz).isoformat(),
+                "dates": [dates[0].isoformat(), dates[-1].isoformat()],
+                "timezone": event.timezone,
+                "city": event.city,
+                "country": event.country,
+                "latitude": event.latitude,
+                "longitude": event.longitude,
+                "url": f"{base}/e/{event.slug}",
+            }
+        )
+    response.headers["Cache-Control"] = "public, max-age=300"
+    return {"events": listed, "count": len(listed)}

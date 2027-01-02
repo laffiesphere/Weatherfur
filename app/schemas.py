@@ -472,6 +472,28 @@ class PointForecast(BaseModel):
     notice: Optional[str] = Field(default=None, description=NOTICE)
 
 
+class ApiEvent(BaseModel):
+    """One event of this instance, as /api/v2/events lists it."""
+
+    slug: str = Field(description="Use it as ?event= at the other v2 addresses", examples=["ef31"])
+    name: str
+    short_name: str
+    start: str = Field(description="ISO 8601, in the event's own time zone")
+    end: str
+    dates: List[str] = Field(description="First and last day, YYYY-MM-DD")
+    timezone: str = Field(examples=["Europe/Berlin"])
+    city: str
+    country: str = Field(description="ISO 3166-1 alpha-2")
+    latitude: float
+    longitude: float
+    url: str = Field(description="The event's page on this instance")
+
+
+class ApiEvents(BaseModel):
+    events: List[ApiEvent]
+    count: int
+
+
 class Problem(BaseModel):
     detail: str
 
