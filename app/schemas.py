@@ -21,12 +21,14 @@ from pydantic import AwareDatetime, BaseModel, Field
 #: hundred hours long, and empty keys on every one of them are pure freight.
 MPH = "Only present with ?wind_unit=mph"
 KNOTS = "Only present with ?wind_unit=kn"
+#: v1 answers carry a notice to move to v2; v2 answers never do.
+NOTICE = "Only in v1 answers: tells you to move your script to /api/v2. v2 answers have no such field."
 
 
 class Meta(BaseModel):
     """Who and where the numbers describe, plus provenance."""
 
-    event: str = Field(examples=["EF31"])
+    event: Optional[str] = Field(description="The event asked for; null for coordinates (v2)", examples=["EF31"])
     location: str = Field(examples=["Hamburg"])
     latitude: float
     longitude: float
@@ -98,6 +100,7 @@ class FsiNow(BaseModel):
     observed_at: Optional[str] = None
     subscores: List[SubScore] = Field(default_factory=list)
     meta: Meta
+    notice: Optional[str] = Field(default=None, description=NOTICE)
 
 
 class CurrentConditions(BaseModel):
@@ -119,7 +122,14 @@ class CurrentConditions(BaseModel):
     precipitation_mm: Optional[float] = Field(default=None, description="Last hour")
     visibility_m: Optional[float] = None
     weather: Weather
+    source: Optional[str] = Field(
+        default=None,
+        description="v2 only. observed: measured by a station. forecast: the model's value for this hour "
+        "(always so for coordinates)",
+        examples=["forecast"],
+    )
     meta: Meta
+    notice: Optional[str] = Field(default=None, description=NOTICE)
 
 
 class ForecastHour(BaseModel):
@@ -149,6 +159,7 @@ class Forecast(BaseModel):
     hours: List[ForecastHour]
     issued_at: Optional[str] = Field(default=None, description="MOSMIX run time")
     meta: Meta
+    notice: Optional[str] = Field(default=None, description=NOTICE)
 
 
 class Window(BaseModel):
@@ -212,6 +223,7 @@ class DailyEntry(BaseModel):
 class Daily(BaseModel):
     days: List[DailyEntry]
     meta: Meta
+    notice: Optional[str] = Field(default=None, description=NOTICE)
 
 
 class WarningItem(BaseModel):
@@ -258,6 +270,7 @@ class Warnings(BaseModel):
     source_url: Optional[str] = None
     via: Optional[WarningsVia] = Field(default=None, description="Who passed them on (EUMETNET's MeteoAlarm)")
     meta: Meta
+    notice: Optional[str] = Field(default=None, description=NOTICE)
 
 
 class FurcasterWarning(BaseModel):
@@ -306,6 +319,7 @@ class Scale(BaseModel):
     bands: List[Band]
     suitable_from: float = Field(description="At or above this an hour counts as suitable")
     meta: Meta
+    notice: Optional[str] = Field(default=None, description=NOTICE)
 
 
 class Overview(BaseModel):
@@ -326,6 +340,7 @@ class Overview(BaseModel):
     )
     scale: Scale
     meta: Meta
+    notice: Optional[str] = Field(default=None, description=NOTICE)
 
 
 # --------------------------------------------------------- forecast for a place
@@ -454,6 +469,29 @@ class PointForecast(BaseModel):
     degraded: List[str] = Field(default_factory=list)
     attribution: str
     profile: Optional[Suit] = Field(default=None, description="The suit profile scored for")
+    notice: Optional[str] = Field(default=None, description=NOTICE)
+
+
+class ApiEvent(BaseModel):
+    """One event of this instance, as /api/v2/events lists it."""
+
+    slug: str = Field(description="Use it as ?event= at the other v2 addresses", examples=["ef31"])
+    name: str
+    short_name: str
+    start: str = Field(description="ISO 8601, in the event's own time zone")
+    end: str
+    dates: List[str] = Field(description="First and last day, YYYY-MM-DD")
+    timezone: str = Field(examples=["Europe/Berlin"])
+    city: str
+    country: str = Field(description="ISO 3166-1 alpha-2")
+    latitude: float
+    longitude: float
+    url: str = Field(description="The event's page on this instance")
+
+
+class ApiEvents(BaseModel):
+    events: List[ApiEvent]
+    count: int
 
 
 class Problem(BaseModel):
