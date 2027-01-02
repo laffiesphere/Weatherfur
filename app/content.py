@@ -18,6 +18,8 @@ What the admin and the furcasters write lives here, in the data directory:
   those sensors sent, so a restart no longer loses them.
 * ``feedback`` -- how happy people were with a forecast, 1 to 5 (the likes
   and dislikes from before 2026-12-13 kept) (``app/feedback.py``).
+* ``api_tokens`` -- the API's keys: only the SHA-256 of a key and its owner's
+  sealed email (``app/apikeys/``).
 * ``meta`` -- small facts: whether the events moved in from events.json yet,
   when, from where.
 
@@ -101,6 +103,12 @@ CREATE TABLE IF NOT EXISTS stations (
 CREATE TABLE IF NOT EXISTS readings (
     sensor TEXT NOT NULL, at TEXT NOT NULL, entry TEXT NOT NULL,
     PRIMARY KEY (sensor, at)
+);
+CREATE TABLE IF NOT EXISTS api_tokens (
+    id TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
+    purpose TEXT NOT NULL DEFAULT '', contact TEXT NOT NULL DEFAULT '',
+    day_limit INTEGER, status TEXT NOT NULL DEFAULT 'active',
+    created REAL NOT NULL, note TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS feedback (
     id TEXT PRIMARY KEY, event TEXT NOT NULL, vote TEXT NOT NULL,
@@ -814,6 +822,73 @@ def delete_feedback(vote_id: str) -> bool:
         db = _db()
         with db:
             cursor = db.execute("DELETE FROM feedback WHERE id = ?", (vote_id,))
+    return cursor.rowcount > 0
+
+
+# ---------------------------------------------------------------- API tokens
+
+_TOKEN_COLUMNS = "id, hash, name, purpose, contact, day_limit, status, created, note"
+
+
+def _token_row(row: Tuple[Any, ...]) -> Dict[str, Any]:
+    keys = _TOKEN_COLUMNS.split(", ")
+    return dict(zip(keys, row))
+
+
+def put_token(entry: Dict[str, Any]) -> None:
+    """A new token: ``hash`` is the SHA-256 of the key, ``contact`` the
+    owner's address, already sealed (app/signup/vault.py)."""
+    with _lock:
+        db = _db()
+        with db:
+            db.execute(
+                "INSERT INTO api_tokens (id, hash, name, purpose, contact, day_limit, status, created, note) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    entry["id"], entry["hash"], entry["name"], entry.get("purpose", ""),
+                    entry.get("contact", ""), entry.get("day_limit"), entry.get("status", "active"),
+                    entry.get("created", time.time()), entry.get("note", ""),
+                ),
+            )
+
+
+def token_rows() -> List[Dict[str, Any]]:
+    with _lock:
+        rows = _db().execute(f"SELECT {_TOKEN_COLUMNS} FROM api_tokens ORDER BY created DESC").fetchall()  # noqa: S608
+    return [_token_row(r) for r in rows]
+
+
+def token_by_hash(key_hash: str) -> Optional[Dict[str, Any]]:
+    with _lock:
+        row = _db().execute(f"SELECT {_TOKEN_COLUMNS} FROM api_tokens WHERE hash = ?", (key_hash,)).fetchone()  # noqa: S608
+    return _token_row(row) if row else None
+
+
+def get_token(token_id: str) -> Optional[Dict[str, Any]]:
+    with _lock:
+        row = _db().execute(f"SELECT {_TOKEN_COLUMNS} FROM api_tokens WHERE id = ?", (token_id,)).fetchone()  # noqa: S608
+    return _token_row(row) if row else None
+
+
+def update_token(token_id: str, **fields: Any) -> bool:
+    """Change ``hash``, ``status``, ``day_limit``, ``name``, ``purpose``,
+    ``contact`` or ``note`` of one token."""
+    allowed = {"hash", "status", "day_limit", "name", "purpose", "contact", "note"}
+    if not fields or not set(fields) <= allowed:
+        raise ValueError("unknown token field")
+    names = ", ".join(f"{name} = ?" for name in fields)
+    with _lock:
+        db = _db()
+        with db:
+            cursor = db.execute(f"UPDATE api_tokens SET {names} WHERE id = ?", (*fields.values(), token_id))  # noqa: S608
+    return cursor.rowcount > 0
+
+
+def delete_token(token_id: str) -> bool:
+    with _lock:
+        db = _db()
+        with db:
+            cursor = db.execute("DELETE FROM api_tokens WHERE id = ?", (token_id,))
     return cursor.rowcount > 0
 
 

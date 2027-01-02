@@ -82,6 +82,7 @@ def test_a_traceback_is_kept_with_its_line(buffer):
     ("Cookie: fw_admin=xyz; other=1", "xyz"),
     ("set fw_furcaster=eyJyIjoiZnVyY2FzdGVyIn0.c2lnbmF0dXJlc2lnbmF0dXJlMTIz", "c2lnbmF0dXJl"),
     ("new key fws_AbCdEfGhIjKlMnOpQrStUvWx", "AbCdEfGhIjKl"),
+    ("refused wf_AbCdEfGhIjKlMnOpQrStUvWxYz012345", "AbCdEfGhIjKl"),
     ("edit token ABCD-EFGH-IJKL-MNOP-QRST-UVWX-YZ23-4567 shown", "ABCD-EFGH"),
     ("edit token ABCDEFGHIJKLMNOPQRSTUVWXYZ234567 typed", "ABCDEFGHIJKL"),
     ("X-Station-Key: s3cr3t", "s3cr3t"),
