@@ -133,6 +133,12 @@ class APISettings(_Section):
     #: pages. The data is cached, so this only exists to stop one consumer
     #: crowding out the site and the board.
     rate_limit_per_minute: int = 100
+    #: Requests a day per caller for the weather data under /api/v1 and
+    #: /api/v2, counted from 00:00 UTC, in memory. It protects the free
+    #: weather sources that a new place costs requests from. Advisories, the
+    #: hub's addresses and sensor readings do not count. 0: no daily limit,
+    #: for an instance that is not open to the world.
+    daily_limit: int = Field(100, ge=0)
     #: The same for the site's own pages calling its undocumented /api/
     #: endpoints (map fields, the summary, the nav): a bucket of its own, so a
     #: page load never eats an API user's allowance, and far higher, since a
@@ -684,6 +690,8 @@ def load_settings(
         settings.forecast_hours = int(hours)
     if limit := os.environ.get("EFW_RATE_LIMIT"):
         settings.api.rate_limit_per_minute = int(limit)
+    if daily := os.environ.get("EFW_DAILY_LIMIT"):
+        settings.api.daily_limit = int(daily)
     if site_limit := os.environ.get("EFW_SITE_RATE_LIMIT"):
         settings.api.site_rate_limit_per_minute = int(site_limit)
     if events_file := os.environ.get("EFW_EVENTS"):

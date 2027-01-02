@@ -50,6 +50,7 @@
   },
   "api": {
     "rate_limit_per_minute": 100,
+    "daily_limit": 100,
     "public_api_enabled": true
   },
   "capacity": {
