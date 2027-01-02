@@ -11,7 +11,7 @@
    is-text   another con's name, written in the drawing's green box, as
              <span class="logo-word is-text" style="--n: 3">MFF</span>
              (--n: its length, so a long name gets smaller letters).
-             app/main.py writes it into an event's pages; overview.js turns
+             app/routes/pages.py writes it into an event's pages; overview.js turns
              it with the featured con on the front page; display.js on the
              kiosk.
 

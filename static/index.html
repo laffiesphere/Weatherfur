@@ -155,7 +155,7 @@
 <!-- Stands in for the page until the first payload lands: the same boxes in the
      same places, so nothing moves when the words come. The forecast wears the
      classes of the real one (evlook.js) and so keeps its sizes. The server says
-     which page it is and how many days it has (app/main.py, _first_paint). -->
+     which page it is and how many days it has (app/routes/pages.py, _first_paint). -->
 <div class="skeleton" id="skeleton" data-days="4">
   <i class="sk-warn" aria-hidden="true"></i>
   <div class="ev-stage sk-home" id="sk-stage">
@@ -421,7 +421,7 @@
       <li><a href="/api-docs" data-i18n="footer.api">WeatherFur API</a></li>
       <li><a href="/widget" data-i18n="footer.embed">Widget for your site</a></li>
       <!-- /privacy redirects to the notice that governs the site; see
-           PRIVACY_URL in app/main.py. -->
+           PRIVACY_URL in app/routes/pages.py. -->
       <li data-imprint-wrap hidden><a href="/impressum" data-i18n="footer.imprint">Impressum</a></li>
       <li><a href="/privacy" rel="noopener" data-i18n="footer.privacy">Privacy</a></li>
       <li><a data-discord href="https://discord.gg/v3QyV8sGsu" target="_blank" rel="noopener noreferrer" data-i18n="footer.feedback">Feedback</a></li>

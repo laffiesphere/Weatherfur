@@ -8,7 +8,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import assets
-from app.main import STATIC_DIR, app
+from app.assets import STATIC_DIR
+from app.main import app
 
 OURS = re.compile(r'\b(?:src|href)="(/(?!/)[^"\s]+\.(?:js|css)(?:\?[^"]*)?)"')
 

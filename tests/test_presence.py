@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from app import main, presence, ratelimit
 from app.main import app, visitors
+from app.routes import pages
 
 
 @pytest.fixture(autouse=True)
@@ -143,7 +144,7 @@ def test_both_privacy_paths_lead_to_the_eurofurence_notice(client):
     for path in ("/privacy", "/datenschutz"):
         page = client.get(path, follow_redirects=False)
         assert page.status_code == 307
-        assert page.headers["location"] == main.PRIVACY_URL
+        assert page.headers["location"] == pages.PRIVACY_URL
 
 
 def test_api_responses_carry_the_load_headers(client):

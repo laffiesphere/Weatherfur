@@ -19,7 +19,7 @@ from fastapi.responses import HTMLResponse
 
 _APP = Path(__file__).resolve().parent
 STATIC_DIR = _APP.parent / "static"
-#: The admin's files are not in static/ (app/main.py, ADMIN_ASSETS).
+#: The admin's files are not in static/ (app/routes/pages.py, ADMIN_ASSETS).
 ADMIN_DIR = _APP / "admin_ui"
 
 #: A script or style of ours that carries no version yet.

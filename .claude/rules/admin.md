@@ -11,7 +11,7 @@ paths:
 - Traps:
   - The admin answers only from the home network or through Cloudflare Access. Its files
     are not in `static/`, so that the public site cannot serve them.
-  - A new file needs a line in `ADMIN_ASSETS` in `app/main.py`.
+  - A new file needs a line in `ADMIN_ASSETS` in `app/routes/pages.py`.
   - Each write needs the header `X-FW-Request: 1` (`app/auth.py`).
 - Tests: `tests/test_admin.py`, `tests/test_access.py`, `tests/test_switches.py`.
 - More: `docs/areas/admin.md`.

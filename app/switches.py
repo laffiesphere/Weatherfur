@@ -72,7 +72,7 @@ OFF: List[Dict[str, Any]] = [
         "key": "maps",
         "name": "Model maps",
         "what": "The public map pages and the small maps on the event page (model fields, pollen maps, the old ICON-D2 card). The furcaster desk keeps its maps.",
-        "where": "app/main.py /api/maps, /api/map.png, /api/map.field, /api/model.png, /api/pollen.png",
+        "where": "app/routes/maps.py /api/maps, /api/map.png, /api/map.field, /api/model.png, /api/pollen.png",
     },
     {
         "key": "opera",

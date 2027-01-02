@@ -1570,7 +1570,7 @@ def _build_slide(slug: str, lang: str, profile: SuitProfile, now: Optional[datet
 
 #: How long one event page's answer is shared between its readers. Short: it
 #: spreads a rush, it is not there to save freshness checks. The browser is
-#: told two minutes for the same answer (app/main.py, get_summary).
+#: told two minutes for the same answer (app/routes/data.py, get_summary).
 SHARE_SECONDS = 15.0
 SHARE_ENTRIES = 40
 _shared: Dict[Tuple[Any, ...], Tuple[float, Any, Dict[str, Any]]] = {}
