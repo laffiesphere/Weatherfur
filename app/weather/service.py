@@ -732,6 +732,18 @@ def credits(
     return out
 
 
+def uses_dwd(sources: Optional[Dict[str, Any]]) -> bool:
+    """Whether DWD's forecast data (MOSMIX) is in the answer the chain gave."""
+    chain = (sources or {}).get("chain") or {}
+    return bool(
+        (sources or {}).get("mosmix_only", sources is None)
+        or any(
+            (link.get("model") if isinstance(link, dict) else link) == "mosmix"
+            for link in chain.get("forecast") or []
+        )
+    )
+
+
 def attribution(sources: Optional[Dict[str, Any]], dwd: bool = True) -> str:
     """The one-line credit the API carries. Unchanged for MOSMIX alone.
     ``dwd`` False: none of DWD's data is in the answer (a point abroad on
@@ -928,6 +940,7 @@ def build_summary(
     profile: Optional[SuitProfile] = None,
     hours: Optional[int] = None,
     allergies: Tuple[str, ...] = (),
+    lean: bool = False,
 ) -> Dict[str, Any]:
     """Everything the page draws, for one place and one suit profile.
 
@@ -935,6 +948,11 @@ def build_summary(
     full suit -- which together are the summary this site has always served.
     ``allergies`` (app/weather/allergy.py) adds the reader's pollen to every score;
     none leaves the summary exactly as it was.
+
+    ``lean`` is for a place that an outside caller named by coordinates (the
+    API): the forecast alone. No station report, no official warnings and no
+    pollen are looked up, because each is a request upstream (CAMS pollen is
+    one to Open-Meteo) for a place nobody listed. "Now" is the forecast's hour.
     """
     lang = normalise_lang(lang)
     place = place or venue()
@@ -942,8 +960,8 @@ def build_summary(
     tz = place.tz
     hours = hours or settings.forecast_hours
 
-    observed_now, current_error = _collect(
-        lambda: _current_observation(place), "observations", None
+    observed_now, current_error = (
+        (None, None) if lean else _collect(lambda: _current_observation(place), "observations", None)
     )
     current_point, observed_station = observed_now or (None, None)
     forecast, forecast_error = _collect(
@@ -953,7 +971,9 @@ def build_summary(
     )
     warnings_scope = place.name if place.warncells else None
     warnings_old_since: Optional[datetime] = None
-    if place.warncells:
+    if lean:
+        fetched_warnings, warnings_error, warnings_scope = [], None, None
+    elif place.warncells:
         fetched_warnings, warnings_error = _collect(
             lambda: dwd_warnings.fetch_warnings(list(place.warncells), lang=lang), "warnings", []
         )
@@ -979,7 +999,7 @@ def build_summary(
     # species in season answer, so this is two file reads in summer and none at
     # all in December, both of them cached for six hours behind the daily run.
     pollen_here = (
-        _collect(lambda: _pollen_here(place), "pollen", [])[0] if settings.pollen.enabled else []
+        _collect(lambda: _pollen_here(place), "pollen", [])[0] if settings.pollen.enabled and not lean else []
     )
 
     points: List[WeatherPoint] = _fill_elapsed_gaps(forecast.get("points", []), place)
@@ -1041,6 +1061,8 @@ def build_summary(
     # A model of the chain that failed while another covered for it.
     degraded += [p for p in (sources or {}).get("problems") or [] if p not in degraded]
 
+    # A lean place abroad on global models has none of DWD's data to credit.
+    dwd = uses_dwd(sources) if lean else True
     payload = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "language": lang,
@@ -1111,9 +1133,9 @@ def build_summary(
         # Which models the forecast is stitched from, hour by hour, and whom
         # to credit for them (app/providers/chain.py).
         "sources": sources,
-        "credits": credits(sources, observed_station) + (
+        "credits": credits(sources, observed_station)[0 if dwd else 1:] + (
             [METEOALARM_CREDIT] if warning_list and warning_list[0].source == "meteoalarm" else []),
-        "attribution": attribution(sources),
+        "attribution": attribution(sources, dwd=dwd),
     }
     if loads is not None:
         # Only with an allergy, so the summary without one is unchanged.
