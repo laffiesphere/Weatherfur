@@ -525,10 +525,7 @@
       FW_FIELD.fullScreen(t.map, $('desk-maps'), {
         enter: () => 'Full screen',
         leave: () => 'Leave full screen',
-        home: () => {
-          t.fence.home();
-          together();
-        },
+        home: together, // the fence keeps a zoomed map's view, and opens any other anew
       });
       if (!SOLO) openButtons(t);
       L.DomEvent.on(cornerButton(t, 'button', 'dm-save', 'Save as an image', '<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>'), 'click', saveImage);
@@ -929,7 +926,8 @@
   }
 
   /** The maps part came into view (desk-panes.js): a map drawn while it
-      was hidden has no size yet, so draw it now or let it measure again. */
+      was hidden has no size yet, so draw it now or let it measure again.
+      Its fence keeps the view of a map the furcaster has moved. */
   function shown() {
     const card = $('desk-maps');
     if (!info || card.hidden || !card.offsetWidth) return;
@@ -937,10 +935,7 @@
       draw();
       return;
     }
-    for (const t of onShow()) {
-      t.map.invalidateSize();
-      t.fence.home();
-    }
+    for (const t of onShow()) t.map.invalidateSize();
     together();
   }
 
