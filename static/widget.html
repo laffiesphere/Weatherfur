@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Weatherfur: widget for your site</title>
-  <meta name="description" content="Put the Weatherfur forecast on your own page: an iframe widget for your convention, meet or suitwalk. Free, no key.">
+  <meta name="description" content="Put the Weatherfur forecast on your own page: an iframe widget for your convention, meet or suitwalk. Free, no token.">
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -52,9 +52,9 @@
   <!-- data-api-off / data-api-hide: with the WeatherFur API switched off in
        the admin, nav.js puts these words in or hides it (2026-12-21). -->
   <h1 class="title" data-api-off="Widget for your site">WeatherFur API</h1>
-  <p class="subtitle" data-api-off="The forecast for your con, meet or suitwalk on your own page. No key needed.">
+  <p class="subtitle" data-api-off="The forecast for your con, meet or suitwalk on your own page. No token needed.">
     Free JSON from the weather models of DWD, ECMWF, NOAA, Météo-France and
-    the Met Office, and a widget for your own page. No key needed.
+    the Met Office, and a widget for your own page. No token needed.
   </p>
   <nav class="press-group docs-tabs" aria-label="API pages" data-api-hide>
     <a href="/api-docs">Overview</a>
@@ -256,8 +256,9 @@
       first time. Outside Europe the widget says when the forecast opens.
     </p>
     <p class="note">
-      The widget's requests count against each reader's <a href="/api-docs#limits">rate limit</a>,
-      not yours. Its mascot only looks worried for warnings that matter in suit,
+      The widget doesn't count against the <a href="/api-docs#limits">API's limit</a>.
+      With coordinates, each reader can load 20 different places a day. The same
+      place again is free, and a widget for an event has no such limit. Its mascot only looks worried for warnings that matter in suit,
       never for fog.
     </p>
   </section>

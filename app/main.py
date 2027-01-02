@@ -101,8 +101,8 @@ app = FastAPI(
         "**The published API is the JSON under `/api/v2` (and the older `/api/v1`), "
         "and its shapes are stable.** Map images are not part of it: radar and warning layers come "
         "from the DWD GeoServer at `maps.dwd.de`.\n\n"
-        "Open access, no key. Respect the `X-RateLimit-*` headers and cache "
-        "responses: most of the data changes hourly.\n\n"
+        "100 requests a day without a token, 1000 with one (`/api-key`). Respect the "
+        "`X-RateLimit-*` headers and cache responses: most of the data changes hourly.\n\n"
         "Weather data © Deutscher Wetterdienst (DWD), used under GeoNutzV. "
         "Credit DWD if you republish it. Notes and examples: `/api-docs`."
     ),

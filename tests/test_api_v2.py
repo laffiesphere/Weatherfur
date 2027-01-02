@@ -180,3 +180,11 @@ def test_v2_has_its_own_tag_in_the_schema(client):
     for name in (*LOCATED, "scale", "events"):
         assert paths[f"/api/v2/{name}"]["get"]["tags"] == ["Public API v2"]
     assert paths["/api/v1/fsi"]["get"]["tags"] == ["Public API v1"]
+
+
+def test_the_api_page_names_what_the_answers_link_to():
+    """The headers and the error texts point at these places on the page."""
+    page = TestClient(app).get("/api-docs").text
+    for anchor in ('id="v2"', 'id="limits"', 'id="token"', 'href="/api-key"', "/api/v2/fsi?lat="):
+        assert anchor in page
+    assert "host an instance yourself" in page
