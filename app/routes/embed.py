@@ -6,10 +6,10 @@ import logging
 from datetime import datetime
 from typing import Any, Optional
 
-from fastapi import APIRouter, Query, Response
+from fastapi import APIRouter, Query, Request, Response
 from fastapi.responses import JSONResponse
 
-from app import api_v1, assets
+from app import api_v1, assets, widgetlimit
 from app.cons import events, profiles
 from app.weather import fsi, point, service
 from app.desk import furcasters
@@ -36,6 +36,7 @@ def embed() -> Response:
 
 @router.get("/api/embed", include_in_schema=False)
 def embed_data(
+    request: Request,
     lat: Optional[float] = Query(None, ge=-90, le=90),
     lon: Optional[float] = Query(None, ge=-180, le=180),
     start: Optional[str] = Query(None, max_length=40),
@@ -48,8 +49,24 @@ def embed_data(
     shape follows the widget. /api/v1/point is the published version.
 
     ``event`` puts an event's forecast in the widget: its place and models,
-    and its own hours unless start/end ask for others."""
+    and its own hours unless start/end ask for others.
+
+    Coordinates are a place nobody listed and cost the free weather service
+    requests: a caller has ``widgetlimit.PLACES_PER_DAY`` different ones a day."""
     own_hours = start is None and end is None
+    if lat is not None and lon is not None and not event:
+        wait = widgetlimit.admit(request, lat, lon)
+        if wait is not None:
+            return JSONResponse(
+                {
+                    "detail": f"This widget may show {widgetlimit.PLACES_PER_DAY} different places a day for each reader. "
+                    "Places that were shown already, and events, are not counted. Try again after 00:00 UTC.",
+                    "limit": "places",
+                    "retry_after_seconds": wait,
+                },
+                status_code=429,
+                headers={"Retry-After": str(wait)},
+            )
     found = None
     place = None
     if event:
