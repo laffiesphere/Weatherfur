@@ -722,6 +722,15 @@ details.dk-post-sec[open] > summary::after { transform: rotate(-135deg) translat
   .dm-other { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dm-other span { margin-left: 0.4rem; }
 }
+/* With a second map the row beside the other panes is full: the tabs and
+   "Group" have it to themselves, "Saved" and the run stand below. */
+@media (min-width: 960px) and (max-width: 1799.98px) {
+  html:not(.dk-solo) .dm-head:has(.dm-side) { flex-wrap: wrap; }
+  html:not(.dk-solo) .dm-head:has(.dm-side) .dm-tabs { flex-basis: 100%; }
+  .dm-head:has(.dm-side) .dm-tab:not(.is-on) { min-width: 2.6rem; }
+  .dm-head:has(.dm-side) .dm-tab.is-on { flex: 0 0.02 auto; }
+  .dm-head:has(.dm-side) .dm-open { min-width: 0; overflow: hidden; white-space: nowrap; }
+}
 @media (max-width: 959.98px), (hover: none) { .dk .dm-popout { display: none; } }
 
 /* A map in its own tab or window: this page with nothing but the map. */
