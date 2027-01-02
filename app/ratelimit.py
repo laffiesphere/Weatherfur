@@ -46,6 +46,8 @@ from fastapi import Request
 from fastapi.responses import JSONResponse
 
 from app import switches
+from app.apikeys import tokens as api_tokens
+from app.apikeys.usage import usage as token_usage
 
 logger = logging.getLogger(__name__)
 
@@ -188,6 +190,8 @@ def reset_all() -> None:
     used to carry one test's calls into the next, which then met a 429."""
     for limiter in list(_ALL):
         limiter.reset()
+    token_usage.reset()
+    api_tokens.forget()
 
 
 def _from_proxy(request: Request) -> bool:
@@ -319,6 +323,12 @@ def _day_headers(limit: int, remaining: int) -> Dict[str, str]:
     }
 
 
+def bearer(request: Request) -> Optional[str]:
+    """What a caller sent as ``Authorization: Bearer ...``, or None."""
+    scheme, _, given = (request.headers.get("authorization") or "").partition(" ")
+    return given.strip() if scheme.lower() == "bearer" else None
+
+
 def build_middleware(
     limiter: SlidingWindowLimiter,
     path_prefix: str = "/api/",
@@ -341,7 +351,15 @@ def build_middleware(
         if limiter_here is site_limiter and limiter_here.limit <= 0:
             return await call_next(request)
         caller = client_key(request)
-        allowed, remaining, retry_after = limiter_here.check(caller)
+        by_the_day = daily is not None and daily.limit > 0 and counts_by_the_day(request.url.path)
+        # Only weather paths look at a token: the sensors' address has a bearer
+        # token of its own, and the advisories need none.
+        sent = bearer(request) if by_the_day else None
+        token = api_tokens.find(sent) if sent else None
+        # A token counts by itself. A wrong one counts against the address, so
+        # that guessing meets the minute limit.
+        who = f"token:{token.id}" if token and token.active else caller
+        allowed, remaining, retry_after = limiter_here.check(who)
         if not allowed:
             # The hash, not the address: this line is the one piece of the
             # system that would otherwise write a visitor's IP to disk, and
@@ -349,7 +367,7 @@ def build_middleware(
             # apart from a crowd, which is all it was for.
             logger.info(
                 "Rate limit hit by client %s on %s",
-                anonymised(caller)[:8],
+                anonymised(who)[:8],
                 request.url.path,
             )
             return JSONResponse(
@@ -365,19 +383,38 @@ def build_middleware(
                 },
             )
 
+        if sent is not None and not (token and token.active):
+            logger.info("API token refused for client %s", anonymised(caller)[:8])
+            return JSONResponse(
+                status_code=401,
+                content={
+                    "detail": "This API token is not valid or was stopped. "
+                    "Send it as 'Authorization: Bearer wf_...', or leave the header out "
+                    "for the limit without a token. See /api-docs#limits."
+                },
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+
         day_headers: Dict[str, str] = {}
-        if daily is not None and daily.limit > 0 and counts_by_the_day(request.url.path):
-            day_key = anonymised(caller_network(caller))
-            day_ok, day_left = daily.check(day_key)
+        if by_the_day:
+            if token:
+                cap = token.limit
+                day_ok, day_left = token_usage.hit(token.id, cap)
+                day_key = f"token {token.id}"
+            else:
+                cap = daily.limit
+                day_key = anonymised(caller_network(caller))
+                day_ok, day_left = daily.check(day_key)
             if not day_ok:
-                limiter_here.undo(caller)
+                limiter_here.undo(who)
                 wait = seconds_to_next_day()
                 logger.info("Day limit hit by client %s on %s", day_key[:8], request.url.path)
                 return JSONResponse(
                     status_code=429,
                     content={
                         "detail": (
-                            f"Daily limit reached: {daily.limit} requests a day. "
+                            f"Daily limit reached: {cap} requests a day"
+                            f"{' for this token' if token else ' without a token'}. "
                             "The count starts again at 00:00 UTC. "
                             "See /api-docs#limits for more."
                         ),
@@ -387,10 +424,10 @@ def build_middleware(
                         "Retry-After": str(wait),
                         "X-RateLimit-Limit": str(limiter_here.limit),
                         "X-RateLimit-Remaining": str(remaining),
-                        **_day_headers(daily.limit, 0),
+                        **_day_headers(cap, 0),
                     },
                 )
-            day_headers = _day_headers(daily.limit, day_left)
+            day_headers = _day_headers(cap, day_left)
 
         response = await call_next(request)
         response.headers["X-RateLimit-Limit"] = str(limiter_here.limit)
