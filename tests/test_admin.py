@@ -88,12 +88,13 @@ def test_the_admin_is_not_there_through_the_tunnel(catalogue):
     client = TestClient(app)
     assert client.get("/admin").status_code == 200
     assert client.get("/admin", headers=CF).status_code == 404
-    assert client.get("/admin/admin.js", headers=CF).status_code == 404
+    assert client.get("/admin/admin-core.js").status_code == 200
+    assert client.get("/admin/admin-core.js", headers=CF).status_code == 404
     assert client.get("/admin/api/session", headers=CF).status_code == 404
     assert client.get("/admin/api/session", headers={"X-Forwarded-For": "203.0.113.7"}).status_code == 404
     # Its files are not in static/, so the catch-all cannot serve them either.
     assert client.get("/admin.html").status_code == 404
-    assert client.get("/admin.js").status_code == 404
+    assert client.get("/admin-core.js").status_code == 404
 
 
 def test_the_furcasters_page_is_there_from_anywhere():
