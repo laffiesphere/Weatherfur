@@ -191,3 +191,7 @@ note; the admin can put back any earlier setting from the history.
 plus six hours), and the chain's fetches since the start (`failing` when the
 last one failed). The instance's status is the worst of the models in its
 chain. Shown in the tab, under Health, and on the desk.
+
+**API access (2027-01-02).** `app/apikeys/admin.py` under `/admin/api/api-access`, with
+`app/admin_ui/admin-api-access.js`. The admin lists the API tokens, makes one by hand,
+changes its limit, stops, starts and replaces it. A new token is in the answer once.

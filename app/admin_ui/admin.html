@@ -116,6 +116,10 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3.5l5.5 4V6L7.5 10z M16.5 9.2a4 4 0 0 1 0 5.6 M19 7a7.5 7.5 0 0 1 0 10"/></svg>
       <span class="adm-label">Broadcast</span><span class="adm-count" id="broadcast-count"></span>
     </button>
+    <button type="button" data-tab="api-access" id="api-access-tab">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 14.5a3.5 3.5 0 1 1 3-1.7L20 20.5 M15 16l2 2 M17.5 13.5l2 2"/></svg>
+      <span class="adm-label">API access</span><span class="adm-count" id="api-access-count"></span>
+    </button>
     <button type="button" data-tab="discord" id="discord-tab">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6.5c2-1.2 4-1.7 4-1.7l.6 1.2a14 14 0 0 1 4.8 0l.6-1.2s2 .5 4 1.7c1.6 3 2.3 6.3 2 10-1.6 1.2-3.3 2-5 2.4l-1-1.7M5 6.5c-1.6 3-2.3 6.3-2 10 1.6 1.2 3.3 2 5 2.4l1-1.7M7 16.2c3.2 1.4 6.8 1.4 10 0"/><circle cx="9.2" cy="12" r="1.2"/><circle cx="14.8" cy="12" r="1.2"/></svg>
       <span class="adm-label">Discord</span><span class="adm-count" id="discord-count"></span>
@@ -1107,6 +1111,50 @@
     <div class="ap-list" id="ap-list"></div>
   </section>
 
+  <!-- ============================================================ API access (2027-01-02) -->
+  <section id="tab-api-access" class="adm-sec" hidden>
+    <header class="adm-head">
+      <div class="adm-title">
+        <h1>API access</h1>
+        <p id="ak-line"></p>
+      </div>
+      <div class="adm-act"><button type="button" class="press is-primary" id="ak-make">Make a token</button></div>
+    </header>
+    <p class="message" id="ak-message" hidden></p>
+
+    <!-- A token is shown here once: the server keeps only its hash. -->
+    <div class="card ak-shown" id="ak-shown" hidden>
+      <h2 id="ak-shown-title">New token</h2>
+      <div class="ak-copy">
+        <input type="text" id="ak-token" readonly spellcheck="false" autocomplete="off" aria-label="The token">
+        <button type="button" class="press is-primary" id="ak-copy">Copy</button>
+      </div>
+      <p class="note">Shown once. Pass it on now. It is not stored and cannot be read again.</p>
+      <div class="actions"><button type="button" class="press" id="ak-shown-close">Done</button></div>
+    </div>
+
+    <!-- Requests that wait for a decision (app/signup/keyrequests.py). -->
+    <div class="ak-requests" id="ak-requests"></div>
+
+    <form class="card form" id="ak-form" autocomplete="off" hidden>
+      <h2>Make a token</h2>
+      <div class="row wide">
+        <label>Name <input type="text" name="name" maxlength="80" required></label>
+        <label>What for <input type="text" name="purpose" maxlength="400"></label>
+      </div>
+      <div class="row wide">
+        <label>Email <input type="text" name="email" inputmode="email" maxlength="200"></label>
+        <label>Requests a day <input type="number" name="limit" min="1" step="1" placeholder="Default"></label>
+      </div>
+      <div class="actions">
+        <button type="submit" class="press is-primary">Make it</button>
+        <button type="button" class="press" id="ak-cancel">Cancel</button>
+      </div>
+    </form>
+
+    <div class="ak-list" id="ak-list"></div>
+  </section>
+
   <!-- ============================================================ discord (2026-12-22) -->
   <section id="tab-discord" class="adm-sec" hidden>
     <header class="adm-head">
@@ -1183,5 +1231,6 @@
 <script src="/admin/admin-broadcast.js"></script>
 <script src="/admin/admin-discord.js"></script>
 <script src="/admin/admin-applications.js"></script>
+<script src="/admin/admin-api-access.js"></script>
 </body>
 </html>
