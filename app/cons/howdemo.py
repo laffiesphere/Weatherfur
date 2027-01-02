@@ -21,7 +21,7 @@ from functools import lru_cache
 from typing import Any, Dict, List, Tuple
 from zoneinfo import ZoneInfo
 
-from app import profiles
+from app.cons import profiles
 from app.weather import fsi, service
 from app.models import WeatherPoint
 
@@ -109,7 +109,7 @@ def points() -> List[WeatherPoint]:
 def _day_score(series: List[Dict[str, Any]], lang: str, profile: profiles.SuitProfile) -> Dict[str, Any]:
     """The outfit's score for the day, as an event day is scored (its core
     hours, events.DAY_FROM to DAY_TO, averaged by events._stats)."""
-    from app import events  # late: events imports a lot, and imports us never
+    from app.cons import events  # late: events imports a lot, and imports us never
 
     core = [
         entry for entry, (hour, *_rest) in zip(series, _HOURS)
@@ -124,7 +124,7 @@ def _hour_columns(series: List[Dict[str, Any]]) -> Dict[str, Any]:
     full suit's whatever was picked), as columns to keep 35 outfits small:
     the score, each part's score and the part that cost the hour the most.
     The page lays these over next_hours (overview.js, hoursFor)."""
-    from app import events
+    from app.cons import events
 
     cards = [events._hour_card(entry) for entry in series]  # noqa: SLF001
     keys = sorted({key for card in cards for key in (card.get("parts") or {})})
@@ -142,7 +142,7 @@ def payload(lang: str = "en") -> Dict[str, Any]:
     figure), and the day hour by hour with each part's own score (the bar
     and the rows under it). The shape of /api/events where they overlap, so
     the page draws either."""
-    from app import events
+    from app.cons import events
 
     day = points()
     full = profiles.preset("fullsuit")

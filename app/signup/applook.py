@@ -24,7 +24,8 @@ import threading
 import time
 from typing import Any, Dict, Iterable, List, Optional
 
-from app import content, images, look
+from app import content, images
+from app.cons import look
 
 #: What an application says about its looks, and what holds without a word.
 EMPTY: Dict[str, Any] = {"logo": "", "cover": "", "cover_focus": 50, "cover_credit": "", "style": "", "accent": "", "ground": ""}

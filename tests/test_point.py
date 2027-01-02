@@ -304,7 +304,7 @@ def test_embed_errors_are_json_with_a_reason(client):
 def test_a_point_far_from_any_station_is_forecast_by_global_models(client, monkeypatch):
     """Since 2026-11-29 a point is the instance's chain there: with no
     station in reach MOSMIX is left out, and the zone is the point's own."""
-    from app import placeinfo
+    from app.cons import placeinfo
 
     seen = {}
     monkeypatch.setattr(placeinfo, "timezone_of", lambda lat, lon: "Atlantic/Azores")

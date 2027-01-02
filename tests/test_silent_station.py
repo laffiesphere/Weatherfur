@@ -12,7 +12,7 @@ from app.config import settings
 from app.dwd import observations
 from app.dwd.client import TTLCache
 from app.models import WeatherPoint
-from app.places import Place
+from app.cons.places import Place
 
 NEAR = {"source": "noaa", "id": "YMMB", "name": "Melbourne/Moorabbin", "wmo": None,
         "lat": -37.98, "lon": 145.1, "km": 26.7}

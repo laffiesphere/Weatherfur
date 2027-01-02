@@ -10,7 +10,7 @@ import pytest
 
 from app import worldwarn
 from app.weather import service
-from app.places import Place
+from app.cons.places import Place
 from app.worldwarn import areas, cap, feeds, meteoalarm, policy
 
 NOW = datetime(2026, 12, 26, 12, 0, tzinfo=timezone.utc)
@@ -217,7 +217,7 @@ def test_a_code_with_its_type_means_only_that_list():
 
 
 def test_an_overview_with_foreign_warnings_is_not_served_ten_minutes_old(monkeypatch):
-    from app import events
+    from app.cons import events
 
     def held(country, warnings):
         value = {"events": [{"warnings": warnings, "location": {"country": country}}]}

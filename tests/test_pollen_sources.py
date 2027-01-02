@@ -53,7 +53,7 @@ def test_cams_maps_need_no_allowing(monkeypatch):
 def test_the_pollen_source_is_checked():
     import pytest
 
-    from app import instance
+    from app.cons import instance
 
     assert instance._pollen_choice(None) == "auto"
     assert instance._pollen_choice("cams") == "cams"

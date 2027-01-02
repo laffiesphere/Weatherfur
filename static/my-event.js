@@ -7,7 +7,7 @@
    all; once the event is online it is sent to the admin, and the page stays
    as it is until they say yes. Pictures go up at once but nobody sees them
    before that either (app/signup/applook.py). The page wears the colours it is given
-   (app/look.py), so the con sees what it gets.
+   (app/cons/look.py), so the con sees what it gets.
 
    Only the address we may write to is saved at once: it is on no page.
 

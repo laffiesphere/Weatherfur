@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from app import worldwarn
-from app.places import Place
+from app.cons.places import Place
 from app.worldwarn import cap, feeds, policy
 
 NOW = datetime(2026, 12, 22, 12, 0, tzinfo=timezone.utc)

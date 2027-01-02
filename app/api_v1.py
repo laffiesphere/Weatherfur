@@ -22,7 +22,8 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from app.weather import fsi as fsi_engine
-from app import content, events, profiles, schemas
+from app import content, schemas
+from app.cons import events, profiles
 from app.weather import point, service, warnfeed
 from app.desk import furcasters
 
@@ -660,7 +661,8 @@ def get_point(
 def manifest(request: Request) -> Dict[str, Any]:
     from datetime import timezone  # noqa: PLC0415
 
-    from app import feedback, instance  # noqa: PLC0415
+    from app import feedback  # noqa: PLC0415
+    from app.cons import instance  # noqa: PLC0415
     from app.hub import hublink  # noqa: PLC0415
     from app.config import settings  # noqa: PLC0415
 

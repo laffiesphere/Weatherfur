@@ -70,7 +70,7 @@ def _key(lat: float, lon: float) -> str:
 
 def _places(asked: Place) -> Dict[str, Place]:
     """Every event DWD's radar sees, so that one download serves them all."""
-    from app import events  # noqa: PLC0415 -- both are heavy
+    from app.cons import events  # noqa: PLC0415 -- both are heavy
     from app.mapping import maps  # noqa: PLC0415 -- both are heavy
 
     found = {_key(*asked): asked}

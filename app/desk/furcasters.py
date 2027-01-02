@@ -38,7 +38,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app import auth, config, content, discord, events
+from app import auth, config, content, discord
+from app.cons import events
 from app.desk import furcards, permissions, second
 
 logger = logging.getLogger(__name__)
@@ -773,7 +774,7 @@ def _main_chain(venue: Optional[Dict[str, Any]]) -> Dict[str, Any]:
 
 
 def _models_view() -> Dict[str, Any]:
-    from app import instance  # noqa: PLC0415
+    from app.cons import instance  # noqa: PLC0415
     from app.providers import catalogue  # noqa: PLC0415
 
     current = instance.raw() or {}
@@ -834,7 +835,7 @@ def list_models(request: Request, _role: str = Depends(_furcaster)) -> Response:
 
 @router.put("/models")
 def switch_models(body: ModelSwitch, request: Request, _role: str = Depends(_furcaster)) -> Response:
-    from app import instance  # noqa: PLC0415
+    from app.cons import instance  # noqa: PLC0415
 
     # The chain is the whole instance's: not for a login that covers one con.
     permissions.require(request, "models")

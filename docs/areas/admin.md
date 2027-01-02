@@ -68,7 +68,7 @@ once and left where it is.
 
 Built: **Events** (cards with cover, logo, link and dates; an editor with a
 live preview: name and link, dates, pictures, its own colours (taken from the
-cover, `app/look.py`), the place on a map with the
+cover, `app/cons/look.py`), the place on a map with the
 stations near it, the stations for "now" and for MOSMIX, front-page text, the
 forecast chain with each model's coverage, earlier versions), **Stations**
 (own stations, their keys and last readings; the inventories), **Health**
@@ -115,7 +115,7 @@ Admin: `GET/PUT /admin/api/switches`.
 
 ## Each instance chooses its area and models (2026-11-24)
 
-Code: `app/instance.py`, `app/providers/usage.py`, `app/providers/health.py`;
+Code: `app/cons/instance.py`, `app/providers/usage.py`, `app/providers/health.py`;
 the admin's **Area and models** tab; the furcaster desk's **Forecast models**
 card.
 

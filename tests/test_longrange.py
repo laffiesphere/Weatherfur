@@ -9,7 +9,7 @@ from datetime import date, datetime, timedelta
 
 import pytest
 
-from app import events, profiles
+from app.cons import events, profiles
 from app.longrange import climate as clim
 from app.longrange import nao, outlook, regimes, state
 import app.longrange as longrange

@@ -1,6 +1,6 @@
 /* Forecast models (clean round 2026-12-13; was "Area and models" in admin.js).
 
-   The instance's own setup, /admin/api/instance (app/instance.py):
+   The instance's own setup, /admin/api/instance (app/cons/instance.py):
      - your convention (one of the events) and the hub listing,
      - four short parts since 2026-12-26 (#models-parts): Forecast, Region,
        Models, Pollen and data; the save panel holds for all of them,

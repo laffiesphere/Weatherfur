@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from fastapi.testclient import TestClient
 
-from app import events
+from app.cons import events
 from app.weather import fsi, service
 from app.dwd import mosmix, observations, pollen
 from app.dwd import warnings as dwd_warnings

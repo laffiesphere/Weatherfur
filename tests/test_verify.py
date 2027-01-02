@@ -18,7 +18,8 @@ from typing import Any, Dict, List, Tuple
 import pytest
 from fastapi.testclient import TestClient
 
-from app import auth, content, events
+from app import auth, content
+from app.cons import events
 from app.hub import federation, verify
 from app.config import settings
 from app.main import app

@@ -621,7 +621,7 @@ def _keep_id(key: str, item_id: str, message_id: str) -> None:
 def warning_message(item: Dict[str, Any], state: str = "") -> Dict[str, Any]:
     """The message for a warning. ``state``: "" (as it stands), ``ended`` or
     ``withdrawn``."""
-    from app import events  # noqa: PLC0415  (furcasters imports this module)
+    from app.cons import events  # noqa: PLC0415  (furcasters imports this module)
     from app.desk import furcasters  # noqa: PLC0415  (furcasters imports this module)
 
     level = furcasters.LEVELS.get(item.get("level", ""), {"label": item.get("level", ""), "color": "#888888"})
@@ -971,7 +971,7 @@ def _hook(url: str) -> Dict[str, Any]:
 
 
 def admin_view(request: Request) -> Dict[str, Any]:
-    from app import events  # noqa: PLC0415
+    from app.cons import events  # noqa: PLC0415
 
     c = conf()
     where = env_path()
@@ -1068,7 +1068,7 @@ class EventDiscordIn(BaseModel):
 
 @admin_router.put("/events/{slug}")
 def admin_event_put(slug: str, body: EventDiscordIn, request: Request, _role: str = Depends(_admin)) -> JSONResponse:
-    from app import events  # noqa: PLC0415
+    from app.cons import events  # noqa: PLC0415
 
     if events.get(slug) is None:
         raise HTTPException(status_code=404, detail="No such event")

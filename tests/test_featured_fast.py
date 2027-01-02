@@ -3,7 +3,7 @@ on its own, so the page can show the first that answers."""
 
 from fastapi.testclient import TestClient
 
-from app import events
+from app.cons import events
 from app.main import app
 
 

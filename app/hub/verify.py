@@ -62,7 +62,8 @@ from fastapi import Path as PathParam
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
-from app import access, assets, auth, content, events
+from app import access, assets, auth, content
+from app.cons import events
 from app.hub import hublink
 from app.config import settings
 

@@ -119,7 +119,7 @@ def test_what_can_go_wrong(on):
 
 
 def test_a_pick_goes_into_the_application_and_the_event(catalogue, quick, on, monkeypatch):
-    from app import placeinfo
+    from app.cons import placeinfo
 
     monkeypatch.setattr(placeinfo, "lookup", lambda lat, lon: {"timezone": "Europe/Paris", "country": "FR", "city": "Lyon"})
     monkeypatch.setattr(applications, "check_proof", lambda item: {"ok": False, "method": "", "detail": "", "at": 1.0})

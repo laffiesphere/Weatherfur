@@ -9,7 +9,8 @@ from datetime import date, datetime, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-from app import climate, events, profiles
+from app import climate
+from app.cons import events, profiles
 from app.climate import data, projection
 from app.longrange import climate as clim
 

@@ -1,8 +1,8 @@
-"""The example day behind "How it works" (app/howdemo.py, 2026-11-29)."""
+"""The example day behind "How it works" (app/cons/howdemo.py, 2026-11-29)."""
 
 from fastapi.testclient import TestClient
 
-from app import howdemo, profiles
+from app.cons import howdemo, profiles
 from app.main import app
 
 

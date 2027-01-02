@@ -30,7 +30,7 @@ def test_country_at(lat, lon, code):
 
 
 def test_an_event_without_a_country_gets_the_maps():
-    from app.events import _parse_event
+    from app.cons.events import _parse_event
 
     event = _parse_event({"slug": "x", "name": "X", "start": "2027-01-01", "end": "2027-01-02",
                           "timezone": "Asia/Taipei", "location": {"latitude": 25.03, "longitude": 121.56}})

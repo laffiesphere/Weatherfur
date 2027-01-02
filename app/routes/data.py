@@ -10,7 +10,8 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi import Path as PathParam
 from fastapi.responses import JSONResponse
 
-from app import auth, events, howdemo, imprint, switches
+from app import auth, imprint, switches
+from app.cons import events, howdemo
 from app.weather import fsi, service
 from app.desk import contacts, forecasts, furcasters
 from app.config import settings
@@ -34,7 +35,7 @@ def get_summary(
     publishing it only invites someone to build on it and be broken later.
     /api/v1 is the contract; this is plumbing that happens to be reachable.
 
-    With ``event`` it is that event's page (app/events.py); without, the venue
+    With ``event`` it is that event's page (app/cons/events.py); without, the venue
     in config.json, which the ConOps board and the API read.
 
     ``allergy`` (``birch,grasses``) puts the reader's pollen into the scores,
@@ -95,7 +96,7 @@ def get_scale_plain(
 
 @router.get("/api/howdemo", include_in_schema=False)
 def get_how_demo(lang: str = Query("en", pattern="^(en|de)$")) -> JSONResponse:
-    """The example day for the front page's "How it works" (app/howdemo.py):
+    """The example day for the front page's "How it works" (app/cons/howdemo.py):
     made-up weather, real scoring. No DWD data behind it, so it answers at
     once while /api/events may still be scoring every event."""
     return JSONResponse(howdemo.payload(lang), headers={"Cache-Control": "public, max-age=3600"})

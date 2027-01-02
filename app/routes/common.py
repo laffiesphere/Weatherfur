@@ -7,7 +7,7 @@ from typing import Dict, Optional, Tuple
 
 from fastapi import HTTPException, Query
 
-from app import profiles
+from app.cons import profiles
 from app.weather import allergy
 
 

@@ -8,7 +8,7 @@ from datetime import date, datetime, timedelta, timezone
 import pytest
 from fastapi.testclient import TestClient
 
-from app import events
+from app.cons import events
 from app.weather import fsi, service
 from app.config import settings
 from app.dwd import mosmix, observations, pollen
@@ -16,7 +16,7 @@ from app.dwd import warnings as dwd_warnings
 from app.dwd.client import cache
 from app.main import app
 from app.models import WeatherPoint
-from app.places import Place
+from app.cons.places import Place
 from app.providers import catalogue, chain, openmeteo, sources
 from app.providers.catalogue import CatalogueError
 

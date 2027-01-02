@@ -2362,7 +2362,7 @@ function renderLoadNotice() {
 
 /* The event this page is for -- its partner card, its status, and which of
    the page's cards have anything to show. Everything here comes from the
-   `event` block /api/summary adds for /e/<slug> (app/events.py). */
+   `event` block /api/summary adds for /e/<slug> (app/cons/events.py). */
 
 let suitPicker = null;
 

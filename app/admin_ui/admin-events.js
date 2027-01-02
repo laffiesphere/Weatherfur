@@ -839,7 +839,7 @@
   /* ---------- its own colours (2026-12-04) ----------
      A style and two colours, suggested from the cover photo. The preview is
      the event's real page in a frame, wearing what the server makes of the
-     pick (app/look.py); nothing is saved until Save. */
+     pick (app/cons/look.py); nothing is saved until Save. */
 
   const look = { picks: null, asked: 0, drawn: 0, chosen: false, frame: null, theme: 'dark', css: '' };
   const LOOK_NAMES = { average: 'Average', bright: 'Bright parts', dark: 'Dark parts' };
@@ -1029,7 +1029,7 @@
     }, 250);
   }
 
-  /* City, country and DWD warning area from the pin (app/placeinfo.py).
+  /* City, country and DWD warning area from the pin (app/cons/placeinfo.py).
      A field is only filled while it is empty or still holds what was filled
      in before: anything typed by hand stays. */
   const filled = { city: '', country: '', warncells: '', timezone: '', warn_codes: '' };

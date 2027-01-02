@@ -520,7 +520,7 @@ def current() -> Dict[str, Any]:
 
 
 def _allowed_models() -> Optional[List[str]]:
-    from app import instance  # noqa: PLC0415 - instance imports nothing of ours
+    from app.cons import instance  # noqa: PLC0415 - instance imports nothing of ours
 
     value = instance.raw() or {}
     return list(value.get("allowed") or []) or None
@@ -1773,7 +1773,7 @@ MAX_WIDTH = 900
 
 def place_for(event_slug: Optional[str] = None) -> Tuple[float, float]:
     """An event of the catalogue, else the venue, else the site's place."""
-    from app import events, instance  # noqa: PLC0415
+    from app.cons import events, instance  # noqa: PLC0415
 
     lat, lon = settings.location.latitude, settings.location.longitude
     if event_slug:
@@ -1789,7 +1789,7 @@ def place_for(event_slug: Optional[str] = None) -> Tuple[float, float]:
 
 
 def country_of(event_slug: Optional[str]) -> str:
-    from app import events  # noqa: PLC0415
+    from app.cons import events  # noqa: PLC0415
 
     found = events.get(event_slug) if event_slug else None
     return found.country if found else ""

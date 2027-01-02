@@ -9,7 +9,8 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from app import compress, events, profiles
+from app import compress
+from app.cons import events, profiles
 from app.config import settings
 from app.dwd import stations
 from app.main import app

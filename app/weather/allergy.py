@@ -76,7 +76,7 @@ def source_for(place: Any) -> Optional[str]:
     same rule as the pollen block (instance.pollen_source)."""
     if not settings.pollen.enabled:
         return None
-    from app import instance  # noqa: PLC0415
+    from app.cons import instance  # noqa: PLC0415
     from app.providers import cams  # noqa: PLC0415
 
     choice = instance.pollen_source()

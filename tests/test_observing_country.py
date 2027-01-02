@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 
 from app.weather import observing
-from app.places import Place
+from app.cons.places import Place
 
 DWD = {"source": "dwd", "id": "10147", "name": "Hamburg-Fu.", "km": 8.1, "label": "DWD", "chosen": False}
 AIRPORT = {"source": "noaa", "id": "EDDH", "name": "Hamburg Arpt", "km": 8.0}

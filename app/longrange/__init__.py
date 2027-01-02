@@ -96,7 +96,7 @@ def status(
     }
     if not settings.longrange.enabled:
         return out
-    from app import profiles  # noqa: PLC0415
+    from app.cons import profiles  # noqa: PLC0415
     from app.longrange import outlook  # noqa: PLC0415
 
     try:

@@ -11,11 +11,12 @@ from datetime import datetime, timedelta, timezone
 import numpy as np
 import pytest
 
-from app import events, store, worker
+from app import store, worker
+from app.cons import events
 from app.config import settings
 from app.dwd import ccsds, icon_native
 from app.dwd.grib2 import STAT_ACCUMULATION, STAT_AVERAGE, STAT_MAXIMUM, Message, decode_message
-from app.places import Place
+from app.cons.places import Place
 from app.providers import catalogue, chain, dwd_icon, openmeteo, sources
 
 HOUR = timedelta(hours=1)

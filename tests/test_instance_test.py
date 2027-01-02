@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app import instance
+from app.cons import instance
 from app.providers import chain, openmeteo
 
 

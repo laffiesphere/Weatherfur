@@ -14,7 +14,7 @@ from app.weather import service
 from app.dwd import warnings as dwd_warnings
 from app.dwd.client import cache
 from app.main import app
-from app.places import Place
+from app.cons.places import Place
 
 CELL = "102000000"
 

@@ -34,7 +34,7 @@ from app.weather import fsi
 from app.config import settings
 from app.longrange import sources
 from app.models import WeatherPoint
-from app.profiles import SuitProfile
+from app.cons.profiles import SuitProfile
 
 logger = logging.getLogger(__name__)
 

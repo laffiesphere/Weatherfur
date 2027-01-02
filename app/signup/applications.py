@@ -75,7 +75,7 @@ The approval sends a second letter, with the event's page and a link of its own
 note. Then the address goes.
 
 **Finding the venue (2026-12-28).** The form's search asks OpenStreetMap
-through this server (app/placeinfo.py), only when the person presses Find, so
+through this server (app/cons/placeinfo.py), only when the person presses Find, so
 their address goes nowhere: ``SEARCHES_PER_HOUR`` per address.
 
 **Personal data.** The form says what happens to it and is not taken without
@@ -117,7 +117,8 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app import assets, auth, config, content, discord, events, images, imprint, look, ratelimit
+from app import assets, auth, config, content, discord, images, imprint, ratelimit
+from app.cons import events, look
 from app.hub import verify
 from app.signup import applinks, applook, discord_connect, letters, mail, vault
 from app.config import settings
@@ -947,7 +948,7 @@ def ticket() -> JSONResponse:
 @router.get("/api/applications/places")
 def find_place(request: Request, q: str = "") -> JSONResponse:
     """Places for what the person typed, for the pin."""
-    from app import placeinfo  # noqa: PLC0415
+    from app.cons import placeinfo  # noqa: PLC0415
 
     if not settings.admin.enabled:
         raise HTTPException(status_code=404, detail="Not found")
@@ -969,7 +970,7 @@ def find_place(request: Request, q: str = "") -> JSONResponse:
 @router.get("/api/applications/place")
 def place_at(request: Request, latitude: float = Query(..., ge=-90, le=90), longitude: float = Query(..., ge=-180, le=180)) -> JSONResponse:
     """The city at typed coordinates, for the form's own field."""
-    from app import placeinfo  # noqa: PLC0415
+    from app.cons import placeinfo  # noqa: PLC0415
 
     if not settings.admin.enabled:
         raise HTTPException(status_code=404, detail="Not found")
@@ -1368,7 +1369,8 @@ def _suggestion(app_id: str, rev: Optional[int]) -> Dict[str, Any]:
 
 def accept_change(app_id: str, rev: Optional[int] = None) -> Dict[str, Any]:
     """The con's suggestion onto its page. Raises ApplicationError."""
-    from app import admin, placeinfo  # noqa: PLC0415
+    from app import admin  # noqa: PLC0415
+    from app.cons import placeinfo  # noqa: PLC0415
 
     with _lock:
         item = _suggestion(app_id, rev)
@@ -1421,7 +1423,8 @@ def accept_change(app_id: str, rev: Optional[int] = None) -> Dict[str, Any]:
 def approve(app_id: str, slug: str = "", rev: Optional[int] = None) -> Dict[str, Any]:
     """The event from the application: saved, verified as its proof allows,
     its Discord set up. Raises ApplicationError."""
-    from app import admin, placeinfo  # noqa: PLC0415  (admin imports a lot)
+    from app import admin  # noqa: PLC0415  (admin imports a lot)
+    from app.cons import placeinfo  # noqa: PLC0415  (admin imports a lot)
 
     with _lock:
         items = all_items()

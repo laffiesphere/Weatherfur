@@ -60,8 +60,8 @@ def _hours(delta: timedelta) -> int:
 
 def plan(now: Optional[datetime] = None) -> Dict[str, Need]:
     """Which native models are needed where, and how far ahead."""
-    from app import events  # noqa: PLC0415 - events imports the providers
-    from app.places import venue  # noqa: PLC0415
+    from app.cons import events  # noqa: PLC0415 - events imports the providers
+    from app.cons.places import venue  # noqa: PLC0415
 
     now = now or datetime.now(timezone.utc)
     opts = dwd_icon.options()

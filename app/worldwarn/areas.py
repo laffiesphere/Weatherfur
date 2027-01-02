@@ -222,7 +222,7 @@ def china_codes(county: str) -> List[str]:
 
 
 def _china(lat: float, lon: float) -> Dict[str, Any]:
-    from app import placeinfo  # noqa: PLC0415
+    from app.cons import placeinfo  # noqa: PLC0415
 
     found = placeinfo.nominatim_details(lat, lon, zoom=8)
     if found is None:

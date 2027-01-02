@@ -72,14 +72,14 @@ def station_gaps(points: List[Any]) -> List[str]:
 
 def default_sources(latitude: Optional[float] = None, longitude: Optional[float] = None, country: str = "") -> Sources:
     """The chain of a place without one of its own: what the admin set by hand
-    (app/instance.py), else config.json's ``sources``, else the best one for
+    (app/cons/instance.py), else config.json's ``sources``, else the best one for
     its region (app/providers/recommend.py, since 2026-12-26; MOSMIX alone
     before). "Automatic", chosen in the admin, beats config.json. Without a
     place, the site's own. A broken block is logged and ignored: a typo in the
     chain must not take the forecast down."""
     chosen, automatic = None, False
     try:
-        from app import instance  # noqa: PLC0415 - instance imports the catalogue
+        from app.cons import instance  # noqa: PLC0415 - instance imports the catalogue
 
         chosen, automatic = instance.sources(), instance.automatic()
     except Exception as exc:  # noqa: BLE001

@@ -47,7 +47,7 @@ def _print(kind: str, message: str) -> None:
 
 
 def _check_events(path: Path, default_chain) -> Dict[str, int]:
-    from app import events  # noqa: PLC0415 - importing it reads the catalogue's settings
+    from app.cons import events  # noqa: PLC0415 - importing it reads the catalogue's settings
     from app.providers import catalogue, recommend  # noqa: PLC0415
 
     counts = {"errors": 0, "warnings": 0}
@@ -121,7 +121,8 @@ def _check_events(path: Path, default_chain) -> Dict[str, int]:
 def _admin_choice():
     """What the admin chose under Forecast models: (the chain by hand or None,
     whether "Automatic"). A check never creates the admin's database."""
-    from app import content, instance  # noqa: PLC0415
+    from app import content  # noqa: PLC0415
+    from app.cons import instance  # noqa: PLC0415
 
     if not content.path().exists():
         return None, False
