@@ -116,6 +116,9 @@ flowchart LR
   can change the limit, or stop a token.
 - The form and the API page say: "If you don't want to apply for an API key, you can host
   an instance yourself instead."
+- An admin can delete a stopped token. Its counts and the email address go with it.
+
+  ![The page in the admin, with made-up data](img/api-access.webp)
 - An admin can also make a token without a request. An instance without email needs this.
 
 **The widget**
@@ -160,18 +163,17 @@ flowchart LR
 
 ## Pull requests
 
-| | Pull request | Work |
-|---|---|---|
-| 1 | This spec and [ADR 0004](../adr/0004-api-tokens.md) | |
-| 2 | Protect the free day: round places, own memory, stop at 60 % | Agent A |
-| 3 | Daily limit of 100 | Agent B |
-| 4 | `/api/v2`, and the notice in v1 | Agent A |
-| 5 | Tokens: storage, check, limit of 1000 | Agent B |
-| 6 | Widget: limit for places | Agent A |
-| 7 | Admin page "API access" | Agent B |
-| 8 | Form, emails and the page that shows the token | Agent B |
-| 9 | API page and the note on the widget page | Agent A |
+| | Pull request |
+|---|---|
+| 1 | This spec and [ADR 0004](../adr/0004-api-tokens.md) |
+| 2 | Protect the free day: round places, own memory, stop at 60 %. From 80 % on, only events fetch |
+| 3 to 5 | The notice in v1, then `/api/v2` |
+| 6 | Widget: limit for places |
+| 7 | Daily limit of 100 |
+| 8 to 10 | Tokens: storage, counts, check with the limit of 1000 |
+| 11 | Admin page "API access" |
+| 12 to 15 | Form, decision and emails, page for the token, requests in the admin |
+| 16 | API page and the notes on the other pages |
 
-Agent A and agent B work at the same time, each in its own worktree and its own stack:
-2, 4, 6 and 3, 5, 7, 8. Both stacks start at this spec. Pull request 9 comes last, on top
-of both. Pull request 2 can go live alone, and it helps at once.
+Two agents built 2 to 6 and 7 to 15 at the same time. Each pull request has the one
+before it as its base. Pull request 2 can go live alone, and it helps at once.
