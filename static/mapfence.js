@@ -80,9 +80,17 @@ window.FW_MAPFENCE = (function () {
     };
 
     function quietly(work) {
+      const before = own;
       own = true;
-      try { work(); } finally { own = false; }
+      try { work(); } finally { own = before; }
     }
+
+    // Leaflet pans a map that grew back inside its bounds. That is no move of
+    // the reader's either, and it must be over before the next view is set.
+    map._panInsideMaxBounds = function () {
+      if (this._enforcingBounds) return;
+      quietly(() => this.panInsideBounds(this.options.maxBounds, { animate: false }));
+    };
 
     function apply() {
       const min = box && fills(map, box, heightOnly);
