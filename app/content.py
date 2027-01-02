@@ -21,6 +21,8 @@ What the admin and the furcasters write lives here, in the data directory:
 * ``api_tokens`` and ``api_token_days`` -- the API's keys: only the SHA-256 of
   a key, its owner's sealed email, and the requests of each of the last 30 days
   (``app/apikeys/``).
+* ``api_requests`` -- developers who ask for an API token, until an admin decides
+  (``app/apikeys/keyrequests.py``); the email is sealed.
 * ``meta`` -- small facts: whether the events moved in from events.json yet,
   when, from where.
 
@@ -114,6 +116,12 @@ CREATE TABLE IF NOT EXISTS api_tokens (
 CREATE TABLE IF NOT EXISTS api_token_days (
     token TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL,
     PRIMARY KEY (token, day)
+);
+CREATE TABLE IF NOT EXISTS api_requests (
+    id TEXT PRIMARY KEY, created REAL NOT NULL, name TEXT NOT NULL,
+    purpose TEXT NOT NULL, website TEXT NOT NULL DEFAULT '', email TEXT NOT NULL,
+    owner TEXT NOT NULL, lang TEXT NOT NULL DEFAULT 'en',
+    status TEXT NOT NULL DEFAULT 'open', decided REAL, claim TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS feedback (
     id TEXT PRIMARY KEY, event TEXT NOT NULL, vote TEXT NOT NULL,
@@ -935,6 +943,74 @@ def drop_token_days_before(day: str) -> int:
         db = _db()
         with db:
             cursor = db.execute("DELETE FROM api_token_days WHERE day < ?", (day,))
+    return cursor.rowcount
+
+
+# ---------------------------------------------------------------- API requests
+
+_REQUEST_COLUMNS = "id, created, name, purpose, website, email, owner, lang, status, decided, claim"
+
+
+def _request_row(row: Tuple[Any, ...]) -> Dict[str, Any]:
+    return dict(zip(_REQUEST_COLUMNS.split(", "), row))
+
+
+def put_api_request(entry: Dict[str, Any]) -> None:
+    with _lock:
+        db = _db()
+        with db:
+            db.execute(
+                f"INSERT INTO api_requests ({_REQUEST_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",  # noqa: S608
+                (entry["id"], entry["created"], entry["name"], entry["purpose"], entry.get("website", ""),
+                 entry["email"], entry["owner"], entry.get("lang", "en"), entry.get("status", "open"),
+                 entry.get("decided"), entry.get("claim", "")),
+            )
+
+
+def api_requests(status: Optional[str] = None) -> List[Dict[str, Any]]:
+    where, args = ("WHERE status = ?", (status,)) if status else ("", ())
+    with _lock:
+        rows = _db().execute(f"SELECT {_REQUEST_COLUMNS} FROM api_requests {where} ORDER BY created", args).fetchall()  # noqa: S608
+    return [_request_row(r) for r in rows]
+
+
+def get_api_request(request_id: str) -> Optional[Dict[str, Any]]:
+    with _lock:
+        row = _db().execute(f"SELECT {_REQUEST_COLUMNS} FROM api_requests WHERE id = ?", (request_id,)).fetchone()  # noqa: S608
+    return _request_row(row) if row else None
+
+
+def update_api_request(request_id: str, **fields: Any) -> bool:
+    allowed = {"status", "decided", "claim", "email"}
+    if not fields or not set(fields) <= allowed:
+        raise ValueError("unknown request field")
+    names = ", ".join(f"{name} = ?" for name in fields)
+    with _lock:
+        db = _db()
+        with db:
+            cursor = db.execute(f"UPDATE api_requests SET {names} WHERE id = ?", (*fields.values(), request_id))  # noqa: S608
+    return cursor.rowcount > 0
+
+
+def delete_api_request(request_id: str) -> bool:
+    with _lock:
+        db = _db()
+        with db:
+            cursor = db.execute("DELETE FROM api_requests WHERE id = ?", (request_id,))
+    return cursor.rowcount > 0
+
+
+def drop_api_requests(open_before: float, decided_before: float) -> int:
+    """Forget the open requests made before ``open_before`` and the decided
+    ones decided before ``decided_before``."""
+    with _lock:
+        db = _db()
+        with db:
+            cursor = db.execute(
+                "DELETE FROM api_requests WHERE (status = 'open' AND created < ?) "
+                "OR (status != 'open' AND COALESCE(decided, created) < ?)",
+                (open_before, decided_before),
+            )
     return cursor.rowcount
 
 
