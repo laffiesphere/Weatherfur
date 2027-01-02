@@ -2,7 +2,7 @@
 
    `config` holds every map's settings by map (the shape of build.py's
    current()); "all" is what all maps share. resolve.js turns them into what
-   app/maps.py puts in a field's header, and fieldlayer.js paints from that
+   app/mapping/maps.py puts in a field's header, and fieldlayer.js paints from that
    header as it does on the site.
    The result is only what differs from the site: {"maps": 4,
    "changes": {"wind.colours.opacity": 0.6}}. */

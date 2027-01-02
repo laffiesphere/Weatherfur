@@ -9,7 +9,7 @@ import math
 import numpy as np
 import pytest
 
-from app import maps
+from app.mapping import maps
 
 # A box over central Europe, 20 by 40 degrees, on a 0.2 degree grid.
 BIG = (40.0, -10.0, 60.0, 30.0)

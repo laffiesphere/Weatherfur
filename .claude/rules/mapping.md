@@ -1,6 +1,6 @@
 ---
 paths:
-  - "app/{maps,opera,operacast,geomet,lightning}.py"
+  - "app/mapping/**"
   - "static/{fieldlayer,fieldgl,windlines,mappick,mapfence,mapcredit,mapsave,raincast,lightning,europe}.js"
 ---
 

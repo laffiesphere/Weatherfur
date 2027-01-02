@@ -1,4 +1,4 @@
-"""The European radar (app/opera.py) and which radar covers which place
+"""The European radar (app/mapping/opera.py) and which radar covers which place
 (app/dwd/radar.py). No network: the GeoTIFF is built here, byte by byte."""
 
 import io
@@ -11,7 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from app import opera
+from app.mapping import opera
 from app.config import settings
 from app.dwd import radar
 from app.main import app

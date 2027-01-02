@@ -95,7 +95,7 @@ class Model:
     #: The family answering while native data is missing, or "".
     fallback: str = ""
     fallback_attribution: str = ""
-    #: Open-Meteo's spatial datasets the maps are read from (app/maps.py),
+    #: Open-Meteo's spatial datasets the maps are read from (app/mapping/maps.py),
     #: first one first: a later one only fills fields the first lacks (GFS
     #: 0.13° has no pressure, GFS 0.25° has). Empty: the model has no maps.
     maps: Tuple[str, ...] = ()

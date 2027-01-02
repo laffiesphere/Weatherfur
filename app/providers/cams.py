@@ -12,7 +12,7 @@ Two ways in, both Open-Meteo's, so no key and no new client:
 * the point forecast for an event's page: the air quality API, one call;
 * the maps: the same spatial open data the weather maps read
   (``data_spatial/cams_europe``), so CAMS is one more "model" on the Maps tab
-  whose parameters are the six species (app/maps.py).
+  whose parameters are the six species (app/mapping/maps.py).
 
 Copernicus data is free to use with the credit "Generated using Copernicus
 Atmosphere Monitoring Service information" (CC BY 4.0 terms via Open-Meteo).

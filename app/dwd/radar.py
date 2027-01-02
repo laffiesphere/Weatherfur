@@ -13,7 +13,7 @@ from __future__ import annotations
 import logging
 from typing import Dict, List, Optional, Tuple
 
-from app import lightning
+from app.mapping import lightning
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -81,8 +81,8 @@ def _low_spec() -> bool:
 
 def _forecast() -> Dict[str, object]:
     """How far ahead the map may go: DWD's layer is its RV product, which has
-    its own forecast behind it. The admin's choice, off by default (app/maps.py)."""
-    from app import maps  # noqa: PLC0415 -- heavy, and it imports this package
+    its own forecast behind it. The admin's choice, off by default (app/mapping/maps.py)."""
+    from app.mapping import maps  # noqa: PLC0415 -- heavy, and it imports this package
     from app.dwd import raincast  # noqa: PLC0415
 
     try:
@@ -101,12 +101,12 @@ def sources_for(lat: float, lon: float) -> List[Dict]:
     """The radars that cover a place, best first: DWD's own where it reaches
     (1 km, every 5 minutes, warnings alongside), then OPERA for the rest of
     Europe, NOAA's MRMS in the US. Each says how the map gets its pictures:
-    `wms` the browser asks the service itself, `tiles` from app/opera.py; and
+    `wms` the browser asks the service itself, `tiles` from app/mapping/opera.py; and
     `view`, the box the map is held inside (app/dwd/reach.py).
 
     Near the edge of DWD's radars (Malmö, Prague) OPERA comes first: DWD's
     picture would stop beside the event."""
-    from app import geomet, opera  # noqa: PLC0415 -- keeps this module light to import
+    from app.mapping import geomet, opera  # noqa: PLC0415 -- keeps this module light to import
     from app.dwd import reach  # noqa: PLC0415
 
     radar = settings.radar
@@ -139,7 +139,7 @@ def sources_for(lat: float, lon: float) -> List[Dict]:
             "min_zoom": opera.MIN_ZOOM,
             "max_zoom": opera.MAX_ZOOM,
             "view": list(reach.opera_box(lat, lon) or opera.BOUNDS),
-            # The next hour, worked out here (app/operacast.py).
+            # The next hour, worked out here (app/mapping/operacast.py).
             **({"frames": True} if _forecast() else {}),
         })
         if dwd_box and not reach.roomy(dwd_box, lat, lon):
@@ -158,7 +158,7 @@ def sources_for(lat: float, lon: float) -> List[Dict]:
                     "refresh_seconds": 120,
                     "basemap": US_BASEMAP,
                     "view": list(box),
-                    # The next hour, from Canada's service (app/geomet.py), which was
+                    # The next hour, from Canada's service (app/mapping/geomet.py), which was
                     # only checked for the mainland.
                     **({"frames": True, "ahead": geomet.offered()} if region == "conus" and _forecast() else {}),
                 })
@@ -195,6 +195,6 @@ def radar_info(
 
 
 def _opera_left_out(lat: float, lon: float) -> bool:
-    from app import opera  # noqa: PLC0415
+    from app.mapping import opera  # noqa: PLC0415
 
     return bool(settings.radar.opera and _low_spec() and opera.covers(lat, lon))

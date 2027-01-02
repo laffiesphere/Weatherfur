@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from app import maps
+from app.mapping import maps
 from app.dwd import radar, raincast
 from app.main import app
 

@@ -12,7 +12,7 @@ the files, the tests and the traps of one area. Read it before you start there.
 | Area | Python | Pages in `static/` | Rule file |
 |---|---|---|---|
 | Weather and score | `fsi`, `verdict`, `service`, `observing` | `chart`, `suit`, `climate`, `longrange` | `.claude/rules/weather.md` |
-| Maps and radar | `maps`, `opera`, `geomet` | `fieldlayer`, `fieldgl`, `mappick` | `.claude/rules/mapping.md` |
+| Maps and radar | `app/mapping/` | `fieldlayer`, `fieldgl`, `mappick` | `.claude/rules/mapping.md` |
 | Cons: event page, front page, kiosk, widget | `events`, `look`, `instance` | `index` and `app`, `overview`, `display`, `embed` | `.claude/rules/cons.md` |
 | Furcaster desk | `app/desk/` | `furcaster`, `desk-*` | `.claude/rules/desk.md` |
 | Applications | `app/signup/` | `add-event`, `my-event` | `.claude/rules/signup.md` |

@@ -1,7 +1,7 @@
 /* Lightning over the rain radar (2026-12-04): the flashes of the last quarter
    of an hour as flashing points, newest strongest (2026-12-27, the owner;
    small bolts before). Which service sees the event is
-   the server's to say (app/lightning.py); the pictures come straight from it.
+   the server's to say (app/mapping/lightning.py); the pictures come straight from it.
 
    The services paint areas in yellows and reds, the rain's own colours, and
    their patches hid the radar under them. So their tiles are only read here:

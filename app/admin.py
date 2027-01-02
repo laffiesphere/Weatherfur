@@ -38,9 +38,10 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from app import (
-    auth, config, content, discord, events, images, instance, logbuffer, look, maps, measurements,
+    auth, config, content, discord, events, images, instance, logbuffer, look, measurements,
     observing, service, switches,
 )
+from app.mapping import maps
 from app.hub import hublink
 from app.desk import furcasters
 from app.config import settings

@@ -62,7 +62,7 @@ def dwd_sees(lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
 def opera_sees(lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
     """Inside OPERA's frame. (No radar everywhere in it, but nothing is
     painted there either: the map simply stays dry.)"""
-    from app import opera  # noqa: PLC0415 -- opera is only needed for this
+    from app.mapping import opera  # noqa: PLC0415 -- opera is only needed for this
 
     col, row = opera.to_pixels(np.asarray(lat), np.asarray(lon))
     return (col >= 0) & (col < 1900) & (row >= 0) & (row < 2200)

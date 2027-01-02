@@ -1,7 +1,7 @@
 /* Model maps on the furcaster desk (2026-11-28).
 
    The desk sees what the public sees plus the maps the admin keeps for the
-   desk (/furcaster/api/maps, the "desk" level of app/maps.py). Same picker as
+   desk (/furcaster/api/maps, the "desk" level of app/mapping/maps.py). Same picker as
    the event page (mappick.js): what first, then the models that have it.
 
    Follows the event picked in the desk's bar (desk-core.js tells it). Since
