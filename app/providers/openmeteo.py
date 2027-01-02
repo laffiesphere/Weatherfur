@@ -148,6 +148,10 @@ class Busy(ProviderError):
     """Open-Meteo is overloaded or wants fewer requests: the next try may work."""
 
 
+class Paused(Busy):
+    """Nothing more is fetched today for a place nobody listed (ADHOC_STOP_SHARE)."""
+
+
 # ---------------------------------------------------------------- usage
 
 #: The free tier, from open-meteo.com/en/terms: calls a minute, an hour, a
@@ -188,6 +192,9 @@ def calls_today() -> int:
 #: next day (app/weather/point.py). One place costs 2 to 7 calls; the event pages
 #: need the rest of the day for the runs that come out.
 NEW_PLACES_STOP_SHARE = 0.6
+#: From this share on, nothing at all is fetched for such a place. One that was
+#: looked at lately may have left the cache since, and a new run costs again.
+ADHOC_STOP_SHARE = 0.8
 #: The count is read from the store at most this often.
 DAY_COUNT_CACHE_S = 30
 _day_count: tuple = (0.0, None, 0)  # read at, day, calls
@@ -282,6 +289,8 @@ def _get(url: str, params: Dict[str, Any]) -> Dict[str, Any]:
     key = _options().get("api_key")
     if key:
         params = {**params, "apikey": key}
+    if _adhoc.get() and not own_server_or_key() and calls_sent_today() >= ADHOC_STOP_SHARE * LIMITS["day"]:
+        raise Paused("today's free calls are kept for the events")
     source = f"{url} {params.get('models', '')}"
     try:
         payload = _ask(url, params)
@@ -469,7 +478,7 @@ def _load_behind(key: str, load) -> None:
             # An answer, not a hiccup: this model has nothing here any more.
             # Without its last run the next page asks, and hears that itself.
             logger.warning("New run %s refused: %s", key, exc)
-            _last_run.pop(":".join(key.split(":")[:6]), None)
+            context.run(_space, key)[1].pop(":".join(key.split(":")[:6]), None)
         finally:
             with _loading_lock:
                 _loading.discard(key)
@@ -496,6 +505,8 @@ def _load(key: str, series_key: str, ttl: int, fetch) -> Dict[str, Any]:
     def _twice() -> Dict[str, Any]:
         try:
             return fetch()
+        except Paused:
+            raise  # a second try would hear the same
         except Busy:
             if kept.age(key) is not None or last_run.get(series_key):
                 raise  # an older answer is at hand
