@@ -1,8 +1,8 @@
 """Two switches the admin flips for the whole instance (2026-12-21).
 
 * **WeatherFur API** (``public_api``, on by default). Off: the weather data
-  under ``/api/v1`` (fsi, current, forecast, daily, warnings, scale,
-  overview, point), ``/openapi.json`` and the three API pages (``/api-docs``,
+  under ``/api/v1`` and ``/api/v2`` (fsi, current, forecast, daily, warnings,
+  scale, overview, point, events), ``/openapi.json`` and the three API pages (``/api-docs``,
   ``/docs``; ``/widget`` stays, the widget is not the API) answer 404, and
   the top bar and footers drop their links to them (``/api/nav`` says
   ``api: false``, static/nav.js hides them). What keeps working, because it
@@ -194,7 +194,7 @@ def api_blocked(path: str) -> bool:
         return False
     if path in API_PAGES:
         return True
-    return path == "/api/v1" or path.startswith("/api/v1/")
+    return path in ("/api/v1", "/api/v2") or path.startswith(("/api/v1/", "/api/v2/"))
 
 
 def save(*, public_api: Optional[bool] = None, low_spec: Optional[bool] = None, by: str = "admin") -> Dict[str, Any]:
