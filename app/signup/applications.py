@@ -604,11 +604,11 @@ def live_details(slug: str) -> Optional[Dict[str, Any]]:
     raw, event = _entry(slug), next((e for e in events.local_catalogue() if e.slug == slug), None)
     if raw is None or event is None:
         return None
-    last = event.end.astimezone(event.tz)
     return {
         "name": event.name, "kind": event.kind,
         "start": event.start.astimezone(event.tz).date().isoformat(),
-        "end": (last - timedelta(seconds=1)).date().isoformat(),
+        # A last night past midnight is still the evening's day, as on the page.
+        "end": event.local_dates()[-1].isoformat(),
         "venue": event.location_name, "city": event.city,
         "latitude": round(event.latitude, 5), "longitude": round(event.longitude, 5),
         "website": event.website,
@@ -675,9 +675,20 @@ def _with_day(old: Any, day: str) -> str:
     return day + old[10:] if re.match(r"^\d{4}-\d\d-\d\dT", old) else day
 
 
+def _past_midnight(raw: Dict[str, Any]) -> bool:
+    """Whether the event's last night ends on the morning after its last day."""
+    if "T" not in str(raw.get("end") or ""):
+        return False  # whole days
+    try:
+        event = events.parse_catalogue({"events": [{**raw, "name": raw.get("name") or "x"}]})[0]
+    except IndexError:
+        return False
+    return event.end.astimezone(event.tz).date() > event.local_dates()[-1]
+
+
 def changed_entry(raw: Dict[str, Any], pending: Dict[str, Any], place: Dict[str, Any]) -> Dict[str, Any]:
     """The event's entry with the suggestion in it, everything else as it is."""
-    raw = json.loads(json.dumps(raw))
+    before, raw = raw, json.loads(json.dumps(raw))
     fields = asked(pending)
     location = raw.setdefault("location", {})
     for key in ("name", "kind", "website"):
@@ -690,7 +701,10 @@ def changed_entry(raw: Dict[str, Any], pending: Dict[str, Any], place: Dict[str,
     if "end" in fields or ("start" in fields and not raw.get("end")):
         # "Until 00:00" ends the day before: the con means the whole of its last day.
         midnight = str(raw.get("end") or "")[10:16] == "T00:00"
-        raw["end"] = pending["end"] if midnight else _with_day(raw.get("end"), pending["end"])
+        day = pending["end"]
+        if not midnight and _past_midnight(before):
+            day = (date.fromisoformat(day) + timedelta(days=1)).isoformat()
+        raw["end"] = day if midnight else _with_day(raw.get("end"), day)
     if "venue" in fields:
         location["name"] = pending["venue"]
     if "city" in fields:

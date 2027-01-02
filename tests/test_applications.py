@@ -569,6 +569,37 @@ def test_the_times_of_day_the_admin_set_stay(online):
     assert applications.changed_entry({**raw, "end": "2027-08-08T00:00"}, pending, {})["end"] == "2027-08-09"
 
 
+@pytest.mark.parametrize("start, end, shown, asked, new_end", [
+    ("2027-08-06T18:00", "2027-08-08T02:00", "2027-08-07", "2027-08-08", "2027-08-09T02:00"),
+    ("2027-08-06T18:00", "2027-08-08T02:00", "2027-08-07", "2027-08-06", "2027-08-07T02:00"),
+    ("2027-08-06T20:00", "2027-08-07T02:00", "2027-08-06", "2027-08-07", "2027-08-08T02:00"),
+    ("2027-08-06T18:00", "2027-08-08T18:00", "2027-08-08", "2027-08-09", "2027-08-09T18:00"),
+    ("2027-08-06", "2027-08-08", "2027-08-08", "2027-08-09", "2027-08-09"),
+])
+def test_a_last_night_past_midnight_stays_whole(online, start, end, shown, asked, new_end):
+    client, data, admin, slug = online
+    from app import content
+
+    content.put_event({**applications._entry(slug), "start": start, "end": end})
+    events.clear_cache()
+    assert applications.live_details(slug)["end"] == shown
+    _edit(client, data, start=start[:10], end=asked)
+    assert _decide(admin, data, "accept", rev=_admins_view(admin, data)["rev"]).status_code == 200
+    assert applications._entry(slug)["end"] == new_end and applications.live_details(slug)["end"] == asked
+
+
+def test_a_dance_moves_to_another_evening(online):
+    client, data, admin, slug = online
+    from app import content
+
+    content.put_event({**applications._entry(slug), "start": "2027-08-06T20:00", "end": "2027-08-07T02:00"})
+    events.clear_cache()
+    _edit(client, data, start="2027-08-13", end="2027-08-13")
+    assert _decide(admin, data, "accept", rev=_admins_view(admin, data)["rev"]).status_code == 200
+    entry = applications._entry(slug)
+    assert (entry["start"], entry["end"]) == ("2027-08-13T20:00", "2027-08-14T02:00")
+
+
 def test_another_website_without_proof_takes_the_tick(online, monkeypatch):
     client, data, admin, slug = online
     assert verify.record(verify.OWN, slug)["verified"]
