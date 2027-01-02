@@ -192,6 +192,7 @@
       hazard: '⚠ {label}',
       calm: '{label}, no danger in suit',
       error: 'Weather unavailable right now.',
+      placesLimit: 'No more new places today. Try again tomorrow.',
       noData: 'no forecast',
       placeWhere: '{name}',
       models: 'Forecast: {models}',
@@ -254,6 +255,7 @@
       hazard: '⚠ {label}',
       calm: '{label}, im Suit keine Gefahr',
       error: 'Wetter gerade nicht verfügbar.',
+      placesLimit: 'Heute keine weiteren Orte mehr. Morgen wieder.',
       noData: 'keine Vorhersage',
       placeWhere: '{name}',
       models: 'Vorhersage: {models}',
@@ -919,7 +921,8 @@
       if (!response.ok) {
         // Keep the last good picture through a passing hiccup; only a widget
         // that never had one explains itself.
-        if (!data) fail(body && body.detail ? body.detail : T('error'));
+        // The place limit has its own line, in the widget's own words.
+        if (!data) fail(body && body.limit === 'places' ? T('placesLimit') : body && body.detail ? body.detail : T('error'));
         return;
       }
       data = body;
