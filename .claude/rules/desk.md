@@ -18,4 +18,4 @@ paths:
   - Furcasters give advisories, not warnings.
 - Tests: `tests/test_forecasts.py`, `tests/test_permissions.py`, `tests/test_second.py`,
   `tests/test_signatures.py`, `tests/test_warnfeed.py`.
-- More: `docs/ARCHITECTURE.md`, "Admin", from "Furcaster warnings" on.
+- More: `docs/areas/desk.md`.

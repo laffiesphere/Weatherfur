@@ -2,7 +2,7 @@
 
 A hub is an ordinary instance with ``hub.enabled`` on. Besides its own events
 it lists those of other instances, read from each one's
-``/api/v1/manifest`` (app/api_v1.py). docs/ARCHITECTURE.md, "Hub and
+``/api/v1/manifest`` (app/api_v1.py). docs/areas/hub.md, "Hub and
 federation", gives the reasons; in short:
 
 * **Pull only.** The hub reads; nothing is ever sent to it. There is no

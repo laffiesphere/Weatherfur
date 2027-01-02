@@ -4,7 +4,7 @@ Anyone can run Weatherfur in Docker and call an event "Eurofurence". The hub
 (weatherfur.org) therefore checks, for an event it lists, that the con's
 official website points at the Weatherfur instance the event comes from,
 and shows a small tick beside the event's name when it does.
-docs/ARCHITECTURE.md, "Hub and federation: Verification", gives the reasons.
+docs/areas/hub.md, "Hub and federation: Verification", gives the reasons.
 
 **The proof.** The hub's admin enters, per event, the con's official domain
 (``eurofurence.org``). The con puts either

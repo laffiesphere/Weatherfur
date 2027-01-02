@@ -48,8 +48,8 @@ flowchart LR
   source, a dependency, a stored format, a public address, a security rule.
   Copy `docs/adr/TEMPLATE.md`.
 - A small repair needs none of these. The pull request text is sufficient.
-- Look for the answer in the code, the specs, the ADRs and
-  `docs/ARCHITECTURE.md` first. If you do not find it, ask the maintainer. Do not write an
+- Look for the answer in the code, the specs, the ADRs, the page of the area in
+  `docs/areas/` and `docs/ARCHITECTURE.md` first. If you do not find it, ask the maintainer. Do not write an
   assumption as if it were a fact.
 - The spec is the first pull request of its stack. You can build on top of it
   before the maintainer answers. You cannot merge.

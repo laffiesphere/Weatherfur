@@ -11,7 +11,7 @@
     "sample: true marks an entry that only shows how the site looks. It gets a SAMPLE badge and is never listed under 'trusted by'.",
     "preview: for a sample, on unless set to false. Until its own forecast opens, its page and the front page show the coming days at the venue, labelled as a preview.",
     "tbc: true says the dates are not confirmed yet.",
-    "sources: which weather models the forecast comes from, in order (see docs/ARCHITECTURE.md, 'Model framework'). Leave out for MOSMIX alone, or config.json's default."
+    "sources: which weather models the forecast comes from, in order (see docs/areas/sources.md, 'Model framework'). Leave out for MOSMIX alone, or config.json's default."
   ],
   "events": [
     {

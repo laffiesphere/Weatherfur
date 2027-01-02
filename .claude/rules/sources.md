@@ -17,4 +17,4 @@ paths:
   - DWD's own files are large. The native route is off by default.
 - Tests: `tests/test_providers.py`, `tests/test_recommend.py`, `tests/test_worldwarn.py`,
   `tests/test_meteoalarm.py`, `tests/test_native.py`.
-- More: `docs/ARCHITECTURE.md`, "Model framework" and "What Open-Meteo does".
+- More: `docs/areas/sources.md`.

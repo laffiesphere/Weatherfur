@@ -11,6 +11,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 RULES = sorted((ROOT / ".claude" / "rules").glob("*.md"))
+AREAS = sorted((ROOT / "docs" / "areas").glob("*.md"))
 
 #: A path from the top of the repository, in backticks.
 PATH = re.compile(r"`((?:app|static|tests|docs|tools|\.claude)/[\w./-]+)`")
@@ -45,7 +46,7 @@ def test_a_rule_is_short_and_matches_files(rule: Path):
         _files(pattern)
 
 
-@pytest.mark.parametrize("page", [ROOT / "CLAUDE.md", *RULES], ids=lambda path: path.stem)
+@pytest.mark.parametrize("page", [ROOT / "CLAUDE.md", *RULES, *AREAS], ids=lambda path: path.stem)
 def test_every_path_in_the_map_exists(page: Path):
     missing = [path for path in PATH.findall(page.read_text(encoding="utf-8")) if not (ROOT / path).exists()]
     assert not missing
