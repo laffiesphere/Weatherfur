@@ -252,7 +252,7 @@ def _relay(place: Any, hours: int, sources: Sources) -> Dict[str, Any]:
     needs no licence, stitching one of our own would)."""
     tz = place.tz
     now = _hour_now()
-    floor = mosmix.day_floor(now, place.timezone).astimezone(timezone.utc)
+    floor = mosmix.first_hour(now, place.timezone)
     end = now + timedelta(hours=hours)
     fetcher = _Fetcher(place, hours, sources)
     for link in sources.forecast:
@@ -362,7 +362,7 @@ def forecast(place: Any, hours: int, sources: Optional[Sources] = None) -> Dict[
 
     tz = place.tz
     now = _hour_now()
-    floor = mosmix.day_floor(now, place.timezone).astimezone(timezone.utc)
+    floor = mosmix.first_hour(now, place.timezone)
     end = now + timedelta(hours=hours)
     fetcher = _Fetcher(place, hours, sources)
 

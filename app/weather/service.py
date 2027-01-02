@@ -637,7 +637,7 @@ def _fill_elapsed_gaps(
     now = hour_now()
     # Same boundary the forecast parser uses, so the two cannot disagree about
     # where "today" starts.
-    floor = mosmix.day_floor(now, place.timezone).astimezone(timezone.utc)
+    floor = mosmix.first_hour(now, place.timezone)
 
     have = {p.time for p in points}
     wanted = []

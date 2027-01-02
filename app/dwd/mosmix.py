@@ -74,6 +74,14 @@ def day_floor(moment: datetime, timezone_name: Optional[str] = None) -> datetime
     )
 
 
+def first_hour(moment: datetime, timezone_name: Optional[str] = None) -> datetime:
+    """The day's first whole hour in UTC, which is when every source has its
+    values. In India midnight is 18:30 UTC: the day's first value is at 19:00."""
+    floor = day_floor(moment, timezone_name).astimezone(timezone.utc)
+    whole = floor.replace(minute=0)
+    return whole if whole == floor else whole + timedelta(hours=1)
+
+
 def _merge_history(station_id: str, points: List[WeatherPoint]) -> List[WeatherPoint]:
     """Put back the hours of today that the newest run no longer covers.
 
