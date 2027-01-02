@@ -920,7 +920,7 @@ body[data-page='home']:not(.has-look) .sk-ahead { display: block; }
 /* The radar and model pages are about the map, so it takes the screen. */
 .map-card .map { height: min(68vh, 620px); min-height: 320px; }
 /* The server cuts the model field to 2.3 wide for every 1 tall (MODEL_ASPECT in
-   app/main.py), so the map takes that shape and the field fills it.
+   app/routes/maps.py), so the map takes that shape and the field fills it.
    The width is pinned: with only a ratio and a minimum height, a phone widened
    the map past the edge of its card to keep the shape. */
 .map-card #model-map { width: 100%; height: auto; aspect-ratio: 2.3 / 1; min-height: 280px; }

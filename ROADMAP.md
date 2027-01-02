@@ -41,7 +41,7 @@ This list was collected from the old roadmap on 2027-01-02. The order is not a p
 
 ## Running it
 
-- `/privacy` leads to Eurofurence's notice (`PRIVACY_URL` in `app/main.py`). The site needs
+- `/privacy` leads to Eurofurence's notice (`PRIVACY_URL` in `app/routes/pages.py`). The site needs
   its own.
 - The container is still called `eurofurence-weather`, because the monitoring looks for
   that name.

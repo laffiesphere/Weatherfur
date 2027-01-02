@@ -1,9 +1,9 @@
-"""The widget's crystal ball (app/longrange/span.py, main._embed_crystal;
+"""The widget's crystal ball (app/longrange/span.py, embed._embed_crystal;
 2026-11-29): Europe only, for a range the forecast does not reach yet."""
 
 from datetime import date, datetime, timedelta, timezone
 
-from app import main
+from app.routes import embed
 from app.longrange import span as lr_span
 
 
@@ -48,21 +48,21 @@ def test_a_span_is_shaped_like_an_event():
 
 
 def test_only_a_pending_range_gets_one():
-    assert main._embed_crystal(_payload(status="complete"), None, 53.56, 9.98, "en") is None
-    assert main._embed_crystal(_payload(ranged=False), None, 53.56, 9.98, "en") is None
+    assert embed._embed_crystal(_payload(status="complete"), None, 53.56, 9.98, "en") is None
+    assert embed._embed_crystal(_payload(ranged=False), None, 53.56, 9.98, "en") is None
 
 
 def test_outside_europe_says_so(monkeypatch):
     called = []
     monkeypatch.setattr(lr_span, "outlook", lambda *a, **k: called.append(1) or _lr())
-    body = main._embed_crystal(_payload(tz="America/Chicago"), None, 41.98, -87.86, "en")
+    body = embed._embed_crystal(_payload(tz="America/Chicago"), None, 41.98, -87.86, "en")
     assert body == {"available": False, "outside": True}
     assert not called
 
 
 def test_a_place_in_europe_gets_typical_temperatures_and_ecmwf_leans(monkeypatch):
     monkeypatch.setattr(lr_span, "outlook", lambda *a, **k: _lr())
-    body = main._embed_crystal(_payload(), None, 53.56, 9.98, "en")
+    body = embed._embed_crystal(_payload(), None, 53.56, 9.98, "en")
     assert body["available"] and body["years"] == [1996, 2025]
     week = body["weeks"][0]
     assert week["typical"]["high_c"] == 4.2 and week["typical"]["low_c"] == -1.0

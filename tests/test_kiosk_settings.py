@@ -5,7 +5,7 @@ import re
 import pytest
 
 from app import events, service
-from app.main import STATIC_DIR
+from app.assets import STATIC_DIR
 
 
 def _raw(**extra):

@@ -20,7 +20,9 @@ the files, the tests and the traps of one area. Read it before you start there.
 | Admin | `admin` | `app/admin_ui/` | `.claude/rules/admin.md` |
 | Data sources | `app/dwd/`, `app/providers/`, `app/worldwarn/` | | `.claude/rules/sources.md` |
 
-- All other files directly in `app/` are the shared base: `main`, `config`, `content`
+- `app/main.py` puts the site together. The addresses of its pages and of their JSON are in
+  `app/routes/`: `pages`, `data`, `maps`, `climate`, `embed`.
+- All other files directly in `app/` are the shared base: `config`, `content`
   (the database), `auth`, `discord`, `api_v1` and small helpers.
 - Shared by all pages: `static/theme.css`, `static/nav.js`, `static/i18n.js`.
 - Search in one area, not in the whole repository. Leave out `static/vendor`, `legacy`

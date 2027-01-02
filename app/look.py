@@ -2,7 +2,7 @@
 
 The admin picks a style and two colours for an event, or takes them from its
 cover photo; its page and its info kiosk then wear them. ``css()`` turns the
-pick into the tokens of static/theme.css, and app/main.py writes them into the
+pick into the tokens of static/theme.css, and app/routes/pages.py writes them into the
 page's head, so nothing flashes blue first.
 
 A picked colour gives its hue and how strong it is, never its lightness: the

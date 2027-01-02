@@ -78,12 +78,12 @@ def test_an_event_page_says_its_own_name():
     for short, word in (("MFF", "MFF"), ("NFC 2027", "NFC"), ("EF31", "EF31"), ("Test Dance Night Berlin", ""), ("2027", "")):
         assert events._parse_event(_raw(short_name=short)).wordmark == word  # noqa: SLF001
 
-    from app import main
+    from app.routes import pages
 
-    page = main._event_html("index.html", events._parse_event(_raw(short_name="A<b>&C"))).body.decode()  # noqa: SLF001
+    page = pages._event_html("index.html", events._parse_event(_raw(short_name="A<b>&C"))).body.decode()  # noqa: SLF001
     assert "Weather<b>A&lt;b&gt;&amp;C</b><small>weatherfur</small>" in page
-    plain = main._event_html("index.html", events._parse_event(_raw(short_name="A Dance Night"))).body.decode()  # noqa: SLF001
-    assert main.WORDMARK in plain
+    plain = pages._event_html("index.html", events._parse_event(_raw(short_name="A Dance Night"))).body.decode()  # noqa: SLF001
+    assert pages.WORDMARK in plain
 
 
 def test_the_index_hues_are_the_index_bands():
@@ -110,12 +110,12 @@ def test_an_accent_clear_of_the_index_keeps_its_colour(pick):
 def test_an_event_page_loads_in_its_final_shape():
     from datetime import datetime, timedelta, timezone
 
-    from app import main
+    from app.routes import pages
 
     def page(start, kind="home", **own):
         first = datetime.now(timezone.utc).date() + timedelta(days=start)
         event = events._parse_event(_raw(name="Con <One>", start=f"{first}", end=f"{first + timedelta(days=1)}", **own))  # noqa: SLF001
-        return main._event_html("index.html", event, kind).body.decode(), event  # noqa: SLF001
+        return pages._event_html("index.html", event, kind).body.decode(), event  # noqa: SLF001
 
     near, event = page(1, partner={"logo": "/uploads/own.png"})
     assert 'id="title">Con &lt;One&gt;</h1>' in near
@@ -123,8 +123,8 @@ def test_an_event_page_loads_in_its_final_shape():
     assert '<body class="event-page has-look" data-page="home">' in near
     assert f'class="skeleton" id="skeleton" data-days="{min(4, len(event.days()))}"' in near
     assert '<body class="event-page" data-page="maps">' in page(200, "maps")[0]
-    main._warned[event.slug] = True  # noqa: SLF001
+    pages.warned[event.slug] = True  # noqa: SLF001
     try:
         assert 'class="skeleton is-warned"' in page(1)[0]
     finally:
-        main._warned.clear()  # noqa: SLF001
+        pages.warned.clear()  # noqa: SLF001

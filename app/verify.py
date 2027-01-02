@@ -831,9 +831,7 @@ def verify_page(slug: str = SlugPath) -> Response:
     instance sends the visitor to the hub's page, never shows its own."""
     if not settings.hub.enabled:
         return RedirectResponse(f"{_hub_base()}/verify/{slug}", status_code=302)
-    from app.main import STATIC_DIR  # noqa: PLC0415
-
-    return assets.page(STATIC_DIR / STATIC_PAGE, headers={"Cache-Control": "public, max-age=300"})
+    return assets.page(assets.STATIC_DIR / STATIC_PAGE, headers={"Cache-Control": "public, max-age=300"})
 
 
 # The admin's side: never through the tunnel, whatever admin.lan_only says.

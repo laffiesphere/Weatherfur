@@ -5,7 +5,7 @@ const REFRESH_MS = 5 * 60 * 1000;
 
 /* Which event this page is for. The server only serves this document under
    /e/<slug>, so the slug is always there; the old single-venue addresses
-   redirect (see app/main.py). */
+   redirect (see app/routes/pages.py). */
 const EVENT_MATCH = location.pathname.match(/^\/e\/([a-z0-9][a-z0-9-]*)(?:\/(radar|maps|crystal))?\/?$/);
 const EVENT_SLUG = EVENT_MATCH ? EVENT_MATCH[1] : null;
 const EVENT_BASE = EVENT_SLUG ? `/e/${EVENT_SLUG}` : '';
