@@ -53,6 +53,9 @@ def _own_store(tmp_path, monkeypatch):
     monkeypatch.setattr(openmeteo, "NEW_RUN_WAIT_S", 5)
     outages.reset()
     yield
+    # Counts of a token still in memory must not be written to the real
+    # database when the process ends (app/apikeys/usage.py, atexit).
+    ratelimit.reset_all()
     store.use(None)
     content.use(None)
     auth.use(None)
