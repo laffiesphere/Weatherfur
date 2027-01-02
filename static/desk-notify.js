@@ -6,7 +6,7 @@
    shows on the pages, the kiosk or the widget, and the server drops it
    after a few minutes. The server reads it back through each channel and
    says what happened: sent, skipped or failed, and why
-   (app/furcasters.py send_test). ES2018. */
+   (app/desk/furcasters.py send_test). ES2018. */
 (function () {
   'use strict';
 

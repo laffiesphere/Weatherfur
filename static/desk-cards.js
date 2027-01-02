@@ -1,4 +1,4 @@
-/* Editing the furcasters' cards (/furcaster/cards, app/furcards.py).
+/* Editing the furcasters' cards (/furcaster/cards, app/desk/furcards.py).
 
    The server sends the cards this login may change and, per card, the fields
    it may change (`may`): only those are drawn. It checks them again on every

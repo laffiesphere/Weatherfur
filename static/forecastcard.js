@@ -1,4 +1,4 @@
-/* A forecast in a person's own words (app/forecasts.py, 2026-12-26): the
+/* A forecast in a person's own words (app/desk/forecasts.py, 2026-12-26): the
    headline and the text, and under it who wrote it, with their picture, and
    which day it is about (the credit last: 2026-12-27, the owner). Used by the
    event page and, as a preview, by the furcaster desk.

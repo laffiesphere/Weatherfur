@@ -37,7 +37,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app import auth, config, content, discord, events, furcasters, hublink, images, instance, logbuffer, look, maps, measurements, observing, service, switches
+from app import (
+    auth, config, content, discord, events, hublink, images, instance, logbuffer, look, maps,
+    measurements, observing, service, switches,
+)
+from app.desk import furcasters
 from app.config import settings
 from app.dwd import stations
 from app.worker import worker as native_worker

@@ -1,5 +1,5 @@
 /* The furcaster desk: a forecast in your own words (part of the desk, see
-   desk-core.js; app/forecasts.py, 2026-12-26).
+   desk-core.js; app/desk/forecasts.py, 2026-12-26).
 
    A headline, the text, the day it is about and who signs it, a preview as
    the event page shows it, and under it the ones already written for this

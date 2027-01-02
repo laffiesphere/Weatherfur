@@ -16,7 +16,7 @@ const FW_FURCARD = (() => {
   /** A card's stars are its furcaster's degree in meteorology. */
   const DEGREES = { hobby: 1, bachelor: 2, master: 3 };
 
-  /** The fonts for a name (app/furcards.py FONTS): its label, and how wide a
+  /** The fonts for a name (app/desk/furcards.py FONTS): its label, and how wide a
       letter is in it (in em), so a long name is set smaller, not cut off. */
   const FONTS = {
     '': ['Signika', 0.6], fredoka: ['Fredoka', 0.6], bangers: ['Bangers', 0.5], bebas: ['Bebas Neue', 0.44],

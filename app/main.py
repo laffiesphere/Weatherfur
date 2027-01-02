@@ -27,10 +27,10 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import (
-    admin, api_v1, assets, broadcast, compress, config, contacts, content, discord, events,
-    federation, feedback, forecasts, furcards, furcasters, logbuffer, measurements, presence,
-    ratelimit, schemas, second, switches, verify,
+    admin, api_v1, assets, broadcast, compress, config, content, discord, events, federation,
+    feedback, logbuffer, measurements, presence, ratelimit, schemas, switches, verify,
 )
+from app.desk import contacts, forecasts, furcards, furcasters, second
 from app.signup import applications, discord_connect
 from app.assets import STATIC_DIR
 from app.climate import data as climate_data
@@ -182,7 +182,7 @@ if settings.admin.enabled:
 if settings.admin.enabled:
     app.include_router(admin.router)
     app.include_router(furcasters.router)
-    # The second factor for their advisories (app/second.py).
+    # The second factor for their advisories (app/desk/second.py).
     app.include_router(second.router)
     app.include_router(second.admin_router)
     app.include_router(furcards.router)

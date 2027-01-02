@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from app import auth, content, discord, events, furcasters, observing, outages, ratelimit, store
+from app import auth, content, discord, events, observing, outages, ratelimit, store
+from app.desk import furcasters
 from app.signup import mail
 from app.config import settings
 from app.providers import openmeteo, recommend, spread

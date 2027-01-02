@@ -13,7 +13,7 @@
      deskmaps.js      the model maps
      desk-clock.js    one time for all of them, in every tab and window
 
-   Reads and writes /furcaster/api (app/furcasters.py) with the session
+   Reads and writes /furcaster/api (app/desk/furcasters.py) with the session
    cookie the login sets; every write carries X-FW-Request: 1 (app/auth.py).
    English only for now. ES2018. */
 window.FW_DESK = (function () {
@@ -165,7 +165,7 @@ window.FW_DESK = (function () {
   const eventName = (slug) => (state.events.find((e) => e.slug === slug) || {}).name || slug;
 
   /** A Discord login has its own name, the server signs with no other
-      (app/furcasters.py signature). */
+      (app/desk/furcasters.py signature). */
   const ownName = () => (state.session.via === 'discord' ? state.session.name : '');
 
   /** Who is writing: the login's name, else the one picked or typed in. */
@@ -296,7 +296,7 @@ window.FW_DESK = (function () {
   }
 
   async function start() {
-    // What this login may change (app/permissions.py). A role for the cards
+    // What this login may change (app/desk/permissions.py). A role for the cards
     // alone has nothing to do at the desk.
     const can = state.session.can || [];
     const cards = can.some((key) => /^card/.test(key));

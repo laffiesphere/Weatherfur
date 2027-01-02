@@ -347,7 +347,7 @@
   }
 
   /** Whose name stands under it: a change of time leaves it theirs, new words
-      are signed by who wrote them (app/furcasters.py put_warning). */
+      are signed by who wrote them (app/desk/furcasters.py put_warning). */
   function signer() {
     const same = editing && was.event === (D.currentEvent() || {}).slug && was.kind === kind && was.level === level
       && was.title === form.title.value.trim() && (was.text || '') === form.text.value.trim();

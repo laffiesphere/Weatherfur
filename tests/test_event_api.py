@@ -175,7 +175,7 @@ def test_an_evening_past_midnight_keeps_its_small_hours(world, tmp_path, monkeyp
 
 def test_a_furcaster_warning_rides_along_with_its_event(world):
     """Fresh on every answer, however long the rest is cached (app/main.py)."""
-    from app import furcasters
+    from app.desk import furcasters
 
     now = datetime.now(timezone.utc)
     furcasters.create(furcasters.WarningIn(

@@ -171,7 +171,7 @@ function renderWarnings(warnings, data) {
 
 /**
  * Warnings from the furcasters, the con's weather volunteers on site
- * (app/furcasters.py): beside DWD's, never among them, with their name and
+ * (app/desk/furcasters.py): beside DWD's, never among them, with their name and
  * picture (static/warncard.js).
  */
 function renderFurcasterWarnings(list) {
@@ -182,7 +182,7 @@ function renderFurcasterWarnings(list) {
   for (const item of list) host.append(FW_WARN.card(item));
 }
 
-/** Forecasts a person signed (app/forecasts.py), unfolded ones kept open
+/** Forecasts a person signed (app/desk/forecasts.py), unfolded ones kept open
     when the page draws itself again. */
 const openForecasts = new Set();
 

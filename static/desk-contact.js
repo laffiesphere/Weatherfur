@@ -1,5 +1,5 @@
 /* The furcaster desk: being a contact for the event (part of the desk, see
-   desk-core.js; app/contacts.py). One tap says yes, on site or not, or no;
+   desk-core.js; app/desk/contacts.py). One tap says yes, on site or not, or no;
    it is saved at once. Everyone answers for themselves: a Discord login is
    its own name, the shared password the one picked at the top. ES2018. */
 (function () {

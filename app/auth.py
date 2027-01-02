@@ -196,7 +196,7 @@ def _secret() -> bytes:
 
 
 def instance_secret() -> bytes:
-    """The secret of this instance, for what is worked out from it (app/second.py)."""
+    """The secret of this instance, for what is worked out from it (app/desk/second.py)."""
     return _secret()
 
 
@@ -251,7 +251,7 @@ def issue(role: str, now: Optional[float] = None, who: Optional[Dict[str, Any]] 
     (a Discord login): ``{"name", "id", "events"}``, kept in the session and
     tied to the Discord version instead of the password's; ``events`` None
     for every event, else the slugs it may post for. ``roles``: which rows of
-    the permission table (app/permissions.py) it was in at the login."""
+    the permission table (app/desk/permissions.py) it was in at the login."""
     lasts = _hours(role) * 3600
     if who:
         lasts = min(lasts, DISCORD_HOURS * 3600)
@@ -290,7 +290,7 @@ def session_info(token: Optional[str], now: Optional[float] = None) -> Optional[
     Discord login). ``via`` "admin": a desk session that came from an admin
     password login (``desk_from_admin``), tied to the admin's password.
     ``from_admin``: any desk session that came from the admin, which needs no
-    second factor (app/second.py)."""
+    second factor (app/desk/second.py)."""
     data = unsign(token)
     if data is None:
         return None

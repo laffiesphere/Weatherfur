@@ -84,7 +84,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
-from app import assets, auth, config, content, logbuffer, permissions, ratelimit
+from app import assets, auth, config, content, logbuffer, ratelimit
+from app.desk import permissions
 
 logger = logging.getLogger(__name__)
 
@@ -419,7 +420,7 @@ def callback(request: Request, code: str = "", state: str = "", error: str = "")
     page = _page("Logged in", f"Hello {name}. Taking you on.", HOME[role], "Go on", move_on=True)
     auth.set_session(page, request, role, who={"name": name, "id": user_id, "events": found["events"], "roles": found["roles"]})
     if role == "furcaster":
-        from app import second  # noqa: PLC0415  (app.second imports this module)
+        from app.desk import second  # noqa: PLC0415  (app.second imports this module)
 
         second.seen(user_id, name)
     through = getattr(request.state, "access_email", "")
@@ -433,7 +434,7 @@ def grants(token: str, role: str) -> Dict[str, Any]:
     """What a member may do: ``events`` None (every event: the instance's
     own server and role), a list of event slugs (their cons' servers and
     roles), or an empty list (none by a con's role); ``roles`` its rows of the
-    permission table (app/permissions.py), none: no login; ``member`` whether they are in any
+    permission table (app/desk/permissions.py), none: no login; ``member`` whether they are in any
     server asked; ``name`` and ``id``. The admin only from the instance's
     own server. Each server is asked once."""
     c = conf()
@@ -620,7 +621,8 @@ def _keep_id(key: str, item_id: str, message_id: str) -> None:
 def warning_message(item: Dict[str, Any], state: str = "") -> Dict[str, Any]:
     """The message for a warning. ``state``: "" (as it stands), ``ended`` or
     ``withdrawn``."""
-    from app import events, furcasters  # noqa: PLC0415  (furcasters imports this module)
+    from app import events  # noqa: PLC0415  (furcasters imports this module)
+    from app.desk import furcasters  # noqa: PLC0415  (furcasters imports this module)
 
     level = furcasters.LEVELS.get(item.get("level", ""), {"label": item.get("level", ""), "color": "#888888"})
     kind = furcasters.KIND_LABELS.get(item.get("kind", "other"), "Something else")

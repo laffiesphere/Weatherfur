@@ -4,7 +4,7 @@ Meteorologists among the furcasters write a few sentences about an event's
 weather, alone or together, and its page shows them with their names and
 pictures beside the models' numbers. A signed opinion, so it is never mixed into the scores and
 never sent out as a notification: that is what advisories are for
-(``app/furcasters.py``).
+(``app/desk/furcasters.py``).
 
 A forecast is about one day of the event or all of it (``day`` empty), and
 leaves the page by itself when that is over: old words about the weather are
@@ -35,7 +35,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app import auth, content, events, furcasters, permissions
+from app import auth, content, events
+from app.desk import furcasters, permissions
 from app.worldwarn import policy
 
 logger = logging.getLogger(__name__)
@@ -201,7 +202,7 @@ _furcaster = auth.require("furcaster")
 
 def _may_write(request: Request, *slugs: str) -> None:
     """Who may write, change or delete a forecast for these events: whose
-    role may write forecasts (app/permissions.py), for the events it covers."""
+    role may write forecasts (app/desk/permissions.py), for the events it covers."""
     permissions.require(request, "forecasts")
     allowed = furcasters.allowed_events(request, "forecasts")
     if allowed is not None and any(slug not in allowed for slug in slugs):

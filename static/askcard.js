@@ -4,7 +4,7 @@
                button that opens the cards
      open      the cards themselves (furcards.js) under "Ask us about it", each
                with the contact they prefer, else all their links
-     contacts  the line on the event page: whom to ask (app/contacts.py)
+     contacts  the line on the event page: whom to ask (app/desk/contacts.py)
 
    Needs i18n.js only for the cards; the desk uses people alone. ES2018. */
 const FW_ASK = (() => {

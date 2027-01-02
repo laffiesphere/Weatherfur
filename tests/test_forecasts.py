@@ -1,4 +1,4 @@
-"""Forecasts in a person's own words (app/forecasts.py): shown with the name,
+"""Forecasts in a person's own words (app/desk/forecasts.py): shown with the name,
 gone when their day is over, never where the weather law forbids them."""
 
 from __future__ import annotations
@@ -9,7 +9,8 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from fastapi.testclient import TestClient
 
-from app import auth, contacts, events, forecasts, furcards, furcasters, permissions
+from app import auth, events
+from app.desk import contacts, forecasts, furcards, furcasters, permissions
 from app.config import settings
 from app.main import app
 
@@ -134,7 +135,7 @@ def test_one_from_before_there_were_several_authors(client):
     assert forecasts.public("test-con")[0]["authors"][0]["name"] == "Laffie"
 
 
-# ---------------------------------------------------------------- whom to ask (app/contacts.py)
+# ---------------------------------------------------------------- whom to ask (app/desk/contacts.py)
 
 CONTACTS = "/furcaster/api/contacts"
 

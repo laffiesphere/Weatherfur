@@ -9,7 +9,8 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from app import auth, discord, furcards, furcasters, permissions
+from app import auth, discord
+from app.desk import furcards, furcasters, permissions
 from app.main import app
 from tests.test_admin import CF, W, _warning, admin_client, catalogue, furcaster_client  # noqa: F401
 from tests.test_discord import login, member, on, posts  # noqa: F401
