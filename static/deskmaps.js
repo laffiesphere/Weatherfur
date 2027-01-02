@@ -358,8 +358,10 @@
 
   async function load() {
     const chosen = window.FW_DESK ? FW_DESK.currentEvent() : null;
-    event = chosen ? chosen.slug : '';
+    const about = chosen ? chosen.slug : '';
+    event = about;
     const response = await ask();
+    if (about !== event) return; // another event was picked in the meantime
     const card = $('desk-maps');
     const none = (empty) => {
       card.hidden = empty;
@@ -369,7 +371,9 @@
       none(true);
       return;
     }
-    info = await response.json();
+    const answer = await response.json();
+    if (about !== event) return;
+    info = answer;
     if (!offered().length) {
       none(true);
       return;
