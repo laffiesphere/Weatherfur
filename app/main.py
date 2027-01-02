@@ -124,7 +124,9 @@ app = FastAPI(
 # a maps page alone asks 28 times, and a con's Wi-Fi is one address.
 limiter = ratelimit.SlidingWindowLimiter(settings.api.rate_limit_per_minute)
 site_limiter = ratelimit.SlidingWindowLimiter(settings.api.site_rate_limit_per_minute)
-app.middleware("http")(ratelimit.build_middleware(limiter, site_limiter=site_limiter))
+# Weather data also has a limit a day (app/ratelimit.py DailyLimiter).
+daily_limiter = ratelimit.DailyLimiter(settings.api.daily_limit)
+app.middleware("http")(ratelimit.build_middleware(limiter, site_limiter=site_limiter, daily=daily_limiter))
 
 # How busy the machine is, so the page can say so. Registered after the limiter
 # and therefore wrapping it: a visitor who runs into the 429 is still here, and
@@ -211,6 +213,9 @@ app.add_middleware(
     expose_headers=[
         "X-RateLimit-Limit",
         "X-RateLimit-Remaining",
+        "X-RateLimit-Limit-Day",
+        "X-RateLimit-Remaining-Day",
+        "X-RateLimit-Reset-Day",
         "Retry-After",
         "X-Site-Load",
         "X-Site-Visitors",
