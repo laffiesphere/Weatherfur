@@ -51,6 +51,8 @@ def _own_store(tmp_path, monkeypatch):
     monkeypatch.setattr(openmeteo, "RETRY_S", 0)
     # A new run is waited for; what a page does meanwhile: tests/test_outages.py.
     monkeypatch.setattr(openmeteo, "NEW_RUN_WAIT_S", 5)
+    # Nor does one test's used-up day pause the places of the next.
+    openmeteo._day_count = (0.0, None, 0)
     outages.reset()
     yield
     # Counts of a token still in memory must not be written to the real
