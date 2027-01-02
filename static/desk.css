@@ -204,6 +204,8 @@ textarea.dk-input { min-height: 4.6rem; resize: vertical; line-height: 1.4; }
 @media (max-width: 599px) {
   .dk-me-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .dk-me-pick, .dk-me-own { padding: 0 0.2rem; }
+  /* As wide as the screen: the chip stands too far left for a box at its end. */
+  .dk-me-other { position: fixed; top: auto; right: var(--space-3); left: var(--space-3); width: auto; margin-top: 0.4rem; }
 }
 
 /* ---------- the parts ---------- */

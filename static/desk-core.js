@@ -254,7 +254,19 @@ window.FW_DESK = (function () {
       face.textContent = name ? name.charAt(0).toUpperCase() : '?';
     }
     $('dk-me-name').textContent = name || 'Who are you?';
-    $('author-other').hidden = Boolean(ownName()) || $('dk-author-pick').value !== '';
+  }
+
+  /** Ask for a name that is not in the list. */
+  function askName() {
+    $('author-other').hidden = false;
+    $('dk-author').focus();
+  }
+
+  let lastAuthor = '';
+  /** Left without a name: the one before "Someone else..." is back. */
+  function dropName() {
+    setAuthor(lastAuthor);
+    emit('author');
   }
 
   /** Set the writer, where there is a choice. */
@@ -265,7 +277,11 @@ window.FW_DESK = (function () {
       pick.insertBefore(new Option(name, name), pick.lastElementChild);
     }
     pick.value = name || '';
+    // Nobody yet: nothing is picked, so that "Someone else..." can be.
+    if (!name) pick.selectedIndex = -1;
     $('dk-author').value = '';
+    $('author-other').hidden = true;
+    lastAuthor = name || '';
     drawMe();
   }
 
@@ -351,8 +367,12 @@ window.FW_DESK = (function () {
       });
     }
     $('dk-author-pick').addEventListener('change', () => {
-      drawMe();
-      if ($('dk-author-pick').value === '') $('dk-author').focus();
+      const name = $('dk-author-pick').value;
+      if (name) setAuthor(name);
+      else {
+        drawMe();
+        askName();
+      }
       emit('author');
     });
     $('dk-author').addEventListener('input', () => {
@@ -365,6 +385,14 @@ window.FW_DESK = (function () {
       if (!typed) return;
       setAuthor(typed);
       emit('author');
+    });
+    $('dk-author').addEventListener('blur', () => {
+      if (!$('author-other').hidden && !$('dk-author').value.trim()) dropName();
+    });
+    $('dk-author').addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      dropName();
+      $('dk-author-pick').focus();
     });
   }
 
@@ -402,7 +430,7 @@ window.FW_DESK = (function () {
 
   return {
     $, el, api, say, remember, twice, zone, formatter, local, fromLocal, away, whenTime, clock,
-    SOLO, state, on, emit, levelInfo, kindLabel, currentEvent, eventName, setEvent, authorName, setAuthor, card,
+    SOLO, state, on, emit, levelInfo, kindLabel, currentEvent, eventName, setEvent, authorName, setAuthor, askName, card,
     rememberName: (name) => remember(NAME_KEY, name),
   };
 })();
